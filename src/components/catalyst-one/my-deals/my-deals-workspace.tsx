@@ -436,6 +436,14 @@ export function MyDealsWorkspace() {
             }
             void openDealWorkspace(router, row, groupFromDealRow(row));
           }}
+          actorSignedIn={Boolean(user?.id)}
+          onAccountingLinked={(dealId, accountingCaseId) => {
+            setAccountingCases((current) =>
+              current.some((item) => item.dealId === dealId)
+                ? current
+                : [...current, { id: accountingCaseId, dealId, status: "open" }],
+            );
+          }}
         />
       ) : (
         <DealLenderJourneyBoard

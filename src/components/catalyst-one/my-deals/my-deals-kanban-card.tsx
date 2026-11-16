@@ -2,6 +2,7 @@
 
 import {
   CalendarClock,
+  GripVertical,
   Mail,
   MessageCircle,
   Phone,
@@ -21,6 +22,7 @@ import {
 } from "@/lib/my-deals/kanban-participants";
 import type { DealRegistryRow } from "@/types/deal-registry";
 import { cn } from "@/lib/utils";
+import type { PointerEvent as ReactPointerEvent } from "react";
 import type { MyDealsKanbanComposerKind } from "./my-deals-kanban-composer";
 
 function present(value: string | null | undefined): string | null {
@@ -56,6 +58,13 @@ export function MyDealsKanbanCard({
   onOpenDeal,
   onOpenHref,
   onComposer,
+  moveEnabled,
+  moveTitle,
+  dragging,
+  onGripPointerDown,
+  onGripPointerMove,
+  onGripPointerUp,
+  onGripClick,
 }: {
   row: DealRegistryRow;
   columnId: string;
@@ -63,6 +72,13 @@ export function MyDealsKanbanCard({
   onOpenDeal: (row: DealRegistryRow) => void;
   onOpenHref: (href: string) => void;
   onComposer: (kind: MyDealsKanbanComposerKind, row: DealRegistryRow) => void;
+  moveEnabled: boolean;
+  moveTitle?: string;
+  dragging?: boolean;
+  onGripPointerDown: (event: ReactPointerEvent<HTMLButtonElement>) => void;
+  onGripPointerMove: (event: ReactPointerEvent<HTMLButtonElement>) => void;
+  onGripPointerUp: (event: ReactPointerEvent<HTMLButtonElement>) => void;
+  onGripClick: () => void;
 }) {
   const participants = resolveKanbanDealParticipants(row);
   const call = kanbanActionAvailability(participants, "call");
@@ -76,14 +92,34 @@ export function MyDealsKanbanCard({
 
   return (
     <article
-      className="rounded-md border border-zinc-800 bg-zinc-950/90 p-1.5 shadow-sm"
+      className={cn(
+        "relative rounded-md border border-zinc-800 bg-zinc-950/90 p-1.5 shadow-sm",
+        dragging && "pointer-events-none opacity-70",
+      )}
       data-deal-id={row.enterpriseDealId || row.id}
       data-surface="my-deals-kanban-card"
       data-density="operational-compact"
     >
-      <h3 className="truncate text-[13px] font-semibold leading-tight text-zinc-50">
-        {row.borrowerName}
-      </h3>
+      <div className="flex items-start gap-1">
+        <button
+          type="button"
+          aria-label={`Move ${row.borrowerName}`}
+          aria-haspopup="menu"
+          title={moveTitle || "Drag to an eligible stage, or press to choose a stage"}
+          disabled={!moveEnabled}
+          onPointerDown={onGripPointerDown}
+          onPointerMove={onGripPointerMove}
+          onPointerUp={onGripPointerUp}
+          onClick={onGripClick}
+          className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100 disabled:cursor-not-allowed disabled:text-zinc-700"
+          style={{ touchAction: "none" }}
+        >
+          <GripVertical className="h-3.5 w-3.5" />
+        </button>
+        <h3 className="min-w-0 flex-1 truncate text-[13px] font-semibold leading-tight text-zinc-50">
+          {row.borrowerName}
+        </h3>
+      </div>
       <div className="mt-0.5 flex min-w-0 items-center gap-1">
         <LenderLogo
           lender={row.selectedLender}
