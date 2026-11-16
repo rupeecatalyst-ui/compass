@@ -519,6 +519,11 @@ export function OperationalDesk({
                               ))}
                             </DropdownMenuContent>
                           </DropdownMenu>
+                          {row.deal.confirmationLabel ? (
+                            <p className="mt-1 text-[10px] font-medium leading-tight text-foreground" title={row.deal.confirmationLabel}>
+                              {row.deal.confirmationLabel}
+                            </p>
+                          ) : null}
                         </td>
                         <td className="px-2 py-1.5">
                           <button

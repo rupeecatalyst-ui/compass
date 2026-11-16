@@ -6,6 +6,7 @@ import { loadDeskPopulations, type DeskPopulation } from "@/lib/case-workbench/l
 import { OperationalDesk } from "@/components/catalyst-one/case-workbench/operational-desk";
 import { subscribeDealsUpdated } from "@/lib/enterprise-deal/deal-data-access";
 import { enterpriseDealApiClient } from "@/lib/enterprise-deal/deal-api-client";
+import { listAccountingCasesForStageOverlay } from "@/lib/enterprise-accounting-case/client";
 import { mapEnterpriseOpportunityToRegistryRow } from "@/lib/enterprise-opportunity/map-opportunity-to-registry-row";
 import { enterpriseOpportunityApiClient } from "@/lib/enterprise-opportunity/opportunity-api-client";
 import { subscribeOpportunitiesUpdated } from "@/lib/enterprise-opportunity/opportunity-data-sync";
@@ -22,6 +23,14 @@ import {
   type DeskDealInput,
   type DeskOpportunity,
 } from "@/lib/case-workbench/operational-desk";
+
+async function linkedAccountingCaseIds(): Promise<Map<string, string>> {
+  const linked = new Map<string, string>();
+  for (const item of await listAccountingCasesForStageOverlay()) {
+    if (item.dealId && item.id) linked.set(item.dealId, item.id);
+  }
+  return linked;
+}
 
 async function loadAuthorizedDeals(): Promise<DeskDealInput[]> {
   const first = await enterpriseDealApiClient.searchDeals({
@@ -46,8 +55,17 @@ async function loadAuthorizedDeals(): Promise<DeskDealInput[]> {
   if (!joined.complete) {
     throw new Error(`Authorized Deal list is incomplete (${joined.items.length} of ${joined.total}).`);
   }
+  let accountingByDeal = new Map<string, string>();
+  try {
+    accountingByDeal = await linkedAccountingCaseIds();
+  } catch {
+    accountingByDeal = new Map();
+  }
   return joined.items.flatMap((row) => {
-    const mapped = mapRegistryDealToDeskInput(row);
+    const mapped = mapRegistryDealToDeskInput({
+      ...row,
+      accountingCaseId: accountingByDeal.get(row.id) ?? null,
+    });
     return mapped ? [mapped] : [];
   });
 }

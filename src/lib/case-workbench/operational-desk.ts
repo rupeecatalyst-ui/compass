@@ -16,11 +16,20 @@ import { canonicalProductDisplayLabel } from "@/constants/enterprise-product-mas
  * consistency tests are required before any write control is enabled.
  */
 
+import { lenderSubStageLabel } from "@/constants/enterprise-stage-transition";
 import {
   LENDER_CASE_STAGE_LABELS,
   LENDER_CASE_STAGES,
   tryCanonicalLenderCaseStage,
 } from "@/constants/lender-pipeline";
+import {
+  MY_DEALS_KANBAN_ACCOUNTING_COLUMN_ID,
+  MY_DEALS_KANBAN_COLUMN_BY_ID,
+} from "@/constants/my-deals-kanban";
+import { isLinkedAccountingDeal } from "@/lib/my-deals/kanban-board";
+import {
+  POST_DISBURSEMENT_CONFIRMATION_SUB_STAGES,
+} from "@/constants/post-disbursement-confirmation";
 import {
   buildDocumentWorkspaceHref,
   isCanonicalDocumentWorkspaceId,
@@ -75,6 +84,7 @@ export interface DeskDealInput {
   /** Opportunity number joined on the Deal record. Legacy fallback only. */
   opportunityNumber?: string | null;
   grossStage?: string | null;
+  confirmationLabel?: string | null;
   rowVersion?: number | null;
   lenderId?: string | null;
   contactId?: string | null;
@@ -119,16 +129,41 @@ export function permittedDeskStageTargets(fromStage: string | null | undefined):
   );
 }
 
-export function displayDealStage(raw: string | null | undefined): {
+export function displayDealStage(
+  raw: string | null | undefined,
+  accountingCaseId?: string | null,
+): {
   label: string;
   grossStage: string | null;
 } {
   const canonical = tryCanonicalLenderCaseStage(raw);
+  if (isLinkedAccountingDeal(accountingCaseId)) {
+    return {
+      label: MY_DEALS_KANBAN_COLUMN_BY_ID[MY_DEALS_KANBAN_ACCOUNTING_COLUMN_ID].label,
+      grossStage: canonical,
+    };
+  }
   const key = (raw ?? "").trim().toLowerCase().replace(/\s+/g, "_");
   if (canonical && key === canonical) {
     return { label: LENDER_CASE_STAGE_LABELS[canonical], grossStage: canonical };
   }
   return { label: raw?.trim() || "Not Specified", grossStage: canonical };
+}
+
+/** Lender confirmation stays beside the operational stage. It is not a new Deal stage. */
+export function deskConfirmationLabel(
+  grossStage: string | null | undefined,
+  subStage: string | null | undefined,
+): string | null {
+  const sub = String(subStage ?? "").trim();
+  if (
+    sub !== POST_DISBURSEMENT_CONFIRMATION_SUB_STAGES.pending &&
+    sub !== POST_DISBURSEMENT_CONFIRMATION_SUB_STAGES.received
+  ) {
+    return null;
+  }
+  const label = lenderSubStageLabel(grossStage, sub);
+  return label || null;
 }
 
 export function nextActionPanel(
@@ -219,6 +254,8 @@ export function mapRegistryDealToDeskInput(deal: {
   relationshipManagerName?: string | null;
   productFamily?: string | null;
   grossStage?: string | null;
+  subStage?: string | null;
+  accountingCaseId?: string | null;
   requestedAmount?: number | null;
   approvedAmount?: number | null;
   lastActivityAt?: string | null;
@@ -232,7 +269,7 @@ export function mapRegistryDealToDeskInput(deal: {
   const fallbackActivity = deal.stageEnteredAt || deal.createdAt || "";
   const lastActivity = deal.lastActivityAt && Date.parse(deal.lastActivityAt) > Date.parse(fallbackActivity || "1970-01-01") ? deal.lastActivityAt : fallbackActivity;
   const amount = deal.approvedAmount ?? deal.requestedAmount ?? null;
-  const stage = displayDealStage(deal.grossStage);
+  const stage = displayDealStage(deal.grossStage, deal.accountingCaseId);
   return {
     id: deal.id,
     enterpriseDealId: deal.id,
@@ -240,6 +277,7 @@ export function mapRegistryDealToDeskInput(deal: {
     borrower: deal.primaryContactName?.trim() || "Not Specified",
     lender: deal.primaryCounterpartyName?.trim() || "Not Specified",
     stageLabel: stage.label,
+    confirmationLabel: deskConfirmationLabel(deal.grossStage, deal.subStage),
     grossStage: stage.grossStage,
     rowVersion: deal.rowVersion ?? null,
     lenderId: deal.lenderId?.trim() || null,
@@ -273,6 +311,7 @@ export interface DeskDeal {
   lenderName: string;
   product: string;
   stageLabel: string;
+  confirmationLabel?: string | null;
   amountLabel: string;
   lastActivity: string;
   lastActivityLabel: string;
@@ -445,6 +484,7 @@ export function projectDeskDeals(rows: DeskDealInput[]): DeskDeal[] {
       lenderName: lender || "Not Specified",
       product: canonicalProductDisplayLabel(row.productCode, row.product.trim()) || "Not Specified",
       stageLabel: row.stageLabel.trim() || "Not Specified",
+      confirmationLabel: row.confirmationLabel?.trim() || null,
       amountLabel: row.loanAmountLabel.trim() || "Not Specified",
       lastActivity: row.lastActivity,
       lastActivityLabel: row.lastActivityLabel.trim() || "Not Specified",
