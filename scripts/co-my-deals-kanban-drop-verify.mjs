@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { assessKanbanDrop, listKanbanDropChoices } from "../src/lib/my-deals/kanban-drop.ts";
+import { beginKanbanPointerDrag } from "../src/lib/my-deals/kanban-pointer-drag.ts";
 import { MY_DEALS_KANBAN_DEFAULT_STAGE_IDS } from "../src/constants/my-deals-kanban.ts";
 
 function row(partial) {
@@ -122,6 +123,83 @@ assert.match(board, /notifyLoanFilesUpdated/);
 assert.doesNotMatch(board, /toGrossStage:\s*"accounting"/);
 assert.match(card, /overflow-y-hidden/);
 assert.match(card, /touchAction:\s*"none"/);
+assert.match(card, />\s*Drag\s*</);
+assert.doesNotMatch(card, /pointer-events-none/);
+assert.match(board, /beginKanbanPointerDrag/);
+assert.doesNotMatch(board, /setPointerCapture/);
+
+const listeners = new Map();
+globalThis.window = {
+  addEventListener(type, fn) {
+    listeners.set(type, fn);
+  },
+  removeEventListener(type, fn) {
+    if (listeners.get(type) === fn) listeners.delete(type);
+  },
+};
+const trace = [];
+beginKanbanPointerDrag(
+  { button: 0, pointerId: 7, clientX: 10, clientY: 10 },
+  {
+    threshold: 8,
+    onStart: () => trace.push("start"),
+    onMove: (point) => trace.push(`move:${point.x}`),
+    onEnd: (point, moved) => trace.push(`end:${point.x}:${moved}`),
+  },
+);
+listeners.get("pointermove")({ pointerId: 7, clientX: 12, clientY: 10 });
+assert.deepEqual(trace, [], "a small movement does not start a drag");
+listeners.get("pointermove")({ pointerId: 7, clientX: 40, clientY: 12 });
+listeners.get("pointerup")({ pointerId: 7, clientX: 90, clientY: 12 });
+assert.deepEqual(trace, ["start", "move:40", "end:90:true"]);
+assert.equal(listeners.size, 0, "listeners are removed after release");
+
+const rejected = [];
+beginKanbanPointerDrag(
+  { button: 0, pointerId: 8, clientX: 0, clientY: 0 },
+  {
+    onStart: () => rejected.push("start"),
+    onMove: () => rejected.push("move"),
+    onEnd: (_point, moved) => rejected.push(moved ? "dropped" : "cancelled"),
+  },
+);
+listeners.get("pointerup")({ pointerId: 8, clientX: 2, clientY: 1 });
+assert.deepEqual(rejected, ["cancelled"], "release without a drag does not move the card");
+
+const jumped = [];
+let prevented = false;
+beginKanbanPointerDrag(
+  {
+    button: 0,
+    pointerId: 9,
+    clientX: 0,
+    clientY: 0,
+    preventDefault: () => {
+      prevented = true;
+    },
+  },
+  {
+    onStart: () => jumped.push("start"),
+    onMove: (point) => jumped.push(`move:${point.x}`),
+    onEnd: (_point, moved) => jumped.push(moved ? "dropped" : "cancelled"),
+  },
+);
+assert.equal(prevented, true, "the grip takes the gesture before the browser selects text");
+listeners.get("pointerup")({ pointerId: 9, clientX: 48, clientY: 4 });
+assert.deepEqual(jumped, ["start", "move:48", "dropped"], "a release past the threshold is a drag");
+
+const aborted = [];
+beginKanbanPointerDrag(
+  { button: 0, pointerId: 11, clientX: 0, clientY: 0 },
+  {
+    onStart: () => aborted.push("start"),
+    onMove: (point) => aborted.push(`move:${point.x}`),
+    onEnd: (_point, moved) => aborted.push(moved ? "dropped" : "cancelled"),
+  },
+);
+listeners.get("pointermove")({ pointerId: 11, clientX: 40, clientY: 0 });
+listeners.get("pointercancel")({ pointerId: 11, clientX: 80, clientY: 0 });
+assert.deepEqual(aborted, ["start", "move:40", "cancelled"], "a cancelled pointer does not move the card");
 
 console.log(
   JSON.stringify({
@@ -131,6 +209,7 @@ console.log(
     disbursedNotImplied: true,
     settlementConfirmOnly: true,
     partialBlocked: true,
-    accountingLocked: true,
+    pointerTracksPastTheHandle: true,
+    releaseWithoutDragDoesNotMove: true,
   }),
 );

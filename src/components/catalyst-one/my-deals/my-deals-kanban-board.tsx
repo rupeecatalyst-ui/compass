@@ -23,6 +23,7 @@ import {
   kanbanDropAccepts,
   listKanbanDropChoices,
 } from "@/lib/my-deals/kanban-drop";
+import { beginKanbanPointerDrag } from "@/lib/my-deals/kanban-pointer-drag";
 import { postDisbursementApiClient } from "@/lib/post-disbursement-confirmation/client";
 import type { DealRegistryRow } from "@/types/deal-registry";
 import { cn } from "@/lib/utils";
@@ -90,13 +91,6 @@ export function MyDealsKanbanBoard({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [settlementRow, setSettlementRow] = useState<DealRegistryRow | null>(null);
   const [menu, setMenu] = useState<{ row: DealRegistryRow; top: number; left: number } | null>(null);
-  const dragRef = useRef<{
-    row: DealRegistryRow;
-    pointerId: number;
-    x: number;
-    y: number;
-    moved: boolean;
-  } | null>(null);
   const dragOverRef = useRef<string | null>(null);
   const suppressClick = useRef(false);
 
@@ -351,42 +345,26 @@ export function MyDealsKanbanBoard({
                       }
                       dragging={draggingRow ? dealKey(draggingRow) === dealKey(row) : false}
                       onGripPointerDown={(event) => {
-                        if (event.button !== 0 || choices.length === 0) return;
-                        dragRef.current = {
-                          row,
-                          pointerId: event.pointerId,
-                          x: event.clientX,
-                          y: event.clientY,
-                          moved: false,
-                        };
-                        event.currentTarget.setPointerCapture(event.pointerId);
-                      }}
-                      onGripPointerMove={(event) => {
-                        const session = dragRef.current;
-                        if (!session || session.pointerId !== event.pointerId || dealKey(session.row) !== dealKey(row)) return;
-                        const distance = Math.hypot(event.clientX - session.x, event.clientY - session.y);
-                        if (!session.moved && distance < 10) return;
-                        session.moved = true;
-                        suppressClick.current = true;
-                        setMenu(null);
-                        setDraggingRow(row);
-                        const over = columnFromPoint(event.clientX, event.clientY);
-                        dragOverRef.current = over;
-                        setDragOverId(over);
-                      }}
-                      onGripPointerUp={(event) => {
-                        const session = dragRef.current;
-                        if (!session || session.pointerId !== event.pointerId) return;
-                        const target = dragOverRef.current;
-                        const moved = session.moved;
-                        dragRef.current = null;
-                        dragOverRef.current = null;
-                        setDraggingRow(null);
-                        setDragOverId(null);
-                        if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-                          event.currentTarget.releasePointerCapture(event.pointerId);
-                        }
-                        if (moved && target) void commitDrop(session.row, target);
+                        if (event.button !== 0 || choices.length === 0 || busyId) return;
+                        beginKanbanPointerDrag(event.nativeEvent, {
+                          onStart: () => {
+                            suppressClick.current = true;
+                            setMenu(null);
+                            setDraggingRow(row);
+                          },
+                          onMove: (point) => {
+                            const over = columnFromPoint(point.x, point.y);
+                            dragOverRef.current = over;
+                            setDragOverId(over);
+                          },
+                          onEnd: (point, moved) => {
+                            const target = columnFromPoint(point.x, point.y) ?? dragOverRef.current;
+                            dragOverRef.current = null;
+                            setDraggingRow(null);
+                            setDragOverId(null);
+                            if (moved && target) void commitDrop(row, target);
+                          },
+                        });
                       }}
                       onGripClick={() => {
                         if (suppressClick.current) {

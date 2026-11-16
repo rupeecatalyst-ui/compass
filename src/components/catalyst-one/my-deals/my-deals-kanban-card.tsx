@@ -62,8 +62,6 @@ export function MyDealsKanbanCard({
   moveTitle,
   dragging,
   onGripPointerDown,
-  onGripPointerMove,
-  onGripPointerUp,
   onGripClick,
 }: {
   row: DealRegistryRow;
@@ -76,8 +74,6 @@ export function MyDealsKanbanCard({
   moveTitle?: string;
   dragging?: boolean;
   onGripPointerDown: (event: ReactPointerEvent<HTMLButtonElement>) => void;
-  onGripPointerMove: (event: ReactPointerEvent<HTMLButtonElement>) => void;
-  onGripPointerUp: (event: ReactPointerEvent<HTMLButtonElement>) => void;
   onGripClick: () => void;
 }) {
   const participants = resolveKanbanDealParticipants(row);
@@ -94,7 +90,7 @@ export function MyDealsKanbanCard({
     <article
       className={cn(
         "relative rounded-md border border-zinc-800 bg-zinc-950/90 p-1.5 shadow-sm",
-        dragging && "pointer-events-none opacity-70",
+        dragging && "outline outline-2 outline-teal-300",
       )}
       data-deal-id={row.enterpriseDealId || row.id}
       data-surface="my-deals-kanban-card"
@@ -103,18 +99,17 @@ export function MyDealsKanbanCard({
       <div className="flex items-start gap-1">
         <button
           type="button"
-          aria-label={`Move ${row.borrowerName}`}
+          aria-label={`Drag ${row.borrowerName} to another stage`}
           aria-haspopup="menu"
           title={moveTitle || "Drag to an eligible stage, or press to choose a stage"}
           disabled={!moveEnabled}
           onPointerDown={onGripPointerDown}
-          onPointerMove={onGripPointerMove}
-          onPointerUp={onGripPointerUp}
           onClick={onGripClick}
-          className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded text-zinc-400 hover:bg-zinc-900 hover:text-zinc-100 disabled:cursor-not-allowed disabled:text-zinc-700"
+          className="inline-flex h-5 shrink-0 cursor-grab items-center gap-0.5 rounded border border-zinc-500 bg-zinc-900 px-1.5 text-[10px] font-semibold text-zinc-50 hover:border-teal-300 hover:text-teal-100 active:cursor-grabbing disabled:cursor-not-allowed disabled:border-zinc-800 disabled:text-zinc-600"
           style={{ touchAction: "none" }}
         >
           <GripVertical className="h-3.5 w-3.5" />
+          Drag
         </button>
         <h3 className="min-w-0 flex-1 truncate text-[13px] font-semibold leading-tight text-zinc-50">
           {row.borrowerName}
