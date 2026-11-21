@@ -234,6 +234,8 @@ model Organization {
   enterpriseAdvantageSettlements      EnterpriseAdvantageSettlement[]
   enterpriseCommercialRevenueAdjustments EnterpriseCommercialRevenueAdjustment[]
   enterpriseAccountingModeConversions EnterpriseAccountingModeConversion[]
+  /// Mutual Funds Phase 1 — investment cases are not loan Opportunities or Deals.
+  enterpriseInvestmentCases          EnterpriseInvestmentCase[]
   /// CO-ADMIN-004 — Production Reset run audit (immutable history)
   productionResetRuns                ProductionResetRun[]
   /// CO-PERF-001 — Enterprise Metrics Engine read models
@@ -1856,6 +1858,7 @@ model EcmContact {
   invoicePartyDeals    EnterpriseDeal[]         @relation("EnterpriseDealInvoicePartyContact")
   invoiceParties       EnterpriseInvoiceParty[] @relation("InvoicePartyContact")
   dealParticipations   EnterpriseDealParticipant[]
+  investmentCases      EnterpriseInvestmentCase[]
 
   @@unique([organizationId, mobilePrimary], map: "ecm_contacts_org_mobile_key")
   @@index([organizationId, status])
@@ -6291,5 +6294,130 @@ model FieldControlCustomValue {
   @@unique([organizationId, fieldLineageId, entityDomain, entityId], map: "fcm_custom_value_org_lineage_entity_key")
   @@index([organizationId, entityDomain, entityId], map: "fcm_custom_value_org_entity_idx")
   @@map("field_control_custom_values")
+}
+
+/// Mutual Funds Phase 1. One case is one investment requirement. Not an Opportunity or Deal.
+model EnterpriseInvestmentCase {
+  id                   String   @id @default(cuid())
+  organizationId       String   @map("organization_id")
+  contactId            String   @map("contact_id")
+  caseReference        String   @map("case_reference")
+  submissionKey        String?  @map("submission_key")
+  requirementSummary   String   @map("requirement_summary") @db.Text
+  objective            String?
+  amount               Decimal? @db.Decimal(18, 2)
+  contributionMode     String?  @map("contribution_mode")
+  horizon              String?
+  riskProfile          String?  @map("risk_profile")
+  liquidityNeeds       String?  @map("liquidity_needs") @db.Text
+  discoveryAnswers     Json     @default("{}") @map("discovery_answers")
+  journeyOrigin        String   @default("catalyst_one") @map("journey_origin")
+  journeyVersion       Int      @default(1) @map("journey_version")
+  ownerId              String?  @map("owner_id")
+  ownerName            String?  @map("owner_name")
+  status               String   @default("draft")
+  recommendationStatus String   @default("none") @map("recommendation_status")
+  createdBy            String   @map("created_by")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  organization    Organization                      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  contact         EcmContact                        @relation(fields: [contactId], references: [id], onDelete: Restrict)
+  recommendations EnterpriseInvestmentRecommendation[]
+  transactions    EnterpriseInvestmentTransaction[]
+  audits          EnterpriseInvestmentAudit[]
+  presentations   EnterpriseInvestmentPresentation[]
+
+  @@unique([organizationId, caseReference], map: "eic_org_reference_key")
+  @@unique([organizationId, submissionKey], map: "eic_org_submission_key")
+  @@index([organizationId, contactId], map: "eic_org_contact_idx")
+  @@index([organizationId, status], map: "eic_org_status_idx")
+  @@map("enterprise_investment_cases")
+}
+
+model EnterpriseInvestmentRecommendation {
+  id                  String    @id @default(cuid())
+  caseId              String    @map("case_id")
+  version             Int
+  status              String    @default("draft")
+  rationale           String    @db.Text
+  suitabilityEvidence String?   @map("suitability_evidence") @db.Text
+  approverId          String?   @map("approver_id")
+  approvedAt          DateTime? @map("approved_at")
+  createdBy           String    @map("created_by")
+  createdAt           DateTime  @default(now()) @map("created_at")
+
+  investmentCase EnterpriseInvestmentCase           @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  lines          EnterpriseInvestmentRecommendationLine[]
+
+  @@unique([caseId, version], map: "eir_case_version_key")
+  @@map("enterprise_investment_recommendations")
+}
+
+model EnterpriseInvestmentRecommendationLine {
+  id               String  @id @default(cuid())
+  recommendationId String  @map("recommendation_id")
+  schemeReference  String  @map("scheme_reference")
+  schemeLabel      String  @map("scheme_label")
+  allocationAmount Decimal @map("allocation_amount") @db.Decimal(18, 2)
+  rationale        String  @db.Text
+  sortOrder        Int     @default(0) @map("sort_order")
+
+  recommendation EnterpriseInvestmentRecommendation @relation(fields: [recommendationId], references: [id], onDelete: Cascade)
+  transactions   EnterpriseInvestmentTransaction[]
+
+  @@index([recommendationId], map: "eirl_recommendation_idx")
+  @@map("enterprise_investment_recommendation_lines")
+}
+
+model EnterpriseInvestmentTransaction {
+  id                    String   @id @default(cuid())
+  caseId                String   @map("case_id")
+  recommendationLineId  String?  @map("recommendation_line_id")
+  schemeReference       String   @map("scheme_reference")
+  status                String   @default("proposed")
+  confirmationEvidence  String?  @map("confirmation_evidence") @db.Text
+  updatedBy             String   @map("updated_by")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  investmentCase     EnterpriseInvestmentCase              @relation(fields: [caseId], references: [id], onDelete: Cascade)
+  recommendationLine EnterpriseInvestmentRecommendationLine? @relation(fields: [recommendationLineId], references: [id], onDelete: SetNull)
+
+  @@index([caseId, status], map: "eit_case_status_idx")
+  @@map("enterprise_investment_transactions")
+}
+
+model EnterpriseInvestmentAudit {
+  id          String   @id @default(cuid())
+  caseId      String   @map("case_id")
+  action      String
+  actorUserId String   @map("actor_user_id")
+  detail      Json?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  investmentCase EnterpriseInvestmentCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@index([caseId, createdAt(sort: Desc)], map: "eia_case_created_idx")
+  @@map("enterprise_investment_audits")
+}
+
+model EnterpriseInvestmentPresentation {
+  id               String   @id @default(cuid())
+  caseId           String   @map("case_id")
+  recommendationId String?  @map("recommendation_id")
+  version          Int
+  outline          Json
+  approvalStatus   String   @default("draft") @map("approval_status")
+  storageRef       String?  @map("storage_ref")
+  deliveryStatus   String   @default("not_sent") @map("delivery_status")
+  createdBy        String   @map("created_by")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  investmentCase EnterpriseInvestmentCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@unique([caseId, version], map: "eip_case_version_key")
+  @@map("enterprise_investment_presentations")
+}
 }
 

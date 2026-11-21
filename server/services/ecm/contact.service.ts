@@ -7,6 +7,7 @@ import type {
 import { computeEcmContactScore } from "@/lib/enterprise-contact-master/contact-score";
 import { normalizePersonName } from "@/lib/enterprise-contact-master/name-normalize";
 import { mergePartnerRoleOntoContact } from "@/lib/enterprise-identity-model";
+import { mergeInvestorRoleOntoContact } from "@/lib/enterprise-investments/investor-role";
 import { ecmContactRepository } from "@server/repositories/ecm/contact.repository";
 import { resolvePilotOrganizationId } from "@server/repositories/ecm/organization.repository";
 import {
@@ -288,6 +289,34 @@ export class EcmContactService {
       wealthPartnerId: input.wealthPartnerId,
       wealthPartnerCode: input.wealthPartnerCode,
     });
+    return this.update(
+      input.contactId,
+      {
+        roles: merged.roles,
+        roleProfiles: merged.roleProfiles,
+      },
+      input.actorUserId,
+    );
+  }
+
+  /**
+   * Additive investor role for a Mutual Fund journey.
+   * Existing borrower and other roles stay in place.
+   */
+  async assignInvestorRole(input: {
+    contactId: string;
+    actorUserId: string;
+    profile?: Record<string, string>;
+  }) {
+    const existing = await ecmContactRepository.findById(input.contactId);
+    if (!existing) return null;
+    const merged = mergeInvestorRoleOntoContact({
+      existingRoles: existing.roles,
+      existingProfiles: existing.roleProfiles,
+      actorUserId: input.actorUserId,
+      profile: input.profile,
+    });
+    if (!merged.added && !input.profile) return existing;
     return this.update(
       input.contactId,
       {

@@ -2559,11 +2559,11 @@ export function ContactWorkspaceModal({
                   {tab === "investments" && (
                     <ContactEntityWorkspaceShell
                       title="Investments"
-                      description="Investment relationships for this contact."
+                      description="Investment cases are held in the Investments workspace, separate from loans."
                       empty={{
-                        title: "No investments",
+                        title: "Open the Investments workspace",
                         description:
-                          "This contact is not currently linked to any investment relationships.",
+                          "Search this investor and review cases there. This tab does not create a loan Opportunity.",
                         primaryActionLabel: "Open Investments",
                         onPrimaryAction: () => router.push(ROUTES.INVESTMENTS),
                       }}

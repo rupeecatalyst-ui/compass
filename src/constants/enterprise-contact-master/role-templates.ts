@@ -365,10 +365,10 @@ export const ECM_ROLE_WORKSPACE_TEMPLATES: readonly EcmRoleWorkspaceTemplate[] =
         label: "Start Investment Journey",
         openLabel: "Open Investment Workspace",
         description:
-          "Begin Investment Journey (scheme selection and booking). Scheme Name is never collected on Investor Role.",
+          "Open this Contact in Investments. Scheme selection stays inside the Investment Case, never on the loan Opportunity queue.",
         requiresMirComplete: true,
-        href: "/opportunities",
-        openHref: "/opportunities",
+        href: "/investments",
+        openHref: "/investments",
         enabled: true,
       },
     ],
