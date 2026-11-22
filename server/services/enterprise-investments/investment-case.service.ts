@@ -17,6 +17,7 @@ import {
   type MutualFundJourneyAnswers,
 } from "@/lib/enterprise-investments/journey";
 import { missingRequiredJourneyAnswers } from "@/lib/product-journey/publication";
+import { assertSchemeGovernancePermitted, parseSchemeFacts, type SchemeFactInput } from "@/lib/enterprise-investments/scheme-governance";
 import { buildDraftPresentationOutline } from "@/lib/enterprise-investments/presentation";
 import {
   INVESTMENT_PRESENTATION_TEMPLATE_VERSION,
@@ -405,24 +406,57 @@ export const investmentCaseService = {
     });
   },
 
-  async registerInactiveScheme(input: {
-    actor: InvestmentActor;
-    schemeCode: string;
-    schemeName: string;
-    amcName?: string;
-  }) {
+  async registerInactiveScheme(input: { actor: InvestmentActor } & SchemeFactInput) {
     if (!isInvestmentAdministrator(input.actor.role)) throw new InvestmentAccessError();
-    if (!input.schemeCode.trim() || !input.schemeName.trim()) {
-      throw new Error("A scheme code and scheme name are required.");
-    }
+    const facts = parseSchemeFacts(input);
     const organizationId = await resolvePilotOrganizationId();
     return investmentCaseRepository.registerInactiveScheme({
       organizationId,
-      schemeCode: input.schemeCode,
-      schemeName: input.schemeName,
-      amcName: input.amcName,
+      ...facts,
       actorUserId: input.actor.userId,
     });
+  },
+
+  async updateDraftScheme(input: { actor: InvestmentActor } & SchemeFactInput) {
+    if (!isInvestmentAdministrator(input.actor.role)) throw new InvestmentAccessError();
+    const facts = parseSchemeFacts(input);
+    const organizationId = await resolvePilotOrganizationId();
+    const updated = await investmentCaseRepository.updateDraftSchemeFacts({
+      organizationId,
+      ...facts,
+      actorUserId: input.actor.userId,
+    });
+    if (!updated) throw new Error("Investment scheme not found.");
+    return updated;
+  },
+
+  async requestSchemeReview(input: { actor: InvestmentActor; schemeCode: string }) {
+    if (!isInvestmentAdministrator(input.actor.role)) throw new InvestmentAccessError();
+    const organizationId = await resolvePilotOrganizationId();
+    const updated = await investmentCaseRepository.requestSchemeReview({
+      organizationId,
+      schemeCode: input.schemeCode.trim(),
+      actorUserId: input.actor.userId,
+    });
+    if (!updated) throw new Error("Investment scheme not found.");
+    return updated;
+  },
+
+  async decideSchemeGovernance(input: {
+    actor: InvestmentActor;
+    schemeCode: string;
+    attempted: "approve" | "reject" | "activate" | "revoke";
+  }) {
+    if (!isInvestmentAdministrator(input.actor.role)) throw new InvestmentAccessError();
+    const organizationId = await resolvePilotOrganizationId();
+    const existing = await investmentCaseRepository.recordSchemeGovernanceDenial({
+      organizationId,
+      schemeCode: input.schemeCode.trim(),
+      actorUserId: input.actor.userId,
+      attempted: input.attempted,
+    });
+    if (!existing) throw new Error("Investment scheme not found.");
+    assertSchemeGovernancePermitted();
   },
 
   async previewGovernedJourney(actor: InvestmentActor) {
@@ -437,6 +471,7 @@ export const investmentCaseService = {
       },
       published: false as const,
       publiclyEnabled: false as const,
+      documentCollection: governed.draft.documentCollection ?? null,
       bookRevision: governed.bookRevision,
       configurationHash: governed.configurationHash,
       renderer: "catalyst_one_product_journey" as const,
@@ -522,6 +557,8 @@ export const investmentCaseService = {
         suitabilityStatus: suitability?.status,
         methodologyApproved: false,
         schemeApproved: recommendation.lines.every((line) => approvedCodes.has(line.schemeReference)),
+        distributionPolicyApproved: false,
+        schemeSourceCurrent: false,
       });
       throw new Error(block || RECOMMENDATION_APPROVAL_BLOCK);
     }

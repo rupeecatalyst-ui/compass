@@ -50,8 +50,16 @@ export function liveRecommendationApprovalBlock(input: {
   suitabilityStatus?: string | null;
   methodologyApproved?: boolean;
   schemeApproved?: boolean;
+  distributionPolicyApproved?: boolean;
+  schemeSourceCurrent?: boolean;
 }): string {
-  if (input.suitabilityStatus !== "assessed" || input.methodologyApproved !== true || input.schemeApproved !== true) {
+  if (
+    input.suitabilityStatus !== "assessed" ||
+    input.methodologyApproved !== true ||
+    input.schemeApproved !== true ||
+    input.distributionPolicyApproved !== true ||
+    input.schemeSourceCurrent !== true
+  ) {
     return RECOMMENDATION_APPROVAL_BLOCK;
   }
   return "";

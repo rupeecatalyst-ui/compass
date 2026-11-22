@@ -137,6 +137,12 @@ export type JourneyDraft = {
   recommendationBinding: "governed_chanakya" | "unavailable";
   consentVersion: string;
   lodSource: "opportunity_lod";
+  /**
+   * Investment journeys that do not collect documents set "not_collected".
+   * Loan journeys omit this field and keep using Opportunity documents.
+   * The shared lodSource token stays so existing loan journey hashes do not change.
+   */
+  documentCollection?: "opportunity_documents" | "not_collected";
   confirmation: { title: string; body: string };
   sourceReference?: string;
   mobileCapture?: MobileCaptureMode;
@@ -206,6 +212,7 @@ export type PublishedJourneyDefinition = {
   recommendationBinding: "governed_chanakya" | "unavailable";
   consentVersion: string;
   lodSource: "opportunity_lod";
+  documentCollection?: "opportunity_documents" | "not_collected";
   confirmation: { title: string; body: string };
   mobileCapture?: MobileCaptureMode;
   otpVerification?: OtpVerificationMode;
@@ -214,18 +221,18 @@ export type PublishedJourneyDefinition = {
 };
 
 export function hashJourneyDefinition(
-  draft: Pick<JourneyDraft, "stages" | "fields" | "consentVersion" | "lodSource" | "mobileCapture" | "otpVerification">,
+  draft: Pick<JourneyDraft, "stages" | "fields" | "consentVersion" | "lodSource" | "mobileCapture" | "otpVerification" | "documentCollection">,
 ): string {
-  return createHash("sha256")
-    .update(JSON.stringify({
-      consentVersion: draft.consentVersion,
-      lodSource: draft.lodSource,
-      mobileCapture: normalizeMobileCapture(draft.mobileCapture),
-      otpVerification: normalizeOtpVerification(draft.otpVerification),
-      stages: draft.stages,
-      fields: draft.fields,
-    }))
-    .digest("hex");
+  const payload: Record<string, unknown> = {
+    consentVersion: draft.consentVersion,
+    lodSource: draft.lodSource,
+    mobileCapture: normalizeMobileCapture(draft.mobileCapture),
+    otpVerification: normalizeOtpVerification(draft.otpVerification),
+    stages: draft.stages,
+    fields: draft.fields,
+  };
+  if (draft.documentCollection) payload.documentCollection = draft.documentCollection;
+  return createHash("sha256").update(JSON.stringify(payload)).digest("hex");
 }
 
 /** One publication book per canonical product. Aliases share that book. */
@@ -369,6 +376,13 @@ export function validateJourneyDraft(draft: JourneyDraft | null): { ok: boolean;
   if (!draft.productLabel.trim()) errors.push("PRODUCT_LABEL_REQUIRED");
   if (!draft.consentVersion.trim()) errors.push("CONSENT_VERSION_REQUIRED");
   if (draft.lodSource !== "opportunity_lod") errors.push("LOD_SOURCE_REQUIRED");
+  if (
+    draft.documentCollection &&
+    draft.documentCollection !== "opportunity_documents" &&
+    draft.documentCollection !== "not_collected"
+  ) {
+    errors.push("DOCUMENT_COLLECTION_INVALID");
+  }
   if (!draft.recommendationBinding) errors.push("RECOMMENDATION_BINDING_REQUIRED");
   if (!draft.confirmation?.title?.trim() || !draft.confirmation?.body?.trim()) {
     errors.push("CONFIRMATION_REQUIRED");

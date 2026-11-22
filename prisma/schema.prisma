@@ -239,6 +239,7 @@ model Organization {
   enterpriseInvestmentCases          EnterpriseInvestmentCase[]
   enterpriseInvestmentCaseNumberSequences EnterpriseInvestmentCaseNumberSequence[]
   enterpriseInvestmentSchemes        EnterpriseInvestmentScheme[]
+  enterpriseInvestmentSchemeAudits   EnterpriseInvestmentSchemeAudit[]
   enterpriseInvestmentApproverGrants EnterpriseInvestmentApproverGrant[]
   /// CO-ADMIN-004 — Production Reset run audit (immutable history)
   productionResetRuns                ProductionResetRun[]
@@ -6454,8 +6455,8 @@ model EnterpriseInvestmentCaseNumberSequence {
   @@map("enterprise_investment_case_number_sequences")
 }
 
-/// Governed scheme registry. Rows are not customer-recommendable until approvalStatus is approved.
-/// Phase 2 does not seed schemes or import an external catalogue.
+/// Governed scheme registry. Registration does not approve or activate a scheme.
+/// External catalogue ingestion is not connected. The Foundation Library seed is not a scheme.
 model EnterpriseInvestmentScheme {
   id               String    @id @default(cuid())
   organizationId   String    @map("organization_id")
@@ -6465,9 +6466,15 @@ model EnterpriseInvestmentScheme {
   category         String?
   planOption       String?   @map("plan_option")
   directOrRegular  String?   @map("direct_or_regular")
+  optionType       String?   @map("option_type")
+  isin             String?
+  amfiSchemeCode   String?   @map("amfi_scheme_code")
   schemeStatus     String    @default("inactive") @map("scheme_status")
+  governanceStatus String    @default("draft") @map("governance_status")
   source           String?
   effectiveFrom    DateTime? @map("effective_from")
+  lastVerifiedAt   DateTime? @map("last_verified_at")
+  riskometer       String?
   restrictions     String?   @db.Text
   approvalStatus   String    @default("unapproved") @map("approval_status")
   catalogueVersion Int       @default(1) @map("catalogue_version")
@@ -6475,10 +6482,30 @@ model EnterpriseInvestmentScheme {
   createdAt        DateTime  @default(now()) @map("created_at")
   updatedAt        DateTime  @updatedAt @map("updated_at")
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  organization Organization                     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  audits       EnterpriseInvestmentSchemeAudit[]
 
   @@unique([organizationId, schemeCode], map: "eis_org_code_key")
+  @@unique([organizationId, isin], map: "eis_org_isin_key")
+  @@unique([organizationId, amfiSchemeCode], map: "eis_org_amfi_code_key")
   @@map("enterprise_investment_schemes")
+}
+
+/// Append-only factual and governance history for a scheme. Not a loan audit.
+model EnterpriseInvestmentSchemeAudit {
+  id             String   @id @default(cuid())
+  organizationId String   @map("organization_id")
+  schemeId       String   @map("scheme_id")
+  action         String
+  actorUserId    String   @map("actor_user_id")
+  detail         Json?
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  organization Organization               @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  scheme       EnterpriseInvestmentScheme @relation(fields: [schemeId], references: [id], onDelete: Restrict)
+
+  @@index([schemeId, createdAt(sort: Desc)], map: "eisaudit_scheme_created_idx")
+  @@map("enterprise_investment_scheme_audits")
 }
 
 /// Suitability inputs are recorded. No approved methodology exists, so status stays pending policy.

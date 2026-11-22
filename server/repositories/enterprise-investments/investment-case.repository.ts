@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "@server/lib/prisma";
 import { allocateInvestmentCaseReference } from "@server/services/enterprise-investments/case-number.service";
 
@@ -321,11 +322,23 @@ export const investmentCaseRepository = {
     return created;
   },
 
+  async findScheme(organizationId: string, schemeCode: string) {
+    return prisma.enterpriseInvestmentScheme.findUnique({
+      where: { organizationId_schemeCode: { organizationId, schemeCode } },
+    });
+  },
+
   async registerInactiveScheme(input: {
     organizationId: string;
     schemeCode: string;
     schemeName: string;
-    amcName?: string;
+    amcName?: string | null;
+    category?: string | null;
+    directOrRegular?: string | null;
+    optionType?: string | null;
+    isin?: string | null;
+    amfiSchemeCode?: string | null;
+    effectiveFrom?: Date | null;
     actorUserId: string;
   }) {
     const schemeCode = input.schemeCode.trim();
@@ -333,18 +346,171 @@ export const investmentCaseRepository = {
       where: { organizationId_schemeCode: { organizationId: input.organizationId, schemeCode } },
     });
     if (existing) return existing;
-    return prisma.enterpriseInvestmentScheme.create({
+    try {
+      const created = await prisma.enterpriseInvestmentScheme.create({
+        data: {
+          organizationId: input.organizationId,
+          schemeCode,
+          schemeName: input.schemeName.trim(),
+          amcName: input.amcName?.trim() || null,
+          category: input.category ?? null,
+          directOrRegular: input.directOrRegular ?? null,
+          optionType: input.optionType ?? null,
+          isin: input.isin ?? null,
+          amfiSchemeCode: input.amfiSchemeCode ?? null,
+          effectiveFrom: input.effectiveFrom ?? null,
+          schemeStatus: "inactive",
+          governanceStatus: "draft",
+          approvalStatus: "unapproved",
+          source: "internal_registration",
+          catalogueVersion: 1,
+          riskometer: null,
+          lastVerifiedAt: null,
+          createdBy: input.actorUserId,
+        },
+      });
+      await prisma.enterpriseInvestmentSchemeAudit.create({
+        data: {
+          organizationId: input.organizationId,
+          schemeId: created.id,
+          action: "scheme_registered",
+          actorUserId: input.actorUserId,
+          detail: {
+            schemeCode: created.schemeCode,
+            catalogueVersion: created.catalogueVersion,
+            governanceStatus: created.governanceStatus,
+            approvalStatus: created.approvalStatus,
+            schemeStatus: created.schemeStatus,
+          },
+        },
+      });
+      return created;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw new Error("This scheme identifier is already registered in the organisation.");
+      }
+      throw error;
+    }
+  },
+
+  async updateDraftSchemeFacts(input: {
+    organizationId: string;
+    schemeCode: string;
+    schemeName: string;
+    amcName: string | null;
+    category: string | null;
+    directOrRegular: string | null;
+    optionType: string | null;
+    isin: string | null;
+    amfiSchemeCode: string | null;
+    effectiveFrom: Date | null;
+    actorUserId: string;
+  }) {
+    const existing = await prisma.enterpriseInvestmentScheme.findUnique({
+      where: { organizationId_schemeCode: { organizationId: input.organizationId, schemeCode: input.schemeCode } },
+    });
+    if (!existing) return null;
+    if (existing.governanceStatus !== "draft" || existing.approvalStatus !== "unapproved" || existing.schemeStatus !== "inactive") {
+      throw new Error("Only an unapproved inactive draft can be changed.");
+    }
+    try {
+      const updated = await prisma.enterpriseInvestmentScheme.update({
+        where: { id: existing.id },
+        data: {
+          schemeName: input.schemeName,
+          amcName: input.amcName,
+          category: input.category,
+          directOrRegular: input.directOrRegular,
+          optionType: input.optionType,
+          isin: input.isin,
+          amfiSchemeCode: input.amfiSchemeCode,
+          effectiveFrom: input.effectiveFrom,
+          catalogueVersion: existing.catalogueVersion + 1,
+        },
+      });
+      await prisma.enterpriseInvestmentSchemeAudit.create({
+        data: {
+          organizationId: input.organizationId,
+          schemeId: updated.id,
+          action: "scheme_facts_updated",
+          actorUserId: input.actorUserId,
+          detail: {
+            catalogueVersion: updated.catalogueVersion,
+            previous: {
+              schemeName: existing.schemeName,
+              directOrRegular: existing.directOrRegular,
+              optionType: existing.optionType,
+              isin: existing.isin,
+              amfiSchemeCode: existing.amfiSchemeCode,
+            },
+            next: {
+              schemeName: updated.schemeName,
+              directOrRegular: updated.directOrRegular,
+              optionType: updated.optionType,
+              isin: updated.isin,
+              amfiSchemeCode: updated.amfiSchemeCode,
+            },
+          },
+        },
+      });
+      return updated;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw new Error("This scheme identifier is already registered in the organisation.");
+      }
+      throw error;
+    }
+  },
+
+  async requestSchemeReview(input: { organizationId: string; schemeCode: string; actorUserId: string }) {
+    const existing = await prisma.enterpriseInvestmentScheme.findUnique({
+      where: { organizationId_schemeCode: { organizationId: input.organizationId, schemeCode: input.schemeCode } },
+    });
+    if (!existing) return null;
+    if (existing.governanceStatus !== "draft" || existing.approvalStatus !== "unapproved" || existing.schemeStatus !== "inactive") {
+      throw new Error("Only an unapproved inactive draft can be submitted for review.");
+    }
+    const updated = await prisma.enterpriseInvestmentScheme.update({
+      where: { id: existing.id },
+      data: { governanceStatus: "pending_review" },
+    });
+    await prisma.enterpriseInvestmentSchemeAudit.create({
       data: {
         organizationId: input.organizationId,
-        schemeCode,
-        schemeName: input.schemeName.trim(),
-        amcName: input.amcName?.trim() || null,
-        schemeStatus: "inactive",
-        approvalStatus: "unapproved",
-        source: "internal_registration",
-        createdBy: input.actorUserId,
+        schemeId: updated.id,
+        action: "scheme_review_requested",
+        actorUserId: input.actorUserId,
+        detail: {
+          governanceStatus: updated.governanceStatus,
+          approvalStatus: updated.approvalStatus,
+          schemeStatus: updated.schemeStatus,
+          catalogueVersion: updated.catalogueVersion,
+        },
       },
     });
+    return updated;
+  },
+
+  async recordSchemeGovernanceDenial(input: {
+    organizationId: string;
+    schemeCode: string;
+    actorUserId: string;
+    attempted: "approve" | "reject" | "activate" | "revoke";
+  }) {
+    const existing = await prisma.enterpriseInvestmentScheme.findUnique({
+      where: { organizationId_schemeCode: { organizationId: input.organizationId, schemeCode: input.schemeCode } },
+    });
+    if (!existing) return null;
+    await prisma.enterpriseInvestmentSchemeAudit.create({
+      data: {
+        organizationId: input.organizationId,
+        schemeId: existing.id,
+        action: "scheme_governance_denied",
+        actorUserId: input.actorUserId,
+        detail: { attempted: input.attempted, result: "denied" },
+      },
+    });
+    return existing;
   },
 
   async findRegisteredSchemeCodes(organizationId: string, schemeCodes: string[]) {

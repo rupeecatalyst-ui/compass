@@ -114,7 +114,8 @@ export function validateMutualFundJourney(answers: MutualFundJourneyAnswers): st
 
 /**
  * Seed for the Product Journey registry. The registry draft is the runtime authority.
- * The shared draft contract requires an LOD token; this unpublished journey does not collect documents.
+ * lodSource stays the shared registry token. documentCollection "not_collected" records
+ * that this unpublished journey does not open the Opportunity document checklist.
  */
 export function mutualFundDiscoveryJourneyDraft(): JourneyDraft {
   return {
@@ -127,6 +128,7 @@ export function mutualFundDiscoveryJourneyDraft(): JourneyDraft {
     recommendationBinding: "unavailable",
     consentVersion: MUTUAL_FUND_JOURNEY.consentVersion,
     lodSource: "opportunity_lod",
+    documentCollection: "not_collected",
     confirmation: {
       title: "Discovery recorded",
       body: "This unpublished draft records investor discovery only. It does not confirm a recommendation or publish the journey.",
@@ -149,6 +151,21 @@ export async function ensureMutualFundDiscoveryDraft(organizationId: string, act
       throw new Error(`Mutual Fund journey draft is invalid: ${validation.errors.join(", ")}`);
     }
     await saveProductJourneyDraft(organizationId, draft, actorId);
+    current = await readProductJourneyAdmin(organizationId, code);
+  }
+  if (
+    current.draft &&
+    current.draft.sourceReference === "mutual-fund-discovery-seed" &&
+    current.draft.documentCollection !== "not_collected" &&
+    !current.published &&
+    current.effectiveVersion == null
+  ) {
+    const marked = { ...current.draft, documentCollection: "not_collected" as const, publiclyEnabled: false };
+    const validation = validateJourneyDraft(marked);
+    if (!validation.ok) {
+      throw new Error(`Mutual Fund journey draft is invalid: ${validation.errors.join(", ")}`);
+    }
+    await saveProductJourneyDraft(organizationId, marked, actorId);
     current = await readProductJourneyAdmin(organizationId, code);
   }
   if (current.publiclyEnabled) {
