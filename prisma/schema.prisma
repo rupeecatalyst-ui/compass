@@ -237,6 +237,7 @@ model Organization {
   /// Mutual Funds Phase 1 — investment cases are not loan Opportunities or Deals.
   enterpriseInvestmentCases          EnterpriseInvestmentCase[]
   enterpriseInvestmentCaseNumberSequences EnterpriseInvestmentCaseNumberSequence[]
+  enterpriseInvestmentSchemes        EnterpriseInvestmentScheme[]
   /// CO-ADMIN-004 — Production Reset run audit (immutable history)
   productionResetRuns                ProductionResetRun[]
   /// CO-PERF-001 — Enterprise Metrics Engine read models
@@ -6328,6 +6329,7 @@ model EnterpriseInvestmentCase {
   transactions    EnterpriseInvestmentTransaction[]
   audits          EnterpriseInvestmentAudit[]
   presentations   EnterpriseInvestmentPresentation[]
+  suitabilityAssessments EnterpriseInvestmentSuitabilityAssessment[]
 
   @@unique([organizationId, caseReference], map: "eic_org_reference_key")
   @@unique([organizationId, submissionKey], map: "eic_org_submission_key")
@@ -6343,6 +6345,7 @@ model EnterpriseInvestmentRecommendation {
   status              String    @default("draft")
   rationale           String    @db.Text
   suitabilityEvidence String?   @map("suitability_evidence") @db.Text
+  suitabilityAssessmentId String? @map("suitability_assessment_id")
   approverId          String?   @map("approver_id")
   approvedAt          DateTime? @map("approved_at")
   createdBy           String    @map("created_by")
@@ -6362,6 +6365,7 @@ model EnterpriseInvestmentRecommendationLine {
   schemeLabel      String  @map("scheme_label")
   allocationAmount Decimal  @map("allocation_amount") @db.Decimal(18, 2)
   allocationPercent Decimal? @map("allocation_percent") @db.Decimal(7, 4)
+  investmentMode   String?  @map("investment_mode")
   rationale        String   @db.Text
   sortOrder        Int     @default(0) @map("sort_order")
 
@@ -6379,6 +6383,11 @@ model EnterpriseInvestmentTransaction {
   schemeReference       String   @map("scheme_reference")
   status                String   @default("proposed")
   confirmationEvidence  String?  @map("confirmation_evidence") @db.Text
+  evidenceStatus        String?  @map("evidence_status")
+  evidenceReference     String?  @map("evidence_reference")
+  evidenceChannel       String?  @map("evidence_channel")
+  evidenceConfirmedOn   String?  @map("evidence_confirmed_on")
+  confirmingEmployeeId  String?  @map("confirming_employee_id")
   updatedBy             String   @map("updated_by")
   createdAt             DateTime @default(now()) @map("created_at")
   updatedAt             DateTime @updatedAt @map("updated_at")
@@ -6412,7 +6421,9 @@ model EnterpriseInvestmentPresentation {
   outline          Json
   approvalStatus   String   @default("draft") @map("approval_status")
   storageRef       String?  @map("storage_ref")
+  templateVersion  String?  @map("template_version")
   deliveryStatus   String   @default("not_sent") @map("delivery_status")
+  deliveryError    String?  @map("delivery_error")
   createdBy        String   @map("created_by")
   createdAt        DateTime @default(now()) @map("created_at")
 
@@ -6434,5 +6445,56 @@ model EnterpriseInvestmentCaseNumberSequence {
 
   @@id([organizationId, dayKey], map: "eic_seq_pk")
   @@map("enterprise_investment_case_number_sequences")
+}
+
+/// Governed scheme registry. Rows are not customer-recommendable until approvalStatus is approved.
+/// Phase 2 does not seed schemes or import an external catalogue.
+model EnterpriseInvestmentScheme {
+  id               String    @id @default(cuid())
+  organizationId   String    @map("organization_id")
+  schemeCode       String    @map("scheme_code")
+  amcName          String?   @map("amc_name")
+  schemeName       String    @map("scheme_name")
+  category         String?
+  planOption       String?   @map("plan_option")
+  directOrRegular  String?   @map("direct_or_regular")
+  schemeStatus     String    @default("inactive") @map("scheme_status")
+  source           String?
+  effectiveFrom    DateTime? @map("effective_from")
+  restrictions     String?   @db.Text
+  approvalStatus   String    @default("unapproved") @map("approval_status")
+  catalogueVersion Int       @default(1) @map("catalogue_version")
+  createdBy        String    @map("created_by")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, schemeCode], map: "eis_org_code_key")
+  @@map("enterprise_investment_schemes")
+}
+
+/// Suitability inputs are recorded. No approved methodology exists, so status stays pending policy.
+model EnterpriseInvestmentSuitabilityAssessment {
+  id                   String   @id @default(cuid())
+  caseId               String   @map("case_id")
+  version              Int
+  status               String   @default("assessment_pending_policy")
+  methodologyVersion   String?  @map("methodology_version")
+  objective            String?
+  horizon              String?
+  riskAnswers          Json     @default("{}") @map("risk_answers")
+  liquidityNeeds       String?  @map("liquidity_needs") @db.Text
+  financialCapacity    String?  @map("financial_capacity") @db.Text
+  investmentExperience String?  @map("investment_experience") @db.Text
+  rationale            String   @db.Text
+  authorUserId         String   @map("author_user_id")
+  reviewStatus         String   @default("not_reviewed") @map("review_status")
+  createdAt            DateTime @default(now()) @map("created_at")
+
+  investmentCase EnterpriseInvestmentCase @relation(fields: [caseId], references: [id], onDelete: Cascade)
+
+  @@unique([caseId, version], map: "eisa_case_version_key")
+  @@map("enterprise_investment_suitability_assessments")
 }
 

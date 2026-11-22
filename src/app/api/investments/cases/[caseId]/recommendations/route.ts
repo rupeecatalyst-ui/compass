@@ -27,6 +27,7 @@ export async function POST(request: Request, context: RouteContext) {
         schemeLabel?: string;
         allocationAmount?: string;
         allocationPercent?: string;
+        investmentMode?: string;
         rationale?: string;
       }>;
     };
@@ -40,6 +41,7 @@ export async function POST(request: Request, context: RouteContext) {
         schemeLabel: line.schemeLabel?.trim() || "Unspecified scheme",
         allocationAmount: line.allocationAmount?.trim() || "0",
         allocationPercent: line.allocationPercent?.trim(),
+        investmentMode: line.investmentMode?.trim(),
         rationale: line.rationale?.trim() || "Draft line. No scheme catalogue or return forecast is attached.",
       })),
     });

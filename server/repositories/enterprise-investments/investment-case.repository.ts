@@ -5,6 +5,7 @@ const caseInclude = {
   recommendations: { include: { lines: true }, orderBy: { version: "desc" as const } },
   transactions: { orderBy: { createdAt: "asc" as const } },
   presentations: { orderBy: { version: "desc" as const } },
+  suitabilityAssessments: { orderBy: { version: "desc" as const }, take: 5 },
   audits: { orderBy: { createdAt: "desc" as const }, take: 20 },
   contact: { select: { id: true, name: true, mobilePrimary: true, roles: true } },
 };
@@ -114,11 +115,13 @@ export const investmentCaseRepository = {
     actorUserId: string;
     rationale: string;
     suitabilityEvidence?: string;
+    suitabilityAssessmentId?: string;
       lines: Array<{
       schemeReference: string;
       schemeLabel: string;
       allocationAmount: string;
       allocationPercent?: string;
+      investmentMode?: string;
       rationale: string;
     }>;
   }) {
@@ -134,6 +137,7 @@ export const investmentCaseRepository = {
         status: "draft",
         rationale: input.rationale,
         suitabilityEvidence: input.suitabilityEvidence,
+        suitabilityAssessmentId: input.suitabilityAssessmentId,
         createdBy: input.actorUserId,
         lines: {
           create: input.lines.map((line, index) => ({
@@ -141,6 +145,7 @@ export const investmentCaseRepository = {
             schemeLabel: line.schemeLabel,
             allocationAmount: line.allocationAmount,
             allocationPercent: line.allocationPercent,
+            investmentMode: line.investmentMode,
             rationale: line.rationale,
             sortOrder: index,
           })),
@@ -178,6 +183,11 @@ export const investmentCaseRepository = {
     transactionId: string;
     status: string;
     confirmationEvidence?: string;
+    evidenceStatus?: string;
+    evidenceReference?: string;
+    evidenceChannel?: string;
+    evidenceConfirmedOn?: string;
+    confirmingEmployeeId?: string;
     actorUserId: string;
   }) {
     const row = await prisma.enterpriseInvestmentTransaction.findFirst({
@@ -189,6 +199,11 @@ export const investmentCaseRepository = {
       data: {
         status: input.status,
         confirmationEvidence: input.confirmationEvidence ?? row.confirmationEvidence,
+        evidenceStatus: input.evidenceStatus ?? row.evidenceStatus,
+        evidenceReference: input.evidenceReference ?? row.evidenceReference,
+        evidenceChannel: input.evidenceChannel ?? row.evidenceChannel,
+        evidenceConfirmedOn: input.evidenceConfirmedOn ?? row.evidenceConfirmedOn,
+        confirmingEmployeeId: input.confirmingEmployeeId ?? row.confirmingEmployeeId,
         updatedBy: input.actorUserId,
       },
     });
@@ -197,7 +212,12 @@ export const investmentCaseRepository = {
         caseId: input.caseId,
         action: "transaction_status_changed",
         actorUserId: input.actorUserId,
-        detail: { transactionId: row.id, status: input.status },
+        detail: {
+          transactionId: row.id,
+          fromStatus: row.status,
+          status: input.status,
+          evidenceStatus: input.evidenceStatus ?? null,
+        },
       },
     });
     return updated;
@@ -207,6 +227,8 @@ export const investmentCaseRepository = {
     caseId: string;
     recommendationId?: string;
     outline: unknown;
+    storageRef?: string;
+    templateVersion?: string;
     actorUserId: string;
   }) {
     const latest = await prisma.enterpriseInvestmentPresentation.findFirst({
@@ -220,6 +242,8 @@ export const investmentCaseRepository = {
         version: (latest?.version ?? 0) + 1,
         outline: input.outline as object,
         approvalStatus: "draft",
+        storageRef: input.storageRef,
+        templateVersion: input.templateVersion,
         deliveryStatus: "not_sent",
         createdBy: input.actorUserId,
       },
@@ -237,5 +261,60 @@ export const investmentCaseRepository = {
       },
     });
     return created;
+  },
+
+  async findTransaction(input: { organizationId: string; caseId: string; transactionId: string }) {
+    return prisma.enterpriseInvestmentTransaction.findFirst({
+      where: { id: input.transactionId, caseId: input.caseId, investmentCase: { organizationId: input.organizationId } },
+    });
+  },
+
+  async recordSuitability(input: {
+    caseId: string;
+    objective: string;
+    horizon: string;
+    riskAnswers: Record<string, string>;
+    liquidityNeeds: string;
+    financialCapacity?: string;
+    investmentExperience: string;
+    rationale: string;
+    authorUserId: string;
+  }) {
+    const latest = await prisma.enterpriseInvestmentSuitabilityAssessment.findFirst({
+      where: { caseId: input.caseId },
+      orderBy: { version: "desc" },
+    });
+    const created = await prisma.enterpriseInvestmentSuitabilityAssessment.create({
+      data: {
+        caseId: input.caseId,
+        version: (latest?.version ?? 0) + 1,
+        status: "assessment_pending_policy",
+        objective: input.objective,
+        horizon: input.horizon,
+        riskAnswers: input.riskAnswers,
+        liquidityNeeds: input.liquidityNeeds,
+        financialCapacity: input.financialCapacity,
+        investmentExperience: input.investmentExperience,
+        rationale: input.rationale,
+        authorUserId: input.authorUserId,
+        reviewStatus: "not_reviewed",
+      },
+    });
+    await prisma.enterpriseInvestmentAudit.create({
+      data: {
+        caseId: input.caseId,
+        action: "suitability_recorded",
+        actorUserId: input.authorUserId,
+        detail: { version: created.version, status: created.status },
+      },
+    });
+    return created;
+  },
+
+  async listRecommendableSchemes(organizationId: string) {
+    return prisma.enterpriseInvestmentScheme.findMany({
+      where: { organizationId, approvalStatus: "approved", schemeStatus: "active" },
+      orderBy: { schemeName: "asc" },
+    });
   },
 };

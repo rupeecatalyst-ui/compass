@@ -4,7 +4,7 @@ import {
   requireAccessToken,
   successResponse,
 } from "@/lib/api/auth-route-utils";
-import { MUTUAL_FUND_JOURNEY } from "@/lib/enterprise-investments/journey";
+import { MUTUAL_FUND_JOURNEY, MUTUAL_FUND_JOURNEY_FIELDS, MUTUAL_FUND_JOURNEY_STAGES } from "@/lib/enterprise-investments/journey";
 import type { ApiResponse } from "@/types/api";
 
 /**
@@ -16,9 +16,14 @@ export async function GET(request: Request) {
   try {
     requireAccessToken(request);
     return successResponse({
-      journey: MUTUAL_FUND_JOURNEY,
-      published: MUTUAL_FUND_JOURNEY.published,
-      renderer: "catalyst_one",
+      journey: {
+        ...MUTUAL_FUND_JOURNEY,
+        stages: MUTUAL_FUND_JOURNEY_STAGES,
+        fields: MUTUAL_FUND_JOURNEY_FIELDS,
+      },
+      published: false,
+      publiclyEnabled: false,
+      renderer: "catalyst_one_product_journey",
     });
   } catch (err) {
     if (typeof err === "object" && err !== null && "status" in err && "body" in err) {

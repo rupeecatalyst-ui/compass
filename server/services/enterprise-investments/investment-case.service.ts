@@ -1,13 +1,15 @@
 import { Prisma } from "@prisma/client";
 import { decideInvestmentAccess, isInvestmentAdministrator, type InvestmentActor } from "@/lib/enterprise-investments/access";
-import { RECOMMENDATION_APPROVAL_BLOCK, assertDraftAllocation } from "@/lib/enterprise-investments/case-rules";
-import { assertTransactionTransition } from "@/lib/enterprise-investments/case-rules";
+import { RECOMMENDATION_APPROVAL_BLOCK, assertDraftAllocation, assertStructuredExecutionEvidence, assertTransactionTransition } from "@/lib/enterprise-investments/case-rules";
 import {
   MUTUAL_FUND_JOURNEY,
+  mutualFundJourneyVersion,
   validateMutualFundJourney,
   type MutualFundJourneyAnswers,
 } from "@/lib/enterprise-investments/journey";
 import { buildDraftPresentationOutline } from "@/lib/enterprise-investments/presentation";
+import { INVESTMENT_PRESENTATION_TEMPLATE_VERSION, writeDraftInvestmentPresentation } from "@/lib/enterprise-investments/presentation-document";
+import { requestInvestmentPresentationDelivery } from "@/lib/enterprise-investments/delivery";
 import { ecmContactService } from "@server/services/ecm/contact.service";
 import { resolvePilotOrganizationId } from "@server/repositories/ecm/organization.repository";
 import { investmentCaseRepository } from "@server/repositories/enterprise-investments/investment-case.repository";
@@ -167,7 +169,7 @@ export const investmentCaseService = {
         liquidityNeeds: input.answers.liquidityNeeds,
         discoveryAnswers: input.answers,
         journeyOrigin: "mutual_fund_discovery",
-        journeyVersion: MUTUAL_FUND_JOURNEY.journeyVersion,
+        journeyVersion: mutualFundJourneyVersion(input.answers),
         ownerId: input.actor.userId,
         ownerName: input.ownerName,
         createdBy: input.actor.userId,
@@ -189,11 +191,13 @@ export const investmentCaseService = {
     actor: InvestmentActor;
     rationale: string;
     suitabilityEvidence?: string;
+    suitabilityAssessmentId?: string;
     lines: Array<{
       schemeReference: string;
       schemeLabel: string;
       allocationAmount: string;
       allocationPercent?: string;
+      investmentMode?: string;
       rationale: string;
     }>;
   }) {
@@ -202,7 +206,12 @@ export const investmentCaseService = {
     const existing = await investmentCaseRepository.getById(organizationId, input.caseId);
     if (!existing) throw new Error("Investment case not found.");
     assertCaseAccess({ ...scope, caseOwnerId: existing.ownerId, write: true });
-    assertDraftAllocation({ requirementAmount: existing.amount?.toString(), lines: input.lines });
+    const answers = existing.discoveryAnswers as Record<string, string> | null;
+    assertDraftAllocation({
+      requirementAmount: existing.amount?.toString(),
+      sipAmount: answers?.sipAmount,
+      lines: input.lines,
+    });
     return {
       recommendation: await investmentCaseRepository.addDraftRecommendation({
         ...input,
@@ -218,23 +227,40 @@ export const investmentCaseService = {
     transactionId: string;
     status: string;
     confirmationEvidence?: string;
+    evidence?: unknown;
     actor: InvestmentActor;
   }) {
-    const status = assertTransactionTransition({
-      next: input.status,
-      confirmationEvidence: input.confirmationEvidence,
-    });
     const organizationId = await resolvePilotOrganizationId();
     const scope = await actorScope(input.actor);
     const existing = await investmentCaseRepository.getById(organizationId, input.caseId);
     if (!existing) throw new Error("Investment case not found.");
     assertCaseAccess({ ...scope, caseOwnerId: existing.ownerId, write: true });
+    const current = await investmentCaseRepository.findTransaction({
+      organizationId,
+      caseId: input.caseId,
+      transactionId: input.transactionId,
+    });
+    if (!current) throw new Error("Investment transaction not found.");
+    const status = assertTransactionTransition({
+      current: current.status,
+      next: input.status,
+      confirmationEvidence: input.confirmationEvidence,
+      evidence: input.evidence,
+    });
+    const evidence = status === "confirmed_executed" ? assertStructuredExecutionEvidence(input.evidence) : null;
     const updated = await investmentCaseRepository.updateTransaction({
       organizationId,
       caseId: input.caseId,
       transactionId: input.transactionId,
       status,
-      confirmationEvidence: input.confirmationEvidence,
+      confirmationEvidence: evidence
+        ? `supplied:${evidence.transactionReference}`
+        : input.confirmationEvidence,
+      evidenceStatus: evidence?.evidenceStatus,
+      evidenceReference: evidence?.transactionReference,
+      evidenceChannel: evidence?.channel,
+      evidenceConfirmedOn: evidence?.confirmationDate,
+      confirmingEmployeeId: evidence?.confirmingEmployeeId,
       actorUserId: input.actor.userId,
     });
     if (!updated) throw new Error("Investment transaction not found.");
@@ -260,12 +286,84 @@ export const investmentCaseService = {
         allocationPercent: line.allocationPercent?.toString(),
       })),
     });
+    const nextVersion = (existing.presentations[0]?.version ?? 0) + 1;
+    const answers = existing.discoveryAnswers as Record<string, string> | null;
+    const suitability = existing.suitabilityAssessments[0];
+    const storageRef = await writeDraftInvestmentPresentation({
+      customerName: existing.contact.name,
+      caseReference: existing.caseReference,
+      objective: existing.objective ?? existing.requirementSummary,
+      requirement: existing.requirementSummary,
+      amount: existing.amount?.toString(),
+      sipAmount: answers?.sipAmount,
+      contributionMode: existing.contributionMode,
+      horizon: existing.horizon,
+      suitabilityStatus: suitability?.status ?? "assessment_pending_policy",
+      lines: (latest?.lines ?? []).map((line) => ({
+        schemeLabel: line.schemeLabel,
+        allocationAmount: line.allocationAmount.toString(),
+        allocationPercent: line.allocationPercent?.toString(),
+        investmentMode: line.investmentMode,
+        rationale: line.rationale,
+      })),
+      rationale: latest?.rationale ?? "No recommendation rationale has been recorded.",
+      recommendationVersion: latest?.version ?? 0,
+      presentationVersion: nextVersion,
+    });
     const presentation = await investmentCaseRepository.addPresentation({
       caseId: input.caseId,
       recommendationId: latest?.id,
-      outline,
+      outline: { ...outline, templateVersion: INVESTMENT_PRESENTATION_TEMPLATE_VERSION, approvalStatus: "draft" },
+      storageRef,
+      templateVersion: INVESTMENT_PRESENTATION_TEMPLATE_VERSION,
       actorUserId: input.actor.userId,
     });
     return { presentation, outline };
+  },
+
+  async recordSuitability(input: {
+    caseId: string;
+    actor: InvestmentActor;
+    objective?: string;
+    horizon?: string;
+    riskProfile?: string;
+    liquidityNeeds?: string;
+    financialCapacity?: string;
+    investmentExperience?: string;
+    rationale?: string;
+  }) {
+    const missing = ["objective", "horizon", "riskProfile", "liquidityNeeds", "investmentExperience", "rationale"].filter(
+      (key) => !String(input[key as keyof typeof input] ?? "").trim(),
+    );
+    if (missing.length > 0) throw new Error(`Missing suitability inputs: ${missing.join(", ")}`);
+    const organizationId = await resolvePilotOrganizationId();
+    const scope = await actorScope(input.actor);
+    const existing = await investmentCaseRepository.getById(organizationId, input.caseId);
+    if (!existing) throw new Error("Investment case not found.");
+    assertCaseAccess({ ...scope, caseOwnerId: existing.ownerId, write: true });
+    return investmentCaseRepository.recordSuitability({
+      caseId: input.caseId,
+      objective: input.objective!.trim(),
+      horizon: input.horizon!.trim(),
+      riskAnswers: { riskProfile: input.riskProfile!.trim() },
+      liquidityNeeds: input.liquidityNeeds!.trim(),
+      financialCapacity: input.financialCapacity?.trim(),
+      investmentExperience: input.investmentExperience!.trim(),
+      rationale: input.rationale!.trim(),
+      authorUserId: input.actor.userId,
+    });
+  },
+
+  async approveRecommendation(): Promise<never> {
+    throw new Error(`${RECOMMENDATION_APPROVAL_BLOCK} The authorised recommendation approver has not been defined.`);
+  },
+
+  async listRecommendableSchemes() {
+    const organizationId = await resolvePilotOrganizationId();
+    return investmentCaseRepository.listRecommendableSchemes(organizationId);
+  },
+
+  async requestPresentationDelivery(input: { recipientEmail: string; presentationVersion: number }) {
+    return requestInvestmentPresentationDelivery(input);
   },
 };

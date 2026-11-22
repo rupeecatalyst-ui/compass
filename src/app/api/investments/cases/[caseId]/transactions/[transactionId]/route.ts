@@ -19,12 +19,13 @@ export async function POST(request: Request, context: RouteContext) {
     configureEcmPersistencePorts();
     const actor = requireAccessToken(request);
     const { caseId, transactionId } = await context.params;
-    const body = (await request.json()) as { status?: string; confirmationEvidence?: string };
+    const body = (await request.json()) as { status?: string; confirmationEvidence?: string; evidence?: unknown };
     const updated = await investmentCaseService.updateTransaction({
       caseId,
       transactionId,
       status: body.status ?? "",
       confirmationEvidence: body.confirmationEvidence,
+      evidence: body.evidence,
       actor,
     });
     return successResponse(updated);

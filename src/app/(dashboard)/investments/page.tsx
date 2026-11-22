@@ -23,6 +23,8 @@ type CaseRow = {
     lines?: Array<{ id: string; schemeLabel: string; allocationAmount: string; allocationPercent?: string | null }>;
   }>;
   audits?: Array<{ id: string; action: string; createdAt: string }>;
+  suitabilityAssessments?: Array<{ id: string; version: number; status: string }>;
+  presentations?: Array<{ id: string; version: number; approvalStatus: string; deliveryStatus: string }>;
 };
 
 type ListPayload = {
@@ -174,6 +176,8 @@ export default function InvestmentsPage() {
                 <div><dt className="text-xs text-muted-foreground">Status</dt><dd>{selected.status}</dd></div>
                 <div><dt className="text-xs text-muted-foreground">Assigned RM</dt><dd>{selected.ownerName || "Not assigned"}</dd></div>
                 <div><dt className="text-xs text-muted-foreground">Recommendation</dt><dd>{selected.recommendationStatus}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">Suitability</dt><dd>{selected.suitabilityAssessments?.[0]?.status || "Not recorded"}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">Presentation</dt><dd>{selected.presentations?.[0] ? `v${selected.presentations[0].version} · ${selected.presentations[0].approvalStatus} · ${selected.presentations[0].deliveryStatus}` : "Not prepared"}</dd></div>
                 <div><dt className="text-xs text-muted-foreground">Transactions</dt><dd>{summarise(selected.transactions ?? [])}</dd></div>
               </dl>
               <div>

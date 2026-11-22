@@ -1,31 +1,108 @@
+import type { JourneyFieldDraft, JourneyStageDraft } from "@/lib/product-journey/publication";
+
 /**
- * Mutual Fund discovery journey governed by Catalyst One.
- * published is false. COMPASS public journey config serves only published product journeys.
- * Do not copy these questions into COMPASS. Publication is a later approval.
+ * Unpublished Mutual Fund discovery journey.
+ * Field and stage shapes reuse Product Journey governance.
+ * COMPASS public config serves only published journeys, and this draft is not published.
  */
 export const MUTUAL_FUND_JOURNEY = {
   journeyCode: "mutual_fund_discovery",
-  journeyVersion: 1,
+  journeyVersion: 2,
   published: false,
+  publiclyEnabled: false,
   productLabel: "Mutual Funds",
-  fields: [
-    { key: "fullName", label: "Full name", required: true },
-    { key: "mobile", label: "Mobile", required: true },
-    { key: "objective", label: "Investment objective", required: true },
-    { key: "amount", label: "Investment amount", required: true },
-    { key: "contributionMode", label: "Lump sum or SIP", required: true },
-    { key: "horizon", label: "Investment horizon", required: true },
-    { key: "riskProfile", label: "Risk profile", required: true },
-    { key: "liquidityNeeds", label: "Liquidity needs", required: true },
-    { key: "suitabilityNotes", label: "Other suitability information", required: false },
-    { key: "consent", label: "Customer consent and disclosures", required: true },
-  ],
-} as const;
+  otpVerification: "off" as const,
+  consentVersion: "mf-consent-v1",
+  recommendationBinding: "unavailable" as const,
+};
+
+const VERSION_1_FIELDS = [
+  { key: "fullName", required: true },
+  { key: "mobile", required: true },
+  { key: "objective", required: true },
+  { key: "amount", required: true },
+  { key: "contributionMode", required: true },
+  { key: "horizon", required: true },
+  { key: "riskProfile", required: true },
+  { key: "liquidityNeeds", required: true },
+  { key: "consent", required: true },
+] as const;
+
+export const MUTUAL_FUND_JOURNEY_STAGES: JourneyStageDraft[] = [
+  { stageId: "identity", kind: "questions", label: "Customer identification", sequence: 1 },
+  { stageId: "objective", kind: "questions", label: "Investment objective", sequence: 2 },
+  { stageId: "amount", kind: "questions", label: "Amount and mode", sequence: 3 },
+  { stageId: "suitability", kind: "questions", label: "Suitability discovery", sequence: 4 },
+  { stageId: "consent", kind: "confirmation", label: "Consent", sequence: 5 },
+];
+
+export const MUTUAL_FUND_OBJECTIVE_OPTIONS = [
+  { value: "wealth_creation", label: "Wealth creation" },
+  { value: "retirement", label: "Retirement planning" },
+  { value: "education", label: "Children's education" },
+  { value: "regular_income", label: "Regular income" },
+  { value: "tax_planning", label: "Tax planning" },
+  { value: "other", label: "Other specified goal" },
+] as const;
+
+export const MUTUAL_FUND_JOURNEY_FIELDS: JourneyFieldDraft[] = [
+  { fieldId: "mobile", stageId: "identity", label: "Mobile number", fieldType: "mobile", required: true, sequence: 1, purpose: "identity" },
+  { fieldId: "fullName", stageId: "identity", label: "Full name", fieldType: "short_text", required: true, sequence: 2, purpose: "identity" },
+  { fieldId: "email", stageId: "identity", label: "Email address", fieldType: "email", required: true, sequence: 3, purpose: "identity" },
+  { fieldId: "objective", stageId: "objective", label: "Investment objective", fieldType: "single_select", required: true, sequence: 4, purpose: "recommendation", options: [...MUTUAL_FUND_OBJECTIVE_OPTIONS] },
+  { fieldId: "objectiveDetail", stageId: "objective", label: "Describe the other goal", fieldType: "long_text", required: false, sequence: 5, purpose: "recommendation", requiredWhen: { op: "equals", fieldId: "objective", value: "other" } },
+  { fieldId: "contributionMode", stageId: "amount", label: "Investment mode", fieldType: "single_select", required: true, sequence: 6, purpose: "application", options: [
+    { value: "lump_sum", label: "Lump sum" },
+    { value: "sip", label: "SIP" },
+    { value: "both", label: "Lump sum and SIP" },
+  ] },
+  { fieldId: "amount", stageId: "amount", label: "Lump-sum amount", fieldType: "currency", required: false, sequence: 7, purpose: "application", visibleWhen: { op: "or", conditions: [{ op: "equals", fieldId: "contributionMode", value: "lump_sum" }, { op: "equals", fieldId: "contributionMode", value: "both" }] } },
+  { fieldId: "sipAmount", stageId: "amount", label: "SIP amount", fieldType: "currency", required: false, sequence: 8, purpose: "application", visibleWhen: { op: "or", conditions: [{ op: "equals", fieldId: "contributionMode", value: "sip" }, { op: "equals", fieldId: "contributionMode", value: "both" }] } },
+  { fieldId: "frequency", stageId: "amount", label: "SIP frequency", fieldType: "single_select", required: false, sequence: 9, purpose: "application", options: [
+    { value: "monthly", label: "Monthly" },
+    { value: "quarterly", label: "Quarterly" },
+  ], visibleWhen: { op: "or", conditions: [{ op: "equals", fieldId: "contributionMode", value: "sip" }, { op: "equals", fieldId: "contributionMode", value: "both" }] } },
+  { fieldId: "horizon", stageId: "amount", label: "Intended duration", fieldType: "short_text", required: true, sequence: 10, purpose: "recommendation" },
+  { fieldId: "startDate", stageId: "amount", label: "Approximate start date", fieldType: "date", required: false, sequence: 11, purpose: "application" },
+  { fieldId: "riskProfile", stageId: "suitability", label: "Risk tolerance", helpText: "Discovery only. This is not an approved suitability score.", fieldType: "single_select", required: true, sequence: 12, purpose: "recommendation", options: [
+    { value: "low", label: "Lower tolerance for loss" },
+    { value: "moderate", label: "Moderate tolerance for loss" },
+    { value: "high", label: "Higher tolerance for loss" },
+  ] },
+  { fieldId: "lossAbsorption", stageId: "suitability", label: "Ability to absorb losses", fieldType: "long_text", required: true, sequence: 13, purpose: "recommendation" },
+  { fieldId: "liquidityNeeds", stageId: "suitability", label: "Liquidity requirements", fieldType: "long_text", required: true, sequence: 14, purpose: "recommendation" },
+  { fieldId: "experience", stageId: "suitability", label: "Existing investment experience", fieldType: "long_text", required: true, sequence: 15, purpose: "recommendation" },
+  { fieldId: "constraints", stageId: "suitability", label: "Investment constraints", fieldType: "long_text", required: false, sequence: 16, purpose: "enrichment" },
+  { fieldId: "financialCapacity", stageId: "suitability", label: "Relevant financial capacity", fieldType: "long_text", required: false, sequence: 17, purpose: "enrichment" },
+  { fieldId: "consentPersonalData", stageId: "consent", label: "Personal-data processing consent", fieldType: "consent", required: true, sequence: 18, purpose: "application" },
+  { fieldId: "consentCommunication", stageId: "consent", label: "Contact and communication consent", fieldType: "consent", required: true, sequence: 19, purpose: "application" },
+  { fieldId: "consentDisclosures", stageId: "consent", label: "Investment disclosure acknowledgement", fieldType: "consent", required: true, sequence: 20, purpose: "application" },
+  { fieldId: "consentMarketing", stageId: "consent", label: "Optional marketing communication", helpText: "Optional. Leave unanswered to decline.", fieldType: "consent", required: false, sequence: 21, purpose: "enrichment" },
+];
 
 export type MutualFundJourneyAnswers = Record<string, string>;
 
+function answered(answers: MutualFundJourneyAnswers, key: string): boolean {
+  return String(answers[key] ?? "").trim().length > 0;
+}
+
+function isVersion1Submission(answers: MutualFundJourneyAnswers): boolean {
+  const version2Keys = ["consentPersonalData", "email", "sipAmount", "lossAbsorption", "experience"];
+  return !version2Keys.some((key) => answered(answers, key));
+}
+
+export function mutualFundJourneyVersion(answers: MutualFundJourneyAnswers): 1 | 2 {
+  return isVersion1Submission(answers) ? 1 : 2;
+}
+
 export function validateMutualFundJourney(answers: MutualFundJourneyAnswers): string[] {
-  return MUTUAL_FUND_JOURNEY.fields
-    .filter((field) => field.required && !String(answers[field.key] ?? "").trim())
-    .map((field) => field.key);
+  if (isVersion1Submission(answers) || (!answered(answers, "consentPersonalData") && answered(answers, "consent"))) {
+    return VERSION_1_FIELDS.filter((field) => field.required && !answered(answers, field.key)).map((field) => field.key);
+  }
+  const missing = MUTUAL_FUND_JOURNEY_FIELDS.filter((field) => field.required && !answered(answers, field.fieldId)).map((field) => field.fieldId);
+  const mode = answers.contributionMode;
+  if ((mode === "lump_sum" || mode === "both") && !answered(answers, "amount")) missing.push("amount");
+  if ((mode === "sip" || mode === "both") && !answered(answers, "sipAmount")) missing.push("sipAmount");
+  if (answers.objective === "other" && !answered(answers, "objectiveDetail")) missing.push("objectiveDetail");
+  return missing;
 }
