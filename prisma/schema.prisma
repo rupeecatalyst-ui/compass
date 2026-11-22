@@ -241,6 +241,11 @@ model Organization {
   enterpriseInvestmentSchemes        EnterpriseInvestmentScheme[]
   enterpriseInvestmentSchemeAudits   EnterpriseInvestmentSchemeAudit[]
   enterpriseInvestmentApproverGrants EnterpriseInvestmentApproverGrant[]
+  enterpriseEpdePolicies             EnterpriseEpdePolicy[]
+  enterpriseEpdePolicyVersions       EnterpriseEpdePolicyVersion[]
+  enterpriseEpdePolicyAudits         EnterpriseEpdePolicyAudit[]
+  enterpriseInvestmentGrantAudits    EnterpriseInvestmentGrantAudit[]
+  enterpriseInvestmentApprovalEvidence EnterpriseInvestmentApprovalEvidence[]
   /// CO-ADMIN-004 — Production Reset run audit (immutable history)
   productionResetRuns                ProductionResetRun[]
   /// CO-PERF-001 — Enterprise Metrics Engine read models
@@ -6361,6 +6366,7 @@ model EnterpriseInvestmentRecommendation {
 
   investmentCase EnterpriseInvestmentCase           @relation(fields: [caseId], references: [id], onDelete: Cascade)
   lines          EnterpriseInvestmentRecommendationLine[]
+  approvalEvidence EnterpriseInvestmentApprovalEvidence[]
 
   @@unique([caseId, version], map: "eir_case_version_key")
   @@map("enterprise_investment_recommendations")
@@ -6552,5 +6558,103 @@ model EnterpriseInvestmentApproverGrant {
   @@unique([organizationId, userId, capability], map: "eiag_org_user_capability_key")
   @@index([userId, revokedAt], map: "eiag_user_active_idx")
   @@map("enterprise_investment_approver_grants")
+}
+
+/// Durable EPDE policy document. Investment approval does not read the in-memory EPDE port.
+model EnterpriseEpdePolicy {
+  id               String   @id @default(cuid())
+  organizationId   String   @map("organization_id")
+  policyCode       String   @map("policy_code")
+  lifecycleStatus  String   @map("lifecycle_status")
+  definition       Json
+  definitionHash   String   @map("definition_hash")
+  createdBy        String   @map("created_by")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  organization Organization                 @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  versions     EnterpriseEpdePolicyVersion[]
+  audits       EnterpriseEpdePolicyAudit[]
+
+  @@unique([organizationId, policyCode], map: "eep_org_code_key")
+  @@map("enterprise_epde_policies")
+}
+
+/// Published rows are immutable. This phase stores drafts only.
+model EnterpriseEpdePolicyVersion {
+  id               String   @id @default(cuid())
+  organizationId   String   @map("organization_id")
+  policyId         String   @map("policy_id")
+  versionMajor     Int      @map("version_major")
+  versionMinor     Int      @map("version_minor")
+  lifecycleStatus  String   @map("lifecycle_status")
+  definition       Json
+  definitionHash   String   @map("definition_hash")
+  createdBy        String   @map("created_by")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  policy       EnterpriseEpdePolicy @relation(fields: [policyId], references: [id], onDelete: Restrict)
+
+  @@unique([policyId, versionMajor, versionMinor], map: "eepv_policy_version_key")
+  @@map("enterprise_epde_policy_versions")
+}
+
+model EnterpriseEpdePolicyAudit {
+  id             String   @id @default(cuid())
+  organizationId String   @map("organization_id")
+  policyId       String   @map("policy_id")
+  action         String
+  actorUserId    String   @map("actor_user_id")
+  detail         Json?
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  organization Organization         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  policy       EnterpriseEpdePolicy @relation(fields: [policyId], references: [id], onDelete: Restrict)
+
+  @@index([policyId, createdAt(sort: Desc)], map: "eepa_policy_created_idx")
+  @@map("enterprise_epde_policy_audits")
+}
+
+/// Attempts to grant or revoke an investment capability. A denied attempt does not create a grant.
+model EnterpriseInvestmentGrantAudit {
+  id             String   @id @default(cuid())
+  organizationId String   @map("organization_id")
+  userId         String   @map("user_id")
+  capability     String
+  action         String
+  actorUserId    String   @map("actor_user_id")
+  detail         Json?
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, capability, createdAt(sort: Desc)], map: "eiga_org_capability_idx")
+  @@map("enterprise_investment_grant_audits")
+}
+
+/// Future approval snapshot. Null fields stay null. This table does not mark a recommendation approved.
+model EnterpriseInvestmentApprovalEvidence {
+  id                      String    @id @default(cuid())
+  organizationId          String    @map("organization_id")
+  recommendationId        String    @map("recommendation_id")
+  recommendationVersion   Int       @map("recommendation_version")
+  assessmentId            String?   @map("assessment_id")
+  assessmentVersion       Int?      @map("assessment_version")
+  methodologyId           String?   @map("methodology_id")
+  methodologyVersion      String?   @map("methodology_version")
+  methodologyHash         String?   @map("methodology_hash")
+  schemeSnapshots         Json?     @map("scheme_snapshots")
+  distributionPolicyId    String?   @map("distribution_policy_id")
+  distributionPolicyHash  String?   @map("distribution_policy_hash")
+  approverGrantId         String?   @map("approver_grant_id")
+  actorUserId             String?   @map("actor_user_id")
+  decidedAt               DateTime? @map("decided_at")
+  createdAt               DateTime  @default(now()) @map("created_at")
+
+  organization   Organization                      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  recommendation EnterpriseInvestmentRecommendation @relation(fields: [recommendationId], references: [id], onDelete: Restrict)
+
+  @@index([recommendationId], map: "eiaevi_recommendation_idx")
+  @@map("enterprise_investment_approval_evidence")
 }
 

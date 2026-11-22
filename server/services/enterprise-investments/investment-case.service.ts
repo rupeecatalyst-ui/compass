@@ -7,6 +7,7 @@ import {
   assertSubmittedByAssignedRm,
   canAdministerInvestmentApprovers,
   hasInvestmentRecommendationApprover,
+  INVESTMENT_SCHEME_APPROVER,
   liveRecommendationApprovalBlock,
 } from "@/lib/enterprise-investments/approval-authority";
 import {
@@ -17,7 +18,14 @@ import {
   type MutualFundJourneyAnswers,
 } from "@/lib/enterprise-investments/journey";
 import { missingRequiredJourneyAnswers } from "@/lib/product-journey/publication";
-import { assertSchemeGovernancePermitted, parseSchemeFacts, type SchemeFactInput } from "@/lib/enterprise-investments/scheme-governance";
+import { assertSchemeGovernancePermitted, parseSchemeFacts, SCHEME_SOURCE_APPROVED, type SchemeFactInput } from "@/lib/enterprise-investments/scheme-governance";
+import {
+  INVESTMENT_POLICY_PUBLICATION_BLOCK,
+  MF_DISTRIBUTION_POLICY_CODE,
+  MF_SUITABILITY_POLICY_CODE,
+  SCHEME_APPROVER_MEMBERSHIP_BLOCK,
+} from "@/lib/enterprise-investments/distribution-policy";
+import { epdePrismaStore } from "@server/repositories/enterprise-policy/epde-prisma-store";
 import { buildDraftPresentationOutline } from "@/lib/enterprise-investments/presentation";
 import {
   INVESTMENT_PRESENTATION_TEMPLATE_VERSION,
@@ -456,7 +464,55 @@ export const investmentCaseService = {
       attempted: input.attempted,
     });
     if (!existing) throw new Error("Investment scheme not found.");
+    const schemeGrant = await investmentCaseRepository.findActiveSchemeApproverGrant(organizationId, input.actor.userId);
+    if (schemeGrant) {
+      await investmentCaseRepository.recordGrantAttempt({
+        organizationId,
+        userId: input.actor.userId,
+        capability: INVESTMENT_SCHEME_APPROVER,
+        action: "scheme_approval_denied",
+        actorUserId: input.actor.userId,
+        detail: { schemeCode: existing.schemeCode, result: "denied" },
+      });
+    }
     assertSchemeGovernancePermitted();
+  },
+
+  async ensureDistributionPolicyDraft(input: { actor: InvestmentActor }) {
+    if (!isInvestmentAdministrator(input.actor.role)) throw new InvestmentAccessError();
+    const organizationId = await resolvePilotOrganizationId();
+    return epdePrismaStore.ensureDistributionDraft(organizationId, input.actor.userId);
+  },
+
+  async publishDistributionPolicy(input: { actor: InvestmentActor }) {
+    const organizationId = await resolvePilotOrganizationId();
+    await epdePrismaStore.recordPublicationDenial(organizationId, input.actor.userId);
+    throw new Error(INVESTMENT_POLICY_PUBLICATION_BLOCK);
+  },
+
+  async grantSchemeApprover(input: { actor: InvestmentActor; userId: string }) {
+    if (!canAdministerInvestmentApprovers(input.actor.role)) throw new InvestmentAccessError();
+    const organizationId = await resolvePilotOrganizationId();
+    if (input.userId === input.actor.userId) {
+      await investmentCaseRepository.recordGrantAttempt({
+        organizationId,
+        userId: input.userId,
+        capability: INVESTMENT_SCHEME_APPROVER,
+        action: "self_grant_denied",
+        actorUserId: input.actor.userId,
+        detail: { result: "denied" },
+      });
+      throw new Error("An administrator cannot grant investment scheme approval to themselves.");
+    }
+    await investmentCaseRepository.recordGrantAttempt({
+      organizationId,
+      userId: input.userId,
+      capability: INVESTMENT_SCHEME_APPROVER,
+      action: "grant_denied_membership",
+      actorUserId: input.actor.userId,
+      detail: { result: "denied", reason: "membership_unverified" },
+    });
+    throw new Error(SCHEME_APPROVER_MEMBERSHIP_BLOCK);
   },
 
   async previewGovernedJourney(actor: InvestmentActor) {
@@ -553,6 +609,11 @@ export const investmentCaseService = {
       const suitability = existing.suitabilityAssessments[0];
       const recommendable = await investmentCaseRepository.listRecommendableSchemes(organizationId);
       const approvedCodes = new Set(recommendable.map((scheme) => scheme.schemeCode));
+      const publishedMethodology = await epdePrismaStore.readPublishedPolicy(organizationId, MF_SUITABILITY_POLICY_CODE);
+      const publishedDistribution = await epdePrismaStore.readPublishedPolicy(organizationId, MF_DISTRIBUTION_POLICY_CODE);
+      if (publishedMethodology != null || publishedDistribution != null || SCHEME_SOURCE_APPROVED) {
+        throw new Error(RECOMMENDATION_APPROVAL_BLOCK);
+      }
       const block = liveRecommendationApprovalBlock({
         suitabilityStatus: suitability?.status,
         methodologyApproved: false,

@@ -3,6 +3,9 @@ import { RECOMMENDATION_APPROVAL_BLOCK } from "@/lib/enterprise-investments/case
 /** Explicit capability. It is not implied by ADMIN, SUPER_ADMIN, supervisor, or RM. */
 export const INVESTMENT_RECOMMENDATION_APPROVER = "investment_recommendation_approver";
 
+/** Explicit scheme capability. It is not implied by any role or by the recommendation grant. */
+export const INVESTMENT_SCHEME_APPROVER = "investment_scheme_approver";
+
 export const RECOMMENDATION_WORKFLOW_STATUSES = [
   "draft",
   "submitted_for_approval",
@@ -21,6 +24,11 @@ export function canAdministerInvestmentApprovers(role: string | null | undefined
 
 /** Role never grants the capability. Only an active explicit grant does. */
 export function hasInvestmentRecommendationApprover(activeGrant: boolean): boolean {
+  return activeGrant === true;
+}
+
+/** A recommendation grant does not satisfy this check. */
+export function hasInvestmentSchemeApprover(activeGrant: boolean): boolean {
   return activeGrant === true;
 }
 

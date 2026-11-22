@@ -530,12 +530,35 @@ export const investmentCaseRepository = {
   },
 
   async findActiveApproverGrant(organizationId: string, userId: string) {
+    return this.findActiveCapabilityGrant(organizationId, userId, "investment_recommendation_approver");
+  },
+
+  async findActiveSchemeApproverGrant(organizationId: string, userId: string) {
+    return this.findActiveCapabilityGrant(organizationId, userId, "investment_scheme_approver");
+  },
+
+  async findActiveCapabilityGrant(organizationId: string, userId: string, capability: string) {
     return prisma.enterpriseInvestmentApproverGrant.findFirst({
-      where: {
-        organizationId,
-        userId,
-        capability: "investment_recommendation_approver",
-        revokedAt: null,
+      where: { organizationId, userId, capability, revokedAt: null },
+    });
+  },
+
+  async recordGrantAttempt(input: {
+    organizationId: string;
+    userId: string;
+    capability: string;
+    action: string;
+    actorUserId: string;
+    detail?: Record<string, unknown>;
+  }) {
+    return prisma.enterpriseInvestmentGrantAudit.create({
+      data: {
+        organizationId: input.organizationId,
+        userId: input.userId,
+        capability: input.capability,
+        action: input.action,
+        actorUserId: input.actorUserId,
+        detail: input.detail,
       },
     });
   },
