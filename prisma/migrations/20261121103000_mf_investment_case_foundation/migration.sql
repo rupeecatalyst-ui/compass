@@ -57,6 +57,7 @@ CREATE TABLE IF NOT EXISTS "enterprise_investment_recommendation_lines" (
   "scheme_reference" TEXT NOT NULL,
   "scheme_label" TEXT NOT NULL,
   "allocation_amount" DECIMAL(18,2) NOT NULL,
+  "allocation_percent" DECIMAL(7,4),
   "rationale" TEXT NOT NULL,
   "sort_order" INTEGER NOT NULL DEFAULT 0,
   CONSTRAINT "enterprise_investment_recommendation_lines_pkey" PRIMARY KEY ("id"),
@@ -111,3 +112,12 @@ CREATE TABLE IF NOT EXISTS "enterprise_investment_presentations" (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS "eip_case_version_key" ON "enterprise_investment_presentations"("case_id", "version");
+
+CREATE TABLE IF NOT EXISTS "enterprise_investment_case_number_sequences" (
+  "organization_id" TEXT NOT NULL,
+  "day_key" TEXT NOT NULL,
+  "next_value" INTEGER NOT NULL DEFAULT 1,
+  "updated_at" TIMESTAMP(3) NOT NULL,
+  CONSTRAINT "eic_seq_pk" PRIMARY KEY ("organization_id", "day_key"),
+  CONSTRAINT "eic_seq_org_fk" FOREIGN KEY ("organization_id") REFERENCES "organizations"("id") ON DELETE RESTRICT ON UPDATE CASCADE
+);

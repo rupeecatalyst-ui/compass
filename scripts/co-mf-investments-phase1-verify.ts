@@ -4,7 +4,9 @@
  */
 import { readFileSync } from "node:fs";
 import { mergeInvestorRoleOntoContact } from "../src/lib/enterprise-investments/investor-role";
+import { decideInvestmentAccess } from "../src/lib/enterprise-investments/access";
 import {
+  assertDraftAllocation,
   assertTransactionTransition,
   investmentCaseReference,
 } from "../src/lib/enterprise-investments/case-rules";
@@ -74,6 +76,34 @@ const template = readFileSync("src/constants/enterprise-contact-master/role-temp
 const investorStart = template.indexOf('roleCode: "investor"');
 const investorBlock = template.slice(investorStart, investorStart + 3500);
 check("investor action leaves the loan queue", investorBlock.includes('href: "/investments"') && !investorBlock.includes('href: "/opportunities"'));
+
+const rm = decideInvestmentAccess({ actor: { userId: "rm-1", role: "ANALYST" }, caseOwnerId: "rm-1", downlineUserIds: ["rm-1"] });
+check("assigned RM can view and modify", rm.view && rm.modify);
+const supervisor = decideInvestmentAccess({ actor: { userId: "mgr-1", role: "MANAGER" }, caseOwnerId: "rm-1", downlineUserIds: ["mgr-1", "rm-1"] });
+check("supervisor can view but not modify", supervisor.view && !supervisor.modify);
+const stranger = decideInvestmentAccess({ actor: { userId: "other", role: "ANALYST" }, caseOwnerId: "rm-1", downlineUserIds: ["other"] });
+check("unrelated employee is denied", !stranger.view && !stranger.modify);
+const admin = decideInvestmentAccess({ actor: { userId: "admin", role: "ADMIN" }, caseOwnerId: "rm-1", downlineUserIds: [] });
+check("administrator can view and modify inside organisation scope", admin.view && admin.modify);
+const unassigned = decideInvestmentAccess({ actor: { userId: "rm-1", role: "ANALYST" }, caseOwnerId: null, downlineUserIds: ["rm-1"] });
+check("unassigned case is hidden from a non-administrator", !unassigned.view);
+
+let allocationBlocked = false;
+try {
+  assertDraftAllocation({ requirementAmount: "100", lines: [{ allocationAmount: "80" }, { allocationAmount: "30" }] });
+} catch {
+  allocationBlocked = true;
+}
+check("allocations cannot exceed the requirement", allocationBlocked);
+assertDraftAllocation({ requirementAmount: "100", lines: [{ allocationAmount: "60", allocationPercent: "60" }, { allocationAmount: "40", allocationPercent: "40" }] });
+check("balanced draft allocation is accepted", true);
+
+const contactService = readFileSync("server/services/ecm/contact.service.ts", "utf8");
+check("role-only investor update skips loan identity propagation", contactService.includes("propagateIdentity: false") && contactService.includes("options?.propagateIdentity !== false"));
+const investmentService = readFileSync("server/services/enterprise-investments/investment-case.service.ts", "utf8");
+check("duplicate mobile race reuses the existing contact", investmentService.includes("isEcmContactActiveExistsError"));
+check("case numbers do not use a count of existing rows", !readFileSync("server/repositories/enterprise-investments/investment-case.repository.ts", "utf8").includes("count + 1"));
+check("case list is paged", readFileSync("server/repositories/enterprise-investments/investment-case.repository.ts", "utf8").includes("pageSize"));
 
 if (failures.length) {
   console.error(`FAILED ${failures.join(", ")}`);

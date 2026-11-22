@@ -236,6 +236,7 @@ model Organization {
   enterpriseAccountingModeConversions EnterpriseAccountingModeConversion[]
   /// Mutual Funds Phase 1 — investment cases are not loan Opportunities or Deals.
   enterpriseInvestmentCases          EnterpriseInvestmentCase[]
+  enterpriseInvestmentCaseNumberSequences EnterpriseInvestmentCaseNumberSequence[]
   /// CO-ADMIN-004 — Production Reset run audit (immutable history)
   productionResetRuns                ProductionResetRun[]
   /// CO-PERF-001 — Enterprise Metrics Engine read models
@@ -6359,8 +6360,9 @@ model EnterpriseInvestmentRecommendationLine {
   recommendationId String  @map("recommendation_id")
   schemeReference  String  @map("scheme_reference")
   schemeLabel      String  @map("scheme_label")
-  allocationAmount Decimal @map("allocation_amount") @db.Decimal(18, 2)
-  rationale        String  @db.Text
+  allocationAmount Decimal  @map("allocation_amount") @db.Decimal(18, 2)
+  allocationPercent Decimal? @map("allocation_percent") @db.Decimal(7, 4)
+  rationale        String   @db.Text
   sortOrder        Int     @default(0) @map("sort_order")
 
   recommendation EnterpriseInvestmentRecommendation @relation(fields: [recommendationId], references: [id], onDelete: Cascade)
@@ -6419,5 +6421,18 @@ model EnterpriseInvestmentPresentation {
   @@unique([caseId, version], map: "eip_case_version_key")
   @@map("enterprise_investment_presentations")
 }
+}
+
+/// Organisation-day sequence for Investment Case references. Not an Opportunity or Deal sequence.
+model EnterpriseInvestmentCaseNumberSequence {
+  organizationId String   @map("organization_id")
+  dayKey         String   @map("day_key")
+  nextValue      Int      @default(1) @map("next_value")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@id([organizationId, dayKey], map: "eic_seq_pk")
+  @@map("enterprise_investment_case_number_sequences")
 }
 

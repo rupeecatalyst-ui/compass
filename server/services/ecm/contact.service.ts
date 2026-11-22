@@ -181,6 +181,7 @@ export class EcmContactService {
     },
     actorId: string,
     db?: Prisma.TransactionClient,
+    options?: { propagateIdentity?: boolean },
   ) {
     const existing = await ecmContactRepository.findById(id);
     if (!existing) throw new Error("Contact not found.");
@@ -250,22 +251,24 @@ export class EcmContactService {
       modifiedBy: actorId,
     }, db);
 
-    const { propagateContactIdentityToTransactions } = await import(
-      "@server/services/ecm/contact-ssot-propagate"
-    );
-    await propagateContactIdentityToTransactions({
-      organizationId,
-      contactId: id,
-      contact: {
-        name: updated.name,
-        mobilePrimary: updated.mobilePrimary,
-        officialEmail: updated.officialEmail,
-        personalEmail: updated.personalEmail,
-        city: updated.city,
-        state: updated.state,
-      },
-      modifiedBy: actorId,
-    }, db);
+    if (options?.propagateIdentity !== false) {
+      const { propagateContactIdentityToTransactions } = await import(
+        "@server/services/ecm/contact-ssot-propagate"
+      );
+      await propagateContactIdentityToTransactions({
+        organizationId,
+        contactId: id,
+        contact: {
+          name: updated.name,
+          mobilePrimary: updated.mobilePrimary,
+          officialEmail: updated.officialEmail,
+          personalEmail: updated.personalEmail,
+          city: updated.city,
+          state: updated.state,
+        },
+        modifiedBy: actorId,
+      }, db);
+    }
 
     return updated;
   }
@@ -324,6 +327,8 @@ export class EcmContactService {
         roleProfiles: merged.roleProfiles,
       },
       input.actorUserId,
+      undefined,
+      { propagateIdentity: false },
     );
   }
 

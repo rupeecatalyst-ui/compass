@@ -42,6 +42,31 @@ export function assertTransactionTransition(input: {
   return next;
 }
 
+export function assertDraftAllocation(input: {
+  requirementAmount?: string | null;
+  lines: Array<{ allocationAmount: string; allocationPercent?: string | null }>;
+}): void {
+  if (input.lines.length === 0) throw new Error("A draft recommendation needs at least one scheme line.");
+  const percents = input.lines.map((line) => Number(line.allocationPercent ?? ""));
+  if (percents.some((value) => Number.isFinite(value))) {
+    if (percents.some((value) => !Number.isFinite(value) || value < 0)) {
+      throw new Error("Allocation percent must be a non-negative number when supplied.");
+    }
+    const percentTotal = percents.reduce((sum, value) => sum + value, 0);
+    if (percentTotal > 100.01) throw new Error("Allocation percentages cannot exceed 100.");
+  }
+  const requirement = Number(input.requirementAmount ?? "");
+  if (!Number.isFinite(requirement) || requirement <= 0) return;
+  const amounts = input.lines.map((line) => Number(line.allocationAmount));
+  if (amounts.some((value) => !Number.isFinite(value) || value < 0)) {
+    throw new Error("Allocation amount must be a non-negative number.");
+  }
+  const amountTotal = amounts.reduce((sum, value) => sum + value, 0);
+  if (amountTotal - requirement > 0.01) {
+    throw new Error("Proposed allocations cannot exceed the investment requirement.");
+  }
+}
+
 export function investmentCaseReference(sequence: number, now = new Date()): string {
   const year = now.getUTCFullYear();
   const month = String(now.getUTCMonth() + 1).padStart(2, "0");

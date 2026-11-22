@@ -1,5 +1,5 @@
 import { prisma } from "@server/lib/prisma";
-import { investmentCaseReference } from "@/lib/enterprise-investments/case-rules";
+import { allocateInvestmentCaseReference } from "@server/services/enterprise-investments/case-number.service";
 
 const caseInclude = {
   recommendations: { include: { lines: true }, orderBy: { version: "desc" as const } },
@@ -17,25 +17,38 @@ export const investmentCaseRepository = {
     });
   },
 
-  async list(organizationId: string, search?: string) {
-    return prisma.enterpriseInvestmentCase.findMany({
-      where: {
-        organizationId,
-        ...(search
-          ? {
-              OR: [
-                { caseReference: { contains: search, mode: "insensitive" } },
-                { requirementSummary: { contains: search, mode: "insensitive" } },
-                { contact: { name: { contains: search, mode: "insensitive" } } },
-                { contact: { mobilePrimary: { contains: search } } },
-              ],
-            }
-          : {}),
-      },
-      include: caseInclude,
-      orderBy: { updatedAt: "desc" },
-      take: 50,
-    });
+  async list(input: {
+    organizationId: string;
+    ownerIds: string[] | null;
+    search?: string;
+    page: number;
+    pageSize: number;
+  }) {
+    const where = {
+      organizationId: input.organizationId,
+      ...(input.ownerIds ? { ownerId: { in: input.ownerIds } } : {}),
+      ...(input.search
+        ? {
+            OR: [
+              { caseReference: { contains: input.search, mode: "insensitive" as const } },
+              { requirementSummary: { contains: input.search, mode: "insensitive" as const } },
+              { contact: { name: { contains: input.search, mode: "insensitive" as const } } },
+              { contact: { mobilePrimary: { contains: input.search } } },
+            ],
+          }
+        : {}),
+    };
+    const [total, items] = await Promise.all([
+      prisma.enterpriseInvestmentCase.count({ where }),
+      prisma.enterpriseInvestmentCase.findMany({
+        where,
+        include: caseInclude,
+        orderBy: { updatedAt: "desc" },
+        skip: (input.page - 1) * input.pageSize,
+        take: input.pageSize,
+      }),
+    ]);
+    return { items, total, page: input.page, pageSize: input.pageSize };
   },
 
   async getById(organizationId: string, id: string) {
@@ -63,14 +76,12 @@ export const investmentCaseRepository = {
     ownerName?: string;
     createdBy: string;
   }) {
-    const count = await prisma.enterpriseInvestmentCase.count({
-      where: { organizationId: input.organizationId },
-    });
+    const caseReference = await allocateInvestmentCaseReference(input.organizationId);
     return prisma.enterpriseInvestmentCase.create({
       data: {
         organizationId: input.organizationId,
         contactId: input.contactId,
-        caseReference: investmentCaseReference(count + 1),
+        caseReference,
         submissionKey: input.submissionKey,
         requirementSummary: input.requirementSummary,
         objective: input.objective,
@@ -103,10 +114,11 @@ export const investmentCaseRepository = {
     actorUserId: string;
     rationale: string;
     suitabilityEvidence?: string;
-    lines: Array<{
+      lines: Array<{
       schemeReference: string;
       schemeLabel: string;
       allocationAmount: string;
+      allocationPercent?: string;
       rationale: string;
     }>;
   }) {
@@ -128,6 +140,7 @@ export const investmentCaseRepository = {
             schemeReference: line.schemeReference,
             schemeLabel: line.schemeLabel,
             allocationAmount: line.allocationAmount,
+            allocationPercent: line.allocationPercent,
             rationale: line.rationale,
             sortOrder: index,
           })),

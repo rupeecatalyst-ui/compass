@@ -1,6 +1,7 @@
 /**
  * Mutual Fund discovery journey governed by Catalyst One.
- * published is false: COMPASS must not offer this journey until a later approval.
+ * published is false. COMPASS public journey config serves only published product journeys.
+ * Do not copy these questions into COMPASS. Publication is a later approval.
  */
 export const MUTUAL_FUND_JOURNEY = {
   journeyCode: "mutual_fund_discovery",
