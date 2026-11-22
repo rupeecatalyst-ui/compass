@@ -1,4 +1,14 @@
-import type { JourneyFieldDraft, JourneyStageDraft } from "@/lib/product-journey/publication";
+import {
+  hashJourneyDefinition,
+  missingRequiredJourneyAnswers,
+  readProductJourneyAdmin,
+  saveProductJourneyDraft,
+  setProductJourneyPublicEnabled,
+  validateJourneyDraft,
+  type JourneyDraft,
+  type JourneyFieldDraft,
+  type JourneyStageDraft,
+} from "@/lib/product-journey/publication";
 
 /**
  * Unpublished Mutual Fund discovery journey.
@@ -56,8 +66,8 @@ export const MUTUAL_FUND_JOURNEY_FIELDS: JourneyFieldDraft[] = [
     { value: "sip", label: "SIP" },
     { value: "both", label: "Lump sum and SIP" },
   ] },
-  { fieldId: "amount", stageId: "amount", label: "Lump-sum amount", fieldType: "currency", required: false, sequence: 7, purpose: "application", visibleWhen: { op: "or", conditions: [{ op: "equals", fieldId: "contributionMode", value: "lump_sum" }, { op: "equals", fieldId: "contributionMode", value: "both" }] } },
-  { fieldId: "sipAmount", stageId: "amount", label: "SIP amount", fieldType: "currency", required: false, sequence: 8, purpose: "application", visibleWhen: { op: "or", conditions: [{ op: "equals", fieldId: "contributionMode", value: "sip" }, { op: "equals", fieldId: "contributionMode", value: "both" }] } },
+  { fieldId: "amount", stageId: "amount", label: "Lump-sum amount", fieldType: "currency", required: false, sequence: 7, purpose: "application", visibleWhen: { op: "or", conditions: [{ op: "equals", fieldId: "contributionMode", value: "lump_sum" }, { op: "equals", fieldId: "contributionMode", value: "both" }] }, requiredWhen: { op: "or", conditions: [{ op: "equals", fieldId: "contributionMode", value: "lump_sum" }, { op: "equals", fieldId: "contributionMode", value: "both" }] } },
+  { fieldId: "sipAmount", stageId: "amount", label: "SIP amount", fieldType: "currency", required: false, sequence: 8, purpose: "application", visibleWhen: { op: "or", conditions: [{ op: "equals", fieldId: "contributionMode", value: "sip" }, { op: "equals", fieldId: "contributionMode", value: "both" }] }, requiredWhen: { op: "or", conditions: [{ op: "equals", fieldId: "contributionMode", value: "sip" }, { op: "equals", fieldId: "contributionMode", value: "both" }] } },
   { fieldId: "frequency", stageId: "amount", label: "SIP frequency", fieldType: "single_select", required: false, sequence: 9, purpose: "application", options: [
     { value: "monthly", label: "Monthly" },
     { value: "quarterly", label: "Quarterly" },
@@ -99,10 +109,58 @@ export function validateMutualFundJourney(answers: MutualFundJourneyAnswers): st
   if (isVersion1Submission(answers) || (!answered(answers, "consentPersonalData") && answered(answers, "consent"))) {
     return VERSION_1_FIELDS.filter((field) => field.required && !answered(answers, field.key)).map((field) => field.key);
   }
-  const missing = MUTUAL_FUND_JOURNEY_FIELDS.filter((field) => field.required && !answered(answers, field.fieldId)).map((field) => field.fieldId);
-  const mode = answers.contributionMode;
-  if ((mode === "lump_sum" || mode === "both") && !answered(answers, "amount")) missing.push("amount");
-  if ((mode === "sip" || mode === "both") && !answered(answers, "sipAmount")) missing.push("sipAmount");
-  if (answers.objective === "other" && !answered(answers, "objectiveDetail")) missing.push("objectiveDetail");
-  return missing;
+  return missingRequiredJourneyAnswers(MUTUAL_FUND_JOURNEY_FIELDS, answers);
+}
+
+/**
+ * Seed for the Product Journey registry. The registry draft is the runtime authority.
+ * The shared draft contract requires an LOD token; this unpublished journey does not collect documents.
+ */
+export function mutualFundDiscoveryJourneyDraft(): JourneyDraft {
+  return {
+    productCode: MUTUAL_FUND_JOURNEY.journeyCode,
+    productLabel: MUTUAL_FUND_JOURNEY.productLabel,
+    lifecycle: "draft",
+    previewed: false,
+    publiclyEnabled: false,
+    advantageEnabled: false,
+    recommendationBinding: "unavailable",
+    consentVersion: MUTUAL_FUND_JOURNEY.consentVersion,
+    lodSource: "opportunity_lod",
+    confirmation: {
+      title: "Discovery recorded",
+      body: "This unpublished draft records investor discovery only. It does not confirm a recommendation or publish the journey.",
+    },
+    sourceReference: "mutual-fund-discovery-seed",
+    mobileCapture: "off",
+    otpVerification: "off",
+    stages: MUTUAL_FUND_JOURNEY_STAGES,
+    fields: MUTUAL_FUND_JOURNEY_FIELDS,
+  };
+}
+
+export async function ensureMutualFundDiscoveryDraft(organizationId: string, actorId: string) {
+  const code = MUTUAL_FUND_JOURNEY.journeyCode;
+  let current = await readProductJourneyAdmin(organizationId, code);
+  if (!current.draft) {
+    const draft = mutualFundDiscoveryJourneyDraft();
+    const validation = validateJourneyDraft(draft);
+    if (!validation.ok) {
+      throw new Error(`Mutual Fund journey draft is invalid: ${validation.errors.join(", ")}`);
+    }
+    await saveProductJourneyDraft(organizationId, draft, actorId);
+    current = await readProductJourneyAdmin(organizationId, code);
+  }
+  if (current.publiclyEnabled) {
+    await setProductJourneyPublicEnabled(organizationId, code, false, actorId);
+    current = await readProductJourneyAdmin(organizationId, code);
+  }
+  if (!current.draft || current.published || current.publiclyEnabled || current.effectiveVersion != null) {
+    throw new Error("The Mutual Fund journey must remain an unpublished draft.");
+  }
+  return {
+    draft: current.draft,
+    bookRevision: current.bookRevision,
+    configurationHash: hashJourneyDefinition(current.draft),
+  };
 }

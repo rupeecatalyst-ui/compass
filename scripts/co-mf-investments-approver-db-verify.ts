@@ -53,6 +53,11 @@ async function main() {
   const supervisor = await prisma.user.findUniqueOrThrow({ where: { email: "mf-supervisor@example.test" } });
   const stranger = await prisma.user.findUniqueOrThrow({ where: { email: "mf-stranger@example.test" } });
   const admin = await prisma.user.findUniqueOrThrow({ where: { email: "mf-admin@example.test" } });
+  await investmentCaseService.registerInactiveScheme({
+    actor: { userId: admin.id, role: "ADMIN", email: admin.email },
+    schemeCode: "SYNTHETIC-UNAPPROVED-1",
+    schemeName: "Synthetic unapproved scheme",
+  });
   const superAdmin = await prisma.user.findUniqueOrThrow({ where: { email: "mf-super@example.test" } });
   const pilot = await prisma.organization.findUniqueOrThrow({ where: { slug: "rupee-catalyst" } });
   const other = await prisma.organization.findUniqueOrThrow({ where: { slug: "mf-other-org" } });

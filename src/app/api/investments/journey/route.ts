@@ -4,27 +4,25 @@ import {
   requireAccessToken,
   successResponse,
 } from "@/lib/api/auth-route-utils";
-import { MUTUAL_FUND_JOURNEY, MUTUAL_FUND_JOURNEY_FIELDS, MUTUAL_FUND_JOURNEY_STAGES } from "@/lib/enterprise-investments/journey";
+import { isEnterprisePersistencePrisma } from "@/constants/enterprise-persistence";
+import { configureEcmPersistencePorts } from "@/lib/enterprise-persistence/server";
+import { investmentCaseService } from "@server/services/enterprise-investments/investment-case.service";
 import type { ApiResponse } from "@/types/api";
 
 /**
- * Authenticated preview of the governed Mutual Fund journey.
- * COMPASS public config still serves only published product journeys.
- * This route does not publish or activate the journey.
+ * Authenticated preview of the governed Mutual Fund journey draft.
+ * The Product Journey registry is the runtime authority.
+ * This route does not publish or enable the journey on COMPASS.
  */
 export async function GET(request: Request) {
   try {
-    requireAccessToken(request);
-    return successResponse({
-      journey: {
-        ...MUTUAL_FUND_JOURNEY,
-        stages: MUTUAL_FUND_JOURNEY_STAGES,
-        fields: MUTUAL_FUND_JOURNEY_FIELDS,
-      },
-      published: false,
-      publiclyEnabled: false,
-      renderer: "catalyst_one_product_journey",
-    });
+    if (!isEnterprisePersistencePrisma()) {
+      throw new Error("Investments requires ENTERPRISE_PERSISTENCE_MODE=prisma");
+    }
+    configureEcmPersistencePorts();
+    const actor = requireAccessToken(request);
+    const preview = await investmentCaseService.previewGovernedJourney(actor);
+    return successResponse(preview);
   } catch (err) {
     if (typeof err === "object" && err !== null && "status" in err && "body" in err) {
       return fromAuthError(err as { status: number; body: ApiResponse<unknown> });

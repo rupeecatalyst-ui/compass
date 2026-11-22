@@ -288,6 +288,22 @@ function conditionFields(condition: JourneyCondition | undefined, into: string[]
   }
 }
 
+/** Visible fields that are required by the journey definition and have no answer. */
+export function missingRequiredJourneyAnswers(
+  fields: JourneyFieldDraft[],
+  answers: Record<string, unknown>,
+): string[] {
+  return fields
+    .filter((field) => evaluateJourneyCondition(field.visibleWhen, answers))
+    .filter((field) => {
+      const conditional = field.requiredWhen ? evaluateJourneyCondition(field.requiredWhen, answers) : false;
+      if (!field.required && !conditional) return false;
+      const value = answers[field.fieldId];
+      return value == null || String(value).trim() === "";
+    })
+    .map((field) => field.fieldId);
+}
+
 export function evaluateJourneyCondition(
   condition: JourneyCondition | undefined,
   answers: Record<string, unknown>,

@@ -11,10 +11,12 @@ import {
 } from "@/lib/enterprise-investments/approval-authority";
 import {
   MUTUAL_FUND_JOURNEY,
+  ensureMutualFundDiscoveryDraft,
   mutualFundJourneyVersion,
   validateMutualFundJourney,
   type MutualFundJourneyAnswers,
 } from "@/lib/enterprise-investments/journey";
+import { missingRequiredJourneyAnswers } from "@/lib/product-journey/publication";
 import { buildDraftPresentationOutline } from "@/lib/enterprise-investments/presentation";
 import {
   INVESTMENT_PRESENTATION_TEMPLATE_VERSION,
@@ -110,13 +112,19 @@ export const investmentCaseService = {
     actor: InvestmentActor;
     ownerName?: string;
   }) {
-    const missing = validateMutualFundJourney(input.answers);
-    if (missing.length > 0) {
-      throw new Error(`Missing journey answers: ${missing.join(", ")}`);
-    }
     if (!input.submissionKey.trim()) throw new Error("A journey submission key is required.");
+    const historical = mutualFundJourneyVersion(input.answers) === 1;
+    if (historical) {
+      const missing = validateMutualFundJourney(input.answers);
+      if (missing.length > 0) throw new Error(`Missing journey answers: ${missing.join(", ")}`);
+    }
 
     const organizationId = await resolvePilotOrganizationId();
+    const governed = await ensureMutualFundDiscoveryDraft(organizationId, input.actor.userId);
+    if (!historical) {
+      const missing = missingRequiredJourneyAnswers(governed.draft.fields, input.answers);
+      if (missing.length > 0) throw new Error(`Missing journey answers: ${missing.join(", ")}`);
+    }
     const existingCase = await investmentCaseRepository.findBySubmission(
       organizationId,
       input.submissionKey.trim(),
@@ -360,6 +368,7 @@ export const investmentCaseService = {
     financialCapacity?: string;
     investmentExperience?: string;
     rationale?: string;
+    answers?: Record<string, string>;
   }) {
     const missing = ["objective", "horizon", "riskProfile", "liquidityNeeds", "investmentExperience", "rationale"].filter(
       (key) => !String(input[key as keyof typeof input] ?? "").trim(),
@@ -370,17 +379,68 @@ export const investmentCaseService = {
     const existing = await investmentCaseRepository.getById(organizationId, input.caseId);
     if (!existing) throw new Error("Investment case not found.");
     assertCaseAccess({ ...scope, caseOwnerId: existing.ownerId, write: true });
-    return investmentCaseRepository.recordSuitability({
-      caseId: input.caseId,
+    const governed = await ensureMutualFundDiscoveryDraft(organizationId, input.actor.userId);
+    const recorded = {
       objective: input.objective!.trim(),
       horizon: input.horizon!.trim(),
-      riskAnswers: { riskProfile: input.riskProfile!.trim() },
+      riskProfile: input.riskProfile!.trim(),
       liquidityNeeds: input.liquidityNeeds!.trim(),
-      financialCapacity: input.financialCapacity?.trim(),
+      financialCapacity: input.financialCapacity?.trim() ?? "",
       investmentExperience: input.investmentExperience!.trim(),
       rationale: input.rationale!.trim(),
+    };
+    return investmentCaseRepository.recordSuitability({
+      caseId: input.caseId,
+      objective: recorded.objective,
+      horizon: recorded.horizon,
+      riskAnswers: { riskProfile: recorded.riskProfile },
+      answers: { ...recorded, ...(input.answers ?? {}) },
+      sourceJourneyVersion: governed.bookRevision,
+      sourceJourneyHash: governed.configurationHash,
+      liquidityNeeds: recorded.liquidityNeeds,
+      financialCapacity: input.financialCapacity?.trim(),
+      investmentExperience: recorded.investmentExperience,
+      rationale: recorded.rationale,
       authorUserId: input.actor.userId,
     });
+  },
+
+  async registerInactiveScheme(input: {
+    actor: InvestmentActor;
+    schemeCode: string;
+    schemeName: string;
+    amcName?: string;
+  }) {
+    if (!isInvestmentAdministrator(input.actor.role)) throw new InvestmentAccessError();
+    if (!input.schemeCode.trim() || !input.schemeName.trim()) {
+      throw new Error("A scheme code and scheme name are required.");
+    }
+    const organizationId = await resolvePilotOrganizationId();
+    return investmentCaseRepository.registerInactiveScheme({
+      organizationId,
+      schemeCode: input.schemeCode,
+      schemeName: input.schemeName,
+      amcName: input.amcName,
+      actorUserId: input.actor.userId,
+    });
+  },
+
+  async previewGovernedJourney(actor: InvestmentActor) {
+    const organizationId = await resolvePilotOrganizationId();
+    const governed = await ensureMutualFundDiscoveryDraft(organizationId, actor.userId);
+    return {
+      journey: {
+        ...MUTUAL_FUND_JOURNEY,
+        stages: governed.draft.stages,
+        fields: governed.draft.fields,
+        publiclyEnabled: false,
+      },
+      published: false as const,
+      publiclyEnabled: false as const,
+      bookRevision: governed.bookRevision,
+      configurationHash: governed.configurationHash,
+      renderer: "catalyst_one_product_journey" as const,
+    };
   },
 
   async approveRecommendation(): Promise<never> {
@@ -421,6 +481,15 @@ export const investmentCaseService = {
     if (!recommendation) throw new Error("Investment recommendation not found.");
     if (recommendation.status !== "draft") {
       throw new Error("Only a draft recommendation can be submitted. A material change requires a new version.");
+    }
+    const codes = recommendation.lines.map((line) => line.schemeReference.trim());
+    if (codes.some((code) => !code)) {
+      throw new Error("Every recommendation line must reference a registered scheme code.");
+    }
+    const registered = new Set(await investmentCaseRepository.findRegisteredSchemeCodes(organizationId, codes));
+    const unknown = [...new Set(codes.filter((code) => !registered.has(code)))];
+    if (unknown.length > 0) {
+      throw new Error(`Recommendation lines must reference a registered scheme code. Unknown: ${unknown.join(", ")}`);
     }
     return investmentCaseRepository.submitRecommendation({
       caseId: input.caseId,

@@ -6491,6 +6491,9 @@ model EnterpriseInvestmentSuitabilityAssessment {
   objective            String?
   horizon              String?
   riskAnswers          Json     @default("{}") @map("risk_answers")
+  answers              Json     @default("{}")
+  sourceJourneyVersion Int?     @map("source_journey_version")
+  sourceJourneyHash    String?  @map("source_journey_hash")
   liquidityNeeds       String?  @map("liquidity_needs") @db.Text
   financialCapacity    String?  @map("financial_capacity") @db.Text
   investmentExperience String?  @map("investment_experience") @db.Text

@@ -274,6 +274,9 @@ export const investmentCaseRepository = {
     objective: string;
     horizon: string;
     riskAnswers: Record<string, string>;
+    answers: Record<string, string>;
+    sourceJourneyVersion: number;
+    sourceJourneyHash: string;
     liquidityNeeds: string;
     financialCapacity?: string;
     investmentExperience: string;
@@ -292,6 +295,9 @@ export const investmentCaseRepository = {
         objective: input.objective,
         horizon: input.horizon,
         riskAnswers: input.riskAnswers,
+        answers: input.answers,
+        sourceJourneyVersion: input.sourceJourneyVersion,
+        sourceJourneyHash: input.sourceJourneyHash,
         liquidityNeeds: input.liquidityNeeds,
         financialCapacity: input.financialCapacity,
         investmentExperience: input.investmentExperience,
@@ -305,10 +311,49 @@ export const investmentCaseRepository = {
         caseId: input.caseId,
         action: "suitability_recorded",
         actorUserId: input.authorUserId,
-        detail: { version: created.version, status: created.status },
+        detail: {
+          version: created.version,
+          status: created.status,
+          sourceJourneyVersion: created.sourceJourneyVersion,
+        },
       },
     });
     return created;
+  },
+
+  async registerInactiveScheme(input: {
+    organizationId: string;
+    schemeCode: string;
+    schemeName: string;
+    amcName?: string;
+    actorUserId: string;
+  }) {
+    const schemeCode = input.schemeCode.trim();
+    const existing = await prisma.enterpriseInvestmentScheme.findUnique({
+      where: { organizationId_schemeCode: { organizationId: input.organizationId, schemeCode } },
+    });
+    if (existing) return existing;
+    return prisma.enterpriseInvestmentScheme.create({
+      data: {
+        organizationId: input.organizationId,
+        schemeCode,
+        schemeName: input.schemeName.trim(),
+        amcName: input.amcName?.trim() || null,
+        schemeStatus: "inactive",
+        approvalStatus: "unapproved",
+        source: "internal_registration",
+        createdBy: input.actorUserId,
+      },
+    });
+  },
+
+  async findRegisteredSchemeCodes(organizationId: string, schemeCodes: string[]) {
+    if (schemeCodes.length === 0) return [];
+    const rows = await prisma.enterpriseInvestmentScheme.findMany({
+      where: { organizationId, schemeCode: { in: schemeCodes } },
+      select: { schemeCode: true },
+    });
+    return rows.map((row) => row.schemeCode);
   },
 
   async listRecommendableSchemes(organizationId: string) {

@@ -27,6 +27,7 @@ export async function POST(request: Request, context: RouteContext) {
       financialCapacity?: string;
       investmentExperience?: string;
       rationale?: string;
+      answers?: Record<string, string>;
     };
     const assessment = await investmentCaseService.recordSuitability({ caseId, actor, ...body });
     return successResponse(assessment, 201);
