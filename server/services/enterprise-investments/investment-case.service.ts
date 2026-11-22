@@ -2,6 +2,14 @@ import { Prisma } from "@prisma/client";
 import { decideInvestmentAccess, isInvestmentAdministrator, type InvestmentActor } from "@/lib/enterprise-investments/access";
 import { RECOMMENDATION_APPROVAL_BLOCK, assertDraftAllocation, assertStructuredExecutionEvidence, assertTransactionTransition } from "@/lib/enterprise-investments/case-rules";
 import {
+  assertNotSelfApproval,
+  assertRecommendationDecisionStatus,
+  assertSubmittedByAssignedRm,
+  canAdministerInvestmentApprovers,
+  hasInvestmentRecommendationApprover,
+  liveRecommendationApprovalBlock,
+} from "@/lib/enterprise-investments/approval-authority";
+import {
   MUTUAL_FUND_JOURNEY,
   mutualFundJourneyVersion,
   validateMutualFundJourney,
@@ -355,7 +363,99 @@ export const investmentCaseService = {
   },
 
   async approveRecommendation(): Promise<never> {
-    throw new Error(`${RECOMMENDATION_APPROVAL_BLOCK} The authorised recommendation approver has not been defined.`);
+    throw new Error(RECOMMENDATION_APPROVAL_BLOCK);
+  },
+
+  async grantRecommendationApprover(input: { actor: InvestmentActor; userId: string; organizationId: string }) {
+    if (!canAdministerInvestmentApprovers(input.actor.role)) {
+      throw new InvestmentAccessError();
+    }
+    if (input.userId === input.actor.userId) {
+      throw new Error("An administrator cannot grant investment recommendation approval to themselves.");
+    }
+    return investmentCaseRepository.grantApprover({
+      organizationId: input.organizationId,
+      userId: input.userId,
+      actorUserId: input.actor.userId,
+    });
+  },
+
+  async revokeRecommendationApprover(input: { actor: InvestmentActor; userId: string; organizationId: string }) {
+    if (!canAdministerInvestmentApprovers(input.actor.role)) throw new InvestmentAccessError();
+    return investmentCaseRepository.revokeApprover({
+      organizationId: input.organizationId,
+      userId: input.userId,
+      actorUserId: input.actor.userId,
+    });
+  },
+
+  async submitRecommendation(input: { caseId: string; recommendationId: string; actor: InvestmentActor }) {
+    const organizationId = await resolvePilotOrganizationId();
+    const scope = await actorScope(input.actor);
+    const existing = await investmentCaseRepository.getById(organizationId, input.caseId);
+    if (!existing) throw new Error("Investment case not found.");
+    assertCaseAccess({ ...scope, caseOwnerId: existing.ownerId, write: true });
+    assertSubmittedByAssignedRm({ actorUserId: input.actor.userId, caseOwnerId: existing.ownerId });
+    const recommendation = existing.recommendations.find((row) => row.id === input.recommendationId);
+    if (!recommendation) throw new Error("Investment recommendation not found.");
+    if (recommendation.status !== "draft") {
+      throw new Error("Only a draft recommendation can be submitted. A material change requires a new version.");
+    }
+    return investmentCaseRepository.submitRecommendation({
+      caseId: input.caseId,
+      recommendationId: recommendation.id,
+      actorUserId: input.actor.userId,
+    });
+  },
+
+  async decideRecommendation(input: {
+    caseId: string;
+    recommendationId: string;
+    decision: "approved" | "returned" | "rejected";
+    note?: string;
+    actor: InvestmentActor;
+  }) {
+    const organizationId = await resolvePilotOrganizationId();
+    const existing = await investmentCaseRepository.getById(organizationId, input.caseId);
+    if (!existing) throw new Error("Investment case not found.");
+    const recommendation = existing.recommendations.find((row) => row.id === input.recommendationId);
+    if (!recommendation) throw new Error("Investment recommendation not found.");
+    const grant = await investmentCaseRepository.findActiveApproverGrant(organizationId, input.actor.userId);
+    if (!hasInvestmentRecommendationApprover(Boolean(grant))) throw new InvestmentAccessError();
+    assertRecommendationDecisionStatus(recommendation.status);
+    assertNotSelfApproval({ actorUserId: input.actor.userId, submittedBy: recommendation.submittedBy });
+    if (input.decision === "approved") {
+      const suitability = existing.suitabilityAssessments[0];
+      const recommendable = await investmentCaseRepository.listRecommendableSchemes(organizationId);
+      const approvedCodes = new Set(recommendable.map((scheme) => scheme.schemeCode));
+      const block = liveRecommendationApprovalBlock({
+        suitabilityStatus: suitability?.status,
+        methodologyApproved: false,
+        schemeApproved: recommendation.lines.every((line) => approvedCodes.has(line.schemeReference)),
+      });
+      throw new Error(block || RECOMMENDATION_APPROVAL_BLOCK);
+    }
+    return investmentCaseRepository.decideRecommendation({
+      caseId: input.caseId,
+      recommendationId: recommendation.id,
+      decision: input.decision,
+      note: input.note?.trim() || "",
+      actorUserId: input.actor.userId,
+    });
+  },
+
+  async listApprovalQueue(input: { actor: InvestmentActor }) {
+    const organizationIds = await investmentCaseRepository.listActiveApproverOrganizations(input.actor.userId);
+    const rows = await investmentCaseRepository.listSubmittedRecommendations(organizationIds);
+    return rows.map((row) => ({
+      recommendationId: row.id,
+      version: row.version,
+      status: row.status,
+      submittedBy: row.submittedBy,
+      caseId: row.investmentCase.id,
+      caseReference: row.investmentCase.caseReference,
+      organizationId: row.investmentCase.organizationId,
+    }));
   },
 
   async listRecommendableSchemes() {

@@ -317,4 +317,134 @@ export const investmentCaseRepository = {
       orderBy: { schemeName: "asc" },
     });
   },
+
+  async findActiveApproverGrant(organizationId: string, userId: string) {
+    return prisma.enterpriseInvestmentApproverGrant.findFirst({
+      where: {
+        organizationId,
+        userId,
+        capability: "investment_recommendation_approver",
+        revokedAt: null,
+      },
+    });
+  },
+
+  async listActiveApproverOrganizations(userId: string) {
+    const grants = await prisma.enterpriseInvestmentApproverGrant.findMany({
+      where: { userId, capability: "investment_recommendation_approver", revokedAt: null },
+      select: { organizationId: true },
+    });
+    return grants.map((grant) => grant.organizationId);
+  },
+
+  async grantApprover(input: { organizationId: string; userId: string; actorUserId: string }) {
+    return prisma.enterpriseInvestmentApproverGrant.upsert({
+      where: {
+        organizationId_userId_capability: {
+          organizationId: input.organizationId,
+          userId: input.userId,
+          capability: "investment_recommendation_approver",
+        },
+      },
+      create: {
+        organizationId: input.organizationId,
+        userId: input.userId,
+        capability: "investment_recommendation_approver",
+        grantedBy: input.actorUserId,
+      },
+      update: { revokedAt: null, revokedBy: null, grantedBy: input.actorUserId, grantedAt: new Date() },
+    });
+  },
+
+  async revokeApprover(input: { organizationId: string; userId: string; actorUserId: string }) {
+    const existing = await prisma.enterpriseInvestmentApproverGrant.findUnique({
+      where: {
+        organizationId_userId_capability: {
+          organizationId: input.organizationId,
+          userId: input.userId,
+          capability: "investment_recommendation_approver",
+        },
+      },
+    });
+    if (!existing || existing.revokedAt) return existing;
+    return prisma.enterpriseInvestmentApproverGrant.update({
+      where: { id: existing.id },
+      data: { revokedAt: new Date(), revokedBy: input.actorUserId },
+    });
+  },
+
+  async submitRecommendation(input: { caseId: string; recommendationId: string; actorUserId: string }) {
+    const recommendation = await prisma.enterpriseInvestmentRecommendation.findFirst({
+      where: { id: input.recommendationId, caseId: input.caseId },
+    });
+    if (!recommendation) return null;
+    const updated = await prisma.enterpriseInvestmentRecommendation.update({
+      where: { id: recommendation.id },
+      data: {
+        status: "submitted_for_approval",
+        submittedBy: input.actorUserId,
+        submittedAt: new Date(),
+      },
+    });
+    await prisma.enterpriseInvestmentAudit.create({
+      data: {
+        caseId: input.caseId,
+        action: "recommendation_submitted",
+        actorUserId: input.actorUserId,
+        detail: { version: recommendation.version, recommendationId: recommendation.id },
+      },
+    });
+    return updated;
+  },
+
+  async decideRecommendation(input: {
+    caseId: string;
+    recommendationId: string;
+    decision: "returned" | "rejected";
+    note: string;
+    actorUserId: string;
+  }) {
+    const recommendation = await prisma.enterpriseInvestmentRecommendation.findFirst({
+      where: { id: input.recommendationId, caseId: input.caseId },
+    });
+    if (!recommendation) return null;
+    const decidedAt = new Date();
+    const updated = await prisma.enterpriseInvestmentRecommendation.update({
+      where: { id: recommendation.id },
+      data: {
+        status: input.decision,
+        decisionNote: input.note,
+        decidedBy: input.actorUserId,
+        decidedAt,
+      },
+    });
+    await prisma.enterpriseInvestmentAudit.create({
+      data: {
+        caseId: input.caseId,
+        action: "recommendation_decision",
+        actorUserId: input.actorUserId,
+        detail: {
+          version: recommendation.version,
+          recommendationId: recommendation.id,
+          decision: input.decision,
+          decidedAt: decidedAt.toISOString(),
+        },
+      },
+    });
+    return updated;
+  },
+
+  async listSubmittedRecommendations(organizationIds: string[]) {
+    if (organizationIds.length === 0) return [];
+    return prisma.enterpriseInvestmentRecommendation.findMany({
+      where: {
+        status: "submitted_for_approval",
+        investmentCase: { organizationId: { in: organizationIds } },
+      },
+      include: {
+        investmentCase: { select: { id: true, organizationId: true, caseReference: true, ownerId: true } },
+      },
+      orderBy: { submittedAt: "asc" },
+    });
+  },
 };

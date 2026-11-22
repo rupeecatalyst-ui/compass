@@ -138,7 +138,7 @@ const delivery = requestInvestmentPresentationDelivery({ recipientEmail: "synthe
 check("email delivery stays blocked", delivery.sent === false && delivery.deliveryStatus === "not_sent");
 check("mutual funds stay out of public COMPASS products", !COMPASS_ACTIVE_PRODUCT_CODES.some((code) => code.includes("mutual")));
 const service = readFileSync("server/services/enterprise-investments/investment-case.service.ts", "utf8");
-check("approval method cannot approve", service.includes("approveRecommendation") && service.includes("authorised recommendation approver has not been defined"));
+check("live approval remains blocked", service.includes("RECOMMENDATION_APPROVAL_BLOCK") && service.includes("methodologyApproved: false"));
 check("service still does not create loans", !/createOpportunity|createDeal/i.test(service));
 
 if (failures.length) {

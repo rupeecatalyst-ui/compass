@@ -50,6 +50,7 @@ model User {
   ecmContacts        EcmContact[]   @relation("EcmContactLinkedUser")
   privateStickyNotes EmployeePrivateStickyNote[] @relation("EmployeePrivateStickyNotes")
   chanakyaConversationSessions ChanakyaConversationSession[] @relation("EmployeePrivateChanakyaChats")
+  investmentApproverGrants EnterpriseInvestmentApproverGrant[]
 
   @@index([reportingManagerId])
   @@index([createdById])
@@ -238,6 +239,7 @@ model Organization {
   enterpriseInvestmentCases          EnterpriseInvestmentCase[]
   enterpriseInvestmentCaseNumberSequences EnterpriseInvestmentCaseNumberSequence[]
   enterpriseInvestmentSchemes        EnterpriseInvestmentScheme[]
+  enterpriseInvestmentApproverGrants EnterpriseInvestmentApproverGrant[]
   /// CO-ADMIN-004 — Production Reset run audit (immutable history)
   productionResetRuns                ProductionResetRun[]
   /// CO-PERF-001 — Enterprise Metrics Engine read models
@@ -6346,6 +6348,11 @@ model EnterpriseInvestmentRecommendation {
   rationale           String    @db.Text
   suitabilityEvidence String?   @map("suitability_evidence") @db.Text
   suitabilityAssessmentId String? @map("suitability_assessment_id")
+  submittedBy         String?   @map("submitted_by")
+  submittedAt         DateTime? @map("submitted_at")
+  decisionNote        String?   @map("decision_note") @db.Text
+  decidedBy           String?   @map("decided_by")
+  decidedAt           DateTime? @map("decided_at")
   approverId          String?   @map("approver_id")
   approvedAt          DateTime? @map("approved_at")
   createdBy           String    @map("created_by")
@@ -6496,5 +6503,24 @@ model EnterpriseInvestmentSuitabilityAssessment {
 
   @@unique([caseId, version], map: "eisa_case_version_key")
   @@map("enterprise_investment_suitability_assessments")
+}
+
+/// Explicit investment-recommendation approver. Not inherited from ADMIN, SUPER_ADMIN, supervisor, or RM.
+model EnterpriseInvestmentApproverGrant {
+  id             String    @id @default(cuid())
+  organizationId String    @map("organization_id")
+  userId         String    @map("user_id")
+  capability     String    @default("investment_recommendation_approver")
+  grantedBy      String    @map("granted_by")
+  grantedAt      DateTime  @default(now()) @map("granted_at")
+  revokedAt      DateTime? @map("revoked_at")
+  revokedBy      String?   @map("revoked_by")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, userId, capability], map: "eiag_org_user_capability_key")
+  @@index([userId, revokedAt], map: "eiag_user_active_idx")
+  @@map("enterprise_investment_approver_grants")
 }
 
