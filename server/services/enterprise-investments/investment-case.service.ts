@@ -16,7 +16,11 @@ import {
   type MutualFundJourneyAnswers,
 } from "@/lib/enterprise-investments/journey";
 import { buildDraftPresentationOutline } from "@/lib/enterprise-investments/presentation";
-import { INVESTMENT_PRESENTATION_TEMPLATE_VERSION, writeDraftInvestmentPresentation } from "@/lib/enterprise-investments/presentation-document";
+import {
+  INVESTMENT_PRESENTATION_TEMPLATE_VERSION,
+  resolveStoredPresentation,
+  writeDraftInvestmentPresentation,
+} from "@/lib/enterprise-investments/presentation-document";
 import { requestInvestmentPresentationDelivery } from "@/lib/enterprise-investments/delivery";
 import { ecmContactService } from "@server/services/ecm/contact.service";
 import { resolvePilotOrganizationId } from "@server/repositories/ecm/organization.repository";
@@ -317,6 +321,8 @@ export const investmentCaseService = {
       rationale: latest?.rationale ?? "No recommendation rationale has been recorded.",
       recommendationVersion: latest?.version ?? 0,
       presentationVersion: nextVersion,
+      presentationDate: new Date(),
+      approvalStatus: "draft",
     });
     const presentation = await investmentCaseRepository.addPresentation({
       caseId: input.caseId,
@@ -327,6 +333,21 @@ export const investmentCaseService = {
       actorUserId: input.actor.userId,
     });
     return { presentation, outline };
+  },
+
+  async readPresentationDownload(input: { caseId: string; presentationId: string; actor: InvestmentActor }) {
+    const existing = await this.get({ actor: input.actor, id: input.caseId });
+    if (!existing) return null;
+    const presentation = existing.presentations.find((item) => item.id === input.presentationId);
+    if (!presentation?.storageRef) return null;
+    const filePath = resolveStoredPresentation(presentation.storageRef);
+    if (!filePath) return null;
+    const safeReference = existing.caseReference.replace(/[^A-Za-z0-9._-]/g, "");
+    return {
+      filePath,
+      fileName: `${safeReference || "investment-proposal"}-v${presentation.version}-draft.pptx`,
+      approvalStatus: presentation.approvalStatus,
+    };
   },
 
   async recordSuitability(input: {
