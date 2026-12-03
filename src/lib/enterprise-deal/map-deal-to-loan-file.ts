@@ -95,6 +95,7 @@ function projectLendersFromDeal(
       lender: l.name || deal.primaryCounterpartyName || "Lender",
       status: (l.status as LoanLenderExecution["status"]) || "active",
       caseStage: canonicalCaseStage,
+      lifecycleStatus: deal.lifecycleStatus,
       isPrimary: l.isPrimary ?? index === 0,
       lenderRegistryId:
         l.lenderRegistryId ||
@@ -117,6 +118,7 @@ function projectLendersFromDeal(
         lender: deal.primaryCounterpartyName || "Lender",
         status: "active",
         caseStage: canonicalCaseStage,
+        lifecycleStatus: deal.lifecycleStatus,
         isPrimary: true,
         lenderRegistryId: deal.lenderId ?? undefined,
         lenderRef: deal.lenderId ? `lender:${deal.lenderId}` : undefined,

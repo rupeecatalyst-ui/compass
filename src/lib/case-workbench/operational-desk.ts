@@ -40,6 +40,10 @@ import {
   OPPORTUNITY_LIFECYCLE_FILTER_OPTIONS,
 } from "@/constants/opportunity-lifecycle";
 import type { LenderCaseStage } from "@/types/catalyst-one";
+import {
+  dealCancellationPermitted,
+  resolveDealOperationalActivity,
+} from "@/lib/enterprise-deal/operational-activity";
 
 const CONVERTED_OR_CLOSED = new Set<string>([
   OPPORTUNITY_LIFECYCLE.CONVERTED_TO_DEAL,
@@ -92,6 +96,7 @@ export interface DeskDealInput {
   productCode?: string | null;
   ownerUserId?: string | null;
   ownerName?: string | null;
+  accountingLinked?: boolean;
 }
 
 /** Rows kept in one pane before the next page. */
@@ -127,6 +132,17 @@ export function permittedDeskStageTargets(fromStage: string | null | undefined):
   return candidates.filter(
     (id) => OPERATIONAL_STAGE_IDS.includes(id) || id === "lost" || id === "hold",
   );
+}
+
+/** Cancelled uses the existing lifecycle transition. It is not a lender stage. */
+export function deskCancellationPermitted(
+  fromStage: string | null | undefined,
+  accountingLinked = false,
+): boolean {
+  return dealCancellationPermitted({
+    grossStage: fromStage,
+    accountingLinked,
+  });
 }
 
 export function displayDealStage(
@@ -255,6 +271,8 @@ export function mapRegistryDealToDeskInput(deal: {
   productFamily?: string | null;
   grossStage?: string | null;
   subStage?: string | null;
+  lifecycleStatus?: string | null;
+  operationalStatus?: string | null;
   accountingCaseId?: string | null;
   requestedAmount?: number | null;
   approvedAmount?: number | null;
@@ -266,6 +284,17 @@ export function mapRegistryDealToDeskInput(deal: {
   isDeleted?: boolean;
 }): DeskDealInput | null {
   if (deal.isDeleted || deal.archived) return null;
+  if (
+    resolveDealOperationalActivity({
+      grossStage: deal.grossStage,
+      lifecycleStatus: deal.lifecycleStatus,
+      operationalStatus: deal.operationalStatus,
+      archived: deal.archived,
+      isDeleted: deal.isDeleted,
+    }).activity === "inactive"
+  ) {
+    return null;
+  }
   const fallbackActivity = deal.stageEnteredAt || deal.createdAt || "";
   const lastActivity = deal.lastActivityAt && Date.parse(deal.lastActivityAt) > Date.parse(fallbackActivity || "1970-01-01") ? deal.lastActivityAt : fallbackActivity;
   const amount = deal.approvedAmount ?? deal.requestedAmount ?? null;
@@ -279,6 +308,7 @@ export function mapRegistryDealToDeskInput(deal: {
     stageLabel: stage.label,
     confirmationLabel: deskConfirmationLabel(deal.grossStage, deal.subStage),
     grossStage: stage.grossStage,
+    accountingLinked: Boolean(deal.accountingCaseId),
     rowVersion: deal.rowVersion ?? null,
     lenderId: deal.lenderId?.trim() || null,
     contactId: deal.primaryContactId?.trim() || null,
@@ -323,6 +353,7 @@ export interface DeskDeal {
   productCode?: string | null;
   ownerUserId?: string | null;
   ownerName?: string | null;
+  accountingLinked?: boolean;
 }
 
 export interface DeskDealGroup {
@@ -495,6 +526,7 @@ export function projectDeskDeals(rows: DeskDealInput[]): DeskDeal[] {
       contactEmail: row.contactEmail ?? null,
       productCode: row.productCode ?? resolveCanonicalProductCode(row.product),
       ownerUserId: row.ownerUserId ?? null,
+      accountingLinked: row.accountingLinked === true,
     };
   });
 }

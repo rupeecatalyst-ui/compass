@@ -66,6 +66,12 @@ import {
 import { listEdcTimelineByContext } from "@/lib/enterprise-dialogue-center";
 import { mergeDealControlParticipants } from "@/lib/enterprise-deal/rc-employee-assignment";
 import { authenticatedJsonFetch } from "@/lib/api-client";
+import { enterpriseDealApiClient } from "@/lib/enterprise-deal/deal-api-client";
+import {
+  DEAL_CANCELLED_STAGE_SELECTION,
+  dealCancellationPermitted,
+  dealOperationalIndicatorLabel,
+} from "@/lib/enterprise-deal/operational-activity";
 import { findOperationalEcmContactById } from "@/lib/enterprise-registry";
 import type { LenderSalesContactLink } from "@/lib/lender-sales-contact";
 import type {
@@ -139,7 +145,7 @@ export function DealControlPanel({
 
   const [loanAmount, setLoanAmount] = useState(0);
   const [product, setProduct] = useState("");
-  const [stage, setStage] = useState<LenderCaseStage>("identified");
+  const [stage, setStage] = useState<string>("identified");
   const [subStage, setSubStage] = useState("");
   const [expectedLoginDate, setExpectedLoginDate] = useState("");
   const [expectedDisbursementDate, setExpectedDisbursementDate] = useState("");
@@ -211,7 +217,12 @@ export function DealControlPanel({
     if (!caseExecution || !open) return;
     setLoanAmount(caseExecution.expectedLoanAmount ?? context.requiredAmount ?? 0);
     setProduct(caseExecution.product ?? productFallback ?? context.loanProduct ?? "");
-    setStage(normalizeLenderCaseStage(caseExecution.caseStage));
+    const lifecycle = String(caseExecution.lifecycleStatus ?? "").toLowerCase();
+    setStage(
+      lifecycle === "cancelled"
+        ? DEAL_CANCELLED_STAGE_SELECTION
+        : normalizeLenderCaseStage(caseExecution.caseStage),
+    );
     setSubStage(caseExecution.caseSubStage ?? "");
     setExpectedLoginDate(toDateInput(caseExecution.loginDate));
     setExpectedDisbursementDate(toDateInput(caseExecution.disbursementDate));
@@ -316,6 +327,37 @@ export function DealControlPanel({
   if (!caseExecution) return null;
 
   const dealId = caseExecution.enterpriseDealId || caseExecution.id;
+  const lifecycleNow = String(caseExecution.lifecycleStatus ?? "").toLowerCase();
+  const stageLocked =
+    stage === "lost" ||
+    stage === DEAL_CANCELLED_STAGE_SELECTION ||
+    lifecycleNow === "lost" ||
+    lifecycleNow === "cancelled" ||
+    lifecycleNow === "won";
+  const stageOptions = stageLocked
+    ? [
+        {
+          id: stage,
+          label:
+            stage === DEAL_CANCELLED_STAGE_SELECTION
+              ? "Cancelled"
+              : LENDER_CASE_STAGE_LABELS[stage as LenderCaseStage] ?? stage,
+        },
+      ]
+    : [
+        ...LENDER_CASE_STAGES.filter(
+          (item) => !allowedStages || allowedStages.includes(item.id),
+        ).map((item) => ({
+          id: item.id,
+          label: LENDER_CASE_STAGE_LABELS[item.id],
+        })),
+        ...(dealCancellationPermitted({
+          grossStage: caseExecution.caseStage,
+          lifecycleStatus: caseExecution.lifecycleStatus,
+        })
+          ? [{ id: DEAL_CANCELLED_STAGE_SELECTION, label: "Cancelled" }]
+          : []),
+      ];
   const salesMobile = caseExecution.lenderSalesContactMobile;
 
   const saveOperational = async () => {
@@ -327,11 +369,31 @@ export function DealControlPanel({
     }
     setSaving(true);
     try {
+    const underlyingStage = normalizeLenderCaseStage(caseExecution.caseStage);
+    const cancelling = stage === DEAL_CANCELLED_STAGE_SELECTION;
+    let rowVersion = caseExecution.enterpriseDealRowVersion;
+    let lifecycleStatus = caseExecution.lifecycleStatus;
+    if (cancelling && String(lifecycleStatus ?? "").toLowerCase() !== "cancelled") {
+      const dealKey = caseExecution.enterpriseDealId || caseExecution.id;
+      if (!rowVersion) {
+        throw new Error("This Deal has no current version. Reload it before cancelling.");
+      }
+      const updated = await enterpriseDealApiClient.transitionDeal(dealKey, {
+        rowVersion,
+        toGrossStage: underlyingStage,
+        toLifecycleStatus: "cancelled",
+        reason: "deal_control_cancelled",
+      });
+      rowVersion = updated.rowVersion;
+      lifecycleStatus = updated.lifecycleStatus;
+    }
     await onPatch(caseExecution.id, {
       expectedLoanAmount: loanAmount || undefined,
       product: product.trim() || undefined,
-      caseStage: stage,
-      caseSubStage: subStage || undefined,
+      caseStage: cancelling ? underlyingStage : (stage as LenderCaseStage),
+      caseSubStage: cancelling ? caseExecution.caseSubStage : subStage || undefined,
+      lifecycleStatus,
+      enterpriseDealRowVersion: rowVersion,
       loginDate: expectedLoginDate || undefined,
       disbursementDate: expectedDisbursementDate || undefined,
       probability: priority || undefined,
@@ -447,10 +509,12 @@ export function DealControlPanel({
                   <Label className="text-[10px] text-muted-foreground">Current Stage</Label>
                   <Select
                     value={stage}
+                    disabled={stageLocked}
                     onValueChange={(v) => {
-                      const next = v as LenderCaseStage;
-                      setStage(next);
+                      setStage(v);
                       onDirtyChange?.(true);
+                      if (v === DEAL_CANCELLED_STAGE_SELECTION) return;
+                      const next = v as LenderCaseStage;
                       const allowed = listLenderSubStagesForStage(next);
                       if (!allowed.some((s) => s.id === subStage)) {
                         setSubStage(allowed[0]?.id ?? "");
@@ -461,13 +525,25 @@ export function DealControlPanel({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {LENDER_CASE_STAGES.filter(s => !allowedStages || allowedStages.includes(s.id)).map((s) => (
-                        <SelectItem key={s.id} value={s.id} className="text-xs">
-                          {LENDER_CASE_STAGE_LABELS[s.id]}
+                      {stageOptions.map((option) => (
+                        <SelectItem key={option.id} value={option.id} className="text-xs">
+                          {option.label}
                         </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
+                  <p className="text-[10px] text-muted-foreground">
+                    Operational{" "}
+                    <span className="font-semibold text-foreground">
+                      {dealOperationalIndicatorLabel({
+                        grossStage: stage,
+                        lifecycleStatus:
+                          stage === DEAL_CANCELLED_STAGE_SELECTION
+                            ? "cancelled"
+                            : caseExecution.lifecycleStatus,
+                      })}
+                    </span>
+                  </p>
                 </div>
                 <div className="space-y-1">
                   <Label className="text-[10px] text-muted-foreground">Current Sub-Stage</Label>

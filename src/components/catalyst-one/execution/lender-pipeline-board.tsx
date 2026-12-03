@@ -1172,9 +1172,13 @@ export function LenderPipelineBoard({
                 }
               : prev,
           );
-          const label = patch.caseStage
-            ? `Deal control updated · ${cases.find((c) => c.id === caseId)?.lender ?? caseId} → ${LENDER_CASE_STAGE_LABELS[normalizeLenderCaseStage(patch.caseStage)]}`
-            : `Deal control updated · ${cases.find((c) => c.id === caseId)?.lender ?? caseId}`;
+          const lenderName = cases.find((c) => c.id === caseId)?.lender ?? caseId;
+          const label =
+            String(patch.lifecycleStatus ?? "").toLowerCase() === "cancelled"
+              ? `Deal control updated · ${lenderName} → Cancelled`
+              : patch.caseStage
+                ? `Deal control updated · ${lenderName} → ${LENDER_CASE_STAGE_LABELS[normalizeLenderCaseStage(patch.caseStage)]}`
+                : `Deal control updated · ${lenderName}`;
           onTimeline(label);
         }}
       />

@@ -30,6 +30,7 @@ import {
   groupDealsByOpportunity,
   nextActionPanel,
   permittedDeskStageTargets,
+  deskCancellationPermitted,
   projectDeskDeals,
   readDeskDefaultView,
   rememberDeskDefaultView,
@@ -218,10 +219,12 @@ export function OperationalDesk({
     setStageBusy(true);
     setStageError(null);
     try {
+      const cancelling = toGrossStage === "cancelled";
       await enterpriseDealApiClient.transitionDeal(deal.id, {
         rowVersion: deal.rowVersion,
-        toGrossStage,
-        reason: "case_workbench_stage",
+        toGrossStage: cancelling ? deal.grossStage || "" : toGrossStage,
+        ...(cancelling ? { toLifecycleStatus: "cancelled" as const } : {}),
+        reason: cancelling ? "case_workbench_cancelled" : "case_workbench_stage",
       });
       notifyLoanFilesUpdated();
     } catch (err) {
@@ -469,6 +472,7 @@ export function OperationalDesk({
                     const stageId = row.deal.grossStage;
                     const color = stageId ? LENDER_CASE_STAGE_COLORS[stageId as keyof typeof LENDER_CASE_STAGE_COLORS] : "#94A3B8";
                     const targets = permittedDeskStageTargets(stageId);
+                    const canCancel = deskCancellationPermitted(stageId, row.deal.accountingLinked);
                     return (
                       <tr
                         key={row.deal.id}
@@ -499,7 +503,7 @@ export function OperationalDesk({
                           <DropdownMenuTrigger asChild>
                           <button
                             type="button"
-                            disabled={stageBusy || targets.length === 0}
+                            disabled={stageBusy || (targets.length === 0 && !canCancel)}
                             aria-label={`Change Deal status for ${row.deal.customerName}, ${row.deal.lenderName}`}
                             className="rounded-full border px-2 py-0.5 text-[11px] font-semibold text-foreground disabled:opacity-70"
                             style={{ borderColor: color, backgroundColor: `${color}33` }}
@@ -517,6 +521,14 @@ export function OperationalDesk({
                                   {LENDER_CASE_STAGE_LABELS[target]}
                                 </DropdownMenuItem>
                               ))}
+                              {canCancel ? (
+                                <DropdownMenuItem
+                                  onSelect={() => void changeStage(row.deal, "cancelled")}
+                                  className="text-[11px]"
+                                >
+                                  Cancelled
+                                </DropdownMenuItem>
+                              ) : null}
                             </DropdownMenuContent>
                           </DropdownMenu>
                           {row.deal.confirmationLabel ? (

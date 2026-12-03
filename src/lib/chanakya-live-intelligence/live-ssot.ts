@@ -14,6 +14,7 @@ import {
   CHANAKYA_RADAR_EXCLUDED_PROBABILITIES,
 } from "@/constants/chanakya-radar";
 import { isDemoSeedEnabled } from "@/lib/demo-seed";
+import { resolveDealOperationalActivity } from "@/lib/enterprise-deal/operational-activity";
 import type { DealDataSource, DealReadResult } from "@/lib/enterprise-deal/deal-data-access";
 import { enterpriseOpportunityApiClient } from "@/lib/enterprise-opportunity/opportunity-api-client";
 import type { EnterpriseOpportunityApiRecord } from "@/lib/enterprise-opportunity/opportunity-api-client";
@@ -105,6 +106,25 @@ export function isLiveActiveLoanFile(file: LoanFile): boolean {
 
   if (looksLikeDemoOrFixtureLoanFile(file)) return false;
   if (isTerminalLenderBook(file)) return false;
+
+  const lenders = file.lenders ?? [];
+  const primary = lenders.find((lender) => lender.isPrimary) ?? lenders[0];
+  const operational = [
+    resolveDealOperationalActivity({
+      grossStage: file.stage,
+      lifecycleStatus: primary?.lifecycleStatus,
+      status: file.status,
+      operationalStatus: file.status,
+      archived: file.archived,
+    }),
+    resolveDealOperationalActivity({
+      grossStage: primary?.caseStage,
+      lifecycleStatus: primary?.lifecycleStatus,
+      status: primary?.status,
+      archived: file.archived,
+    }),
+  ];
+  if (operational.some((result) => result.activity === "inactive")) return false;
   return true;
 }
 
