@@ -155,6 +155,8 @@ export function buildDocumentRequestLodContext(input: {
   borrowerCategory?: string | null;
   constitution?: string | null;
   customerName?: string | null;
+  customerMobile?: string | null;
+  customerEmail?: string | null;
   borrower?: EnterpriseBorrowerIdentity | null;
 }): DocumentRequestContextInput {
   const runtimeFile = input.runtimeFile;
@@ -168,8 +170,8 @@ export function buildDocumentRequestLodContext(input: {
     ({
       kind: companyParticipant || input.borrowerCategory === "company" ? "company" : "individual",
       displayName: input.customerName?.trim() || runtimeFile?.customerName?.trim() || "",
-      primaryContactMobile: runtimeFile?.customerMobile,
-      primaryContactEmail: runtimeFile?.customerEmail,
+      primaryContactMobile: runtimeFile?.customerMobile || input.customerMobile || undefined,
+      primaryContactEmail: runtimeFile?.customerEmail || input.customerEmail || undefined,
       partyId: "",
       partyEntityId: runtimeFile?.customerId || "",
     } satisfies EnterpriseBorrowerIdentity);

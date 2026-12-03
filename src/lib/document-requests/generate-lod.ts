@@ -51,6 +51,9 @@ export type GenerateOpportunityLodInput = {
   productLabel: string;
   employmentType?: string | null;
   borrowerCategory?: string | null;
+  customerName?: string | null;
+  customerMobile?: string | null;
+  customerEmail?: string | null;
   constitution?: string | null;
   transactionType?: "fresh" | "balance_transfer" | null;
   /** Optional runtime case for EDIE helpers that expect LoanFile shapes */
@@ -108,6 +111,9 @@ function assertCertifiedLodContext(input: GenerateOpportunityLodInput): {
       employmentType: input.employmentType,
       borrowerCategory: input.borrowerCategory,
       constitution,
+      customerName: input.customerName,
+      customerMobile: input.customerMobile,
+      customerEmail: input.customerEmail,
     }),
     skipContactChannelGaps: input.contactChannelPolicy === "compass_public",
   });

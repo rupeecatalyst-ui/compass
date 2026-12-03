@@ -418,6 +418,13 @@ export const enterpriseTransactionDocumentService = {
       };
     }
 
+    if (!existing && !String(input.categoryLabel || "").trim()) {
+      throw Object.assign(new Error("A document category is required."), {
+        statusCode: 400,
+        code: "VALIDATION",
+      });
+    }
+
     const data = {
       opportunityId: input.opportunityId,
       opportunityNumber: input.opportunityNumber ?? null,
@@ -435,10 +442,10 @@ export const enterpriseTransactionDocumentService = {
       documentScope: input.documentScope || "applicant",
       typeRef: input.typeRef,
       categoryLabel: input.categoryLabel,
-      originalFilename: input.originalFilename,
-      displayName: input.displayName,
-      mimeType: input.mimeType,
-      fileSizeBytes: input.fileSizeBytes,
+      originalFilename: input.originalFilename || "document",
+      displayName: input.displayName || input.originalFilename || "document",
+      mimeType: input.mimeType || "application/octet-stream",
+      fileSizeBytes: input.fileSizeBytes ?? incomingBytes?.byteLength ?? 0,
       status: existing
         ? existing.status === DOCUMENT_WORKSPACE_STATUS_UPLOAD_PENDING
           ? DOCUMENT_WORKSPACE_STATUS_UPLOAD_PENDING
@@ -535,6 +542,8 @@ export const enterpriseTransactionDocumentService = {
     expectedContentVersion?: number | null;
     simulateCleanupFailure?: boolean;
     failBeforeCommit?: boolean;
+    failStorageWrite?: boolean;
+    corruptReadBack?: boolean;
   }): Promise<DurableDocumentDto> {
     const row = await prisma.enterpriseTransactionDocument.findFirst({
       where: {
@@ -573,6 +582,8 @@ export const enterpriseTransactionDocumentService = {
       displayName: row.displayName,
       simulateCleanupFailure: input.simulateCleanupFailure,
       failBeforeCommit: input.failBeforeCommit,
+      failStorageWrite: input.failStorageWrite,
+      corruptReadBack: input.corruptReadBack,
       serialize,
     });
     return { ...replaced.document, cleanup: replaced.cleanup };

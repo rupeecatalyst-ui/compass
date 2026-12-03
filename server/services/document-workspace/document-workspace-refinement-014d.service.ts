@@ -634,6 +634,9 @@ async function loadChecklistItems(authorised: DocumentWorkspaceAuthorisedContext
     const generated = generateOpportunityLod({
       productLabel: opportunity.productLabel || "Loan",
       employmentType: opportunity.employmentTypeCode,
+      customerName: opportunity.primaryContactName,
+      customerMobile: opportunity.primaryContactMobile,
+      customerEmail: opportunity.primaryContactEmail,
       publishedProgramme,
     });
     if (!lodItems.length) {

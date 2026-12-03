@@ -113,6 +113,7 @@ export async function releaseSupersededDocumentObject(input: {
     };
   }
 
+  const providerDeleteCertified = process.env.DOCUMENT_OBJECT_PROVIDER_DELETE === "true";
   if (input.simulateCleanupFailure) {
     await recordCleanup(input, "CLEANUP_FAILED", true);
     return {
@@ -177,6 +178,16 @@ export async function releaseSupersededDocumentObject(input: {
     };
   }
 
+  if (!providerDeleteCertified) {
+    await recordCleanup(input, "PROVIDER_DELETE_NOT_CERTIFIED", false);
+    return {
+      previousObjectDeleted: false,
+      previousObjectRetained: true,
+      cleanupFailure: false,
+      cleanupLimitation: "PROVIDER_DELETE_NOT_CERTIFIED",
+      idempotent: false,
+    };
+  }
   const store = resolveDocumentObjectStorage();
   if (!store.isAvailable()) {
     await recordCleanup(input, "STORAGE_UNAVAILABLE", true);
@@ -256,6 +267,8 @@ export async function replaceCurrentDocumentBinary(input: {
   displayName?: string | null;
   failBeforeCommit?: boolean;
   simulateCleanupFailure?: boolean;
+  failStorageWrite?: boolean;
+  corruptReadBack?: boolean;
   serialize: (row: {
     id: string;
     opportunityId: string;
@@ -335,6 +348,9 @@ export async function replaceCurrentDocumentBinary(input: {
   const inline = input.bytes.byteLength <= ETD_INLINE_CONTENT_BYTES_MAX;
   let staged: { storageKey: string; storageProvider: string } | null = null;
   if (!inline) {
+    if (input.failStorageWrite) {
+      throw httpError(503, "STORAGE_UNAVAILABLE", "Document storage is unavailable.");
+    }
     const store = resolveDocumentObjectStorage();
     if (!store.isAvailable()) {
       throw httpError(503, "STORAGE_UNAVAILABLE", "Document storage is unavailable.");
@@ -354,7 +370,7 @@ export async function replaceCurrentDocumentBinary(input: {
       storageKey: put.storageKey,
     });
     const readHash = readBack?.bytes ? hashDocumentObjectBytes(readBack.bytes) : "";
-    if (!readBack?.bytes?.byteLength || readHash !== incomingHash) {
+    if (input.corruptReadBack || !readBack?.bytes?.byteLength || readHash !== incomingHash) {
       throw httpError(422, "HASH_MISMATCH", "The stored file did not match the upload.");
     }
     staged = { storageKey: put.storageKey, storageProvider: put.storageProvider };
@@ -428,7 +444,7 @@ export async function replaceCurrentDocumentBinary(input: {
           select: { contentBytes: true },
         });
         const savedHash = saved?.contentBytes ? hashDocumentObjectBytes(Uint8Array.from(saved.contentBytes)) : "";
-        if (savedHash !== incomingHash) {
+        if (input.corruptReadBack || savedHash !== incomingHash) {
           throw httpError(422, "HASH_MISMATCH", "The stored file did not match the upload.");
         }
       }
@@ -466,7 +482,7 @@ export async function replaceCurrentDocumentBinary(input: {
     });
     return { document: input.serialize(saved), cleanup };
   }
-  return { document: input.serialize(saved), cleanup: emptyCleanup(saved.contentHash === incomingHash && hasPriorBinary) };
+  return { document: input.serialize(saved), cleanup: emptyCleanup(false) };
 }
 
 export async function diagnoseMissingDocumentBinaries(input: {

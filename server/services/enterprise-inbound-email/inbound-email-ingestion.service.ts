@@ -484,8 +484,11 @@ async function processMatchedInbound(args: {
         sameOpportunity && sameDeal
           ? orgDup.id
           : (
-              await prisma.enterpriseTransactionDocument.create({
-                data: {
+              await (async () => {
+                const { withOwnedStorageKey, retiredStorageKeyError } = await import(
+                  "@server/services/enterprise-transaction-documents/storage-key-lock"
+                );
+                const data = {
                   organizationId,
                   opportunityId: match.opportunityId,
                   opportunityNumber: opp.opportunityNumber ?? null,
@@ -502,7 +505,7 @@ async function processMatchedInbound(args: {
                   displayName: attachment.filename,
                   mimeType: attachment.mimeType,
                   fileSizeBytes: attachment.sizeBytes,
-                  status: "active",
+                  status: orgDup.storageKey ? "active" : "active",
                   uploadSource: "email",
                   uploadedBy: `inbound:${email.fromEmail}`,
                   storageKey: orgDup.storageKey,
@@ -510,8 +513,24 @@ async function processMatchedInbound(args: {
                   contentHash: orgDup.contentHash ?? attachment.contentHash,
                   contentVersion: 1,
                   contentBytes: orgDup.storageKey ? null : orgDup.contentBytes,
-                },
-              })
+                };
+                try {
+                  return await withOwnedStorageKey(orgDup.storageKey, (tx) =>
+                    tx.enterpriseTransactionDocument.create({ data }),
+                  );
+                } catch (error) {
+                  if ((error as { code?: string }).code !== retiredStorageKeyError().code) throw error;
+                  return prisma.enterpriseTransactionDocument.create({
+                    data: {
+                      ...data,
+                      status: "upload_pending",
+                      storageKey: null,
+                      storageProvider: null,
+                      contentBytes: null,
+                    },
+                  });
+                }
+              })()
             ).id;
       const att = await enterpriseInboundEmailRepository.createAttachment({
         organizationId,

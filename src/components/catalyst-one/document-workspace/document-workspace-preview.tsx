@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import {
   Download,
@@ -53,6 +53,9 @@ export function DocumentWorkspacePreview({
   const [rotation, setRotation] = useState(0);
   const [fit, setFit] = useState(true);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewPending, setPreviewPending] = useState(false);
+  const recordRef = useRef(row.record);
+  recordRef.current = row.record;
   const [versionId, setVersionId] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const versions = row.record?.versions ?? EMPTY_VERSIONS;
@@ -72,28 +75,33 @@ export function DocumentWorkspacePreview({
 
   const versionKey = version?.id ?? null;
   const recordId = row.record?.id ?? null;
+  const opportunityId = row.record?.links.opportunityId ?? null;
+  const dealId = row.record?.links.dealId ?? null;
 
   useEffect(() => {
-    const record = row.record;
-    if (!record) {
+    const record = recordRef.current;
+    if (!record || !versionKey) {
       setPreviewUrl(null);
+      setPreviewPending(false);
       return;
     }
     let revoked: string | null = null;
     let cancelled = false;
-    void getDocumentPreviewUrl(record, versionKey || undefined).then((url) => {
+    setPreviewPending(true);
+    void getDocumentPreviewUrl(record, versionKey).then((url) => {
       if (cancelled) {
         if (url) revokeDocumentObjectUrl(url);
         return;
       }
       revoked = url;
       setPreviewUrl(url);
+      setPreviewPending(false);
     });
     return () => {
       cancelled = true;
       if (revoked) revokeDocumentObjectUrl(revoked);
     };
-  }, [recordId, versionKey, row.record]);
+  }, [recordId, versionKey, opportunityId, dealId]);
 
   const previewable =
     version && previewUrl && canPreviewDocument(version.mimeType, version.originalFilename);
@@ -109,7 +117,7 @@ export function DocumentWorkspacePreview({
       )}
       aria-label="Document preview"
     >
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border/60 px-3 py-2">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/60 px-3 py-2">
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold">{row.typeLabel}</p>
           <p className="text-[10px] text-muted-foreground">
@@ -193,9 +201,11 @@ export function DocumentWorkspacePreview({
             )
           ) : (
             <p className="text-sm text-muted-foreground">
-              {version && canPreviewDocument(version.mimeType, version.originalFilename)
-                ? "This document is not available."
-                : "Preview is unavailable for this file. Use Download to open the original."}
+              {previewPending
+                ? "Loading the current document…"
+                : version && canPreviewDocument(version.mimeType, version.originalFilename)
+                  ? "This document is not available."
+                  : "Preview is unavailable for this file. Use Download to open the original."}
             </p>
           )}
         </div>

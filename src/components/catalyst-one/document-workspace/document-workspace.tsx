@@ -1269,7 +1269,7 @@ export function DocumentWorkspace() {
           {lodFailure ? <p className="col-span-full text-xs text-amber-700 dark:text-amber-300">{lodFailure}</p> : null}
           {recoveryNotices.length ? (
             <p className="col-span-full text-xs text-amber-700 dark:text-amber-300">
-              {recoveryNotices.length} upload{recoveryNotices.length === 1 ? "" : "s"} need attention. Retry the file from More, or refresh after the upload finishes.
+              {recoveryNotices.length} upload{recoveryNotices.length === 1 ? "" : "s"} need{recoveryNotices.length === 1 ? "s" : ""} attention. Retry the file from More, or refresh after the upload finishes.
             </p>
           ) : null}
           <Summary
