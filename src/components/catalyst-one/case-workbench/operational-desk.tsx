@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { CaseWorkbenchActionPanel } from "@/components/catalyst-one/case-workbench/case-workbench-action-panel";
 import { DeskMultiSelect } from "@/components/catalyst-one/case-workbench/desk-multi-select";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -18,6 +19,8 @@ import {
   DESK_CUSTOMER_GROUP_CLASS,
   DESK_DEAL_ROW_SEPARATOR_CLASS,
   dealTableRows,
+  deskOpportunityWorkspaceHref,
+  deskTransactionWorkspaceHref,
   DESK_DEAL_STAGE_OPTIONS,
   DESK_OPPORTUNITY_STAGE_OPTIONS,
   DESK_PRODUCT_OPTIONS,
@@ -400,13 +403,23 @@ export function OperationalDesk({
                       <td className="border-y border-border px-2 py-1.5 text-foreground">{row.stageLabel}</td>
                       <td className="border-y border-border px-2 py-1.5 text-muted-foreground">{formatWhen(row.lastActivity || row.updatedAt)}</td>
                       <td className="rounded-r-md border border-l-0 border-border px-2 py-1.5">
-                        <button
-                          type="button"
-                          onClick={() => selectRow({ kind: "opportunity", id: row.id })}
-                          className="rounded-md bg-secondary px-2 py-1 text-[11px] font-semibold text-foreground hover:bg-accent hover:text-accent-foreground"
-                        >
-                          Action
-                        </button>
+                        <div className="flex flex-wrap items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => selectRow({ kind: "opportunity", id: row.id })}
+                            className="rounded-md bg-secondary px-2 py-1 text-[11px] font-semibold text-foreground hover:bg-accent hover:text-accent-foreground"
+                          >
+                            Action
+                          </button>
+                          {deskOpportunityWorkspaceHref(row.id) ? (
+                            <Link
+                              href={deskOpportunityWorkspaceHref(row.id)}
+                              className="rounded-md bg-secondary px-2 py-1 text-[11px] font-semibold text-foreground hover:bg-accent hover:text-accent-foreground"
+                            >
+                              Workspace
+                            </Link>
+                          ) : null}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -461,7 +474,12 @@ export function OperationalDesk({
                 <span className="px-2 py-1.5 font-semibold">Action</span>
               </div>
               <div className="space-y-2 p-2">
-                {dealCards.map((card) => (
+                {dealCards.map((card) => {
+                  const workspaceHref = deskTransactionWorkspaceHref({
+                    opportunityId: card[0]?.deal.opportunityId ?? null,
+                    deals: card.map((entry) => entry.deal),
+                  });
+                  return (
                   <table key={card[0]?.deal.relationshipKey ?? card[0]?.deal.id} className={cn("w-full table-fixed border-collapse text-left text-[12px]", DESK_CUSTOMER_CARD_CLASS)}>
                     <colgroup><col className="w-[8.5rem]" /><col /><col className="w-[7rem]" /><col className="w-[8rem]" /><col className="w-[4.5rem]" /></colgroup>
                     <tbody>
@@ -485,6 +503,14 @@ export function OperationalDesk({
                             <p className="font-semibold">{row.deal.customerName}</p>
                             <p className="text-[11px]">{row.deal.product}</p>
                             <p className="text-[11px]">{row.deal.amountLabel}</p>
+                            {workspaceHref ? (
+                              <Link
+                                href={workspaceHref}
+                                className="mt-1.5 inline-flex rounded-md bg-secondary px-2 py-1 text-[11px] font-semibold text-foreground hover:bg-accent hover:text-accent-foreground"
+                              >
+                                Workspace
+                              </Link>
+                            ) : null}
                           </td>
                         ) : null}
                         <td className="px-2 py-1.5">
@@ -539,7 +565,8 @@ export function OperationalDesk({
                   })}
                     </tbody>
                   </table>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </div>
