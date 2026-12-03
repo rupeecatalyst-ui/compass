@@ -4,7 +4,6 @@
 import type {
   DealCounterpartyType,
   DealDocumentLinkStatus,
-  DealLifecycleStatus,
   DealOperationalStatus,
   DealPriority,
   DealProductFamily,
