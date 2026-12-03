@@ -418,7 +418,7 @@ export function DealControlPanel({
                 <INRCurrencyInput
                   value={loanAmount}
                   onChange={(v) => { setLoanAmount(v ?? 0); onDirtyChange?.(true); }}
-                  className="h-8 text-xs"
+                  className="min-w-0 text-xs"
                 />
               </div>
               <AdvantageCommittedReadout
