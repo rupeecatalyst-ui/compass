@@ -9,12 +9,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ArrowRightLeft,
   ChevronDown,
   ChevronRight,
-  Download,
-  RefreshCw,
-  UserRound,
   Cog,
+  Download,
+  FileText,
+  ListChecks,
+  Mail,
+  Phone,
+  RefreshCw,
+  StickyNote,
+  UserRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -60,6 +66,18 @@ const EMPTY_COUNTS: DetailedTimelineCounts = {
   capped: false,
   complete: true,
 };
+
+function ActivityMark({ row }: { row: DetailedTimelineRow }) {
+  const className = "h-3.5 w-3.5";
+  if (row.activityHeading === "Call Recorded") return <Phone className={className} aria-hidden />;
+  if (row.isSystemActor) return <Cog className={className} aria-hidden />;
+  if (row.eventType === "documents") return <FileText className={className} aria-hidden />;
+  if (row.eventType === "tasks") return <ListChecks className={className} aria-hidden />;
+  if (row.eventType === "communications") return <Mail className={className} aria-hidden />;
+  if (row.eventType === "stage_changes") return <ArrowRightLeft className={className} aria-hidden />;
+  if (row.eventType === "notes") return <StickyNote className={className} aria-hidden />;
+  return <UserRound className={className} aria-hidden />;
+}
 
 function CountChip({ label, value }: { label: string; value: number }) {
   return (
@@ -477,55 +495,55 @@ export function DetailedActivityDialogueTimeline({
                             : "border-border/70",
                         )}
                       >
-                        <div className="flex flex-wrap items-start gap-2">
+                        <div className="flex items-start gap-2">
                           <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                            {row.isSystemActor ? (
-                              <Cog className="h-3.5 w-3.5" aria-hidden />
-                            ) : (
-                              <UserRound className="h-3.5 w-3.5" aria-hidden />
-                            )}
+                            <ActivityMark row={row} />
                           </span>
                           <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
-                              <span className="tabular-nums">
-                                {row.when.timeWithSeconds} · {row.when.timezone}
-                              </span>
-                              <span className="rounded border px-1.5 py-px text-[10px] font-semibold uppercase">
-                                {row.eventTypeLabel}
-                              </span>
+                            <div className="flex items-start justify-between gap-3">
+                              <p className="min-w-0 text-base font-semibold leading-tight text-foreground">
+                                {row.customerHeading}
+                              </p>
+                              <div className="shrink-0 text-right">
+                                <p className="text-sm font-semibold tabular-nums leading-tight text-foreground">
+                                  {row.displayTime}
+                                </p>
+                                <p className="text-[10px] tabular-nums text-muted-foreground">
+                                  {row.displayDate}
+                                </p>
+                              </div>
+                            </div>
+                            {row.transactionLine ? (
+                              <p className="mt-0.5 truncate text-[12px] text-foreground">{row.transactionLine}</p>
+                            ) : null}
+                            {row.stageDisplayLabel ? (
+                              <p className="text-[11px] text-muted-foreground">
+                                {row.stageContext === "current" ? "Current stage" : "Event stage"}
+                                {": "}
+                                {row.stageDisplayLabel}
+                              </p>
+                            ) : null}
+                            <p className="mt-1 text-[13px] font-semibold leading-snug text-foreground">
+                              {row.activityHeading}
                               {row.needsAttention ? (
-                                <span className="rounded border border-amber-500/40 px-1.5 py-px text-[10px] font-semibold text-amber-800 dark:text-amber-200">
+                                <span className="ml-1.5 rounded border border-amber-500/40 px-1.5 py-px text-[10px] font-semibold text-amber-800 dark:text-amber-200">
                                   Needs attention
                                 </span>
                               ) : null}
-                            </div>
-                            <p className="mt-1 text-sm font-semibold leading-snug text-foreground">
-                              {row.title}
                             </p>
-                            <p className="mt-0.5 line-clamp-2 text-[12px] text-muted-foreground">
-                              {row.explanation}
+                            {row.stageTransitionLabel ? (
+                              <p className="text-[12px] font-medium text-foreground">{row.stageTransitionLabel}</p>
+                            ) : null}
+                            {row.activityDetail && row.activityDetail !== row.stageTransitionLabel ? (
+                              <p className="line-clamp-2 text-[12px] text-muted-foreground">{row.activityDetail}</p>
+                            ) : null}
+                            <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                              {row.attributionPrimary}
+                              {row.attributionSecondary ? ` · ${row.attributionSecondary}` : ""}
+                              {row.sourceWorkspace ? ` · ${row.sourceWorkspace}` : ""}
                             </p>
-                            <p className="mt-1 truncate text-[11px] text-muted-foreground">
-                              {[
-                                row.customerLabel || row.companyLabel,
-                                row.lenderLabel,
-                                row.productLabel,
-                                row.loanAmountLabel,
-                                row.opportunityId,
-                                row.dealId,
-                                row.currentStage,
-                                row.actorLabel,
-                                row.actorRole,
-                                row.sourceWorkspace,
-                                row.deliveryStatus,
-                              ]
-                                .filter(Boolean)
-                                .join(" · ")}
-                            </p>
-                            {row.beforeValue || row.afterValue ? (
-                              <p className="mt-0.5 text-[11px] tabular-nums">
-                                {row.beforeValue || "—"} → {row.afterValue || "—"}
-                              </p>
+                            {row.referenceLabel ? (
+                              <p className="truncate text-[10px] text-muted-foreground">{row.referenceLabel}</p>
                             ) : null}
                             {row.hrefs.openTransaction ? (
                               <Link
@@ -533,7 +551,7 @@ export function DetailedActivityDialogueTimeline({
                                 className="mt-1 inline-flex text-[11px] font-medium text-primary hover:underline"
                                 onClick={(e) => e.stopPropagation()}
                               >
-                                Open transaction
+                                Open Workspace
                               </Link>
                             ) : null}
                           </div>
