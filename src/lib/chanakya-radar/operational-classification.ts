@@ -359,7 +359,7 @@ export function classifyRadarOperationalDeal(
 
   const band = RADAR_INACTIVITY_BANDS[product.category];
   const quadrant = bandQuadrant(elapsed, band, kind);
-  const onHold = stage === "hold";
+  const onHold = false;
   let stageAge: number | null = null;
   let stageAgeException: string | null = null;
   if (deal.stageEnteredAt) {

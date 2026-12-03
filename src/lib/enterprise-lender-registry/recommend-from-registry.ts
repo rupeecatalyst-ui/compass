@@ -14,7 +14,11 @@ import type { LoanFile } from "@/types/catalyst-one";
 import type { EnterpriseLenderProgramRecord } from "@/types/enterprise-lender-registry";
 import { authenticatedJsonFetch } from "@/lib/api-client";
 import { isPublishedCommercialProgram } from "@/lib/enterprise-lender-registry/program-architecture";
-import { matchPublishedProgramme } from "@/lib/product-programme-operations/match-published";
+import { recommendationProgrammeIds } from "@/lib/enterprise-lender-registry/programme-versioning";
+import {
+  matchPublishedProgramme,
+  type ProgrammeMatchInput,
+} from "@/lib/product-programme-operations/match-published";
 import { canonicalizeProductCode } from "@/lib/product-programme-operations/product-aliases";
 import { approxCibilBandToLowerBound } from "@/lib/product-programme-operations/cibil-band";
 
@@ -37,25 +41,113 @@ export type RegistryLenderRecommendation = {
   unavailableReason?: string;
 };
 
+/** Customer residency values. Programme "not applicable" and contact defaults are not customer facts. */
+export type CustomerResidencyFact = "resident" | "nri" | "pio";
+
+/** Opportunity facts already stored. Residency is resident, nri, or pio only. */
+export type LoanFileOpportunityMatchFacts = {
+  residency?: string | null;
+  borrowerLegalConstitution?: string | null;
+  state?: string | null;
+};
+
+export function acceptedCustomerResidency(value: string | null | undefined): CustomerResidencyFact | null {
+  const raw = (value ?? "").trim().toLowerCase();
+  if (raw === "resident" || raw === "nri" || raw === "pio") return raw;
+  return null;
+}
+
+function recordedFact(value: string | null | undefined): string | null {
+  const raw = (value ?? "").trim();
+  return raw || null;
+}
+
+export function matchInputFromLoanFile(
+  file: LoanFile,
+  facts?: LoanFileOpportunityMatchFacts,
+): ProgrammeMatchInput {
+  const input: ProgrammeMatchInput = {
+    productCode: canonicalizeProductCode(file.loanProduct) ?? file.loanProduct,
+    employmentType: file.employmentType,
+    constitution: file.businessDetails?.constitution ?? null,
+    residency: null,
+    loanAmountExact: file.loanAmount != null ? String(Math.round(file.loanAmount)) + ".00" : null,
+    cibil: approxCibilBandToLowerBound(file.approxCibilScore),
+    city: file.city ?? null,
+    transactionType: file.transactionType ?? null,
+    propertyType: file.propertyType ?? null,
+    propertyCategory: file.propertyCategory ?? null,
+    constructionStatus: file.constructionStatus ?? null,
+  };
+  if (!facts) return input;
+  return {
+    ...input,
+    constitution: recordedFact(facts.borrowerLegalConstitution),
+    residency: acceptedCustomerResidency(facts.residency),
+    state: recordedFact(facts.state),
+  };
+}
+
+const UNVERIFIED_PROGRAMME_FACT = /^(.+) was not available, so this programme rule was not verified\.$/;
+
+export type LoanFileProgrammeMatchReport = {
+  kind: "information_required" | "ineligible" | "no_published_programme";
+  missingFacts: string[];
+  reasons: string[];
+};
+
+function currentMatchProgrammes(programmes: EnterpriseLenderProgramRecord[]): EnterpriseLenderProgramRecord[] {
+  const allowed = recommendationProgrammeIds(programmes);
+  return programmes.filter((program) => allowed.has(program.id) && isPublishedCommercialProgram(program));
+}
+
+/** Classify an empty loan-file result without changing match or rank rules. */
+export function reportLoanFileProgrammeMatches(
+  programmes: EnterpriseLenderProgramRecord[],
+  file: LoanFile,
+  facts: LoanFileOpportunityMatchFacts,
+): LoanFileProgrammeMatchReport {
+  const noPublished = "No applicable published programme matched this Opportunity. Category heuristics were not used.";
+  const current = currentMatchProgrammes(programmes);
+  if (current.length === 0) {
+    return { kind: "no_published_programme", missingFacts: [], reasons: [noPublished] };
+  }
+  const input = matchInputFromLoanFile(file, facts);
+  const missingFacts: string[] = [];
+  const unverified: string[] = [];
+  const other: string[] = [];
+  for (const program of current) {
+    const result = matchPublishedProgramme(program, input);
+    if (result.matched) continue;
+    const fact = UNVERIFIED_PROGRAMME_FACT.exec(result.reason);
+    if (fact?.[1]) {
+      if (!missingFacts.includes(fact[1])) missingFacts.push(fact[1]);
+      if (!unverified.includes(result.reason)) unverified.push(result.reason);
+    } else if (!other.includes(result.reason)) {
+      other.push(result.reason);
+    }
+  }
+  if (missingFacts.length > 0) {
+    return { kind: "information_required", missingFacts, reasons: unverified };
+  }
+  const ineligible = other.filter((reason) => reason.includes("outside programme"));
+  if (ineligible.length > 0) {
+    return { kind: "ineligible", missingFacts: [], reasons: ineligible };
+  }
+  if (other.length > 0) {
+    return { kind: "no_published_programme", missingFacts: [], reasons: other };
+  }
+  return { kind: "no_published_programme", missingFacts: [], reasons: [noPublished] };
+}
+
 function scoreLender(
   lender: PublishedLenderOption,
   file: LoanFile,
   programme?: EnterpriseLenderProgramRecord | null,
+  matchInput?: ProgrammeMatchInput,
 ): { score: number; reason: string } {
   if (programme) {
-    const match = matchPublishedProgramme(programme, {
-      productCode: canonicalizeProductCode(file.loanProduct) ?? file.loanProduct,
-      employmentType: file.employmentType,
-      constitution: file.businessDetails?.constitution ?? null,
-      residency: null,
-      loanAmountExact: file.loanAmount != null ? String(Math.round(file.loanAmount)) + ".00" : null,
-      cibil: approxCibilBandToLowerBound(file.approxCibilScore),
-      city: file.city ?? null,
-      transactionType: file.transactionType ?? null,
-      propertyType: file.propertyType ?? null,
-      propertyCategory: file.propertyCategory ?? null,
-      constructionStatus: file.constructionStatus ?? null,
-    });
+    const match = matchPublishedProgramme(programme, matchInput ?? matchInputFromLoanFile(file));
     if (!match.matched) {
       return { score: 0, reason: match.reason };
     }
@@ -87,6 +179,7 @@ function starsFromRank(rank: number, confidencePct: number): number {
 export function recommendPublishedLendersFromRegistry(input: {
   file: LoanFile;
   limit?: number;
+  opportunityFacts?: LoanFileOpportunityMatchFacts;
 }): RegistryLenderRecommendation[] {
   if (typeof window !== "undefined") {
     ensureLenderMasterBootstrapped();
@@ -103,7 +196,7 @@ export function recommendPublishedLendersFromRegistry(input: {
       })),
   );
   if (options.length === 0) return [];
-  return scoreAndRank(options, input.file, limit, []);
+  return scoreAndRank(options, input.file, limit, [], matchInputFromLoanFile(input.file, input.opportunityFacts));
 }
 
 /** CO-LR-008 — AI / Chanakya recommendations from Prisma Registry only (browser / employee UI). */
@@ -111,6 +204,7 @@ export async function recommendPublishedLendersFromRegistryAsync(input: {
   file: LoanFile;
   limit?: number;
   programmes?: EnterpriseLenderProgramRecord[];
+  opportunityFacts?: LoanFileOpportunityMatchFacts;
 }): Promise<RegistryLenderRecommendation[]> {
   const limit = input.limit ?? 8;
   const options = await listCanonicalEnterpriseLenderOptionsAsync();
@@ -144,7 +238,13 @@ export async function recommendPublishedLendersFromRegistryAsync(input: {
  */
 export function recommendPublishedLendersFromOptions(
   options: PublishedLenderOption[],
-  input: { file: LoanFile; limit?: number; programmes?: EnterpriseLenderProgramRecord[] },
+  input: {
+    file: LoanFile;
+    limit?: number;
+    programmes?: EnterpriseLenderProgramRecord[];
+    opportunityFacts?: LoanFileOpportunityMatchFacts;
+    matchInput?: ProgrammeMatchInput;
+  },
 ): RegistryLenderRecommendation[] {
   const limit = input.limit ?? 8;
   const canonical = options.filter(isCanonicalDealLenderOption);
@@ -154,6 +254,7 @@ export function recommendPublishedLendersFromOptions(
     input.file,
     limit,
     (input.programmes ?? []).filter(isPublishedCommercialProgram),
+    input.matchInput ?? matchInputFromLoanFile(input.file, input.opportunityFacts),
   );
 }
 
@@ -162,25 +263,16 @@ function scoreAndRank(
   file: LoanFile,
   limit: number,
   programmes: EnterpriseLenderProgramRecord[],
+  matchInput?: ProgrammeMatchInput,
 ): RegistryLenderRecommendation[] {
+  const facts = matchInput ?? matchInputFromLoanFile(file);
   const scored = options.map((lender) => {
     const programme =
       programmes.find((item) => {
         if (item.lenderId !== lender.id) return false;
-        return matchPublishedProgramme(item, {
-          productCode: canonicalizeProductCode(file.loanProduct) ?? file.loanProduct,
-          employmentType: file.employmentType,
-          constitution: file.businessDetails?.constitution ?? null,
-          loanAmountExact: file.loanAmount != null ? String(Math.round(file.loanAmount)) + ".00" : null,
-          cibil: approxCibilBandToLowerBound(file.approxCibilScore),
-          city: file.city ?? null,
-          transactionType: file.transactionType ?? null,
-          propertyType: file.propertyType ?? null,
-          propertyCategory: file.propertyCategory ?? null,
-          constructionStatus: file.constructionStatus ?? null,
-        }).matched;
+        return matchPublishedProgramme(item, facts).matched;
       }) ?? null;
-    const { score, reason } = scoreLender(lender, file, programme);
+    const { score, reason } = scoreLender(lender, file, programme, facts);
     return { lender, score, reason, programme };
   });
 

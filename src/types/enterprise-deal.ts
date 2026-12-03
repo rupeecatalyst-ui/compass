@@ -224,6 +224,8 @@ export const DEAL_LIFECYCLE_STATUSES = [
   "archived",
 ] as const;
 
+export type DealLifecycleStatus = (typeof DEAL_LIFECYCLE_STATUSES)[number];
+
 export const DEAL_OPERATIONAL_STATUSES = [
   "on_track",
   "at_risk",
