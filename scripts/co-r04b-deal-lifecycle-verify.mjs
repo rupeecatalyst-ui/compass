@@ -182,6 +182,10 @@ assert.match(sync, /d\.grossStage/);
 assert.match(sync, /s === "cancelled"/);
 assert.doesNotMatch(sync, /d\.lifecycleStatus/);
 
+const dealService = read("server/services/enterprise-deal/enterprise-deal.service.ts");
+assert.match(dealService, /enterpriseAccountingCase.findFirst/);
+assert.match(dealService, /Deals linked to an Accounting Case cannot be cancelled/);
+
 const route = read("src/app/api/enterprise-deals/[dealId]/transitions/route.ts");
 assert.match(route, /requireAccessToken/);
 assert.match(route, /toLifecycleStatus/);

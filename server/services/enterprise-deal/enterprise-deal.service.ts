@@ -891,6 +891,18 @@ export class EnterpriseDealService {
       allowSkip: input.allowSkip !== false,
     });
 
+    if (input.toLifecycleStatus === "cancelled") {
+      const accountingCase = await prisma.enterpriseAccountingCase.findFirst({
+        where: { organizationId, dealId },
+        select: { id: true },
+      });
+      if (accountingCase) {
+        throw new DealValidationError(
+          "Deals linked to an Accounting Case cannot be cancelled.",
+        );
+      }
+    }
+
     // CO-DWS-001 / CO-DWS-001C — Invoice Party does not block Lender Pipeline stage movement.
     // Accounting Setup Pending is Action Center / readiness only.
     // Accounting operations must call assertInvoicePartyForAccountingOperation.
