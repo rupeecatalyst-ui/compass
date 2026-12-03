@@ -983,7 +983,7 @@ export function DocumentWorkspace() {
       isOther: true as const,
       label: item.name.replace(/\.[^.]+$/, "") || "Other Documents",
     }));
-    await uploadFolderAsDocumentPackage({
+    const packaged = await uploadFolderAsDocumentPackage({
       files: classified.map((item) => ({
         file: item.file,
         typeRef: item.typeRef,
@@ -1007,6 +1007,10 @@ export function DocumentWorkspace() {
       }
     }
     refreshDocumentRequestFromRegistry(lockedOpportunityId, file.id);
+    if (packaged.status === "partial" || packaged.lastError) {
+      toast.error(packaged.lastError || "Some files in this folder were not stored. Retry the failed files.");
+      return;
+    }
     toast.success("Folder uploaded to Enterprise Document Registry.");
   };
 

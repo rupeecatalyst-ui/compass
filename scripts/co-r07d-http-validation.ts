@@ -147,7 +147,7 @@ async function main() {
     if (!pilot.isActive) throw new Error("Pilot organization is inactive on the disposable database");
     pilotId = pilot.id;
 
-    const makeUser = async (role: "ANALYST" | "MANAGER" | "VIEWER", label: string) => {
+    const makeUser = async (role: "ANALYST" | "MANAGER" | "VIEWER" | "ADMIN", label: string) => {
       const email = `r07d-${label}-${run}@example.test`;
       const user = await prisma.user.create({
         data: {
@@ -167,10 +167,12 @@ async function main() {
     const manager = await makeUser("MANAGER", "manager");
     const viewer = await makeUser("VIEWER", "viewer");
     const stranger = await makeUser("ANALYST", "stranger");
+    const administrator = await makeUser("ADMIN", "admin");
     const analystToken = tokenFor(analyst);
     const managerToken = tokenFor(manager);
     const viewerToken = tokenFor(viewer);
     const strangerToken = tokenFor(stranger);
+    const adminToken = tokenFor(administrator);
 
     const borrower = await prisma.ecmContact.create({
       data: {
@@ -237,6 +239,7 @@ async function main() {
         stageEnteredAt: new Date(),
         primaryOwnerUserId: analyst.id,
         relationshipManagerUserId: manager.id,
+        lendingExtension: { assignedUserIds: [viewer.id] },
       },
     });
     const dealB = await prisma.enterpriseDeal.create({
@@ -371,6 +374,32 @@ async function main() {
       `/api/enterprise-transaction-documents?opportunityId=${opportunity.id}`,
     );
     record("http-unrelated-list", strangerList.status === 404 || strangerList.status === 403, `status ${strangerList.status}`);
+
+    const supervisorList = await api(
+      managerToken,
+      `/api/enterprise-transaction-documents?opportunityId=${opportunity.id}&dealId=${dealA.id}`,
+    );
+    record("http-supervisor-list", supervisorList.status === 200, `status ${supervisorList.status}`);
+    const adminList = await api(
+      adminToken,
+      `/api/enterprise-transaction-documents?opportunityId=${opportunity.id}&dealId=${dealA.id}`,
+    );
+    const adminText = JSON.stringify(adminList.json);
+    record(
+      "http-administrator-list",
+      adminList.status === 200 && adminText.includes(panRow.id) && !adminText.includes("storageKey"),
+      `status ${adminList.status}`,
+    );
+    const viewerDownload = await api(
+      viewerToken,
+      `/api/enterprise-transaction-documents/binary?opportunityId=${opportunity.id}&dealId=${dealA.id}&documentId=${panRow.id}&disposition=attachment`,
+    );
+    record("http-viewer-download", viewerDownload.status === 200, `status ${viewerDownload.status}`);
+    const anonBinary = await api(
+      null,
+      `/api/enterprise-transaction-documents/binary?opportunityId=${opportunity.id}&documentId=${panRow.id}`,
+    );
+    record("http-anon-binary", anonBinary.status === 401, `status ${anonBinary.status}`);
 
     const binary = await api(
       analystToken,

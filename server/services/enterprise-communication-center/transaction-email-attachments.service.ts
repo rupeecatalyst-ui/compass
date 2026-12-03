@@ -1,3 +1,4 @@
+import { prisma } from "@server/lib/prisma";
 import { resolveDocumentWorkspaceAccess, assertDocumentsInAuthorisedContext } from "@server/services/document-workspace/document-workspace-access.service";
 import { enterpriseTransactionDocumentService } from "@server/services/enterprise-transaction-documents/enterprise-transaction-document.service";
 import { validateDocumentWorkspaceUpload } from "@/lib/document-workspace/file-security";
@@ -17,8 +18,24 @@ export async function loadTransactionEmailAttachments(input: {
     opportunityId: input.opportunityId, dealId: input.dealId,
   });
   const documents = await enterpriseTransactionDocumentService.listByOpportunityForOrganization(context.organizationId, context.opportunityId, { includeContent: false });
-  const resolved = [...new Set(input.documentIds)].map(id => documents.find(doc => doc.id === id || doc.clientRecordId === id));
-  if (resolved.some(doc => !doc)) throw Object.assign(new Error("Document is not available in this transaction"), { statusCode: 404, code: "NOT_FOUND" });
+  const requested = [...new Set(input.documentIds)];
+  const resolved = requested.map(id => documents.find(doc => doc.id === id || doc.clientRecordId === id));
+  if (resolved.some(doc => !doc)) {
+    const missing = requested.filter(id => !documents.some(doc => doc.id === id || doc.clientRecordId === id));
+    const hidden = await prisma.enterpriseTransactionDocument.findMany({
+      where: {
+        organizationId: context.organizationId,
+        opportunityId: context.opportunityId,
+        OR: [{ id: { in: missing } }, { clientRecordId: { in: missing } }],
+      },
+      select: { originalFilename: true, status: true },
+    });
+    if (!hidden.length) {
+      throw Object.assign(new Error("Document is not available in this transaction"), { statusCode: 404, code: "NOT_FOUND" });
+    }
+    const names = hidden.map(row => `${row.originalFilename} (${row.status})`).join(", ");
+    throw Object.assign(new Error(`These documents cannot be attached: ${names}`), { statusCode: 422, code: "DOCUMENT_CONTENT_UNAVAILABLE" });
+  }
   const selected = [...new Map(resolved.map(doc => [doc!.id, doc!])).values()];
   await assertDocumentsInAuthorisedContext({ context, documentIds: selected.map(doc => doc!.id) });
   const attachments: OperationalSmtpAttachment[] = [];
