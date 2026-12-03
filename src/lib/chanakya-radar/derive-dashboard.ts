@@ -80,8 +80,9 @@ export interface ChanakyaRadarDealRow {
   activityMomentumTrend: "improving" | "stable" | "declining";
   /** CO-MC-001 — Legitimate wait; must not reduce Radar score. */
   isHealthyWaiting: boolean;
-  pendingDocs: number;
-  openTasks: number;
+  /** Null means the count was not loaded. It is not confirmation that nothing is pending. */
+  pendingDocs: number | null;
+  openTasks: number | null;
   priority: string;
   status: string;
   /** CO-CHANAKYA-RADAR-003 — per-deal health (feeds Average Deal Health). */
@@ -135,6 +136,28 @@ export interface ChanakyaRadarDashboardModel {
     status: "unclassified" | "data_quality" | "excluded";
     reason: string;
   }>;
+  /** Held Deals kept off the four health quadrants. The dial is unchanged. */
+  lifecycleHolds?: Array<{
+    dealId: string;
+    reason: string;
+    productCode: string | null;
+  }>;
+  operationalClassifier?: "chanakya-radar-operational";
+  workingDayPolicy?: {
+    timeZone: string;
+    workingWeekdays: number[];
+    holidayDates: string[];
+    holidaySource: "none_approved" | "organization_calendar";
+  };
+}
+
+export function radarStageAgeLabel(row: {
+  daysInStage: number;
+  stageAgeWorkingDays?: number | null;
+}): string {
+  if (row.stageAgeWorkingDays === null) return "—";
+  if (typeof row.stageAgeWorkingDays === "number") return `${row.stageAgeWorkingDays}d`;
+  return `${row.daysInStage}d`;
 }
 
 function daysSince(iso?: string): number {

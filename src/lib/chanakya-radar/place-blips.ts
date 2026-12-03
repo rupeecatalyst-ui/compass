@@ -26,7 +26,12 @@ export interface ChanakyaRadarBlipPlacement {
 const CFG = CHANAKYA_RADAR_PLACEMENT;
 
 function stageAgeDays(row: ChanakyaRadarDealRow): number {
-  return Math.max(row.daysInStage, row.idleDays, 0);
+  const stage =
+    typeof row.stageAgeWorkingDays === "number" ? row.stageAgeWorkingDays : row.daysInStage;
+  const idle =
+    typeof row.workingDaysSinceActivity === "number" ? row.workingDaysSinceActivity : row.idleDays;
+  if (row.stageAgeWorkingDays === null) return Math.max(idle, 0);
+  return Math.max(stage, idle, 0);
 }
 
 /** Stable 0–1 hash from id (deterministic jitter). */

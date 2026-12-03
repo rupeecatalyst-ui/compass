@@ -3,7 +3,7 @@
  * Heavy derive runs only inside EME (Night Mode / Admin Force) — never on MC page load.
  */
 
-import { buildChanakyaRadarDashboard } from "@/lib/chanakya-radar/derive-dashboard";
+import { projectDealAssociatedActivity, type RadarAssociatedRecord } from "@/lib/chanakya-radar/associated-activity";
 import { buildOperationalRadarDashboard } from "@/lib/chanakya-radar/operational-dashboard";
 import { resolveApprovedRadarWorkingDayPolicy } from "@/lib/chanakya-radar/operational-policy";
 import type { ChanakyaRadarDashboardModel } from "@/lib/chanakya-radar/derive-dashboard";
@@ -105,8 +105,14 @@ export function composeMissionControlExecutiveSnapshot(input: {
    * Keyed by dealId. Missing keys → empty array (never invent events).
    */
   timelinesByDealId?: Record<string, EnterpriseDealActivityTimelineEvent[]>;
+  /** Deal-linked rows from existing registries. Opportunity-only rows are ignored. */
+  associatedRecords?: RadarAssociatedRecord[];
+  /** Organisation holiday calendar JSON. Empty means no approved holiday dates. */
+  holidayCalendar?: unknown;
+  /** Snapshot instant. Defaults to the time of composition. */
+  asOf?: string;
 }): MissionControlExecutiveSnapshotPayload {
-  const asOf = new Date().toISOString();
+  const asOf = input.asOf ?? new Date().toISOString();
   const timelinesByDealId = input.timelinesByDealId ?? {};
   const files: LoanFile[] = listActiveRadarDealFiles(
     input.deals.map((d) =>
@@ -114,44 +120,52 @@ export function composeMissionControlExecutiveSnapshot(input: {
     ),
   );
 
-  const approvedWorkingDayPolicy = resolveApprovedRadarWorkingDayPolicy();
-  const radar = approvedWorkingDayPolicy
-    ? buildOperationalRadarDashboard({
-        asOf: new Date(asOf),
-        policy: approvedWorkingDayPolicy,
-        deals: input.deals.map((deal) => {
-          const source = deal as typeof deal & { productCode?: string | null };
-          return {
-          dealId: source.id,
-          productCode: source.productCode ?? null,
-          createdAt: deal.createdAt ?? null,
-          stageEnteredAt: deal.stageEnteredAt ?? null,
-          grossStage: deal.grossStage,
-          archived: deal.archived,
-          isDeleted: deal.isDeleted,
-          lifecycleStatus: deal.lifecycleStatus,
-          borrower: deal.primaryContactName || deal.companyName || null,
-          productLabel: deal.productLabel ?? null,
-          amount: deal.requestedAmount ?? null,
-          dealNumber: deal.dealNumber,
-          opportunityNumber: deal.opportunityNumber ?? null,
-          relationshipManager: deal.relationshipManagerName ?? null,
-          primaryOwnerUserId: deal.primaryOwnerUserId ?? null,
-          relationshipManagerUserId: deal.relationshipManagerUserId ?? null,
-          events: (timelinesByDealId[source.id] ?? []).map((event) => ({
-            id: event.id,
-            eventType: event.eventType,
-            occurredAt: event.occurredAt,
-            summary: event.summary,
-            payload:
-              event.payload && typeof event.payload === "object"
-                ? (event.payload as Record<string, unknown>)
-                : null,
-          })),
-        };
-        }),
-      })
-    : buildChanakyaRadarDashboard(files);
+  const approvedWorkingDayPolicy = resolveApprovedRadarWorkingDayPolicy(input.holidayCalendar ?? []);
+  const associatedByDeal = new Map<string, ReturnType<typeof projectDealAssociatedActivity>>();
+  for (const event of projectDealAssociatedActivity(input.associatedRecords ?? [])) {
+    const dealId =
+      event.payload && typeof event.payload.dealId === "string" ? event.payload.dealId : "";
+    if (!dealId) continue;
+    const list = associatedByDeal.get(dealId) ?? [];
+    list.push(event);
+    associatedByDeal.set(dealId, list);
+  }
+  const radar = buildOperationalRadarDashboard({
+    asOf: new Date(asOf),
+    policy: approvedWorkingDayPolicy,
+    deals: input.deals.map((deal) => {
+      const source = deal as typeof deal & { productCode?: string | null };
+      const timelineEvents = (timelinesByDealId[source.id] ?? []).map((event) => ({
+        id: event.id,
+        eventType: event.eventType,
+        occurredAt: event.occurredAt,
+        summary: event.summary,
+        payload:
+          event.payload && typeof event.payload === "object"
+            ? (event.payload as Record<string, unknown>)
+            : null,
+      }));
+      return {
+        dealId: source.id,
+        productCode: source.productCode ?? null,
+        createdAt: deal.createdAt ?? null,
+        stageEnteredAt: deal.stageEnteredAt ?? null,
+        grossStage: deal.grossStage,
+        archived: deal.archived,
+        isDeleted: deal.isDeleted,
+        lifecycleStatus: deal.lifecycleStatus,
+        borrower: deal.primaryContactName || deal.companyName || null,
+        productLabel: deal.productLabel ?? null,
+        amount: deal.requestedAmount ?? null,
+        dealNumber: deal.dealNumber,
+        opportunityNumber: deal.opportunityNumber ?? null,
+        relationshipManager: deal.relationshipManagerName ?? null,
+        primaryOwnerUserId: deal.primaryOwnerUserId ?? null,
+        relationshipManagerUserId: deal.relationshipManagerUserId ?? null,
+        events: [...timelineEvents, ...(associatedByDeal.get(source.id) ?? [])],
+      };
+    }),
+  });
   const ctx: EbiDataContext = {
     asOf,
     files,

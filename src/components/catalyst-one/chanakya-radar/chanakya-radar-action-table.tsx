@@ -57,7 +57,7 @@ export function ChanakyaRadarActionTable({ rows, onOpen }: ChanakyaRadarActionTa
               <td className="px-2 py-1 tabular-nums text-muted-foreground">
                 {row.lastActivityLabel}
               </td>
-              <td className="px-2 py-1 text-right tabular-nums">{row.pendingDocs}</td>
+              <td className="px-2 py-1 text-right tabular-nums">{row.pendingDocs == null ? "—" : row.pendingDocs}</td>
             </tr>
           ))}
         </tbody>

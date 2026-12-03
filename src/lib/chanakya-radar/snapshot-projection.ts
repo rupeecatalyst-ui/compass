@@ -5,7 +5,7 @@
 import { ROUTES } from "@/constants/routes";
 import type { ChanakyaRadarScopeId } from "@/constants/chanakya-radar";
 import type { Role } from "@/constants/roles";
-import type { ChanakyaRadarDealRow } from "@/lib/chanakya-radar/derive-dashboard";
+import { radarStageAgeLabel, type ChanakyaRadarDealRow } from "@/lib/chanakya-radar/derive-dashboard";
 import type { ChanakyaRadarCard } from "@/lib/chanakya-radar/derive-radar";
 import {
   actorCanSeeCase,
@@ -32,7 +32,7 @@ export function mapRadarDealRowToKanbanCard(row: ChanakyaRadarDealRow): Chanakya
     lendersInsight: row.lender || "No active lender on snapshot",
     chanakyaSays: row.quadrantLabel,
     executiveInsight: `${row.quadrantLabel} · ${row.stageLabel}`,
-    why: [`Idle ${row.idleDays}d`, `Stage ${row.daysInStage}d`],
+    why: [`Idle ${row.idleDays}d`, `Stage ${radarStageAgeLabel(row)}`],
     recommends: [],
     expectedOutcome: "Continue operational execution",
     nextWorkspace: {
@@ -54,8 +54,11 @@ export function mapRadarDealRowToKanbanCard(row: ChanakyaRadarDealRow): Chanakya
     momentum: row.workedToday ? "improving" : "stable",
     momentumLabel: row.workedToday ? "Worked today" : "Steady",
     aiPriority: row.quadrant === "at_risk" ? "high" : "medium",
-    ageingDays: row.daysInStage,
-    ageingLabel: `${row.daysInStage}d in stage`,
+    ageingDays: row.stageAgeWorkingDays === null ? row.idleDays : row.daysInStage,
+    ageingLabel:
+      row.stageAgeWorkingDays === null
+        ? "Stage age unavailable"
+        : `${radarStageAgeLabel(row)} in stage`,
     confidence: 70,
     fileId: row.fileId,
   };

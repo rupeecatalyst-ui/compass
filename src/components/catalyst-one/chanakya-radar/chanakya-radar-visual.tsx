@@ -6,7 +6,7 @@ import {
   CHANAKYA_RADAR_QUADRANTS,
   type ChanakyaOperationalQuadrantId,
 } from "@/constants/chanakya-radar";
-import type { ChanakyaRadarDealRow } from "@/lib/chanakya-radar/derive-dashboard";
+import { radarStageAgeLabel, type ChanakyaRadarDealRow } from "@/lib/chanakya-radar/derive-dashboard";
 import type { OperationalVectorResult } from "@/lib/chanakya-radar/operational-vector";
 import {
   chanakyaRadarRingGuideRadii,
@@ -55,7 +55,7 @@ function DealInsightPanel({ row }: { row: ChanakyaRadarDealRow }) {
         <dt className="text-zinc-500">Sub Stage</dt>
         <dd className="truncate text-right text-zinc-200">{row.subStageLabel || "—"}</dd>
         <dt className="text-zinc-500">Days in Stage</dt>
-        <dd className="text-right tabular-nums text-zinc-200">{row.daysInStage}d</dd>
+        <dd className="text-right tabular-nums text-zinc-200">{radarStageAgeLabel(row)}</dd>
         <dt className="text-zinc-500">Deal Health</dt>
         <dd className="text-right tabular-nums text-emerald-300">{row.dealHealthScore}</dd>
         <dt className="text-zinc-500">Classification</dt>

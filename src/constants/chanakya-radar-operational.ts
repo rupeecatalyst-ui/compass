@@ -1,8 +1,8 @@
 /**
  * CHANAKYA Radar operational classification configuration.
- * One source for product categories and inactivity thresholds.
- * The certified snapshot does not apply these thresholds until a working-day
- * policy is approved. See resolveApprovedRadarWorkingDayPolicy.
+ * One source for inactivity thresholds.
+ * Product category follows Product Master security, with Car Loan as the
+ * explicit fast-processing exception. See resolveRadarOperationalCategory.
  */
 
 export type RadarOperationalCategoryId = "secured_standard" | "unsecured_fast";
@@ -34,25 +34,10 @@ export const RADAR_INACTIVITY_BANDS: Record<
 };
 
 /**
- * Explicit Product Master codes. Car Loan is VEHICLE_LOAN and is Fast
- * Processing even though the Product Master marks it secured.
- * Codes absent from both sets stay unclassified.
+ * Car Loan is fast processing even though Product Master marks VEHICLE_LOAN secured.
+ * No other secured product is moved by this exception.
  */
-export const RADAR_SECURED_STANDARD_PRODUCT_CODES = [
-  "HOME_LOAN",
-  "HOME_LOAN_BT",
-  "LAP",
-  "LRD",
-  "WORKING_CAPITAL_SECURED",
-] as const;
-
-export const RADAR_UNSECURED_FAST_PRODUCT_CODES = [
-  "PERSONAL_LOAN",
-  "BUSINESS_LOAN_UNSECURED",
-  "PROFESSIONAL_LOAN",
-  "DOCTOR_LOAN",
-  "VEHICLE_LOAN",
-] as const;
+export const RADAR_FAST_PROCESSING_EXCEPTIONS = ["VEHICLE_LOAN"] as const;
 
 /** Governed forward lifecycle. Hold, Lost and post-disbursement confirmation are not steps on this line. */
 export const RADAR_FORWARD_STAGE_ORDER = [

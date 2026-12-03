@@ -9,11 +9,10 @@ import { getCanonicalProductByCode } from "@/constants/enterprise-product-master
 import { normalizeLenderCaseStage } from "@/constants/lender-pipeline";
 import {
   RADAR_EXCLUDED_GROSS_STAGES,
+  RADAR_FAST_PROCESSING_EXCEPTIONS,
   RADAR_FORWARD_STAGE_ORDER,
   RADAR_INACTIVITY_BANDS,
   RADAR_NON_QUALIFYING_EVENT_TYPES,
-  RADAR_SECURED_STANDARD_PRODUCT_CODES,
-  RADAR_UNSECURED_FAST_PRODUCT_CODES,
   type RadarInactivityBand,
   type RadarOperationalCategoryId,
   type RadarOperationalQuadrantId,
@@ -65,13 +64,19 @@ export type RadarClassifiedDeal = {
 export type RadarOperationalResult =
   | RadarClassifiedDeal
   | { status: "excluded"; dealId: string; reason: string }
+  | {
+      status: "held";
+      dealId: string;
+      reason: string;
+      productCode: string | null;
+      stage: "hold";
+    }
   | { status: "unclassified"; dealId: string; productCode: string | null; reason: string }
   | { status: "data_quality"; dealId: string; reason: string };
 
 const NON_QUALIFYING = new Set<string>(RADAR_NON_QUALIFYING_EVENT_TYPES);
 const EXCLUDED = new Set<string>(RADAR_EXCLUDED_GROSS_STAGES);
-const SECURED = new Set<string>(RADAR_SECURED_STANDARD_PRODUCT_CODES);
-const FAST = new Set<string>(RADAR_UNSECURED_FAST_PRODUCT_CODES);
+const FAST_EXCEPTIONS = new Set<string>(RADAR_FAST_PROCESSING_EXCEPTIONS);
 const FORWARD_INDEX = new Map<string, number>(
   RADAR_FORWARD_STAGE_ORDER.map((stage, index) => [stage, index]),
 );
@@ -177,15 +182,32 @@ function isForwardTransition(event: RadarTimelineEventInput): boolean {
   return toIndex > fromIndex;
 }
 
+export function resolveRadarOperationalCategory(productCode: string | null | undefined): {
+  category: RadarOperationalCategoryId | null;
+  canonical: string | null;
+  basis:
+    | "explicit_fast_exception"
+    | "product_master_secured"
+    | "product_master_unsecured"
+    | "unmapped";
+} {
+  const product = getCanonicalProductByCode(productCode);
+  if (!product) return { category: null, canonical: null, basis: "unmapped" };
+  if (FAST_EXCEPTIONS.has(product.code)) {
+    return { category: "unsecured_fast", canonical: product.code, basis: "explicit_fast_exception" };
+  }
+  if (product.isSecured) {
+    return { category: "secured_standard", canonical: product.code, basis: "product_master_secured" };
+  }
+  return { category: "unsecured_fast", canonical: product.code, basis: "product_master_unsecured" };
+}
+
 function categoryForProduct(productCode: string | null | undefined): {
   category: RadarOperationalCategoryId | null;
   canonical: string | null;
 } {
-  const canonical = getCanonicalProductByCode(productCode)?.code ?? null;
-  if (!canonical) return { category: null, canonical: null };
-  if (FAST.has(canonical)) return { category: "unsecured_fast", canonical };
-  if (SECURED.has(canonical)) return { category: "secured_standard", canonical };
-  return { category: null, canonical };
+  const resolved = resolveRadarOperationalCategory(productCode);
+  return { category: resolved.category, canonical: resolved.canonical };
 }
 
 function dedupedQualifying(events: RadarTimelineEventInput[]): RadarTimelineEventInput[] {
@@ -267,6 +289,18 @@ export function classifyRadarOperationalDeal(
       status: "excluded",
       dealId: deal.dealId,
       reason: "Terminal or inactive lifecycle. Radar does not classify this Deal.",
+    };
+  }
+
+  if (stage === "hold" || lifecycle === "hold" || lifecycle === "on_hold") {
+    const heldProduct = categoryForProduct(deal.productCode);
+    return {
+      status: "held",
+      dealId: deal.dealId,
+      reason:
+        "Intentionally held. Excluded from the four active health classifications. The Deal lifecycle remains Hold.",
+      productCode: heldProduct.canonical ?? deal.productCode ?? null,
+      stage: "hold",
     };
   }
 

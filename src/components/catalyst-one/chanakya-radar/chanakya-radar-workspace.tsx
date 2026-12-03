@@ -47,6 +47,7 @@ import { buildJourneyHref } from "@/constants/lead-opportunity-journey";
 import { buildDealWorkspaceHref } from "@/lib/loan-journey/adr-018-routing";
 import { setActiveOpportunityContext } from "@/lib/lead-opportunity-journey/active-context";
 import {
+  radarStageAgeLabel,
   type ChanakyaRadarDashboardModel,
   type ChanakyaRadarDealRow,
 } from "@/lib/chanakya-radar/derive-dashboard";
@@ -794,7 +795,7 @@ export function ChanakyaRadarWorkspace() {
                               </p>
                             </div>
                             <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">
-                              {row.daysInStage}d
+                              {radarStageAgeLabel(row)}
                             </span>
                           </button>
                         </li>

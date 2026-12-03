@@ -27,7 +27,7 @@ import {
   type ChanakyaNightModeScheduleConfig,
 } from "@/constants/chanakya-operating-model";
 import { composeMissionControlExecutiveSnapshot } from "@server/services/enterprise-metrics-engine/compose-mission-control-snapshot";
-import { resolveApprovedRadarWorkingDayPolicy } from "@/lib/chanakya-radar/operational-policy";
+import { loadRadarAssociatedRecords, loadRadarHolidayCalendar } from "@server/services/enterprise-metrics-engine/radar-associated-activity";
 import { FRESH_LOGIN_DEAL_STAGES } from "@/constants/opportunity-business-source";
 import { deriveDashboardVisualAnalytics } from "@/lib/user-home-dashboard/visual-analytics/derive-dashboard-visual-analytics";
 import { serializeOpportunity } from "@server/services/enterprise-opportunity/opportunity-serialize";
@@ -463,9 +463,7 @@ export class EnterpriseMetricsEngineService {
   }
 
   /**
-   * Pages every non-deleted, non-archived Deal. Called only after a Radar
-   * working-day policy is approved, so the legacy 500-row snapshot is unchanged
-   * until that cutover.
+   * Pages every non-deleted, non-archived Deal for the certified Radar snapshot.
    */
   private async listDealsForOperationalRadar(organizationId: string) {
     const pageSize = 500;
@@ -626,16 +624,17 @@ export class EnterpriseMetricsEngineService {
         } else {
           try {
             // CO-RADAR-005 — batch-load Enterprise Deal Timeline SSOT into Radar projection.
-            const radarPolicy = resolveApprovedRadarWorkingDayPolicy();
-            const radarDealApi = radarPolicy
-              ? await this.listDealsForOperationalRadar(orgId)
-              : dealApi;
-            const timelinesByDealId = await enterpriseDealService.listTimelinesForDeals(
-              radarDealApi.map((d) => d.id),
-              50,
-            );
+            const radarDealApi = await this.listDealsForOperationalRadar(orgId);
+            const radarDealIds = radarDealApi.map((deal) => deal.id);
+            const [timelinesByDealId, associatedRecords, holidayCalendar] = await Promise.all([
+              enterpriseDealService.listTimelinesForDeals(radarDealIds, 50),
+              loadRadarAssociatedRecords(orgId, radarDealIds),
+              loadRadarHolidayCalendar(orgId),
+            ]);
             const mc = composeMissionControlExecutiveSnapshot({
               deals: radarDealApi as never,
+              associatedRecords,
+              holidayCalendar,
               opportunities: oppApi.map((o) => ({
                 id: o.id,
                 lifecycleStatus: o.lifecycleStatus,

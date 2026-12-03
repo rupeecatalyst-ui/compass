@@ -1,7 +1,7 @@
 /**
  * Snapshot builder for the revised Radar classification.
- * Used only when resolveApprovedRadarWorkingDayPolicy returns a policy.
  * Momentum does not change the quadrant or the health anchor.
+ * Hold stays off the four health quadrants.
  */
 
 import {
@@ -53,9 +53,18 @@ export function buildOperationalRadarDashboard(input: {
 }): ChanakyaRadarDashboardModel {
   const rows: ChanakyaRadarDealRow[] = [];
   const operationalExceptions: NonNullable<ChanakyaRadarDashboardModel["operationalExceptions"]> = [];
+  const lifecycleHolds: NonNullable<ChanakyaRadarDashboardModel["lifecycleHolds"]> = [];
 
   for (const deal of input.deals) {
     const result = classifyRadarOperationalDeal(deal, input.policy, input.asOf);
+    if (result.status === "held") {
+      lifecycleHolds.push({
+        dealId: result.dealId,
+        reason: result.reason,
+        productCode: result.productCode,
+      });
+      continue;
+    }
     if (result.status !== "classified") {
       if (result.status !== "excluded") {
         operationalExceptions.push({
@@ -85,22 +94,22 @@ export function buildOperationalRadarDashboard(input: {
       quadrant: result.quadrant,
       quadrantLabel: quadrantLabel(result.quadrant),
       stageLabel: result.stage.replace(/_/g, " "),
-      subStageLabel: result.onHold ? "Hold" : "—",
+      subStageLabel: "—",
       lender: "—",
       lastActivity: result.lastActivityAt,
       lastActivityLabel: result.lastActivityLabel,
       idleDays: result.workingDaysSinceActivity,
-      daysInStage: result.stageAgeWorkingDays ?? 0,
+      daysInStage: result.stageAgeWorkingDays ?? result.workingDaysSinceActivity,
       workedToday: result.workingDaysSinceActivity === 0,
       activityMomentumScore: anchor,
       activityState: ACTIVITY_STATE[result.quadrant],
       activityStateLabel: quadrantLabel(result.quadrant),
       activityMomentumTrend: "stable",
       isHealthyWaiting: false,
-      pendingDocs: 0,
-      openTasks: 0,
+      pendingDocs: null,
+      openTasks: null,
       priority: "—",
-      status: result.onHold ? "hold" : "active",
+      status: "active",
       dealHealthScore: anchor,
       classificationReason: result.reason,
       recommendation: result.nextThreshold,
@@ -108,7 +117,7 @@ export function buildOperationalRadarDashboard(input: {
       workingDaysSinceActivity: result.workingDaysSinceActivity,
       stageAgeWorkingDays: result.stageAgeWorkingDays,
       nextInactivityThreshold: result.nextThreshold,
-      lifecycleCondition: result.onHold ? "hold" : "active",
+      lifecycleCondition: "active",
     });
   }
 
@@ -154,5 +163,13 @@ export function buildOperationalRadarDashboard(input: {
       totalActive: rows.length,
     },
     operationalExceptions,
+    lifecycleHolds,
+    operationalClassifier: "chanakya-radar-operational",
+    workingDayPolicy: {
+      timeZone: input.policy.timeZone,
+      workingWeekdays: [...input.policy.workingWeekdays],
+      holidayDates: [...input.policy.holidays],
+      holidaySource: input.policy.holidays.length > 0 ? "organization_calendar" : "none_approved",
+    },
   };
 }
