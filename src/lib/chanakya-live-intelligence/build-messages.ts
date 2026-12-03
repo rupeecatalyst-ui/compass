@@ -7,6 +7,7 @@
 
 import {
   buildChanakyaRadarDashboard,
+  recordedRadarCountIsPositive,
   type ChanakyaRadarDealRow,
   type ChanakyaRadarIntelligenceItem,
 } from "@/lib/chanakya-radar/derive-dashboard";
@@ -103,7 +104,7 @@ export function buildMissionControlLiveMessages(
     });
   }
 
-  const docs = rows.filter((r) => r.pendingDocs > 0).length;
+  const docs = rows.filter((r) => recordedRadarCountIsPositive(r.pendingDocs)).length;
   if (docs > 0) {
     items.push({
       id: "docs",
@@ -122,7 +123,9 @@ export function buildMissionControlLiveMessages(
   }
 
   const rmAction = rows.filter(
-    (r) => r.openTasks > 0 && (r.quadrant === "at_risk" || r.quadrant === "needs_attention"),
+    (r) =>
+      recordedRadarCountIsPositive(r.openTasks) &&
+      (r.quadrant === "at_risk" || r.quadrant === "needs_attention"),
   ).length;
   if (rmAction > 0) {
     items.push({
@@ -226,7 +229,7 @@ function buildLoanFilesLiveMessages(rows: ChanakyaRadarDealRow[]): ChanakyaLiveI
     });
   }
 
-  const awaiting = rows.filter((r) => r.pendingDocs > 0).length;
+  const awaiting = rows.filter((r) => recordedRadarCountIsPositive(r.pendingDocs)).length;
   if (awaiting > 0) {
     items.push({
       id: "await-docs",
@@ -271,7 +274,7 @@ function buildDocumentsLiveMessages(rows: ChanakyaRadarDealRow[]): ChanakyaLiveI
     return loop(items);
   }
 
-  const pending = rows.filter((r) => r.pendingDocs > 0);
+  const pending = rows.filter((r) => recordedRadarCountIsPositive(r.pendingDocs));
   if (pending.length > 0) {
     items.push({
       id: "pending",

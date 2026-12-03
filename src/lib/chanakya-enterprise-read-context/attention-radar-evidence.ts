@@ -4,7 +4,10 @@
  */
 
 import type { ChanakyaOperationalQuadrantId } from "@/constants/chanakya-radar";
-import type { ChanakyaRadarDealRow } from "@/lib/chanakya-radar/derive-dashboard";
+import {
+  recordedRadarCountIsPositive,
+  type ChanakyaRadarDealRow,
+} from "@/lib/chanakya-radar/derive-dashboard";
 import { listTasksForEntity, columnForTask } from "@/lib/enterprise-task-engine";
 import { listSdeExceptions } from "@/lib/system-driven-enterprise";
 import type {
@@ -108,7 +111,7 @@ function appendRadarDocumentReasons(
   reasons: ChanakyaAttentionReasonEvidence[],
   breakdown: Partial<Record<ChanakyaAttentionDomain, ChanakyaAttentionReasonEvidence[]>>,
 ) {
-  if (row.pendingDocs > 0) {
+  if (recordedRadarCountIsPositive(row.pendingDocs)) {
     pushAttentionReason(reasons, breakdown, {
       domain: "documents",
       statement: `${row.pendingDocs} document requirement(s) remain outstanding on Radar.`,
@@ -125,7 +128,7 @@ function appendRadarTaskReasons(
   reasons: ChanakyaAttentionReasonEvidence[],
   breakdown: Partial<Record<ChanakyaAttentionDomain, ChanakyaAttentionReasonEvidence[]>>,
 ) {
-  if (row.openTasks > 0) {
+  if (recordedRadarCountIsPositive(row.openTasks)) {
     pushAttentionReason(reasons, breakdown, {
       domain: "tasks",
       statement: `${row.openTasks} open task(s) on Radar row.`,

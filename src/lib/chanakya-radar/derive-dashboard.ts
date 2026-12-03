@@ -100,6 +100,26 @@ export interface ChanakyaRadarDealRow {
   lifecycleCondition?: "hold" | "active";
 }
 
+/** A count that was actually loaded. Null stays unknown and is not converted to zero. */
+export function recordedRadarCount(value: number | null | undefined): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+export function recordedRadarCountIsPositive(value: number | null | undefined): boolean {
+  const count = recordedRadarCount(value);
+  return count != null && count > 0;
+}
+
+/** Sums loaded counts only. Rows whose count was not loaded do not add zero. */
+export function sumRecordedRadarCounts(values: readonly (number | null | undefined)[]): number {
+  let sum = 0;
+  for (const value of values) {
+    const count = recordedRadarCount(value);
+    if (count != null) sum += count;
+  }
+  return sum;
+}
+
 export interface ChanakyaRadarKpiCard {
   id: ChanakyaOperationalQuadrantId;
   label: string;
@@ -477,7 +497,7 @@ export function buildChanakyaRadarDashboard(files: LoanFile[]): ChanakyaRadarDas
       r.stageLabel.includes("credit") ||
       /soft_approved|credit_wip/.test(fileById.get(r.fileId)?.stage ?? ""),
   ).length;
-  const docsPending = rows.filter((r) => r.pendingDocs > 0).length;
+  const docsPending = rows.filter((r) => recordedRadarCountIsPositive(r.pendingDocs)).length;
   // CO-MC-001 — stalled = neglect, not Healthy Waiting
   const stalled = rows.filter(
     (r) => r.idleDays >= 7 && !r.isHealthyWaiting,
@@ -487,7 +507,7 @@ export function buildChanakyaRadarDashboard(files: LoanFile[]): ChanakyaRadarDas
       ?.loanAmount ?? 0;
   const highValue = rows.filter((r) => r.loanAmount >= Math.max(highValueCutoff, 5_000_000)).length;
   const critical = rows.filter((r) => r.quadrant === "at_risk").length;
-  const workload = rows.reduce((s, r) => s + r.openTasks, 0);
+  const workload = sumRecordedRadarCounts(rows.map((r) => r.openTasks));
   const approvalsReceived = files.filter((f) => {
     if (!isActivityToday(lastActivityIso(f))) return false;
     return f.stage === "soft_approved" || f.stage === "final_approved" || f.stage === "won";
@@ -613,7 +633,16 @@ export function filterRowsByActionTab(
         return stage === "soft_approved" || stage === "credit_wip" || stage === "logged_in";
       });
     case "document_pending":
-      return rows.filter((r) => r.pendingDocs > 0).sort((a, b) => b.pendingDocs - a.pendingDocs);
+      return rows
+        .filter((r) => recordedRadarCountIsPositive(r.pendingDocs))
+        .sort((a, b) => {
+          const left = recordedRadarCount(a.pendingDocs);
+          const right = recordedRadarCount(b.pendingDocs);
+          if (left == null && right == null) return 0;
+          if (left == null) return 1;
+          if (right == null) return -1;
+          return right - left;
+        });
     default:
       return rows;
   }

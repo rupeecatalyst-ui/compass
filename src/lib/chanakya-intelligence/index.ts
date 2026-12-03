@@ -12,6 +12,8 @@ import {
 import { ROUTES } from "@/constants/routes";
 import {
   buildChanakyaRadarDashboard,
+  recordedRadarCountIsPositive,
+  sumRecordedRadarCounts,
   type ChanakyaRadarDealRow,
 } from "@/lib/chanakya-radar/derive-dashboard";
 import {
@@ -337,8 +339,8 @@ function buildPulse(rows: ChanakyaRadarDealRow[]): ChanakyaIntelligenceModel["pu
   const healthyWaiting = rows.filter((r) => r.isHealthyWaiting).length;
   const needsFollowUp = rows.filter((r) => r.activityState === "needs_follow_up").length;
   const atRisk = rows.filter((r) => r.activityState === "at_risk").length;
-  const docsPending = rows.filter((r) => r.pendingDocs > 0).length;
-  const tasksOpen = rows.reduce((s, r) => s + r.openTasks, 0);
+  const docsPending = rows.filter((r) => recordedRadarCountIsPositive(r.pendingDocs)).length;
+  const tasksOpen = sumRecordedRadarCounts(rows.map((r) => r.openTasks));
   const employees = new Set(rows.map((r) => r.assignedRm).filter(Boolean)).size;
 
   const enterprisePulseScore = Math.max(

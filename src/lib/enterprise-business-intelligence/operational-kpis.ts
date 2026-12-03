@@ -3,6 +3,10 @@
  * Task metrics via ETE SSOT (`buildEteOperationalReport`). Deal ops via Radar rows.
  */
 
+import {
+  recordedRadarCount,
+  recordedRadarCountIsPositive,
+} from "@/lib/chanakya-radar/derive-dashboard";
 import type { EbiOperationalKpis } from "@/types/enterprise-business-intelligence";
 import { isOpenTask, taskColumn, type EbiDataContext } from "./snapshot";
 
@@ -16,7 +20,9 @@ export function deriveOperationalKpis(ctx: EbiDataContext): EbiOperationalKpis {
   const inactiveOpportunities = ctx.radar.rows.filter(
     (r) => r.idleDays >= 5 && !r.isHealthyWaiting,
   ).length;
-  const dealsAwaitingDocuments = ctx.radar.rows.filter((r) => r.pendingDocs > 0).length;
+  const dealsAwaitingDocuments = ctx.radar.rows.filter((r) =>
+    recordedRadarCountIsPositive(r.pendingDocs),
+  ).length;
   const dealsAwaitingLenderAction = ctx.radar.rows.filter(
     (r) =>
       /login|credit|pending|await/i.test(r.stageLabel) ||
@@ -24,10 +30,13 @@ export function deriveOperationalKpis(ctx: EbiDataContext): EbiOperationalKpis {
       r.quadrant === "needs_attention",
   ).length;
 
-  const withDocs = ctx.radar.rows.filter((r) => r.pendingDocs > 0 || r.pendingDocs === 0);
+  const withDocs = ctx.radar.rows.filter((r) => recordedRadarCount(r.pendingDocs) != null);
   let docProgress = 100;
   if (withDocs.length > 0) {
-    const totalPending = withDocs.reduce((s, r) => s + Math.max(0, r.pendingDocs), 0);
+    const totalPending = withDocs.reduce((s, r) => {
+      const count = recordedRadarCount(r.pendingDocs);
+      return count == null ? s : s + Math.max(0, count);
+    }, 0);
     const estimatedRequired = withDocs.length * 5;
     docProgress = Math.max(
       0,
