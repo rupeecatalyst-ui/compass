@@ -46,6 +46,8 @@ export async function buildCommercialAttentionContext(input: {
 
   limit?: number;
 
+  actor?: { userId: string; role: string } | null;
+
 }): Promise<Record<string, unknown>> {
 
   const limit = Math.min(Math.max(input.limit ?? 25, 1), 100);
@@ -55,6 +57,8 @@ export async function buildCommercialAttentionContext(input: {
     organizationId: input.organizationId,
 
     limit,
+
+    actor: input.actor,
 
   });
 

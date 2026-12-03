@@ -171,6 +171,7 @@ export async function assembleChanakyaOpportunity360(input: {
   organizationId: string;
   opportunityRef: string;
   includeDocumentExcerpts?: boolean;
+  actor?: { userId: string; role: string } | null;
 }): Promise<ChanakyaOpportunity360Context | null> {
   const opp = await resolveOpportunityRow(input.organizationId, input.opportunityRef);
   if (!opp?.id) return null;
@@ -490,6 +491,7 @@ export async function assembleChanakyaOpportunity360(input: {
     organizationId,
     opportunityId,
     limit: 50,
+    actor: input.actor,
   });
 
   slices.commercial = sliceBase(

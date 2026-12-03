@@ -18,39 +18,48 @@ function routeError(error: unknown, fallback: string) {
   );
 }
 
+function ownerIds(url: URL) {
+  return url.searchParams
+    .getAll("ownerUserId")
+    .flatMap((value) => value.split(","))
+    .map((value) => value.trim())
+    .filter(Boolean);
+}
+
 export async function GET(request: Request) {
   try {
-    requireAccessToken(request);
+    const actor = requireAccessToken(request);
     const url = new URL(request.url);
     const view = url.searchParams.get("view") ?? "metrics";
+    const reader = { userId: actor.userId, role: actor.role };
     if (view === "registry") {
       return successResponse(
         await enterpriseCommercialAccountingService.registry({
           q: url.searchParams.get("q"),
           financialYear: url.searchParams.get("financialYear"),
-          ownerUserId: url.searchParams.get("ownerUserId"),
+          ownerUserIds: ownerIds(url),
           product: url.searchParams.get("product"),
           lender: url.searchParams.get("lender"),
           status: url.searchParams.get("status"),
           closure: url.searchParams.get("closure"),
-        }),
+        }, reader),
       );
     }
     if (view === "obligations") {
-      return successResponse(await enterpriseCommercialAccountingService.obligations());
+      return successResponse(await enterpriseCommercialAccountingService.obligations(reader));
     }
     if (view === "case") {
       const caseId = url.searchParams.get("caseId")?.trim();
       if (!caseId) return errorResponse(400, "CASE_REQUIRED", "caseId is required");
-      return successResponse(await enterpriseCommercialAccountingService.caseDetail(caseId));
+      return successResponse(await enterpriseCommercialAccountingService.caseDetail(caseId, reader));
     }
     return successResponse(
       await enterpriseCommercialAccountingService.metrics({
         financialYear: url.searchParams.get("financialYear"),
-        ownerUserId: url.searchParams.get("ownerUserId"),
+        ownerUserIds: ownerIds(url),
         product: url.searchParams.get("product"),
         lender: url.searchParams.get("lender"),
-      }),
+      }, reader),
     );
   } catch (error) {
     return routeError(error, "COMMERCIAL_ACCOUNTING_GET_FAILED");

@@ -34,9 +34,11 @@ import {
   type CommercialManagementMetrics,
   type PostedSettlementFact,
 } from "@/lib/enterprise-commercial-accounting";
-import { decideCommercialSubmission } from "@/lib/enterprise-commercial-accounting/submission-access";
+import { commercialReadAudience, decideCommercialSubmission } from "@/lib/enterprise-commercial-accounting/submission-access";
+import { userAdminService } from "@server/services/user-admin.service";
 
 export type CommercialActor = { userId: string; role: string };
+export type CommercialMetricsReader = CommercialActor | { scope: "organisation-snapshot" };
 
 type SettlementKind = "revenue" | "partner" | "advantage";
 
@@ -346,16 +348,108 @@ export class EnterpriseCommercialAccountingService {
     return resolvePilotOrganizationId();
   }
 
-  async metrics(query: { financialYear?: string | null; ownerUserId?: string | null; product?: string | null; lender?: string | null }) {
+  private async allowedUserIds(reader: CommercialMetricsReader): Promise<Set<string> | "organisation"> {
+    if ("scope" in reader) return "organisation";
+    const audience = commercialReadAudience(reader.role);
+    if (audience === "denied") {
+      fail("Commercial metrics are restricted for this role", "COMMERCIAL_METRICS_RESTRICTED", 403);
+    }
+    if (audience === "organisation") return "organisation";
+    if (audience === "own") return new Set([reader.userId]);
+    const downline = await userAdminService.resolveDownlineUserIds(reader.userId);
+    return new Set(downline.length ? downline : [reader.userId]);
+  }
+
+  private async narrowOwners(requested: string[], allowed: Set<string> | "organisation") {
+    const unique = [...new Set(requested.map((id) => id.trim()).filter(Boolean))];
+    if (!unique.length) return null;
+    for (const id of unique) {
+      const organisation = await prisma.organization.findUnique({ where: { id }, select: { id: true } });
+      if (organisation) fail("An organisation id cannot select an employee", "CROSS_ORGANIZATION", 403);
+      const user = await prisma.user.findUnique({ where: { id }, select: { id: true } });
+      if (!user) fail("That employee was not found", "OWNER_NOT_FOUND", 404);
+      if (allowed !== "organisation" && !allowed.has(id)) {
+        fail("That employee is outside your reporting scope", "OWNER_SCOPE_DENIED", 403);
+      }
+    }
+    return new Set(unique);
+  }
+
+  private async participantMap(organizationId: string) {
+    const cases = await prisma.enterpriseAccountingCase.findMany({
+      where: { organizationId, deal: { isDeleted: false } },
+      select: {
+        id: true,
+        deal: {
+          select: {
+            id: true,
+            primaryOwnerUserId: true,
+            relationshipManagerUserId: true,
+            opportunity: { select: { primaryOwnerUserId: true, relationshipManagerUserId: true } },
+          },
+        },
+      },
+    });
+    const dealIds = cases.map((row) => row.deal.id);
+    const assignments = dealIds.length
+      ? await prisma.enterpriseDealAssignment.findMany({
+          where: {
+            organizationId,
+            dealId: { in: dealIds },
+            isDeleted: false,
+            OR: [{ effectiveUntil: null }, { effectiveUntil: { gt: new Date() } }],
+          },
+          select: { dealId: true, userId: true },
+        })
+      : [];
+    const assigned = new Map<string, string[]>();
+    for (const row of assignments) {
+      const list = assigned.get(row.dealId) ?? [];
+      list.push(row.userId);
+      assigned.set(row.dealId, list);
+    }
+    const map = new Map<string, string[]>();
+    for (const row of cases) {
+      map.set(
+        row.id,
+        [
+          row.deal.primaryOwnerUserId,
+          row.deal.relationshipManagerUserId,
+          row.deal.opportunity?.primaryOwnerUserId,
+          row.deal.opportunity?.relationshipManagerUserId,
+          ...(assigned.get(row.deal.id) ?? []),
+        ].filter((id): id is string => Boolean(id)),
+      );
+    }
+    return map;
+  }
+
+  private visibleCase(
+    caseId: string,
+    participants: Map<string, string[]>,
+    allowed: Set<string> | "organisation",
+  ) {
+    if (allowed === "organisation") return true;
+    return (participants.get(caseId) ?? []).some((id) => allowed.has(id));
+  }
+
+  async metrics(
+    query: { financialYear?: string | null; ownerUserIds?: string[] | null; product?: string | null; lender?: string | null },
+    reader: CommercialMetricsReader,
+  ) {
     const organizationId = await this.organizationId();
     const calendar = await reportingCalendar(organizationId);
     const period = query.financialYear
       ? boundsForFinancialYearKey(query.financialYear, calendar.financialYearStartMonth)
       : null;
     const asOf = isoDay(new Date(), calendar.timeZone) ?? "";
+    const allowed = await this.allowedUserIds(reader);
+    const owners = await this.narrowOwners(query.ownerUserIds ?? [], allowed);
+    const participants = allowed === "organisation" && !owners ? null : await this.participantMap(organizationId);
     const assembled = await this.assemble(organizationId, calendar.timeZone);
     const caseFilter = (row: CommercialCaseFact) => {
-      if (query.ownerUserId && row.ownerUserId !== query.ownerUserId) return false;
+      if (participants && !this.visibleCase(row.id, participants, allowed)) return false;
+      if (owners && !owners.has(row.ownerUserId ?? "")) return false;
       if (query.product && row.productLabel !== query.product) return false;
       if (query.lender && row.lenderName !== query.lender) return false;
       return true;
@@ -378,9 +472,11 @@ export class EnterpriseCommercialAccountingService {
     };
   }
 
-  async obligations() {
+  async obligations(reader: CommercialMetricsReader) {
     const organizationId = await this.organizationId();
     const calendar = await reportingCalendar(organizationId);
+    const allowed = await this.allowedUserIds(reader);
+    const participants = await this.participantMap(organizationId);
     const assembled = await this.assemble(organizationId, calendar.timeZone);
     const asOf = isoDay(new Date(), calendar.timeZone) ?? "";
     const [partnerSubmitted, advantageSubmitted] = await Promise.all([
@@ -393,9 +489,13 @@ export class EnterpriseCommercialAccountingService {
         select: { id: true, opportunityId: true, amount: true, status: true },
       }),
     ]);
+    const visibleIds = new Set(
+      assembled.cases.filter((row) => this.visibleCase(row.id, participants, allowed)).map((row) => row.id),
+    );
     const ids = [
       ...new Set(
         assembled.cases
+          .filter((row) => visibleIds.has(row.id))
           .map((row) => row.opportunityId)
           .filter((id): id is string => Boolean(id)),
       ),
@@ -407,7 +507,7 @@ export class EnterpriseCommercialAccountingService {
           periodFrom: null,
           periodTo: null,
           asOf,
-          caseFilter: (row) => row.opportunityId === opportunityId,
+          caseFilter: (row) => row.opportunityId === opportunityId && visibleIds.has(row.id),
         });
         return {
           opportunityId,
@@ -419,8 +519,14 @@ export class EnterpriseCommercialAccountingService {
     };
   }
 
-  async registry(query: { q?: string | null; financialYear?: string | null; ownerUserId?: string | null; product?: string | null; lender?: string | null; status?: string | null; closure?: string | null }) {
+  async registry(
+    query: { q?: string | null; financialYear?: string | null; ownerUserIds?: string[] | null; product?: string | null; lender?: string | null; status?: string | null; closure?: string | null },
+    reader: CommercialMetricsReader,
+  ) {
     const organizationId = await this.organizationId();
+    const allowed = await this.allowedUserIds(reader);
+    const owners = await this.narrowOwners(query.ownerUserIds ?? [], allowed);
+    const participants = await this.participantMap(organizationId);
     const calendar = await reportingCalendar(organizationId);
     const period = query.financialYear
       ? boundsForFinancialYearKey(query.financialYear, calendar.financialYearStartMonth)
@@ -435,7 +541,8 @@ export class EnterpriseCommercialAccountingService {
           .toLowerCase();
         if (!haystack.includes(q)) return false;
       }
-      if (query.ownerUserId && row.ownerUserId !== query.ownerUserId) return false;
+      if (!this.visibleCase(row.id, participants, allowed)) return false;
+      if (owners && !owners.has(row.ownerUserId ?? "")) return false;
       if (query.product && row.product !== query.product) return false;
       if (query.lender && row.lender !== query.lender) return false;
       if (query.status && row.status !== query.status) return false;
@@ -449,9 +556,14 @@ export class EnterpriseCommercialAccountingService {
     return { items: filtered, total: filtered.length };
   }
 
-  async caseDetail(caseId: string) {
+  async caseDetail(caseId: string, reader: CommercialMetricsReader) {
     const organizationId = await this.organizationId();
     const calendar = await reportingCalendar(organizationId);
+    const allowed = await this.allowedUserIds(reader);
+    const participants = await this.participantMap(organizationId);
+    if (!this.visibleCase(caseId, participants, allowed)) {
+      fail("Accounting case was not found", "CASE_NOT_FOUND", 404);
+    }
     return prisma.$transaction(async (tx) => {
       await lockCase(tx, organizationId, caseId);
       return this.presentCase(tx, organizationId, caseId, calendar.timeZone);

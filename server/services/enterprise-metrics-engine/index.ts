@@ -657,7 +657,7 @@ export class EnterpriseMetricsEngineService {
               const { enterpriseCommercialAccountingService } = await import(
                 "../enterprise-commercial-accounting/enterprise-commercial-accounting.service"
               );
-              commercialAccounting = await enterpriseCommercialAccountingService.metrics({});
+              commercialAccounting = await enterpriseCommercialAccountingService.metrics({}, { scope: "organisation-snapshot" });
             } catch (error) {
               commercialAccounting = {
                 unavailable: true,

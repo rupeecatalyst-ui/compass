@@ -26,7 +26,14 @@ import { projectPostDisbursementConfirmationEvidence } from "./evidence-projecti
 
 import { pushAttentionReason } from "./attention-radar-evidence";
 
-async function readCommercialManagement(): Promise<Record<string, unknown>> {
+async function readCommercialManagement(actor?: { userId: string; role: string } | null): Promise<Record<string, unknown>> {
+  if (!actor?.userId || !actor.role) {
+    return {
+      availability: "restricted",
+      code: "COMMERCIAL_METRICS_RESTRICTED",
+      source: "deriveCommercialManagementMetrics",
+    };
+  }
   try {
     const { enterpriseCommercialAccountingService } = await import(
       "@server/services/enterprise-commercial-accounting/enterprise-commercial-accounting.service"
@@ -34,11 +41,13 @@ async function readCommercialManagement(): Promise<Record<string, unknown>> {
     return {
       availability: "available",
       source: "deriveCommercialManagementMetrics",
-      ...(await enterpriseCommercialAccountingService.metrics({})),
+      ...(await enterpriseCommercialAccountingService.metrics({}, actor)),
     };
   } catch (error) {
+    const coded = error as { code?: string };
     return {
-      availability: "unavailable",
+      availability: coded.code === "COMMERCIAL_METRICS_RESTRICTED" ? "restricted" : "unavailable",
+      code: coded.code ?? "COMMERCIAL_METRICS_UNAVAILABLE",
       source: "deriveCommercialManagementMetrics",
       reason: error instanceof Error ? error.message : "Commercial metrics unavailable",
     };
@@ -313,6 +322,7 @@ export async function projectCommercialAccountingContext(input: {
   dealSubStage?: string | null;
   disbursedAt?: Date | string | null;
   limit?: number;
+  actor?: { userId: string; role: string } | null;
 }): Promise<Record<string, unknown>> {
   if (!isDatabaseAvailable()) {
     return {
@@ -436,7 +446,7 @@ export async function projectCommercialAccountingContext(input: {
         "deriveInvoiceReceivable",
       ],
       note: "Historical invoice projection. It is not added to commercial settled revenue. Organisation commercial totals are deriveCommercialManagementMetrics.",
-      commercialManagement: await readCommercialManagement(),
+      commercialManagement: await readCommercialManagement(input.actor),
     });
   } catch {
     return {
@@ -450,6 +460,7 @@ export async function projectCommercialAccountingContext(input: {
 export async function projectPortfolioCommercialSnapshot(input: {
   organizationId: string;
   limit?: number;
+  actor?: { userId: string; role: string } | null;
 }): Promise<Record<string, unknown>> {
   if (!isDatabaseAvailable()) {
     return {
@@ -543,7 +554,7 @@ export async function projectPortfolioCommercialSnapshot(input: {
         "enterprise_deal (post_disbursement_confirmation stage)",
       ],
       note: "Historical invoice totals use deriveInvoiceReceivable and are not commercial settlements. Organisation commercial revenue is commercialManagement from deriveCommercialManagementMetrics.",
-      commercialManagement: await readCommercialManagement(),
+      commercialManagement: await readCommercialManagement(input.actor),
     });
   } catch {
     return {

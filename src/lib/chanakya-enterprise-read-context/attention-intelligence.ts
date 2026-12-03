@@ -65,6 +65,7 @@ async function appendAsyncEntityEvidence(input: {
   dealStage?: string | null;
   dealSubStage?: string | null;
   disbursedAt?: Date | string | null;
+  actor?: { userId: string; role: string } | null;
   opportunityRecord?: Record<string, unknown> | null;
   reasons: ChanakyaAttentionReasonEvidence[];
   domainBreakdown: Partial<Record<ChanakyaAttentionDomain, ChanakyaAttentionReasonEvidence[]>>;
@@ -177,6 +178,7 @@ async function appendAsyncEntityEvidence(input: {
           dealSubStage: input.dealSubStage ?? input.row?.subStageLabel ?? null,
           disbursedAt: input.disbursedAt ?? null,
           limit: 20,
+          actor: input.actor ?? null,
         });
         appendCommercialAttentionReasons({
           commercial,

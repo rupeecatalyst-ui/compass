@@ -223,6 +223,10 @@ export async function compileChanakyaEnterpriseReadContext(
 
         includeDocumentExcerpts: allowDocumentExcerpts,
 
+        actor: request.actorUserId && request.actorRole
+          ? { userId: request.actorUserId, role: request.actorRole }
+          : null,
+
       });
 
       if (!opportunity360) {
@@ -272,6 +276,10 @@ export async function compileChanakyaEnterpriseReadContext(
         dealRef: request.dealRef,
 
         includeDocumentExcerpts: allowDocumentExcerpts,
+
+        actor: request.actorUserId && request.actorRole
+          ? { userId: request.actorUserId, role: request.actorRole }
+          : null,
 
       });
 
@@ -408,6 +416,10 @@ export async function compileChanakyaEnterpriseReadContext(
           organizationId: request.organizationId,
 
           limit: request.limit,
+
+          actor: request.actorUserId && request.actorRole
+            ? { userId: request.actorUserId, role: request.actorRole }
+            : null,
 
         });
 

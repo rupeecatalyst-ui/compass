@@ -48,6 +48,7 @@ export async function assembleChanakyaDeal360(input: {
   organizationId: string;
   dealRef: string;
   includeDocumentExcerpts?: boolean;
+  actor?: { userId: string; role: string } | null;
 }): Promise<ChanakyaDeal360Context | null> {
   const ref = input.dealRef.trim();
   if (!ref || !isDatabaseAvailable()) return null;
@@ -251,6 +252,7 @@ export async function assembleChanakyaDeal360(input: {
       organizationId: input.organizationId,
       opportunityRef: deal.opportunityId,
       includeDocumentExcerpts: input.includeDocumentExcerpts,
+      actor: input.actor,
     });
     if (opp360) {
       for (const key of [
@@ -269,6 +271,7 @@ export async function assembleChanakyaDeal360(input: {
         dealSubStage: deal.subStage,
         disbursedAt: deal.disbursedAt,
         limit: 50,
+        actor: input.actor,
       });
       slices.commercial = sliceBase(
         "commercial",
@@ -314,6 +317,7 @@ export async function assembleChanakyaDeal360(input: {
       dealSubStage: deal.subStage,
       disbursedAt: deal.disbursedAt,
       limit: 50,
+      actor: input.actor,
     });
     slices.commercial = sliceBase(
       "commercial",

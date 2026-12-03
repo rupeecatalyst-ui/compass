@@ -195,7 +195,7 @@ async function verify(databaseUrl: string) {
     { amount: 40_000, settlementDate: "2026-05-01", idempotencyKey: `r06d-${stamp}-partial` },
     ownerActor,
   );
-  assert.equal((await enterpriseCommercialAccountingService.caseDetail(confirmed.accountingCaseId)).revenueOutstanding, 100_000);
+  assert.equal((await enterpriseCommercialAccountingService.caseDetail(confirmed.accountingCaseId, { scope: "organisation-snapshot" })).revenueOutstanding, 100_000);
   await enterpriseCommercialAccountingService.postRevenueSettlement(partial.settlement.id, adminActor);
   const rest = await enterpriseCommercialAccountingService.submitRevenueSettlement(
     confirmed.accountingCaseId,
@@ -203,9 +203,9 @@ async function verify(databaseUrl: string) {
     { userId: assignee.id, role: "ANALYST" },
   );
   await enterpriseCommercialAccountingService.postRevenueSettlement(rest.settlement.id, { userId: superAdmin.id, role: "SUPER_ADMIN" });
-  assert.equal((await enterpriseCommercialAccountingService.caseDetail(confirmed.accountingCaseId)).status, "Closed");
+  assert.equal((await enterpriseCommercialAccountingService.caseDetail(confirmed.accountingCaseId, { scope: "organisation-snapshot" })).status, "Closed");
   await enterpriseCommercialAccountingService.voidRevenueSettlement(rest.settlement.id, "Synthetic reversal", adminActor);
-  assert.equal((await enterpriseCommercialAccountingService.caseDetail(confirmed.accountingCaseId)).status, "Partially Paid");
+  assert.equal((await enterpriseCommercialAccountingService.caseDetail(confirmed.accountingCaseId, { scope: "organisation-snapshot" })).status, "Partially Paid");
   const won = await db.enterpriseDeal.findUnique({ where: { id: deal.id } });
   assert.equal(won?.lifecycleStatus, "won");
 
@@ -230,13 +230,13 @@ async function verify(databaseUrl: string) {
   const zeroHanded = await postDisbursementConfirmationService.initiateSettlement(zeroDeal.id, { rowVersion: 1 }, owner.id);
   const zeroPending = await db.enterpriseDeal.findUnique({ where: { id: zeroDeal.id } });
   const zeroConfirmed = await postDisbursementConfirmationService.receiveConfirmation(zeroDeal.id, { rowVersion: zeroPending?.rowVersion ?? 2 }, owner.id);
-  const unconfirmed = await enterpriseCommercialAccountingService.caseDetail(zeroConfirmed.accountingCaseId);
+  const unconfirmed = await enterpriseCommercialAccountingService.caseDetail(zeroConfirmed.accountingCaseId, { scope: "organisation-snapshot" });
   assert.equal(unconfirmed.commissionPercent, null);
   assert.notEqual(unconfirmed.status, "Closed");
   const zeroRevenue = await enterpriseCommercialAccountingService.confirmRevenue(zeroConfirmed.accountingCaseId, { commissionPercent: 0 }, ownerActor);
   assert.equal(zeroRevenue.grossCommercialRevenue, 0);
   await enterpriseCommercialAccountingService.completeBilling(zeroConfirmed.accountingCaseId, {}, ownerActor);
-  assert.equal((await enterpriseCommercialAccountingService.caseDetail(zeroConfirmed.accountingCaseId)).status, "Closed");
+  assert.equal((await enterpriseCommercialAccountingService.caseDetail(zeroConfirmed.accountingCaseId, { scope: "organisation-snapshot" })).status, "Closed");
 
   await assert.rejects(
     () => enterpriseCommercialAccountingService.submitRevenueSettlement(confirmed.accountingCaseId, { amount: 1, settlementDate: "2026-05-03", idempotencyKey: `r06d-${stamp}-stranger` }, { userId: stranger.id, role: "ANALYST" }),
@@ -298,7 +298,7 @@ async function verify(databaseUrl: string) {
     },
   });
   await assert.rejects(
-    () => enterpriseCommercialAccountingService.caseDetail(otherCase.id),
+    () => enterpriseCommercialAccountingService.caseDetail(otherCase.id, { scope: "organisation-snapshot" }),
     (error: unknown) => (error as { code?: string }).code === "ACCOUNTING_CASE_NOT_FOUND",
   );
   const foreignDocument = await db.enterpriseTransactionDocument.create({

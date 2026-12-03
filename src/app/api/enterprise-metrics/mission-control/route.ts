@@ -14,10 +14,11 @@ import {
 } from "@/constants/enterprise-metrics-engine";
 import { enterpriseMetricsEngineService } from "@server/services/enterprise-metrics-engine";
 import type { MissionControlExecutiveSnapshotPayload } from "@server/services/enterprise-metrics-engine/compose-mission-control-snapshot";
+import { hasOrgWideCaseVisibility } from "@/lib/enterprise-case-visibility";
 
 export async function GET(request: Request) {
   try {
-    requireAccessToken(request);
+    const actor = requireAccessToken(request);
     const snapshot = await enterpriseMetricsEngineService.getLatestSnapshot<
       MissionControlExecutiveSnapshotPayload
     >(EME_MISSION_CONTROL_SNAPSHOT_KEY, { periodKey: EME_PERIOD_LATEST });
@@ -31,8 +32,12 @@ export async function GET(request: Request) {
       });
     }
 
+    const payload = snapshot.payload;
+    const visiblePayload = hasOrgWideCaseVisibility(actor.role) || !payload
+      ? payload
+      : { ...payload, commercialAccounting: { restricted: true, code: "COMMERCIAL_METRICS_RESTRICTED" } };
     return successResponse({
-      snapshot: snapshot.payload,
+      snapshot: visiblePayload,
       metadata: {
         asOf: snapshot.asOf,
         version: snapshot.payload?.version ?? null,

@@ -359,7 +359,7 @@ const org =
     data: { slug: "rupee-catalyst", name: "R06 disposable", isActive: true },
   }));
 clearPilotOrganizationCache();
-const beforeMetrics = await enterpriseCommercialAccountingService.metrics({});
+const beforeMetrics = await enterpriseCommercialAccountingService.metrics({}, { scope: "organisation-snapshot" });
 const now = new Date("2026-04-02T12:00:00.000Z");
 const opportunity = await db.enterpriseOpportunity.create({
   data: {
@@ -442,7 +442,7 @@ const submitted = await enterpriseCommercialAccountingService.submitRevenueSettl
   employee,
 );
 assert.equal(submitted.replay, false);
-const detailBeforePost = await enterpriseCommercialAccountingService.caseDetail(caseA.id);
+const detailBeforePost = await enterpriseCommercialAccountingService.caseDetail(caseA.id, { scope: "organisation-snapshot" });
 assert.equal(detailBeforePost.revenueOutstanding, grossA);
 const replay = await enterpriseCommercialAccountingService.submitRevenueSettlement(
   caseA.id,
@@ -463,7 +463,7 @@ await assert.rejects(
   (error: unknown) => (error as { code?: string }).code === "FORBIDDEN",
 );
 await enterpriseCommercialAccountingService.postRevenueSettlement(submitted.settlement.id, admin);
-const partial = await enterpriseCommercialAccountingService.caseDetail(caseA.id);
+const partial = await enterpriseCommercialAccountingService.caseDetail(caseA.id, { scope: "organisation-snapshot" });
 assert.equal(partial.revenueOutstanding, grossA - 400_000);
 assert.equal(partial.status, "Partially Paid");
 const second = await enterpriseCommercialAccountingService.submitRevenueSettlement(
@@ -481,17 +481,17 @@ await assert.rejects(
   () => enterpriseCommercialAccountingService.postRevenueSettlement(third.settlement.id, admin),
   (error: unknown) => (error as { code?: string }).code === "OVER_SETTLEMENT",
 );
-const closed = await enterpriseCommercialAccountingService.caseDetail(caseA.id);
+const closed = await enterpriseCommercialAccountingService.caseDetail(caseA.id, { scope: "organisation-snapshot" });
 assert.equal(closed.status, "Closed");
 assert.equal(closed.partner?.commitment, 300_000);
 assert.equal(closed.partner?.outstanding, 300_000);
 assert.equal(closed.advantage?.commitment, 100_000);
 assert.equal(closed.advantage?.outstanding, 100_000);
-const sibling = await enterpriseCommercialAccountingService.caseDetail(caseB.id);
+const sibling = await enterpriseCommercialAccountingService.caseDetail(caseB.id, { scope: "organisation-snapshot" });
 assert.equal(sibling.partner?.commitment, 300_000);
 assert.equal(sibling.advantage?.commitment, 100_000);
 await enterpriseCommercialAccountingService.voidRevenueSettlement(second.settlement.id, "Synthetic reversal", admin);
-const reopened = await enterpriseCommercialAccountingService.caseDetail(caseA.id);
+const reopened = await enterpriseCommercialAccountingService.caseDetail(caseA.id, { scope: "organisation-snapshot" });
 assert.equal(reopened.status, "Partially Paid");
 const rejected = await enterpriseCommercialAccountingService.submitRevenueSettlement(
   caseA.id,
@@ -499,7 +499,7 @@ const rejected = await enterpriseCommercialAccountingService.submitRevenueSettle
   employee,
 );
 await enterpriseCommercialAccountingService.rejectRevenueSettlement(rejected.settlement.id, "Not accepted", admin);
-const afterReject = await enterpriseCommercialAccountingService.caseDetail(caseA.id);
+const afterReject = await enterpriseCommercialAccountingService.caseDetail(caseA.id, { scope: "organisation-snapshot" });
 assert.equal(afterReject.revenueSettled, 400_000);
 const partnerSubmitted = await enterpriseCommercialAccountingService.submitPartnerSettlement(
   opportunity.id,
@@ -525,7 +525,7 @@ const advantageSubmitted = await enterpriseCommercialAccountingService.submitAdv
   employee,
 );
 await enterpriseCommercialAccountingService.postAdvantageSettlement(advantageSubmitted.settlement.id, admin);
-const afterObligations = await enterpriseCommercialAccountingService.caseDetail(caseA.id);
+const afterObligations = await enterpriseCommercialAccountingService.caseDetail(caseA.id, { scope: "organisation-snapshot" });
 assert.equal(afterObligations.partner?.outstanding, 200_000);
 assert.equal(afterObligations.advantage?.outstanding, 60_000);
 assert.equal(afterObligations.status, "Partially Paid");
@@ -548,7 +548,7 @@ const rejectedRace = raced.filter((result) => result.status === "rejected");
 assert.equal(postedRace.length, 1);
 assert.equal(rejectedRace.length, 1);
 assert.equal((rejectedRace[0].reason as { code?: string }).code, "OVER_SETTLEMENT");
-const afterRace = await enterpriseCommercialAccountingService.caseDetail(caseB.id);
+const afterRace = await enterpriseCommercialAccountingService.caseDetail(caseB.id, { scope: "organisation-snapshot" });
 assert.equal(afterRace.revenueSettled, 400_000);
 const dealAfter = await db.enterpriseDeal.findUnique({ where: { id: dealA.id } });
 assert.equal(dealAfter?.lifecycleStatus, "won");
@@ -602,7 +602,7 @@ const blocked = await db.enterpriseAccountingCase.create({
 });
 const blockedPreview = await enterpriseCommercialAccountingService.previewConversion(blocked.id);
 assert.equal(blockedPreview.eligible, false);
-const metrics = await enterpriseCommercialAccountingService.metrics({});
+const metrics = await enterpriseCommercialAccountingService.metrics({}, { scope: "organisation-snapshot" });
 assert.equal(metrics.organisation.historical.invoiceReceiptsIncluded, false);
 assert.equal(
   metrics.organisation.grossCommercialRevenue - beforeMetrics.organisation.grossCommercialRevenue,

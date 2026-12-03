@@ -32,6 +32,23 @@ export function decideCommercialSubmission(input: {
   return { allowed: false, code: "SUBMISSION_ACCESS_DENIED" };
 }
 
+/**
+ * Read scope for commercial metrics.
+ * ADMIN and SUPER_ADMIN keep organisation totals.
+ * MANAGER is limited to the existing reporting downline.
+ * ANALYST is limited to their own authorised transactions.
+ * VIEWER and every other role, including a partner session on this employee API, receive no commercial totals.
+ */
+export function commercialReadAudience(
+  role: string | null | undefined,
+): "organisation" | "hierarchy" | "own" | "denied" {
+  const value = String(role ?? "").trim();
+  if (value === "ADMIN" || value === "SUPER_ADMIN") return "organisation";
+  if (value === "MANAGER") return "hierarchy";
+  if (value === "ANALYST") return "own";
+  return "denied";
+}
+
 export function explainNetUnavailable(reason: string | null | undefined): string {
   if (reason === "OPPORTUNITY_SPANS_PERIOD") {
     return "Net commercial revenue is unavailable for this financial period because an Opportunity spans the period. The shared partner and Advantage obligations stay visible once and are not split.";
