@@ -7,6 +7,7 @@ import { clearSessionDealCache } from "@/lib/enterprise-session/deal-runtime-cac
  */
 import { authenticatedJsonFetch, getAccessToken } from "@/lib/api-client";
 import type { DealCreateBody, DealUpdateBody } from "@/lib/enterprise-deal/map-loan-file-to-deal";
+import type { DealLifecycleStatus } from "@/types/enterprise-deal";
 import {
   configureDealNetworkFetcher,
   ensureSessionDeal,
@@ -325,6 +326,7 @@ export const enterpriseDealApiClient = {
       rowVersion: number;
       toGrossStage: string;
       toSubStage?: string | null;
+      toLifecycleStatus?: DealLifecycleStatus;
       reason?: string;
       allowSkip?: boolean;
     },

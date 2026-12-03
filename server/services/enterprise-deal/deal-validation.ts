@@ -10,6 +10,7 @@ import {
   DEAL_PRIORITIES,
   DEAL_PRODUCT_FAMILIES,
 } from "@/types/enterprise-deal";
+import { tryCanonicalLenderCaseStage } from "@/constants/lender-pipeline";
 import { assertLenderPipelineStageTransition } from "@server/services/enterprise-deal/deal-stage-rules";
 
 export class DealValidationError extends Error {
@@ -118,6 +119,37 @@ export function validateStageTransition(input: {
     if (to !== input.fromGrossStage && !input.toLifecycleStatus) {
       throw new DealValidationError(
         `Closed Deal (${input.fromLifecycleStatus}) cannot change stage without an explicit lifecycle status`,
+      );
+    }
+    if (
+      input.toLifecycleStatus &&
+      input.toLifecycleStatus !== input.fromLifecycleStatus
+    ) {
+      throw new DealValidationError(
+        "Closed deals cannot be reopened through stage control.",
+      );
+    }
+  }
+
+  if (input.toLifecycleStatus === "cancelled") {
+    const fromStage = tryCanonicalLenderCaseStage(input.fromGrossStage);
+    const toStage = tryCanonicalLenderCaseStage(to);
+    if (
+      fromStage === "disbursed" ||
+      fromStage === "post_disbursement_confirmation" ||
+      toStage === "disbursed" ||
+      toStage === "post_disbursement_confirmation"
+    ) {
+      throw new DealValidationError(
+        "Disbursed and post-disbursement deals cannot be cancelled through stage control.",
+      );
+    }
+    if (
+      input.fromLifecycleStatus === "won" ||
+      input.fromLifecycleStatus === "archived"
+    ) {
+      throw new DealValidationError(
+        "Completed or archived deals cannot be cancelled through stage control.",
       );
     }
   }

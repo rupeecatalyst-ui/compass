@@ -3,11 +3,11 @@
  * Presentation-only — maps existing canonical LenderCaseStage + status overlays.
  */
 
-import { resolveStatusOverlay } from "@/constants/enterprise-deal-journey-progress";
 import {
   lenderCaseStageToPipelineStageProjection,
 } from "@/lib/enterprise-deal/deal-lender-stage-map";
 import { grossStageToLenderCaseStage } from "@/lib/enterprise-deal/deal-lender-stage-map";
+import { countsInActiveOperationalPortfolio } from "@/lib/enterprise-deal/operational-activity";
 import type { DealRegistryRow } from "@/types/deal-registry";
 import type { LenderCaseStage } from "@/types/catalyst-one";
 
@@ -33,45 +33,20 @@ export const MY_DEALS_INACTIVE_LENDER_STAGES = [
   "post_disbursement_confirmation",
 ] as const satisfies readonly LenderCaseStage[];
 
-const ACTIVE_STAGE_SET = new Set<LenderCaseStage>(MY_DEALS_ACTIVE_LENDER_STAGES);
-const INACTIVE_STAGE_SET = new Set<LenderCaseStage>(MY_DEALS_INACTIVE_LENDER_STAGES);
-
-function isCompletedOperationalStatus(status: string | null | undefined): boolean {
-  const raw = String(status ?? "").trim().toLowerCase();
-  return raw === "completed" || raw.includes("closed");
-}
-
 /**
- * Classify a Deal Registry row for My Deals activity filtering.
- * Hold and Lost are always inactive. Post-disbursement confirmation is inactive
- * (lifecycle complete). Disbursed remains active until PDC hand-off.
+ * My Deals working-queue filter.
+ * Uses the shared operational classifier. Post-disbursement confirmation and
+ * won outcomes stay out of the working queue through their existing exclusions.
  */
 export function classifyDealActivity(row: DealRegistryRow): DealActivityClassification {
-  if (String(row.lifecycleStatus ?? "").trim().toLowerCase() === "won") {
-    return "inactive";
-  }
-
-  const stage = row.lenderCaseStage;
-
-  if (INACTIVE_STAGE_SET.has(stage)) {
-    return "inactive";
-  }
-
-  const overlay = resolveStatusOverlay(row.status, row.lenderCaseStage);
-  if (overlay === "hold" || overlay === "lost") {
-    return "inactive";
-  }
-
-  if (isCompletedOperationalStatus(row.status)) {
-    return "inactive";
-  }
-
-  if (ACTIVE_STAGE_SET.has(stage)) {
-    return "active";
-  }
-
-  // Unknown stage — prefer active working queue unless status says otherwise.
-  return "active";
+  return countsInActiveOperationalPortfolio({
+    grossStage: row.lenderCaseStage || row.grossStage,
+    lifecycleStatus: row.lifecycleStatus,
+    status: row.status,
+    operationalStatus: row.status,
+  })
+    ? "active"
+    : "inactive";
 }
 
 export function matchesDealActivityFilter(

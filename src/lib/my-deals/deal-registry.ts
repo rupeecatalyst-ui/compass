@@ -121,8 +121,11 @@ export function mapLoanFileToDealRegistryRow(file: LoanFile): DealRegistryRow {
     lendingExtension: null,
     grossStage: file.stage,
     lenderCaseStage: lenderStage,
+    lifecycleStatus: primaryLender?.lifecycleStatus,
     grossStageLabel:
-      LENDER_CASE_STAGE_LABELS[lenderStage] ?? STAGE_LABELS[file.stage] ?? file.stage,
+      String(primaryLender?.lifecycleStatus ?? "").toLowerCase() === "cancelled"
+        ? "Cancelled"
+        : LENDER_CASE_STAGE_LABELS[lenderStage] ?? STAGE_LABELS[file.stage] ?? file.stage,
     subStage: getSubStatusLabel(file.stage, file.stageSubStatus) || "—",
     selectedLender: selectedLender(file),
     expectedRevenue: file.expectedRevenue ?? 0,
