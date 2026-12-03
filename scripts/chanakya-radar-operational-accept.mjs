@@ -116,7 +116,7 @@ if (taskUpdate) {
 }
 
 const rejection = classified("LAP", day[0], {
-  events: [{ id: "doc-2", eventType: "document_status_changed", occurredAt: day[0].toISOString(), payload: { status: "rejected" } }],
+  events: [{ id: "doc-2", eventType: "document_status_changed", occurredAt: day[0].toISOString(), payload: { fromStatus: "received", toStatus: "rejected" } }],
 });
 if (rejection) {
   check("document rejection recovers to follow-up", rejection.quadrant, "follow_up_required");

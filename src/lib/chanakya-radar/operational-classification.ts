@@ -82,7 +82,10 @@ function payloadText(event: RadarTimelineEventInput, key: string): string {
 }
 
 function documentLabel(event: RadarTimelineEventInput): string {
-  const status = payloadText(event, "status") || payloadText(event, "documentStatus");
+  const status =
+    payloadText(event, "toStatus") ||
+    payloadText(event, "status") ||
+    payloadText(event, "documentStatus");
   if (status === "rejected") return "Document rejected";
   if (status === "verified" || status === "approved") return "Document verified";
   if (status === "submitted") return "Document submitted";
