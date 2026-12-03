@@ -22,6 +22,7 @@ export function publishedJourneyAnswerAuthority(config: {
   dtoSource?: string | null;
   journeyVersion?: number | null;
 } | null | undefined): CompassAnswerAuthority {
+  if (config?.dtoSource === "enterprise_initial_data_collection") return "published";
   return config?.dtoSource === "published_product_journey" &&
     typeof config.journeyVersion === "number" &&
     config.journeyVersion > 0

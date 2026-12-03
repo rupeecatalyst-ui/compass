@@ -59,7 +59,10 @@ import {
   getApprovedMaxRequestedAmountRupees,
   toIntegerRupees,
 } from "@/constants/enterprise-product-master";
-import { sanitizeCompassJourneyAnswers } from "@/constants/compass-customer-gateway/snapshot-answers";
+import {
+  publishedJourneyAnswerAuthority,
+  sanitizeCompassJourneyAnswers,
+} from "@/constants/compass-customer-gateway/snapshot-answers";
 import {
   COMPASS_WEBSITE_SOURCE_CODE,
   compassSubmitMissingCompany,
@@ -643,10 +646,20 @@ export const compassJourneyService = {
     const pin = await requirePinnedJourney(organizationId, claims.productCode, row.snapshot);
     const config = await buildCompassJourneyConfig(organizationId, claims.productCode, pin);
     const configuredIds = config.fields.map((field) => field.fieldId);
+    const storedAnswers =
+      row.snapshot && typeof row.snapshot === "object" && "compassAnswers" in row.snapshot
+        ? ((row.snapshot as { compassAnswers?: Record<string, string | number | boolean | null> })
+            .compassAnswers ?? {})
+        : {};
     const sanitizedAnswers: Record<string, string | number | boolean | null> = {
       ...quarantineInapplicableAnswers(
         config.fields as PublicQuestionField[],
-        sanitizeCompassJourneyAnswers(claims.productCode, patch.answers, configuredIds),
+        sanitizeCompassJourneyAnswers(
+          claims.productCode,
+          { ...storedAnswers, ...patch.answers },
+          configuredIds,
+          publishedJourneyAnswerAuthority(config),
+        ),
       ).answers,
     };
     if (sanitizedAnswers.loanAmount != null) {
