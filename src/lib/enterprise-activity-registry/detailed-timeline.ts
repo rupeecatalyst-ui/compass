@@ -19,6 +19,11 @@ import {
   redactCustomerContactPiiForAiContext,
   textContainsCustomerContactPii,
 } from "@/lib/chanakya-enterprise-read-context/redact-pii";
+import {
+  LENDER_CASE_STAGE_LABELS,
+  LENDER_CASE_STAGES,
+  tryCanonicalLenderCaseStage,
+} from "@/constants/lender-pipeline";
 import { buildDealWorkspaceHref } from "@/lib/loan-journey/adr-018-routing";
 import { buildCanonicalJourneyStageHref } from "@/constants/canonical-journey-header";
 import { buildDocumentWorkspaceHref } from "@/lib/document-workspace/context-lock";
@@ -163,6 +168,8 @@ export function resolveActorPresentation(event: EnterpriseActivityEvent): {
   actorLabel: string;
   actorRole: string;
   isSystemActor: boolean;
+  initiatedBy: string | null;
+  attribution: "employee" | "system" | "initiated" | "unrecorded";
 } {
   const payload = asRecord(event.payload);
   const name =
@@ -171,13 +178,41 @@ export function resolveActorPresentation(event: EnterpriseActivityEvent): {
   const role =
     firstString(payload, ["actorRole", "actorRoleLabel", "roleLabel"]) ||
     (event.actorUserId ? "Employee" : "System");
+  const initiatedBy = firstString(payload, [
+    "initiatedByName",
+    "requestedByName",
+    "triggeredByName",
+  ]);
   const flaggedSystem =
     payload.systemActor === true ||
-    String(firstString(payload, ["actorType"]) || "").toLowerCase() === "system";
-  if (!name || flaggedSystem || /^system$/i.test(name)) {
-    return { actorLabel: "System", actorRole: "System", isSystemActor: true };
+    String(firstString(payload, ["actorType"]) || "").toLowerCase() === "system" ||
+    /^system$/i.test(name || "");
+  const namedAutomation = firstString(payload, ["processName", "ruleName", "automationName"]);
+  if (flaggedSystem || (!name && !event.actorUserId && namedAutomation)) {
+    return {
+      actorLabel: "System",
+      actorRole: "System",
+      isSystemActor: true,
+      initiatedBy,
+      attribution: initiatedBy ? "initiated" : "system",
+    };
   }
-  return { actorLabel: name, actorRole: role, isSystemActor: false };
+  if (name) {
+    return {
+      actorLabel: name,
+      actorRole: role,
+      isSystemActor: false,
+      initiatedBy: null,
+      attribution: "employee",
+    };
+  }
+  return {
+    actorLabel: "Not recorded",
+    actorRole: "Not recorded",
+    isSystemActor: false,
+    initiatedBy: null,
+    attribution: "unrecorded",
+  };
 }
 
 export function extractBeforeAfter(event: EnterpriseActivityEvent): {
@@ -539,7 +574,7 @@ export function composeHumanReadableNarrative(
     };
   }
 
-  if (eventType === "system_events" || actor.isSystemActor) {
+  if (actor.isSystemActor) {
     const raw = looksLikeRawEventCode(event.title) ? null : str(event.title);
     const title = raw || `System completed a ${source} process.`;
     return {
@@ -568,6 +603,174 @@ export function composeHumanReadableNarrative(
   };
 }
 
+const STAGE_ORDER = LENDER_CASE_STAGES.map((stage) => stage.id);
+
+/** Governed lender-stage label. Unknown technical codes are not shown as names. */
+export function presentStageLabel(value: string | null | undefined): string | null {
+  const raw = value?.trim();
+  if (!raw) return null;
+  const canonical = tryCanonicalLenderCaseStage(raw);
+  if (canonical) return LENDER_CASE_STAGE_LABELS[canonical];
+  if (raw.includes("_") || looksLikeRawEventCode(raw)) return null;
+  return raw;
+}
+
+export function resolveStageMovement(
+  before: string | null,
+  after: string | null,
+): "forward" | "backward" | "hold" | "rejection" | "reopening" | null {
+  const to = after ? tryCanonicalLenderCaseStage(after) : null;
+  const from = before ? tryCanonicalLenderCaseStage(before) : null;
+  if (!to) return null;
+  if (to === "hold") return "hold";
+  if (to === "lost") return "rejection";
+  if (from === "hold") return "reopening";
+  if (!from) return null;
+  const fromIndex = STAGE_ORDER.indexOf(from);
+  const toIndex = STAGE_ORDER.indexOf(to);
+  if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) return null;
+  return toIndex > fromIndex ? "forward" : "backward";
+}
+
+function stageTransitionLabel(before: string | null, after: string | null): string | null {
+  const fromLabel = presentStageLabel(before);
+  const toLabel = presentStageLabel(after);
+  if (!fromLabel && !toLabel) return null;
+  return `${fromLabel || "Not Specified"} → ${toLabel || "Not Specified"}`;
+}
+
+function structuredToken(payload: Record<string, unknown>, keys: string[]): string {
+  return (firstString(payload, keys) || "").trim().toLowerCase();
+}
+
+function humanDetail(value: string | null): string | null {
+  if (!value || looksLikeRawEventCode(value)) return null;
+  return value;
+}
+
+export function resolveActivityHeading(
+  event: EnterpriseActivityEvent,
+  eventType: DetailedTimelineEventType,
+  movement: ReturnType<typeof resolveStageMovement>,
+): string {
+  const payload = asRecord(event.payload);
+  const token = structuredToken(payload, ["dealEventType", "eventType", "kind", "action"]);
+  const status = structuredToken(payload, ["toStatus", "documentStatus", "taskStatus", "status"]);
+  const channel = structuredToken(payload, ["channel"]);
+  if (event.eventKind === "stage_change" || eventType === "stage_changes") {
+    if (movement === "hold") return "Transaction On Hold";
+    if (movement === "rejection") return "Transaction Rejected";
+    if (movement === "reopening") return "Transaction Reopened";
+    if (movement === "backward") return "Deal Stage Moved Back";
+    if (movement === "forward") return "Deal Stage Progressed";
+    return "Deal Stage Changed";
+  }
+  if (eventType === "tasks") {
+    if (status === "completed" || token === "task_completed" || token === "completed") {
+      return "Task Completed";
+    }
+    if (token === "task_created" || token === "created" || status === "created") return "Task Created";
+    return "Task Updated";
+  }
+  if (eventType === "documents") {
+    if (status === "rejected" || token === "document_rejected" || token === "rejected") {
+      return "Document Rejected";
+    }
+    if (status === "verified" || token === "document_verified" || token === "verified") {
+      return "Document Verified";
+    }
+    return "Document Uploaded";
+  }
+  if (eventType === "communications") {
+    if (channel === "call" || channel === "phone" || channel === "voice" || channel === "telephone") {
+      return "Call Recorded";
+    }
+    const source = String(event.sourceSystem || "").toLowerCase();
+    if (source === "inbound_email" || token === "email_received") return "Email Received";
+    return "Email Sent";
+  }
+  if (eventType === "notes") return "Operational Note Added";
+  if (token === "lender_added" || token === "lender_identified") return "Lender Added";
+  if (token === "sanction_received") return "Sanction Received";
+  if (token === "deal_created" || token === "opportunity_created") return "Transaction Created";
+  const title = humanDetail(str(event.title));
+  return title || "Activity recorded";
+}
+
+function activityDetail(
+  event: EnterpriseActivityEvent,
+  eventType: DetailedTimelineEventType,
+  before: string | null,
+  after: string | null,
+  transition: string | null,
+): string | null {
+  const payload = asRecord(event.payload);
+  if (eventType === "stage_changes" || event.eventKind === "stage_change") {
+    const reason = humanDetail(firstString(payload, ["reason"]));
+    return [transition, reason].filter(Boolean).join(" · ") || null;
+  }
+  if (eventType === "tasks") {
+    const name = humanDetail(firstString(payload, ["taskTitle", "taskName", "name"]));
+    const change =
+      before || after
+        ? `${humanDetail(before) || "Not Specified"} → ${humanDetail(after) || "Not Specified"}`
+        : null;
+    return [name, change].filter(Boolean).join(" · ") || humanDetail(str(event.summary));
+  }
+  if (eventType === "documents") {
+    const name = humanDetail(
+      firstString(payload, ["documentName", "originalFilename", "fileName", "filename"]),
+    );
+    const reason = humanDetail(firstString(payload, ["reason", "rejectionReason"]));
+    const status = humanDetail(firstString(payload, ["statusLabel", "toStatus", "documentStatus"]));
+    return [name, status, reason].filter(Boolean).join(" · ") || null;
+  }
+  if (eventType === "communications") {
+    return (
+      humanDetail(firstString(payload, ["subject", "communicationSubject"])) ||
+      humanDetail(str(event.summary))
+    );
+  }
+  return humanDetail(str(event.summary)) || humanDetail(str(event.title));
+}
+
+function attributionLines(actor: ReturnType<typeof resolveActorPresentation>): {
+  primary: string;
+  secondary: string | null;
+} {
+  if (actor.attribution === "initiated" && actor.initiatedBy) {
+    return {
+      primary: `Initiated by: ${actor.initiatedBy}`,
+      secondary: "Executed by: System",
+    };
+  }
+  if (actor.attribution === "system") {
+    return { primary: "Updated by: System", secondary: "Activity type: Automated" };
+  }
+  if (actor.attribution === "unrecorded") {
+    return { primary: "Updated by: Not recorded", secondary: null };
+  }
+  return { primary: `Updated by: ${actor.actorLabel}`, secondary: null };
+}
+
+export function formatActivityClock(iso: string): { time: string; dateLine: string } {
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return { time: "—", dateLine: "— · IST" };
+  const time = new Intl.DateTimeFormat("en-US", {
+    timeZone: ACTIVITY_DIALOGUE_TIMELINE_DISPLAY_TIMEZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  }).format(parsed);
+  const date = new Intl.DateTimeFormat("en-GB", {
+    timeZone: ACTIVITY_DIALOGUE_TIMELINE_DISPLAY_TIMEZONE,
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  }).format(parsed);
+  return { time, dateLine: `${date} · IST` };
+}
+
 export function composeDetailedTimelineRow(
   event: EnterpriseActivityEvent,
   options?: {
@@ -582,15 +785,53 @@ export function composeDetailedTimelineRow(
   const actor = resolveActorPresentation(event);
   const pair = extractBeforeAfter(event);
   const narrative = composeHumanReadableNarrative(event, ctx);
+  const movement =
+    eventType === "stage_changes" || event.eventKind === "stage_change"
+      ? resolveStageMovement(pair.beforeValue, pair.afterValue)
+      : null;
+  const transition =
+    eventType === "stage_changes" || event.eventKind === "stage_change"
+      ? stageTransitionLabel(pair.beforeValue, pair.afterValue)
+      : null;
+  const heading = resolveActivityHeading(event, eventType, movement);
+  const detail = activityDetail(event, eventType, pair.beforeValue, pair.afterValue, transition);
+  const attribution = attributionLines(actor);
+  const clock = formatActivityClock(event.occurredAt);
+  const currentStageRaw = str(ctx?.currentStage);
+  const eventStageRaw = firstString(payload, [
+    "currentStage",
+    "newStage",
+    "toGrossStage",
+    "toStage",
+  ]);
+  const stageContext = currentStageRaw ? "current" : eventStageRaw ? "event" : null;
+  const stageDisplay = presentStageLabel(currentStageRaw || eventStageRaw);
+  const customerHeading =
+    str(ctx?.customerLabel) ||
+    firstString(payload, ["customerLabel", "primaryContactName"]) ||
+    str(ctx?.companyLabel) ||
+    firstString(payload, ["companyName", "companyLabel"]) ||
+    "Customer not recorded";
+  const productLabel =
+    str(ctx?.productLabel) || firstString(payload, ["productLabel", "product"]);
+  const lenderLabel =
+    str(ctx?.lenderLabel) ||
+    firstString(payload, ["lenderName", "primaryCounterpartyName", "institutionName"]);
+  const amount =
+    formatLoanAmountLabel(payload.loanAmount ?? payload.requiredAmount ?? ctx?.loanAmount) ||
+    null;
+  const transactionLine =
+    [productLabel, amount, lenderLabel].filter(Boolean).join(" · ") || null;
+  const opportunityNumber =
+    str(ctx?.opportunityNumber) || firstString(payload, ["opportunityNumber"]);
+  const dealNumber = str(ctx?.dealNumber) || firstString(payload, ["dealNumber"]);
+  const referenceLabel = [opportunityNumber, dealNumber].filter(Boolean).join(" · ") || null;
   const accountingCaseId = firstString(payload, ["accountingCaseId", "caseId"]);
   const hrefs = buildDetailedTimelineHrefs({
     event,
     ctx,
     relatedAccountingCaseId: accountingCaseId,
   });
-  const amount =
-    formatLoanAmountLabel(payload.loanAmount ?? payload.requiredAmount ?? ctx?.loanAmount) ||
-    null;
   const status = deliveryStatus(event);
   const needsAttention =
     payload.needsAttention === true ||
@@ -622,6 +863,19 @@ export function composeDetailedTimelineRow(
     eventTypeLabel: DETAILED_TIMELINE_EVENT_TYPE_LABELS[eventType],
     title: narrative.title,
     explanation: narrative.explanation,
+    activityHeading: heading,
+    activityDetail: detail,
+    customerHeading,
+    transactionLine,
+    stageTransitionLabel: transition,
+    stageMovement: movement,
+    stageDisplayLabel: stageDisplay,
+    stageContext,
+    attributionPrimary: attribution.primary,
+    attributionSecondary: attribution.secondary,
+    referenceLabel,
+    displayTime: clock.time,
+    displayDate: clock.dateLine,
     actorLabel: actor.actorLabel,
     actorRole: actor.actorRole,
     actorUserId: event.actorUserId,
@@ -633,15 +887,13 @@ export function composeDetailedTimelineRow(
     customerLabel: str(ctx?.customerLabel) || firstString(payload, ["customerLabel", "primaryContactName"]),
     companyLabel: str(ctx?.companyLabel) || firstString(payload, ["companyName", "companyLabel"]),
     lenderId: str(ctx?.lenderId) || firstString(payload, ["lenderId", "institutionId"]),
-    lenderLabel:
-      str(ctx?.lenderLabel) ||
-      firstString(payload, ["lenderName", "primaryCounterpartyName", "institutionName"]),
-    productLabel: str(ctx?.productLabel) || firstString(payload, ["productLabel", "product"]),
+    lenderLabel,
+    productLabel,
     loanAmountLabel: amount,
     opportunityId: event.opportunityId || ctx?.opportunityId || null,
-    opportunityNumber: str(ctx?.opportunityNumber) || firstString(payload, ["opportunityNumber"]),
+    opportunityNumber,
     dealId: event.dealId || ctx?.dealId || null,
-    dealNumber: str(ctx?.dealNumber) || firstString(payload, ["dealNumber"]),
+    dealNumber,
     currentStage: str(ctx?.currentStage) || firstString(payload, ["currentStage", "newStage", "toGrossStage"]),
     beforeValue: pair.beforeValue,
     afterValue: pair.afterValue,

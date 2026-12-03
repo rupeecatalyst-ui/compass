@@ -98,7 +98,7 @@ expect("no email/mobile fields", !/mobilePrimary|personalEmail|customerMobile/.t
 const drawer = read("src/components/catalyst-one/activity/activity-timeline-details-drawer.tsx");
 expect("drawer technical details collapsed", drawer.includes("Technical Details"));
 expect("drawer copy reference", drawer.includes("Copy Reference"));
-expect("drawer open transaction", drawer.includes("Open Transaction"));
+expect("drawer open workspace", drawer.includes("Open Workspace"));
 
 const api = read("src/app/api/enterprise-activity/timeline/route.ts");
 expect("timeline API is GET-only", /export async function GET/.test(api) && !/export async function POST/.test(api));

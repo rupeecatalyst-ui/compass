@@ -83,14 +83,16 @@ export function ActivityTimelineDetailsDrawer({
               <Field label="Lender" value={row.lenderLabel} />
               <Field label="Product" value={row.productLabel} />
               <Field label="Loan amount" value={row.loanAmountLabel} />
-              <Field label="Opportunity ID" value={row.opportunityId} />
               <Field label="Opportunity no." value={row.opportunityNumber} />
-              <Field label="Deal ID" value={row.dealId} />
               <Field label="Deal no." value={row.dealNumber} />
-              <Field label="Current stage" value={row.currentStage} />
+              <Field
+                label={row.stageContext === "current" ? "Current stage" : "Event stage"}
+                value={row.stageDisplayLabel}
+              />
+              <Field label="Stage change" value={row.stageTransitionLabel} />
               <Field label="Event type" value={row.eventTypeLabel} />
-              <Field label="Actor" value={row.actorLabel} />
-              <Field label="Actor role" value={row.actorRole} />
+              <Field label="Actor" value={row.attributionPrimary} />
+              <Field label="Execution" value={row.attributionSecondary} />
               <Field label="Date" value={row.when.dateLabel} />
               <Field label="Time" value={row.when.timeWithSeconds} />
               <Field label="Timezone" value={row.when.timezone} />
@@ -98,18 +100,13 @@ export function ActivityTimelineDetailsDrawer({
               <Field label="Before" value={row.beforeValue} />
               <Field label="After" value={row.afterValue} />
               <Field label="Status" value={row.deliveryStatus} />
-              <Field label="Related task" value={row.taskId} />
-              <Field label="Related document" value={row.documentId} />
               <Field label="Document version" value={row.documentVersion} />
-              <Field label="Outbox record" value={row.relatedOutboxId} />
-              <Field label="Accounting case" value={row.relatedAccountingCaseId} />
-              <Field label="Audit / event ID" value={row.id} />
               {row.isSystemActor ? (
                 <Field label="System process" value={row.systemProcess} />
               ) : null}
             </div>
             <div className="mt-4 flex flex-wrap gap-1.5">
-              <NavLink href={row.hrefs.openTransaction} label="Open Transaction" />
+              <NavLink href={row.hrefs.openTransaction} label="Open Workspace" />
               <NavLink href={row.hrefs.customer} label="Contact 360" />
               <NavLink href={row.hrefs.company} label="Company" />
               <NavLink href={row.hrefs.opportunity} label="Opportunity" />
