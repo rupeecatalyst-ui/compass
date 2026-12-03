@@ -20,7 +20,6 @@ import {
   DOCUMENT_WORKSPACE_ATTACH_INBOUND_LABEL,
   DOCUMENT_WORKSPACE_EMAIL_CONFIRM,
   DOCUMENT_WORKSPACE_EMAIL_DOCUMENT_LABEL,
-  DOCUMENT_WORKSPACE_FOLDER_UPLOAD_LABEL,
   DOCUMENT_WORKSPACE_INTERNAL_NOTE_LABEL,
   DOCUMENT_WORKSPACE_OTHER_DOCUMENTS_LABEL,
   DOCUMENT_WORKSPACE_REPLACE_REASON_REQUIRED,
@@ -77,7 +76,7 @@ export function DocumentWorkspaceOpsBar({
         onClick={() => setAddOpen(true)}
       >
         <Plus className="mr-1 h-3.5 w-3.5" />
-        {DOCUMENT_WORKSPACE_ADD_DOCUMENT_LABEL}
+        Upload Files
       </Button>
       <Button type="button" size="sm" className="h-8" onClick={onEmail}>
         <Mail className="mr-1 h-3.5 w-3.5" />
@@ -92,7 +91,7 @@ export function DocumentWorkspaceOpsBar({
         onClick={() => folderRef.current?.click()}
       >
         <FolderUp className="mr-1 h-3.5 w-3.5" />
-        {DOCUMENT_WORKSPACE_FOLDER_UPLOAD_LABEL}
+        Upload Folder
       </Button>
       <input
         ref={folderRef}
@@ -295,21 +294,41 @@ export function DocumentWorkspaceRowDialogs({
   onRemove,
   onEmail,
   onNote,
+  onRename,
+  onClassify,
+  onReassign,
+  onMapLod,
+  onReview,
   recipients,
+  parties,
+  lodChoices,
 }: {
   row: DocumentWorkspaceRow | null;
-  mode: "replace" | "remove" | "email" | "note" | null;
+  mode: "replace" | "remove" | "email" | "note" | "rename" | "classify" | "party" | "lod" | "review" | null;
   onClose: () => void;
   onReplace: (reason: string, file: File) => void;
   onRemove: (reason: string) => void;
   onEmail: (recipientId: string) => void;
   onNote: (note: string) => void;
+  onRename: (displayName: string) => void;
+  onClassify: (typeRef: string) => void;
+  onReassign: (participantId: string, documentScope: "applicant" | "shared") => void;
+  onMapLod: (lodRequestRef: string) => void;
+  onReview: (reviewStatus: "under_review" | "accepted" | "rejected" | "replacement_requested", remarks: string) => void;
   recipients: Recipient[];
+  parties: Array<{ id: string; label: string }>;
+  lodChoices: Array<{ requestRef: string; label: string; typeRef: string }>;
 }) {
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
+  const [displayName, setDisplayName] = useState(row?.record?.displayName || "");
+  const [typeRef, setTypeRef] = useState("");
+  const [partyId, setPartyId] = useState(parties[0]?.id || "shared");
+  const [lodRef, setLodRef] = useState(lodChoices[0]?.requestRef || "");
+  const [reviewStatus, setReviewStatus] = useState<"under_review" | "accepted" | "rejected" | "replacement_requested">("under_review");
   const [recipientId, setRecipientId] = useState(recipients[0]?.id || "");
   const [file, setFile] = useState<File | null>(null);
+  const types = useMemo(() => listEdieDocumentTypeOptions(), []);
 
   return (
     <>
@@ -318,7 +337,7 @@ export function DocumentWorkspaceRowDialogs({
           <DialogHeader>
             <DialogTitle className="text-sm">Replace document</DialogTitle>
             <DialogDescription>
-              A new version is stored on the same registry record. Prior versions remain in history.
+              The current file is replaced on the same document. The previous file is removed only after the new file is stored. Earlier review acceptance is cleared.
             </DialogDescription>
           </DialogHeader>
           <Textarea
@@ -347,7 +366,12 @@ export function DocumentWorkspaceRowDialogs({
         <DialogContent className="sm:max-w-md" allowOutsideClose>
           <DialogHeader>
             <DialogTitle className="text-sm">{DOCUMENT_WORKSPACE_MOVE_TO_DELETED_LABEL}</DialogTitle>
-            <DialogDescription>{DOCUMENT_WORKSPACE_DELETION_REASON_REQUIRED}</DialogDescription>
+            <DialogDescription>
+              {DOCUMENT_WORKSPACE_DELETION_REASON_REQUIRED}
+              {row?.record?.links.documentScope === "shared"
+                ? " This is a shared Opportunity document. Moving it to Deleted Documents hides it from every Deal on this Opportunity. The file itself is kept."
+                : ""}
+            </DialogDescription>
           </DialogHeader>
           <Textarea
             value={reason}
@@ -408,6 +432,92 @@ export function DocumentWorkspaceRowDialogs({
         </DialogContent>
       </Dialog>
 
+      <Dialog open={mode === "rename"} onOpenChange={(open) => !open && onClose()}>
+        <DialogContent className="sm:max-w-md" allowOutsideClose>
+          <DialogHeader>
+            <DialogTitle className="text-sm">Rename</DialogTitle>
+            <DialogDescription>This changes the display name. The original filename and file stay the same.</DialogDescription>
+          </DialogHeader>
+          <Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+          <DialogFooter>
+            <Button type="button" variant="ghost" size="sm" onClick={onClose}>Cancel</Button>
+            <Button type="button" size="sm" disabled={!displayName.trim()} onClick={() => onRename(displayName.trim())}>Save name</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={mode === "classify"} onOpenChange={(open) => !open && onClose()}>
+        <DialogContent className="sm:max-w-md" allowOutsideClose>
+          <DialogHeader>
+            <DialogTitle className="text-sm">Classify</DialogTitle>
+            <DialogDescription>Classification does not accept the document.</DialogDescription>
+          </DialogHeader>
+          <select className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value={typeRef} onChange={(e) => setTypeRef(e.target.value)}>
+            <option value="">Select document type</option>
+            {types.map((item) => (
+              <option key={item.typeRef} value={item.typeRef}>{item.label}</option>
+            ))}
+          </select>
+          <DialogFooter>
+            <Button type="button" variant="ghost" size="sm" onClick={onClose}>Cancel</Button>
+            <Button type="button" size="sm" disabled={!typeRef} onClick={() => onClassify(typeRef)}>Save classification</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={mode === "party"} onOpenChange={(open) => !open && onClose()}>
+        <DialogContent className="sm:max-w-md" allowOutsideClose>
+          <DialogHeader>
+            <DialogTitle className="text-sm">Change linked party</DialogTitle>
+            <DialogDescription>The file stays on this transaction. A party must already belong to it.</DialogDescription>
+          </DialogHeader>
+          <select className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value={partyId} onChange={(e) => setPartyId(e.target.value)}>
+            <option value="shared">Shared transaction documents</option>
+            {parties.map((item) => (
+              <option key={item.id} value={item.id}>{item.label}</option>
+            ))}
+          </select>
+          <DialogFooter>
+            <Button type="button" variant="ghost" size="sm" onClick={onClose}>Cancel</Button>
+            <Button type="button" size="sm" onClick={() => onReassign(partyId, partyId === "shared" ? "shared" : "applicant")}>Save party</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={mode === "lod"} onOpenChange={(open) => !open && onClose()}>
+        <DialogContent className="sm:max-w-md" allowOutsideClose>
+          <DialogHeader>
+            <DialogTitle className="text-sm">Assign to checklist</DialogTitle>
+            <DialogDescription>The document type must already match the checklist item. Mapping does not accept the document.</DialogDescription>
+          </DialogHeader>
+          <select className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value={lodRef} onChange={(e) => setLodRef(e.target.value)}>
+            <option value="">Select checklist item</option>
+            {lodChoices.map((item) => (
+              <option key={item.requestRef} value={item.requestRef}>{item.label}</option>
+            ))}
+          </select>
+          <DialogFooter>
+            <Button type="button" variant="ghost" size="sm" onClick={onClose}>Cancel</Button>
+            <Button type="button" size="sm" disabled={!lodRef} onClick={() => onMapLod(lodRef)}>Assign</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={mode === "review"} onOpenChange={(open) => !open && onClose()}>
+        <DialogContent className="sm:max-w-md" allowOutsideClose>
+          <DialogHeader>
+            <DialogTitle className="text-sm">Review</DialogTitle>
+            <DialogDescription>Only acceptance marks the document verified.</DialogDescription>
+          </DialogHeader>
+          <select className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm" value={reviewStatus} onChange={(e) => setReviewStatus(e.target.value as typeof reviewStatus)}>
+            <option value="under_review">Under review</option>
+            <option value="accepted">Accept</option>
+            <option value="rejected">Reject</option>
+            <option value="replacement_requested">Request replacement</option>
+          </select>
+          <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Remarks" />
+          <DialogFooter>
+            <Button type="button" variant="ghost" size="sm" onClick={onClose}>Cancel</Button>
+            <Button type="button" size="sm" onClick={() => onReview(reviewStatus, reason.trim())}>Save review</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Dialog open={mode === "note"} onOpenChange={(open) => !open && onClose()}>
         <DialogContent className="sm:max-w-md" allowOutsideClose>
           <DialogHeader>

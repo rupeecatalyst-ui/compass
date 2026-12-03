@@ -151,12 +151,17 @@ export async function POST(request: Request) {
       documentId: documentId || null,
     });
 
+    const expectedRaw = String(form.get("expectedContentVersion") || "").trim();
+    const expectedContentVersion = expectedRaw ? Number(expectedRaw) : null;
     const item = await enterpriseTransactionDocumentService.putBinaryForOrganization({
       organizationId: authorised.organizationId,
       opportunityId: authorised.opportunityId,
       clientRecordId: clientRecordId || null,
       documentId: authorised.documentId || documentId || null,
       mimeType,
+      filename: filename || null,
+      actorId: authorised.actor.userId,
+      expectedContentVersion: Number.isFinite(expectedContentVersion) ? expectedContentVersion : null,
       bytes: buf,
     });
 
@@ -166,6 +171,15 @@ export async function POST(request: Request) {
       hasContent: item.hasContent,
       contentVersion: item.contentVersion,
       fileSizeBytes: item.fileSizeBytes,
+      availability: item.availability,
+      cleanup: item.cleanup
+        ? {
+            previousObjectDeleted: item.cleanup.previousObjectDeleted,
+            previousObjectRetained: item.cleanup.previousObjectRetained,
+            cleanupFailure: item.cleanup.cleanupFailure,
+            idempotent: item.cleanup.idempotent,
+          }
+        : null,
     });
   } catch (err) {
     return wrap(err);

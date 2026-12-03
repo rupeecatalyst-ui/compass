@@ -19,6 +19,7 @@ import type { LoanFileDocument } from "@/types/catalyst-one";
 import { createBlobObjectUrl, deleteDocumentBlob, saveDocumentBlob } from "./blob-store";
 import { fetchAuthorisedDocumentObjectUrl } from "./authorised-binary";
 import { validateDocumentFile } from "./file-utils";
+import { isEnterprisePersistencePrisma } from "@/constants/enterprise-persistence";
 
 const SCHEMA_VERSION = 1 as const;
 
@@ -489,8 +490,19 @@ export async function uploadDocumentToRegistry(
         ...target.versions.map((v) => ({ ...v, isCurrent: false })),
       ],
     };
-    const sync = import("./server-sync").then(({ syncDocumentRecordToServer }) => syncDocumentRecordToServer(updated, { contentBlob: input.file, throwOnError: input.requireServerPersistence }));
-    if (input.requireServerPersistence && !await sync) throw new Error("Document could not be saved securely. Retry the upload before attaching it.");
+    const sync = import("./server-sync").then(({ syncDocumentRecordToServer }) =>
+      syncDocumentRecordToServer(updated, {
+        contentBlob: input.file,
+        throwOnError: true,
+        expectedContentVersion: target.version,
+      }),
+    );
+    if (isEnterprisePersistencePrisma() && !(await sync)) {
+      throw new Error("Document could not be saved securely. Retry the upload before attaching it.");
+    }
+    updated.verifiedAt = undefined;
+    updated.verifiedBy = undefined;
+    updated.reviewStatus = "received";
     const idx = snap.records.findIndex((r) => r.id === target!.id);
     snap.records[idx] = updated;
     writeSnapshot(snap);
@@ -529,8 +541,12 @@ export async function uploadDocumentToRegistry(
     uploadSource: input.uploadSource ?? "manual_upload",
   };
 
-  const sync = import("./server-sync").then(({ syncDocumentRecordToServer }) => syncDocumentRecordToServer(record, { contentBlob: input.file, throwOnError: input.requireServerPersistence }));
-  if (input.requireServerPersistence && !await sync) throw new Error("Document could not be saved securely. Retry the upload before attaching it.");
+  const sync = import("./server-sync").then(({ syncDocumentRecordToServer }) =>
+    syncDocumentRecordToServer(record, { contentBlob: input.file, throwOnError: true, expectedContentVersion: 1 }),
+  );
+  if (isEnterprisePersistencePrisma() && !(await sync)) {
+    throw new Error("Document could not be saved securely. Retry the upload before attaching it.");
+  }
   snap.records.unshift(record);
   writeSnapshot(snap);
   syncLoanFileDocument(input.links, input.categoryLabel, input.categoryLabel, input.uploadedBy);
@@ -737,17 +753,19 @@ export async function downloadDocumentFromRegistry(
   if (!version) throw new Error("No version available");
   if (record.status === "deleted") throw new Error("File content not found in storage");
 
-  let url = await createBlobObjectUrl(version.blobId);
-  if (!url && record.links.opportunityId) {
+  let url: string | null = null;
+  if (record.links.opportunityId) {
     url = await fetchAuthorisedDocumentObjectUrl({
-      documentId: record.id,
+      documentId: record.durableDocumentId || record.id,
       opportunityId: record.links.opportunityId,
       dealId: record.links.dealId,
       mimeType: version.mimeType,
       disposition: "attachment",
     });
+  } else {
+    url = await createBlobObjectUrl(version.blobId);
   }
-  if (!url) throw new Error("File content not found in storage");
+  if (!url) throw new Error("This document is not available.");
 
   const a = document.createElement("a");
   a.href = url;
@@ -766,16 +784,16 @@ export async function getDocumentPreviewUrl(
     record.versions[0];
   if (!version) return null;
   if (record.status === "deleted") return null;
-  const local = await createBlobObjectUrl(version.blobId);
-  if (local) return local;
-  if (!record.links.opportunityId) return null;
-  return fetchAuthorisedDocumentObjectUrl({
-    documentId: record.id,
-    opportunityId: record.links.opportunityId,
-    dealId: record.links.dealId,
-    mimeType: version.mimeType,
-    disposition: "inline",
-  });
+  if (record.links.opportunityId) {
+    return fetchAuthorisedDocumentObjectUrl({
+      documentId: record.durableDocumentId || record.id,
+      opportunityId: record.links.opportunityId,
+      dealId: record.links.dealId,
+      mimeType: version.mimeType,
+      disposition: "inline",
+    });
+  }
+  return createBlobObjectUrl(version.blobId);
 }
 
 export function buildEntityLinksFromLoanFile(
@@ -855,6 +873,9 @@ type DurableDocRow = {
   verifiedAt?: string | null;
   verifiedBy?: string | null;
   hasContent?: boolean;
+  contentVersion?: number;
+  reviewStatus?: DocumentRegistryRecord["reviewStatus"];
+  reviewRemarks?: string | null;
   packageId?: string | null;
   packageRelativePath?: string | null;
 };
@@ -898,6 +919,15 @@ export async function mergeDurableDocumentsIntoLocalRegistry(
         existing.status = item.status as DocumentRegistryRecord["status"];
       }
       if (item.status === "deleted") existing.status = "deleted";
+      if (item.id) existing.durableDocumentId = item.id;
+      if (typeof item.contentVersion === "number") existing.version = item.contentVersion;
+      if (item.displayName) existing.displayName = item.displayName;
+      if (item.typeRef) existing.typeRef = item.typeRef;
+      if (item.categoryLabel) existing.categoryLabel = item.categoryLabel;
+      existing.verifiedAt = item.verifiedAt || undefined;
+      existing.verifiedBy = item.verifiedBy || undefined;
+      existing.reviewStatus = item.reviewStatus || existing.reviewStatus;
+      existing.reviewRemarks = item.reviewRemarks || existing.reviewRemarks;
       continue;
     }
 
@@ -916,6 +946,7 @@ export async function mergeDurableDocumentsIntoLocalRegistry(
     };
     snap.records.unshift({
       id: clientId,
+      durableDocumentId: item.id,
       typeRef: item.typeRef,
       categoryLabel: item.categoryLabel,
       originalFilename: item.originalFilename,
@@ -932,11 +963,13 @@ export async function mergeDurableDocumentsIntoLocalRegistry(
         packageId: item.packageId || undefined,
         packageRelativePath: item.packageRelativePath || undefined,
       },
-      versions: [version],
+      versions: [{ ...version, version: item.contentVersion || 1 }],
       uploadedBy: item.uploadedBy,
       uploadedAt: now,
       updatedAt: now,
-      version: 1,
+      version: item.contentVersion || 1,
+      reviewStatus: item.reviewStatus || undefined,
+      reviewRemarks: item.reviewRemarks || undefined,
       fileSizeBytes: item.fileSizeBytes,
       mimeType: item.mimeType,
       uploadSource: (item.uploadSource as DocumentRegistryRecord["uploadSource"]) || "api",

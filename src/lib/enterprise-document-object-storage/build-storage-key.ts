@@ -29,3 +29,14 @@ export function assertStorageKeyMatchesOpportunity(
   const prefix = `etd/${organizationId}/${opportunityId}/`;
   return String(storageKey || "").startsWith(prefix);
 }
+
+/** The key must encode this document, not only its opportunity. */
+export function assertStorageKeyMatchesDocument(
+  storageKey: string,
+  organizationId: string,
+  opportunityId: string,
+  documentId: string,
+): boolean {
+  const prefix = `etd/${organizationId}/${opportunityId}/${documentId}/`;
+  return String(storageKey || "").startsWith(prefix);
+}

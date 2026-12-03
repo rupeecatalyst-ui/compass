@@ -10,6 +10,7 @@ import {
   ETD_STORAGE_PROVIDER_POSTGRES_BLOB,
 } from "@/constants/enterprise-document-object-storage";
 import {
+  assertStorageKeyMatchesDocument,
   assertStorageKeyMatchesOpportunity,
   buildDocumentObjectStorageKey,
 } from "./build-storage-key";
@@ -112,5 +113,34 @@ export const postgresDocumentObjectStorage: DocumentObjectStoragePort = {
       byteLength: row.contentBytes.length,
       contentHash: row.contentHash,
     };
+  },
+
+  async deleteExact(input: {
+    organizationId: string;
+    opportunityId: string;
+    documentId: string;
+    storageKey: string;
+  }): Promise<{ deleted: boolean; reason?: string }> {
+    if (
+      !assertStorageKeyMatchesDocument(
+        input.storageKey,
+        input.organizationId,
+        input.opportunityId,
+        input.documentId,
+      )
+    ) {
+      return { deleted: false, reason: "KEY_CONTEXT" };
+    }
+    const removed = await prisma.enterpriseDocumentObjectBlob.deleteMany({
+      where: {
+        storageKey: input.storageKey,
+        organizationId: input.organizationId,
+        opportunityId: input.opportunityId,
+        documentId: input.documentId,
+      },
+    });
+    return removed.count === 1
+      ? { deleted: true }
+      : { deleted: false, reason: removed.count === 0 ? "NOT_FOUND" : "AMBIGUOUS" };
   },
 };

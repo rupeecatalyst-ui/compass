@@ -17,7 +17,19 @@ import {
 } from "@/lib/enterprise-document-object-storage";
 import { validateDocumentWorkspaceUpload, isSafeDocumentStorageKey } from "@/lib/document-workspace/file-security";
 import { DOCUMENT_WORKSPACE_GENERIC_FILE_REJECTED } from "@/constants/document-workspace-security";
-import { DOCUMENT_WORKSPACE_INACTIVE_LIFECYCLE_STATUSES } from "@/constants/document-workspace-lifecycle";
+import {
+  DOCUMENT_WORKSPACE_INACTIVE_LIFECYCLE_STATUSES,
+  DOCUMENT_WORKSPACE_STATUS_ACTIVE,
+  DOCUMENT_WORKSPACE_STATUS_DELETED,
+  DOCUMENT_WORKSPACE_STATUS_ELIGIBLE_FOR_PURGE,
+  DOCUMENT_WORKSPACE_STATUS_SUPERSEDED,
+  DOCUMENT_WORKSPACE_STATUS_UPLOAD_PENDING,
+} from "@/constants/document-workspace-lifecycle";
+import { readWorkspaceGovernance } from "./document-governance";
+import {
+  diagnoseMissingDocumentBinaries,
+  replaceCurrentDocumentBinary,
+} from "./replace-current-binary";
 import { DOCUMENT_WORKSPACE_MALWARE_STATUS_NOT_CONFIGURED } from "@/constants/document-workspace-lifecycle";
 import { DOCUMENT_WORKSPACE_AUDIT_ACTIONS } from "@/constants/document-workspace-audit";
 import { DOCUMENT_WORKSPACE_AUDIT_ACTOR_EMPLOYEE } from "@/constants/document-workspace-audit";
@@ -61,6 +73,8 @@ export type DurableDocumentInput = {
   verifiedAt?: string | null;
   verifiedBy?: string | null;
   inboundClassificationJson?: Record<string, unknown> | null;
+  /** Optimistic concurrency token. Required when replacing a stored binary. */
+  expectedContentVersion?: number | null;
   /** base64 content — inlined when under MAX_CONTENT_BYTES; larger → object store */
   contentBase64?: string | null;
 };
@@ -98,6 +112,16 @@ export type DurableDocumentDto = {
   contentHash?: string | null;
   contentVersion: number;
   contentBase64?: string | null;
+  reviewStatus?: string | null;
+  reviewRemarks?: string | null;
+  availability: "available" | "pending" | "missing";
+  cleanup?: {
+    previousObjectDeleted: boolean;
+    previousObjectRetained: boolean;
+    cleanupFailure: boolean;
+    cleanupLimitation: string | null;
+    idempotent: boolean;
+  };
   createdAt: string;
   updatedAt: string;
 };
@@ -134,6 +158,7 @@ type EtdRow = {
   storageProvider: string | null;
   contentHash: string | null;
   contentVersion: number;
+  inboundClassificationJson?: unknown;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -151,6 +176,9 @@ function decodeBase64ToBytes(contentBase64: string): Uint8Array | null {
 function serialize(row: EtdRow): DurableDocumentDto {
   const hasInline = Boolean(row.contentBytes && row.contentBytes.length > 0);
   const hasObject = Boolean(row.storageKey);
+  const governance = readWorkspaceGovernance(row.inboundClassificationJson);
+  const pending = row.status === DOCUMENT_WORKSPACE_STATUS_UPLOAD_PENDING;
+  const availability = pending ? "pending" : hasInline || hasObject ? "available" : "missing";
   return {
     id: row.id,
     opportunityId: row.opportunityId,
@@ -181,6 +209,9 @@ function serialize(row: EtdRow): DurableDocumentDto {
     hasContent: hasInline || hasObject,
     contentVersion: row.contentVersion ?? 1,
     contentBase64: null,
+    reviewStatus: governance.reviewStatus,
+    reviewRemarks: governance.reviewRemarks,
+    availability,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -297,7 +328,7 @@ export const enterpriseTransactionDocumentService = {
           {
             typeRef: input.typeRef,
             originalFilename: input.originalFilename,
-            status: "active",
+            status: { in: [DOCUMENT_WORKSPACE_STATUS_ACTIVE, DOCUMENT_WORKSPACE_STATUS_UPLOAD_PENDING] },
             ...(input.participantId
               ? { participantId: input.participantId }
               : { participantId: null }),
@@ -307,6 +338,39 @@ export const enterpriseTransactionDocumentService = {
     });
 
     const documentId = existing?.id ?? createId();
+
+    if (existing && incomingBytes && incomingBytes.byteLength > 0) {
+      const replaced = await replaceCurrentDocumentBinary({
+        organizationId,
+        opportunityId: input.opportunityId,
+        documentId: existing.id,
+        bytes: incomingBytes,
+        mimeType: input.mimeType,
+        filename: input.originalFilename,
+        actorId: input.uploadedBy,
+        expectedContentVersion: input.expectedContentVersion ?? null,
+        uploadSource: input.uploadSource,
+        displayName: input.displayName,
+        serialize,
+      });
+      await prisma.enterpriseTransactionDocument.update({
+        where: { id: existing.id },
+        data: {
+          typeRef: input.typeRef,
+          categoryLabel: input.categoryLabel,
+          participantId: input.participantId ?? existing.participantId,
+          participantRole: input.participantRole ?? existing.participantRole,
+          ownerEntityId: input.ownerEntityId ?? existing.ownerEntityId,
+          dealId: input.dealId ?? existing.dealId,
+          documentScope: input.documentScope || existing.documentScope,
+          contactId: input.contactId ?? existing.contactId,
+          customerId: input.customerId ?? existing.customerId,
+          lenderId: input.lenderId ?? existing.lenderId,
+        },
+      });
+      const fresh = await prisma.enterpriseTransactionDocument.findFirst({ where: { id: existing.id } });
+      return { ...serialize((fresh ?? existing) as EtdRow), cleanup: replaced.cleanup };
+    }
 
     let binaryFields: {
       contentBytes?: Uint8Array | null;
@@ -375,11 +439,17 @@ export const enterpriseTransactionDocumentService = {
       displayName: input.displayName,
       mimeType: input.mimeType,
       fileSizeBytes: input.fileSizeBytes,
-      status: input.status || "active",
+      status: existing
+        ? existing.status === DOCUMENT_WORKSPACE_STATUS_UPLOAD_PENDING
+          ? DOCUMENT_WORKSPACE_STATUS_UPLOAD_PENDING
+          : existing.status
+        : incomingBytes && incomingBytes.byteLength > 0
+          ? DOCUMENT_WORKSPACE_STATUS_ACTIVE
+          : DOCUMENT_WORKSPACE_STATUS_UPLOAD_PENDING,
       uploadSource: input.uploadSource ?? null,
       uploadedBy: input.uploadedBy,
-      verifiedAt: input.verifiedAt ? new Date(input.verifiedAt) : null,
-      verifiedBy: input.verifiedBy ?? null,
+      verifiedAt: existing ? undefined : null,
+      verifiedBy: existing ? undefined : null,
       malwareScanStatus: DOCUMENT_WORKSPACE_MALWARE_STATUS_NOT_CONFIGURED,
       inboundClassificationJson: input.inboundClassificationJson ?? undefined,
       ...binaryFields,
@@ -421,26 +491,28 @@ export const enterpriseTransactionDocumentService = {
               ...data,
             } as Parameters<typeof prisma.enterpriseTransactionDocument.create>[0]["data"],
           });
-          await appendDocumentWorkspaceAuditRequired(
-            {
-              organizationId,
-              actorType: DOCUMENT_WORKSPACE_AUDIT_ACTOR_EMPLOYEE,
-              actorId: input.uploadedBy,
-              action:
-                input.uploadSource === "customer_portal"
-                  ? DOCUMENT_WORKSPACE_AUDIT_ACTIONS.CUSTOMER_PORTAL_UPLOAD
-                  : input.uploadSource === "email"
-                    ? DOCUMENT_WORKSPACE_AUDIT_ACTIONS.INBOUND_EMAIL_ACCEPTED
-                    : DOCUMENT_WORKSPACE_AUDIT_ACTIONS.DOCUMENT_UPLOADED,
-              documentId: created.id,
-              contentVersion: created.contentVersion,
-              contactId: created.contactId,
-              opportunityId: created.opportunityId,
-              dealId: created.dealId,
-              sourceChannel: input.uploadSource || "employee_upload",
-            },
-            tx,
-          );
+          if (created.status === DOCUMENT_WORKSPACE_STATUS_ACTIVE) {
+            await appendDocumentWorkspaceAuditRequired(
+              {
+                organizationId,
+                actorType: DOCUMENT_WORKSPACE_AUDIT_ACTOR_EMPLOYEE,
+                actorId: input.uploadedBy,
+                action:
+                  input.uploadSource === "customer_portal"
+                    ? DOCUMENT_WORKSPACE_AUDIT_ACTIONS.CUSTOMER_PORTAL_UPLOAD
+                    : input.uploadSource === "email"
+                      ? DOCUMENT_WORKSPACE_AUDIT_ACTIONS.INBOUND_EMAIL_ACCEPTED
+                      : DOCUMENT_WORKSPACE_AUDIT_ACTIONS.DOCUMENT_UPLOADED,
+                documentId: created.id,
+                contentVersion: created.contentVersion,
+                contactId: created.contactId,
+                opportunityId: created.opportunityId,
+                dealId: created.dealId,
+                sourceChannel: input.uploadSource || "employee_upload",
+              },
+              tx,
+            );
+          }
           return created;
         });
 
@@ -457,13 +529,24 @@ export const enterpriseTransactionDocumentService = {
     clientRecordId?: string | null;
     documentId?: string | null;
     mimeType?: string | null;
+    filename?: string | null;
     bytes: Uint8Array;
+    actorId?: string | null;
+    expectedContentVersion?: number | null;
+    simulateCleanupFailure?: boolean;
+    failBeforeCommit?: boolean;
   }): Promise<DurableDocumentDto> {
     const row = await prisma.enterpriseTransactionDocument.findFirst({
       where: {
         organizationId: input.organizationId,
         opportunityId: input.opportunityId,
-        status: ACTIVE_STATUS_FILTER,
+        status: {
+          notIn: [
+            DOCUMENT_WORKSPACE_STATUS_DELETED,
+            DOCUMENT_WORKSPACE_STATUS_ELIGIBLE_FOR_PURGE,
+            DOCUMENT_WORKSPACE_STATUS_SUPERSEDED,
+          ],
+        },
         ...(input.documentId
           ? { id: input.documentId }
           : input.clientRecordId
@@ -477,69 +560,43 @@ export const enterpriseTransactionDocumentService = {
         statusCode: 404,
       });
     }
-
-    const validation = validateDocumentWorkspaceUpload({
-      filename: row.originalFilename,
-      declaredMime: input.mimeType || row.mimeType,
-      byteLength: input.bytes.byteLength,
-      bytes: input.bytes,
-    });
-    if (!validation.ok) {
-      throw Object.assign(new Error(validation.message || DOCUMENT_WORKSPACE_GENERIC_FILE_REJECTED), {
-        statusCode: 422,
-        code: "INVALID_FILE",
-      });
-    }
-
-    const persisted = await persistBinaryForDocument({
+    const replaced = await replaceCurrentDocumentBinary({
       organizationId: input.organizationId,
-      documentId: row.id,
       opportunityId: input.opportunityId,
-      mimeType: validation.mimeType,
+      documentId: row.id,
       bytes: input.bytes,
-      contentVersion: nextContentVersion(row),
+      mimeType: input.mimeType || row.mimeType,
+      filename: input.filename || row.originalFilename,
+      actorId: input.actorId || row.uploadedBy,
+      expectedContentVersion: input.expectedContentVersion ?? null,
+      uploadSource: row.uploadSource,
+      displayName: row.displayName,
+      simulateCleanupFailure: input.simulateCleanupFailure,
+      failBeforeCommit: input.failBeforeCommit,
+      serialize,
     });
+    return { ...replaced.document, cleanup: replaced.cleanup };
+  },
 
-    const updated = await prisma.$transaction(async (tx) => {
-      const next = await tx.enterpriseTransactionDocument.update({
-        where: { id: row.id },
-        data: {
-          fileSizeBytes: input.bytes.byteLength,
-          mimeType: validation.mimeType,
-          contentHash: persisted.contentHash,
-          contentVersion: persisted.contentVersion,
-          ...(persisted.clearInline
-            ? {
-                contentBytes: null,
-                storageKey: persisted.storageKey ?? null,
-                storageProvider: persisted.storageProvider ?? null,
-              }
-            : {
-                contentBytes: persisted.contentBytes
-                  ? Buffer.from(persisted.contentBytes)
-                  : undefined,
-              }),
-        },
-      });
-      await appendDocumentWorkspaceAuditRequired(
-        {
-          organizationId: input.organizationId,
-          actorType: DOCUMENT_WORKSPACE_AUDIT_ACTOR_EMPLOYEE,
-          action: DOCUMENT_WORKSPACE_AUDIT_ACTIONS.DOCUMENT_REPLACED,
-          documentId: next.id,
-          contentVersion: next.contentVersion,
-          contactId: next.contactId,
-          opportunityId: next.opportunityId,
-          dealId: next.dealId,
-          sourceChannel: "employee_upload",
-          metadata: { priorContentVersion: row.contentVersion },
-        },
-        tx,
-      );
-      return next;
+  async listRecoveryForOrganization(organizationId: string, opportunityId: string) {
+    const pending = await prisma.enterpriseTransactionDocument.findMany({
+      where: {
+        organizationId,
+        opportunityId,
+        status: DOCUMENT_WORKSPACE_STATUS_UPLOAD_PENDING,
+      },
+      select: { id: true, displayName: true, originalFilename: true },
+      take: 100,
     });
-
-    return serialize(updated as EtdRow);
+    const missing = await diagnoseMissingDocumentBinaries({ organizationId, opportunityId });
+    return {
+      pending: pending.map((row) => ({
+        documentId: row.id,
+        displayName: row.displayName || row.originalFilename,
+        reason: "pending" as const,
+      })),
+      missing,
+    };
   },
 
   async listByOpportunity(

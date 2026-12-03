@@ -6,6 +6,7 @@ import {
   ETD_OBJECT_STORAGE_MAX_BYTES,
 } from "@/constants/enterprise-document-object-storage";
 import {
+  assertStorageKeyMatchesDocument,
   assertStorageKeyMatchesOpportunity,
   buildDocumentObjectStorageKey,
 } from "./build-storage-key";
@@ -82,6 +83,31 @@ export const memoryDocumentObjectStorage: DocumentObjectStoragePort = {
       byteLength: row.bytes.byteLength,
       contentHash: row.contentHash,
     };
+  },
+
+  async deleteExact(input: {
+    organizationId: string;
+    opportunityId: string;
+    documentId: string;
+    storageKey: string;
+  }): Promise<{ deleted: boolean; reason?: string }> {
+    if (
+      !assertStorageKeyMatchesDocument(
+        input.storageKey,
+        input.organizationId,
+        input.opportunityId,
+        input.documentId,
+      )
+    ) {
+      return { deleted: false, reason: "KEY_CONTEXT" };
+    }
+    const row = memory.get(input.storageKey);
+    if (!row) return { deleted: false, reason: "NOT_FOUND" };
+    if (row.organizationId !== input.organizationId || row.opportunityId !== input.opportunityId) {
+      return { deleted: false, reason: "KEY_CONTEXT" };
+    }
+    memory.delete(input.storageKey);
+    return { deleted: true };
   },
 };
 

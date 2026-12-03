@@ -19,6 +19,18 @@ type Envelope<T> = {
   error?: { message?: string };
 };
 
+export type DocumentRecoveryNotice = {
+  documentId: string;
+  displayName: string;
+  reason: "pending" | "missing_inline" | "object_unavailable";
+};
+
+let lastDocumentRecovery: DocumentRecoveryNotice[] = [];
+
+export function consumeDocumentRecoveryNotices(): DocumentRecoveryNotice[] {
+  return lastDocumentRecovery;
+}
+
 async function fileToBase64(file: Blob): Promise<string | null> {
   try {
     const buf = await file.arrayBuffer();
@@ -44,13 +56,19 @@ async function syncLargeBinaryToServer(input: {
   contentBlob: Blob;
   filename?: string;
   throwOnError?: boolean;
-}): Promise<boolean> {
+  expectedContentVersion?: number | null;
+  documentId?: string | null;
+}): Promise<{ ok: boolean; contentVersion?: number; id?: string }> {
   const token = getAccessToken();
-  if (!token) return false;
+  if (!token) return { ok: false };
   const form = new FormData();
   form.set("opportunityId", input.opportunityId);
   if (input.dealId) form.set("dealId", input.dealId);
   form.set("clientRecordId", input.clientRecordId);
+  if (input.documentId) form.set("documentId", input.documentId);
+  if (input.expectedContentVersion != null) {
+    form.set("expectedContentVersion", String(input.expectedContentVersion));
+  }
   form.set("file", input.contentBlob, input.filename || "document.pdf");
   try {
     const res = await fetch("/api/enterprise-transaction-documents/binary", {
@@ -60,15 +78,15 @@ async function syncLargeBinaryToServer(input: {
       },
       body: form,
     });
-    const body = (await res.json().catch(() => ({}))) as Envelope<{ hasContent?: boolean }>;
+    const body = (await res.json().catch(() => ({}))) as Envelope<{ hasContent?: boolean; contentVersion?: number; id?: string }>;
     if (!res.ok || !body.success || !body.data?.hasContent) {
       if (input.throwOnError) throw new Error(body.error?.message || "Document binary persistence was not confirmed (" + res.status + ").");
-      return false;
+      return { ok: false };
     }
-    return true;
+    return { ok: true, contentVersion: body.data.contentVersion, id: body.data.id };
   } catch (error) {
     if (input.throwOnError) throw error;
-    return false;
+    return { ok: false };
   }
 }
 
@@ -100,7 +118,7 @@ async function backfillMetadataOnlyLargeDocumentsFromLocalBlob(input: {
       contentBlob: blob,
       filename: local.originalFilename,
     });
-    if (stored) pushed += 1;
+    if (stored.ok) pushed += 1;
   }
   return pushed;
 }
@@ -108,7 +126,12 @@ async function backfillMetadataOnlyLargeDocumentsFromLocalBlob(input: {
 /** Best-effort push of a local registry record to Postgres. */
 export async function syncDocumentRecordToServer(
   record: DocumentRegistryRecord,
-  opts?: { opportunityNumber?: string | null; contentBlob?: Blob | null; throwOnError?: boolean },
+  opts?: {
+    opportunityNumber?: string | null;
+    contentBlob?: Blob | null;
+    throwOnError?: boolean;
+    expectedContentVersion?: number | null;
+  },
 ): Promise<boolean> {
   if (typeof window === "undefined") return false;
   if (!isEnterprisePersistencePrisma()) return false;
@@ -156,23 +179,37 @@ export async function syncDocumentRecordToServer(
         packageId: record.links.packageId ?? null,
         packageRelativePath: record.links.packageRelativePath ?? null,
         contentBase64,
+        expectedContentVersion: opts?.expectedContentVersion ?? null,
       }),
     });
-    const result = await response.json().catch(() => ({}));
+    const result = (await response.json().catch(() => ({}))) as Envelope<{
+      id?: string;
+      contentVersion?: number;
+      hasContent?: boolean;
+    }>;
     if (!response.ok || !result.success) {
       if (opts?.throwOnError) throw new Error(result.error?.message || "Document could not be persisted (" + response.status + ").");
       return false;
     }
 
+    if (typeof result.data?.id === "string") record.durableDocumentId = result.data.id;
+    if (typeof result.data?.contentVersion === "number") record.version = result.data.contentVersion;
     if (isLarge && blob) {
-      return await syncLargeBinaryToServer({
+      const stored = await syncLargeBinaryToServer({
         opportunityId,
         dealId: record.links.dealId,
         clientRecordId: record.id,
+        documentId: record.durableDocumentId,
         contentBlob: blob,
         filename: record.originalFilename,
         throwOnError: opts?.throwOnError,
+        expectedContentVersion: opts?.expectedContentVersion ?? record.version,
       });
+      if (stored.ok) {
+        if (stored.id) record.durableDocumentId = stored.id;
+        if (stored.contentVersion) record.version = stored.contentVersion;
+      }
+      return stored.ok;
     }
     return !blob || Boolean(result.data?.hasContent);
   } catch (error) {
@@ -197,8 +234,15 @@ export async function hydrateDocumentRegistryFromServer(input: {
     const res = await authenticatedJsonFetch(
       `/api/enterprise-transaction-documents?opportunityId=${encodeURIComponent(opportunityId)}`,
     );
-    const body = (await res.json()) as Envelope<{ items: Array<Record<string, unknown>> }>;
+    const body = (await res.json()) as Envelope<{
+      items: Array<Record<string, unknown>>;
+      recovery?: { pending: DocumentRecoveryNotice[]; missing: DocumentRecoveryNotice[] };
+    }>;
     if (!res.ok || !body.success || !body.data?.items) return 0;
+    lastDocumentRecovery = [
+      ...(body.data.recovery?.pending ?? []),
+      ...(body.data.recovery?.missing ?? []),
+    ];
 
     const restored = await mergeDurableDocumentsIntoLocalRegistry(
       body.data.items as never,
@@ -218,6 +262,30 @@ export async function hydrateDocumentRegistryFromServer(input: {
     return restored;
   } catch {
     return 0;
+  }
+}
+
+export async function submitDocumentGovernance(input: {
+  action: "rename" | "classify" | "reassign" | "map_lod" | "review";
+  opportunityId: string;
+  dealId?: string | null;
+  documentId: string;
+  expectedContentVersion: number;
+  displayName?: string;
+  typeRef?: string;
+  participantId?: string | null;
+  documentScope?: string | null;
+  lodRequestRef?: string;
+  reviewStatus?: string;
+  reviewRemarks?: string;
+}): Promise<void> {
+  const res = await authenticatedJsonFetch("/api/enterprise-transaction-documents/governance", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  const body = (await res.json().catch(() => ({}))) as Envelope<unknown>;
+  if (!res.ok || !body.success) {
+    throw new Error(body.error?.message || "The document change was not saved.");
   }
 }
 

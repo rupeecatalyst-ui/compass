@@ -56,10 +56,10 @@ import {
   canUploadDocuments,
   deleteDocumentFromRegistry,
   hydrateDocumentRegistryFromServer,
+  downloadDocumentFromRegistry,
   listDocumentsForOpportunityRuntime,
   reclassifyDocumentRegistryRecord,
   replaceDocumentInRegistry,
-  stampDocumentReview,
   subscribeDocumentRegistryUpdated,
   uploadDocumentToRegistry,
 } from "@/lib/document-registry";
@@ -70,10 +70,8 @@ import {
   deriveOpportunityDocumentReadiness,
   getDocumentRequestState,
   hydrateDocumentRequestStateFromServer,
-  markItemRemarks,
   refreshDocumentRequestFromRegistry,
   requestDocumentItems,
-  setDocumentRequestItemReview,
   subscribeDocumentRequestsUpdated,
 } from "@/lib/document-requests";
 import {
@@ -150,6 +148,7 @@ import {
 } from "@/constants/document-workspace-lifecycle";
 import { Textarea } from "@/components/ui/textarea";
 import { authenticatedJsonFetch } from "@/lib/api-client";
+import { consumeDocumentRecoveryNotices, submitDocumentGovernance } from "@/lib/document-registry/server-sync";
 import { Mail } from "lucide-react";
 import type { OutboxMessage } from "@/types/enterprise-action-center";
 import { restoreDocumentWorkspaceViewDocumentsFocus } from "@/lib/document-workspace/transaction-card-grid";
@@ -220,7 +219,7 @@ export function DocumentWorkspace() {
   const [whatsappShareOpen, setWhatsappShareOpen] = useState(false);
   const [rowDialog, setRowDialog] = useState<{
     row: DocumentWorkspaceRow;
-    mode: "replace" | "remove" | "email" | "note";
+    mode: "replace" | "remove" | "email" | "note" | "rename" | "classify" | "party" | "lod" | "review";
   } | null>(null);
   const [deletedOpen, setDeletedOpen] = useState(false);
   const [deletedItems, setDeletedItems] = useState<
@@ -235,6 +234,8 @@ export function DocumentWorkspace() {
       eligibleForPurge: boolean;
     }>
   >([]);
+  const [lodFailure, setLodFailure] = useState<string | null>(null);
+  const [recoveryNotices, setRecoveryNotices] = useState<Array<{ documentId: string; displayName: string; reason: string }>>([]);
   const [restoreReason, setRestoreReason] = useState("");
   const [restoreTargetId, setRestoreTargetId] = useState<string | null>(null);
   const tableScrollRef = useRef<HTMLDivElement>(null);
@@ -284,6 +285,7 @@ export function DocumentWorkspace() {
         opportunityId: locked.context.opportunityId,
         opportunityNumber: runtime?.opportunityNumber,
       });
+      if (!cancelled) setRecoveryNotices(consumeDocumentRecoveryNotices());
       refreshDocumentRequestFromRegistry(locked.context.opportunityId, runtime?.id);
       try {
         const listed = await enterpriseDealApiClient.listDealsByOpportunity(locked.context.opportunityId);
@@ -498,9 +500,11 @@ export function DocumentWorkspace() {
             ownerKind: string;
           }>;
           lodVersionId?: string | null;
+          lodGenerationFailure?: string | null;
         };
       };
       if (cancelled || !res.ok || !body.success || !Array.isArray(body.data?.items)) return;
+      setLodFailure(body.data.lodGenerationFailure?.trim() || null);
       hydrateDocumentRequestStateFromServer(
         lockedOpportunityId,
         body.data.items.map((item) => ({
@@ -695,35 +699,34 @@ export function DocumentWorkspace() {
 
   const applyReview = (
     row: DocumentWorkspaceRow,
-    status: "accepted" | "rejected" | "replacement_requested",
+    status: "accepted" | "rejected" | "replacement_requested" | "under_review" | "received",
     remarks?: string,
   ) => {
     if (!canReviewDocuments(user)) {
       toast.error("Analyst role required to review documents.");
       return;
     }
-    if (row.record) {
-      stampDocumentReview({
-        recordId: row.record.id,
-        reviewStatus: status,
-        reviewedBy: actor,
-        remarks,
-      });
+    if (!row.record) {
+      toast.error("This row has no stored document to review.");
+      return;
     }
-    if (row.requestRef) {
-      setDocumentRequestItemReview({
-        opportunityId: lockedOpportunityId,
-        requestRef: row.requestRef,
-        status:
-          status === "accepted"
-            ? "verified"
-            : status === "rejected"
-              ? "rejected"
-              : "re_upload_required",
-        remarks,
+    const documentId = row.record.durableDocumentId || row.record.id;
+    void submitDocumentGovernance({
+      action: "review",
+      reviewStatus: status,
+      reviewRemarks: remarks,
+      opportunityId: lockedOpportunityId,
+      dealId: dealId || null,
+      documentId,
+      expectedContentVersion: row.record.version,
+    })
+      .then(async () => {
+        await hydrateDocumentRegistryFromServer({ opportunityId: lockedOpportunityId });
+        toast.success("Review saved.");
+      })
+      .catch((error: unknown) => {
+        toast.error(error instanceof Error ? error.message : "Review was not saved.");
       });
-    }
-    toast.success("Review recorded on the shared registry record.");
   };
 
   const buildGrouped = (source: DocumentWorkspaceRow[]) => {
@@ -872,7 +875,14 @@ export function DocumentWorkspace() {
         filename: `documents-${lockedOpportunityId.slice(0, 8)}.zip`,
       }).then((result) => {
         if (!result.ok) {
-          toast.error(result.code === "PACKAGE_TOO_LARGE" ? "Package exceeds the allowed size." : "ZIP could not be built.");
+          const missing = "missing" in result && result.missing?.length ? result.missing.join(", ") : "";
+          toast.error(
+            result.code === "PACKAGE_TOO_LARGE"
+              ? "Package exceeds the allowed size."
+              : missing
+                ? `ZIP was not created. Unavailable: ${missing}`
+                : "ZIP could not be built.",
+          );
           return;
         }
         toast.message("Temporary ZIP downloaded. It was not stored in the Document Registry.");
@@ -1256,6 +1266,12 @@ export function DocumentWorkspace() {
           <Summary label="Assigned RC employee" value={lock?.assignedEmployeeName || displayOpportunityText(file?.relationshipManager)} />
           <Summary label="Workflow stage" value={lock?.workflowStage || "—"} />
           <Summary label="Readiness" value={`${readiness.label} · ${readiness.completionPct}%`} />
+          {lodFailure ? <p className="col-span-full text-xs text-amber-700 dark:text-amber-300">{lodFailure}</p> : null}
+          {recoveryNotices.length ? (
+            <p className="col-span-full text-xs text-amber-700 dark:text-amber-300">
+              {recoveryNotices.length} upload{recoveryNotices.length === 1 ? "" : "s"} need attention. Retry the file from More, or refresh after the upload finishes.
+            </p>
+          ) : null}
           <Summary
             label="Counts"
             value={`R ${counts.received} · P ${counts.pending} · U ${counts.under_review} · X ${counts.rejected} · E ${counts.expired}${inboundNewIds.length ? ` · ${inboundNewIds.length} new email documents` : ""}`}
@@ -1355,11 +1371,12 @@ export function DocumentWorkspace() {
             onClear={() => setSelectedIds([])}
             onRequest={() => onAction("request_selected")}
             onSend={() => onAction("custom_email")}
+            onDownload={() => onAction("download_selected")}
             onWhatsApp={() => onAction("whatsapp")}
           />
-          <table className="w-full min-w-[64rem] text-left text-xs" data-category-groups={String(groupedTabRows.size)}>
-            <thead className="sticky top-0 bg-background">
-              <tr className="border-b border-border/70 text-[10px] uppercase tracking-wide text-muted-foreground">
+          <table className="w-full min-w-[48rem] text-left text-xs" data-category-groups={String(groupedTabRows.size)}>
+            <thead className="sticky top-0 z-10 bg-background">
+              <tr className="border-b border-border/70 text-[10px] uppercase tracking-wide text-muted-foreground [&>th]:whitespace-nowrap [&>th]:px-2">
                 <th className="w-8 py-2"> </th>
                 <th className="py-2">Category / Type</th>
                 <th className="py-2">Owner</th>
@@ -1418,10 +1435,10 @@ export function DocumentWorkspace() {
                   </td>
                   <td className="py-2">
                     <div className="flex flex-wrap items-center gap-2">
+                      {row.record?.originalFilename ? (
+                        <p className="w-full truncate font-medium">{row.record.displayName || row.record.originalFilename}</p>
+                      ) : null}
                       <p className="font-medium">{row.typeLabel}</p>
-                      <Button type="button" size="sm" variant="ghost" className="h-7 px-2" onClick={() => openPreview(row.id)}>
-                        Preview
-                      </Button>
                       {inboundNew ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] text-amber-900">
                           <Mail className="h-3 w-3" />
@@ -1440,7 +1457,7 @@ export function DocumentWorkspace() {
                   <td className="py-2">{row.reviewer || "—"}</td>
                   <td className="max-w-[10rem] py-2 text-muted-foreground">{row.remarks || "—"}</td>
                   <td className="py-2">
-                    <div className="flex flex-wrap gap-1">
+                    <div className="flex flex-wrap items-center gap-1">
                       <Button type="button" size="sm" variant="ghost" className="h-7 px-2" onClick={() => openPreview(row.id)}>
                         Preview
                       </Button>
@@ -1449,85 +1466,49 @@ export function DocumentWorkspace() {
                         size="sm"
                         variant="ghost"
                         className="h-7 px-2"
-                        disabled={!row.record || !canReplaceDocuments(user)}
-                        onClick={() => setRowDialog({ row, mode: "replace" })}
-                      >
-                        Replace
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 px-2"
-                        disabled={!row.record || !canDeleteDocuments(user)}
-                        onClick={() => setRowDialog({ row, mode: "remove" })}
-                      >
-                        {DOCUMENT_WORKSPACE_MOVE_TO_DELETED_LABEL}
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 px-2"
                         disabled={!row.record}
-                        onClick={() => setRowDialog({ row, mode: "email" })}
-                      >
-                        {DOCUMENT_WORKSPACE_EMAIL_DOCUMENT_LABEL}
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 px-2"
                         onClick={() => {
                           if (!row.record) return;
-                          stampDocumentReview({
-                            recordId: row.record.id,
-                            reviewStatus: "received",
-                            reviewedBy: actor,
+                          void downloadDocumentFromRegistry(row.record).catch((error: unknown) => {
+                            toast.error(error instanceof Error ? error.message : "This document is not available.");
                           });
-                          toast.success(DOCUMENT_WORKSPACE_MARK_RECEIVED_LABEL);
                         }}
                       >
-                        {DOCUMENT_WORKSPACE_MARK_RECEIVED_LABEL}
+                        Download
                       </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 px-2"
-                        onClick={() => setRowDialog({ row, mode: "note" })}
-                      >
-                        Note
-                      </Button>
-                      <label className="inline-flex h-7 cursor-pointer items-center rounded-md px-2 text-[11px] hover:bg-muted">
-                        <Upload className="mr-1 h-3 w-3" />
-                        File
-                        <input
-                          type="file"
-                          className="hidden"
-                          accept={DOCUMENT_REGISTRY_ACCEPT}
-                          onChange={(e) => {
-                            if (e.target.files?.length) void uploadToRow(row, e.target.files);
-                            e.target.value = "";
-                          }}
-                        />
-                      </label>
-                      <label className="inline-flex h-7 cursor-pointer items-center rounded-md px-2 text-[11px] hover:bg-muted">
-                        <FolderUp className="mr-1 h-3 w-3" />
-                        Folder
-                        <input
-                          type="file"
-                          className="hidden"
-                          multiple
-                          // @ts-expect-error webkitdirectory is valid in Chromium
-                          webkitdirectory=""
-                          onChange={(e) => {
-                            if (e.target.files?.length) void uploadToRow(row, e.target.files);
-                            e.target.value = "";
-                          }}
-                        />
-                      </label>
+                      <details className="relative">
+                        <summary className="cursor-pointer list-none rounded-md px-2 py-1 text-[11px] hover:bg-muted">
+                          More
+                        </summary>
+                        <div className="absolute right-0 z-20 mt-1 flex w-52 flex-col rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md">
+                          <button type="button" className="rounded px-2 py-1 text-left text-[11px] hover:bg-accent hover:text-accent-foreground" disabled={!row.record || !canReviewDocuments(user)} onClick={() => setRowDialog({ row, mode: "rename" })}>Rename</button>
+                          <button type="button" className="rounded px-2 py-1 text-left text-[11px] hover:bg-accent hover:text-accent-foreground" disabled={!row.record || !canReviewDocuments(user)} onClick={() => setRowDialog({ row, mode: "classify" })}>Classify</button>
+                          <button type="button" className="rounded px-2 py-1 text-left text-[11px] hover:bg-accent hover:text-accent-foreground" disabled={!row.record || !canReviewDocuments(user)} onClick={() => setRowDialog({ row, mode: "party" })}>Change linked party</button>
+                          <button type="button" className="rounded px-2 py-1 text-left text-[11px] hover:bg-accent hover:text-accent-foreground" disabled={!row.record || !canReviewDocuments(user)} onClick={() => setRowDialog({ row, mode: "lod" })}>Assign to checklist</button>
+                          <button type="button" className="rounded px-2 py-1 text-left text-[11px] hover:bg-accent hover:text-accent-foreground" disabled={!row.record || !canReplaceDocuments(user)} onClick={() => setRowDialog({ row, mode: "replace" })}>Replace</button>
+                          <button type="button" className="rounded px-2 py-1 text-left text-[11px] hover:bg-accent hover:text-accent-foreground" disabled={!row.record || !canReviewDocuments(user)} onClick={() => setRowDialog({ row, mode: "review" })}>Review</button>
+                          <button type="button" className="rounded px-2 py-1 text-left text-[11px] hover:bg-accent hover:text-accent-foreground" disabled={!row.record || !canReviewDocuments(user)} onClick={() => {
+                            if (!row.record) return;
+                            const documentId = row.record.durableDocumentId || row.record.id;
+                            void submitDocumentGovernance({
+                              action: "review",
+                              reviewStatus: "received",
+                              opportunityId: lockedOpportunityId,
+                              dealId: dealId || null,
+                              documentId,
+                              expectedContentVersion: row.record.version,
+                            }).then(async () => {
+                              await hydrateDocumentRegistryFromServer({ opportunityId: lockedOpportunityId });
+                              toast.success(DOCUMENT_WORKSPACE_MARK_RECEIVED_LABEL);
+                            }).catch((error: unknown) => {
+                              toast.error(error instanceof Error ? error.message : "Review was not saved.");
+                            });
+                          }}>{DOCUMENT_WORKSPACE_MARK_RECEIVED_LABEL}</button>
+                          <button type="button" className="rounded px-2 py-1 text-left text-[11px] hover:bg-accent hover:text-accent-foreground" disabled={!row.record} onClick={() => setRowDialog({ row, mode: "email" })}>{DOCUMENT_WORKSPACE_EMAIL_DOCUMENT_LABEL}</button>
+                          <button type="button" className="rounded px-2 py-1 text-left text-[11px] hover:bg-accent hover:text-accent-foreground" onClick={() => setRowDialog({ row, mode: "note" })}>Note</button>
+                          <button type="button" className="rounded px-2 py-1 text-left text-[11px] hover:bg-accent hover:text-accent-foreground" disabled={!row.record || !canDeleteDocuments(user)} onClick={() => setRowDialog({ row, mode: "remove" })}>{DOCUMENT_WORKSPACE_MOVE_TO_DELETED_LABEL}</button>
+                        </div>
+                      </details>
                     </div>
                     {inboundNew && row.record ? (
                       <Button
@@ -1830,15 +1811,25 @@ export function DocumentWorkspace() {
         onClose={() => setRowDialog(null)}
         onReplace={async (reason, file) => {
           if (!rowDialog?.row.record || !canReplaceDocuments(user)) return;
-          await replaceDocumentInRegistry(rowDialog.row.record.id, file, actor);
-          stampDocumentReview({
-            recordId: rowDialog.row.record.id,
-            reviewStatus: "under_review",
-            reviewedBy: actor,
-            remarks: reason,
-          });
-          setRowDialog(null);
-          toast.success("Replacement stored as a new version.");
+          try {
+            const stored = await replaceDocumentInRegistry(rowDialog.row.record.id, file, actor);
+            if (reason.trim() && stored) {
+              await submitDocumentGovernance({
+                action: "review",
+                reviewStatus: "received",
+                reviewRemarks: reason.trim(),
+                opportunityId: lockedOpportunityId,
+                dealId: dealId || null,
+                documentId: stored.durableDocumentId || stored.id,
+                expectedContentVersion: stored.version,
+              });
+            }
+            await hydrateDocumentRegistryFromServer({ opportunityId: lockedOpportunityId });
+            setRowDialog(null);
+            toast.success("Replacement stored. Previous acceptance was cleared.");
+          } catch (error) {
+            toast.error(error instanceof Error ? error.message : "The replacement was not stored.");
+          }
         }}
         onRemove={async (reason) => {
           if (!rowDialog?.row.record || !canDeleteDocuments(user)) return;
@@ -1866,20 +1857,118 @@ export function DocumentWorkspace() {
           toast.message("Document email queued to Outbox. Nothing was sent.");
         }}
         onNote={(note) => {
-          if (rowDialog?.row.requestRef) {
-            markItemRemarks(lockedOpportunityId, rowDialog.row.requestRef, note);
-          }
-          if (rowDialog?.row.record) {
-            stampDocumentReview({
-              recordId: rowDialog.row.record.id,
-              reviewStatus: rowDialog.row.record.reviewStatus || "under_review",
-              reviewedBy: actor,
-              remarks: note,
+          if (!rowDialog?.row.record) return;
+          const currentReview = rowDialog.row.record.reviewStatus;
+          const noteStatus =
+            currentReview === "under_review" ||
+            currentReview === "accepted" ||
+            currentReview === "rejected" ||
+            currentReview === "replacement_requested" ||
+            currentReview === "received"
+              ? currentReview
+              : "received";
+          void submitDocumentGovernance({
+            action: "review",
+            reviewStatus: noteStatus,
+            reviewRemarks: note,
+            opportunityId: lockedOpportunityId,
+            dealId: dealId || null,
+            documentId: rowDialog.row.record.durableDocumentId || rowDialog.row.record.id,
+            expectedContentVersion: rowDialog.row.record.version,
+          })
+            .then(async () => {
+              await hydrateDocumentRegistryFromServer({ opportunityId: lockedOpportunityId });
+              setRowDialog(null);
+              toast.success("Note saved.");
+            })
+            .catch((error: unknown) => {
+              toast.error(error instanceof Error ? error.message : "The note was not saved.");
             });
-          }
-          setRowDialog(null);
-          toast.success("Internal note recorded on the registry row.");
         }}
+        onRename={(displayName) => {
+          if (!rowDialog?.row.record) return;
+          void submitDocumentGovernance({
+            action: "rename",
+            displayName,
+            opportunityId: lockedOpportunityId,
+            dealId: dealId || null,
+            documentId: rowDialog.row.record.durableDocumentId || rowDialog.row.record.id,
+            expectedContentVersion: rowDialog.row.record.version,
+          })
+            .then(async () => {
+              await hydrateDocumentRegistryFromServer({ opportunityId: lockedOpportunityId });
+              setRowDialog(null);
+              toast.success("Display name saved.");
+            })
+            .catch((error: unknown) => toast.error(error instanceof Error ? error.message : "The name was not saved."));
+        }}
+        onClassify={(typeRef) => {
+          if (!rowDialog?.row.record) return;
+          void submitDocumentGovernance({
+            action: "classify",
+            typeRef,
+            opportunityId: lockedOpportunityId,
+            dealId: dealId || null,
+            documentId: rowDialog.row.record.durableDocumentId || rowDialog.row.record.id,
+            expectedContentVersion: rowDialog.row.record.version,
+          })
+            .then(async () => {
+              await hydrateDocumentRegistryFromServer({ opportunityId: lockedOpportunityId });
+              setRowDialog(null);
+              toast.success("Classification saved. The document was not accepted.");
+            })
+            .catch((error: unknown) => toast.error(error instanceof Error ? error.message : "Classification was not saved."));
+        }}
+        onReassign={(participantId, documentScope) => {
+          if (!rowDialog?.row.record) return;
+          void submitDocumentGovernance({
+            action: "reassign",
+            participantId: documentScope === "shared" ? null : participantId,
+            documentScope,
+            opportunityId: lockedOpportunityId,
+            dealId: dealId || null,
+            documentId: rowDialog.row.record.durableDocumentId || rowDialog.row.record.id,
+            expectedContentVersion: rowDialog.row.record.version,
+          })
+            .then(async () => {
+              await hydrateDocumentRegistryFromServer({ opportunityId: lockedOpportunityId });
+              setRowDialog(null);
+              toast.success("Linked party saved.");
+            })
+            .catch((error: unknown) => toast.error(error instanceof Error ? error.message : "The party was not changed."));
+        }}
+        onMapLod={(lodRequestRef) => {
+          if (!rowDialog?.row.record) return;
+          void submitDocumentGovernance({
+            action: "map_lod",
+            lodRequestRef,
+            opportunityId: lockedOpportunityId,
+            dealId: dealId || null,
+            documentId: rowDialog.row.record.durableDocumentId || rowDialog.row.record.id,
+            expectedContentVersion: rowDialog.row.record.version,
+          })
+            .then(async () => {
+              await hydrateDocumentRegistryFromServer({ opportunityId: lockedOpportunityId });
+              setRowDialog(null);
+              toast.success("Checklist assignment saved. The document was not accepted.");
+            })
+            .catch((error: unknown) => toast.error(error instanceof Error ? error.message : "The checklist item was not assigned."));
+        }}
+        onReview={(reviewStatus, remarks) => {
+          if (!rowDialog?.row) return;
+          applyReview(rowDialog.row, reviewStatus, remarks);
+          setRowDialog(null);
+        }}
+        parties={parties
+          .filter((party) => party.selectable && party.entityId)
+          .map((party) => ({ id: party.entityId as string, label: `${party.displayName} · ${party.roleLabel}` }))}
+        lodChoices={rows
+          .filter((item) => item.requestRef && item.lodItem)
+          .map((item) => ({
+            requestRef: item.requestRef as string,
+            label: item.typeLabel,
+            typeRef: item.lodItem?.typeRef || "",
+          }))}
       />
       <Dialog
         open={deletedOpen}

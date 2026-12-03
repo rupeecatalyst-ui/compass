@@ -5,7 +5,6 @@ import Image from "next/image";
 import {
   Download,
   Expand,
-  History,
   Maximize2,
   RotateCw,
   Shrink,
@@ -56,8 +55,6 @@ export function DocumentWorkspacePreview({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [versionId, setVersionId] = useState<string | null>(null);
   const [reason, setReason] = useState("");
-  const [historyOpen, setHistoryOpen] = useState(false);
-
   const versions = row.record?.versions ?? EMPTY_VERSIONS;
   const currentVersionId = versions.find((v) => v.isCurrent)?.id ?? versions[0]?.id ?? null;
   const version =
@@ -140,9 +137,6 @@ export function DocumentWorkspacePreview({
           <Button type="button" size="sm" variant="ghost" className="h-7 px-2" onClick={() => setRotation((r) => (r + 90) % 360)}>
             <RotateCw className="h-3.5 w-3.5" />
           </Button>
-          <Button type="button" size="sm" variant="ghost" className="h-7 px-2" onClick={() => setHistoryOpen((v) => !v)}>
-            <History className="h-3.5 w-3.5" />
-          </Button>
           <Button type="button" size="sm" variant="ghost" className="h-7 px-2" onClick={onToggleFullscreen}>
             {fullscreen ? <Shrink className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
           </Button>
@@ -155,6 +149,7 @@ export function DocumentWorkspacePreview({
               onClick={() => void downloadDocumentFromRegistry(row.record!, version?.id)}
             >
               <Download className="h-3.5 w-3.5" />
+              Download
             </Button>
           ) : null}
           <Button
@@ -173,27 +168,6 @@ export function DocumentWorkspacePreview({
         </div>
       </header>
       <div className="flex min-h-0 flex-1">
-        {historyOpen ? (
-          <nav className="w-36 shrink-0 overflow-y-auto border-r border-border/60 p-2" aria-label="Version history">
-            {versions.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className={cn(
-                  "mb-1 w-full rounded-md border px-2 py-1.5 text-left text-[10px]",
-                  item.id === version?.id ? "border-primary bg-primary/10" : "border-border/60",
-                )}
-                onClick={() => setVersionId(item.id)}
-              >
-                v{item.version}
-                {item.isCurrent ? " · current" : ""}
-              </button>
-            ))}
-            {versions.length === 0 ? (
-              <p className="text-[10px] text-muted-foreground">No versions</p>
-            ) : null}
-          </nav>
-        ) : null}
         <div className="min-w-0 flex-1 overflow-auto bg-muted/20 p-3">
           {previewable ? (
             isImage ? (
@@ -219,7 +193,9 @@ export function DocumentWorkspacePreview({
             )
           ) : (
             <p className="text-sm text-muted-foreground">
-              Preview is unavailable for this file. Download to review the original.
+              {version && canPreviewDocument(version.mimeType, version.originalFilename)
+                ? "This document is not available."
+                : "Preview is unavailable for this file. Use Download to open the original."}
             </p>
           )}
         </div>

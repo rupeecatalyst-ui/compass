@@ -23,8 +23,20 @@ export type ZipPackageManifestEntry = {
   bytes: number;
 };
 
+export function assertCompleteZipSelection(input: {
+  requestedNames: string[];
+  retrievedNames: string[];
+}): { ok: true } | { ok: false; code: "INCOMPLETE_ZIP"; missing: string[] } {
+  const retrieved = new Set(input.retrievedNames);
+  const missing = input.requestedNames.filter((name) => !retrieved.has(name));
+  if (missing.length > 0 || input.retrievedNames.length !== input.requestedNames.length) {
+    return { ok: false, code: "INCOMPLETE_ZIP", missing };
+  }
+  return { ok: true };
+}
+
 function safeSegment(value: string): string {
-  const cleaned = value.replace(/[<>:"/\\|?*\u0000-\u001f]+/g, " ").trim() || "item";
+  const cleaned = value.replace(/[<>:"/\\|?*\u0000-\u001f]+/g, " ").replace(/\.\.+/g, " ").trim() || "item";
   return cleaned.slice(0, 80);
 }
 
