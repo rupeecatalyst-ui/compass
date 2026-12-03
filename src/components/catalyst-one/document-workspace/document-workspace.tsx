@@ -90,6 +90,8 @@ import {
 } from "@/lib/document-workspace";
 import { mapDealLenderRecipients } from "@/lib/document-workspace/lender-pack";
 import { fetchDocumentWorkspaceContext } from "@/lib/document-workspace/context-client";
+import { sendTransactionOperationalEmail } from "@/lib/enterprise-communication-center/operational-transaction-email-api";
+import { createUnclassifiedDocumentTypeRef } from "@/constants/document-intake";
 import {
   buildDocumentWorkspaceHref,
   composerMustRefuseStaleContext,
@@ -137,7 +139,6 @@ import {
 } from "@/lib/document-workspace/linked-parties";
 import { validateLockedDocumentSelection } from "@/lib/document-workspace/selection";
 import { mapReviewStatusToRequestable } from "@/lib/document-workspace/checklist-selection";
-import { inboundEmailVersionKey } from "@/lib/document-workspace/inbound-email-new";
 import { downloadTemporaryDocumentWorkspaceZip } from "@/lib/document-workspace/temporary-zip";
 import { DOCUMENT_WORKSPACE_NEW_FROM_EMAIL_BADGE, DOCUMENT_WORKSPACE_MARK_AS_SEEN_LABEL, DOCUMENT_WORKSPACE_SENDER_CC_MISSING, DOCUMENT_WORKSPACE_CLOSE_DESK_LABEL, DOCUMENT_WORKSPACE_DESK_DIALOG_DESCRIPTION, DOCUMENT_WORKSPACE_DESK_DIALOG_TITLE, DOCUMENT_WORKSPACE_DESK_LIST_ACTION_CLASSNAME, DOCUMENT_WORKSPACE_DESK_PREVIEW_ACTION_CLASSNAME, DOCUMENT_WORKSPACE_DESK_PREVIEW_SPLIT_CLASSNAME, DOCUMENT_WORKSPACE_DESK_SHEET_CLASSNAME } from "@/constants/document-workspace-refinement-014";
 import {
@@ -153,7 +154,10 @@ import { Mail } from "lucide-react";
 import type { OutboxMessage } from "@/types/enterprise-action-center";
 import { restoreDocumentWorkspaceViewDocumentsFocus } from "@/lib/document-workspace/transaction-card-grid";
 
+import { useDocumentWorkspaceBoundary } from "./use-document-workspace-boundary";
+
 export function DocumentWorkspace() {
+  const { anchorRef, boundaryStyle } = useDocumentWorkspaceBoundary();
   const { user } = useAuthContext();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -195,7 +199,22 @@ export function DocumentWorkspace() {
   const [linkedParties, setLinkedParties] = useState<DocumentWorkspaceLinkedParty[]>([]);
   const [activePartyKey, setActivePartyKey] = useState("primary");
   const [mailbox, setMailbox] = useState<"request" | "send" | null>(null);
+  const [mailboxKind, setMailboxKind] = useState<"custom" | "template">("template");
+  const [mailboxRequestedList, setMailboxRequestedList] = useState<string[]>([]);
+  const [mailboxFingerprint, setMailboxFingerprint] = useState<string | null>(null);
+  const mailboxScope = `${mailboxFingerprint || ""}|${mailbox || ""}|${activePartyKey}|${ownerTab}`;
+  const currentMailboxScope = useRef(mailboxScope);
+  currentMailboxScope.current = mailboxScope;
+  const previousCommunicationOwner = useRef(`${activePartyKey}|${ownerTab}`);
+  const currentCommunicationFingerprint = useRef<string | null>(null);
+  currentCommunicationFingerprint.current =
+    lockMatchesCurrentDocumentWorkspaceRequest(lock, request) && !lockError
+      ? lock?.fingerprint || null
+      : null;
   const [inboundNewIds, setInboundNewIds] = useState<string[]>([]);
+  const [inboundVersionKeys, setInboundVersionKeys] = useState<Record<string, string>>({});
+  const seenPending = useRef(false);
+  const [seenPendingId, setSeenPendingId] = useState<string | null>(null);
   const [inboundReviewItems, setInboundReviewItems] = useState<DocumentWorkspaceInboundReviewItem[]>([]);
   const [inboundNewByOwner, setInboundNewByOwner] = useState<Record<string, number>>({});
   const [whatsappShareOpen, setWhatsappShareOpen] = useState(false);
@@ -314,9 +333,10 @@ export function DocumentWorkspace() {
           `/api/document-workspace/refinement-014?view=inbound-new&opportunityId=${encodeURIComponent(lock.opportunityId)}&dealId=${encodeURIComponent(lock.dealId || "")}`,
         );
         const json = await inbound.json().catch(() => ({}));
-        const unseen = (json?.data?.unseen ?? []) as Array<{ documentId: string; ownerEntityId?: string | null; contactId?: string | null }>;
+        const unseen = (json?.data?.unseen ?? []) as Array<{ documentId: string; versionKey: string; ownerEntityId?: string | null; contactId?: string | null }>;
         if (!cancelled) {
           setInboundNewIds(unseen.map((row) => row.documentId));
+          setInboundVersionKeys(Object.fromEntries(unseen.map((row) => [row.documentId, row.versionKey])));
           const byOwner: Record<string, number> = {};
           for (const row of unseen) {
             const owner = row.ownerEntityId || row.contactId;
@@ -344,7 +364,7 @@ export function DocumentWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, [lock?.opportunityId, lock?.dealId]);
+  }, [lock?.opportunityId, lock?.dealId, registryTick]);
 
   useEffect(() => {
     const transition = documentWorkspaceTransientUiAfterFingerprintChange({
@@ -365,6 +385,12 @@ export function DocumentWorkspace() {
       setSecureLink(transition.secureLink);
       setLenderRecipientId(transition.lenderRecipientId);
       setMailbox(transition.mailbox);
+      setMailboxFingerprint(null);
+      setMailboxRequestedList([]);
+      setWhatsappShareOpen(false);
+      setRowDialog(null);
+      setDueDate("");
+      setCoverSubject("Document pack for review");
     }
     const restored = contextKey ? readDocumentWorkspaceRestore(contextKey) : null;
     setOwnerTab(parseOwnerTabParam(request.ownerTab || restored?.ownerTab));
@@ -400,8 +426,8 @@ export function DocumentWorkspace() {
     if (
       composerMustRefuseStaleContext({
         openedFingerprint: composerFingerprint,
-        currentFingerprint: lock?.fingerprint || contextKey,
-        authorised: Boolean(lock) && !lockError,
+        currentFingerprint: currentCommunicationFingerprint.current,
+        authorised: Boolean(currentCommunicationFingerprint.current),
       })
     ) {
       setComposer(null);
@@ -409,6 +435,18 @@ export function DocumentWorkspace() {
       toast.error(DOCUMENT_WORKSPACE_STALE_CONTEXT);
     }
   }, [composer, composerFingerprint, contextKey, lock, lockError]);
+
+  useEffect(() => {
+    const owner = `${activePartyKey}|${ownerTab}`;
+    if (previousCommunicationOwner.current === owner) return;
+    previousCommunicationOwner.current = owner;
+    setSelectedIds([]);
+    setMailbox(null);
+    setMailboxFingerprint(null);
+    setMailboxRequestedList([]);
+    setWhatsappShareOpen(false);
+    setRowDialog(null);
+  }, [activePartyKey, ownerTab]);
 
   const participants = useMemo(
     () => (file ? resolveLoanParticipants(file) : []),
@@ -569,26 +607,38 @@ export function DocumentWorkspace() {
     applyLockedHref(next);
   };
 
+  const markInboundSeen = async (documentId: string) => {
+    const fingerprint = currentCommunicationFingerprint.current;
+    if (!fingerprint || seenPending.current || !inboundVersionKeys[documentId]) return;
+    seenPending.current = true;
+    setSeenPendingId(documentId);
+    try {
+      const response = await authenticatedJsonFetch("/api/document-workspace/refinement-014", {
+        method: "POST",
+        body: JSON.stringify({ action: "mark_seen", documentId,
+          opportunityId: lockedOpportunityId, dealId: dealId || null,
+          versionKey: inboundVersionKeys[documentId] }),
+      });
+      if (currentCommunicationFingerprint.current !== fingerprint) return;
+      if (!response.ok) throw new Error("Could not mark as seen. Refresh the workspace and try again.");
+      setRegistryTick((tick) => tick + 1);
+      toast.success("Marked as seen.");
+    } catch (error) {
+      if (currentCommunicationFingerprint.current === fingerprint) {
+        toast.error(error instanceof Error ? error.message : "Could not mark as seen. Try again.");
+      }
+    } finally {
+      seenPending.current = false;
+      setSeenPendingId(null);
+    }
+  };
+
   const openPreview = (id: string) => {
     savedScroll.current = tableScrollRef.current?.scrollTop ?? 0;
     setPreviewId(id);
     const row = rows.find((item) => item.id === id);
     if (row?.record && inboundNewIds.includes(row.record.id)) {
-      const version = row.record.versions.find((v) => v.isCurrent) ?? row.record.versions[0];
-      void authenticatedJsonFetch("/api/document-workspace/refinement-014", {
-        method: "POST",
-        body: JSON.stringify({
-          action: "mark_seen",
-          documentId: row.record.id,
-          versionKey: inboundEmailVersionKey({
-            versionId: version?.id,
-            versionNumber: version?.version,
-            uploadedAt: version?.uploadedAt,
-          }),
-        }),
-      }).then(() => {
-        setInboundNewIds((ids) => ids.filter((item) => item !== row.record?.id));
-      });
+      void markInboundSeen(row.record.id);
     }
   };
   const closePreview = () => {
@@ -690,11 +740,12 @@ export function DocumentWorkspace() {
   };
 
   const onAction = (id: DocumentWorkspaceActionId) => {
+    const actionFingerprint = lock?.fingerprint;
     if (
       composerMustRefuseStaleContext({
         openedFingerprint: lock?.fingerprint,
-        currentFingerprint: contextKey,
-        authorised: Boolean(lock) && !lockError,
+        currentFingerprint: currentCommunicationFingerprint.current,
+        authorised: Boolean(currentCommunicationFingerprint.current),
       })
     ) {
       toast.error(DOCUMENT_WORKSPACE_STALE_CONTEXT);
@@ -744,7 +795,7 @@ export function DocumentWorkspace() {
         .then(async (res) => {
           const json = await res.json().catch(() => ({}));
           const data = json?.data ?? json;
-          if (data?.uploadPath) {
+          if (data?.uploadPath && currentCommunicationFingerprint.current === actionFingerprint) {
             setSecureLink(`${window.location.origin}${data.uploadPath}`);
           }
         })
@@ -763,6 +814,9 @@ export function DocumentWorkspace() {
         uploadToken: session.uploadSession?.token,
       });
       toast.message("Request drafted. Nothing has been sent.");
+      setMailboxFingerprint(lock!.fingerprint);
+      setMailboxKind("template");
+      setMailboxRequestedList(target.map(row => row.typeLabel));
       setMailbox("request");
       return;
     }
@@ -782,6 +836,8 @@ export function DocumentWorkspace() {
         toast.error("Selection must stay inside this locked transaction.");
         return;
       }
+      setMailboxFingerprint(lock!.fingerprint);
+      setMailboxKind(id === "custom_email" ? "custom" : "template");
       setMailbox("send");
       return;
     }
@@ -995,6 +1051,7 @@ export function DocumentWorkspace() {
 
   const opener = (
       <div
+        ref={anchorRef}
         data-document-workspace-opener="012"
         data-document-workspace-opener-013=""
         className="flex min-h-[calc(100dvh-4rem)] w-full min-w-0 flex-col gap-4 overflow-x-hidden p-4 sm:p-6"
@@ -1031,6 +1088,7 @@ export function DocumentWorkspace() {
           allowOutsideClose={false}
           overlayClassName="bg-black/40"
           className={DOCUMENT_WORKSPACE_DESK_SHEET_CLASSNAME}
+          style={boundaryStyle}
           data-document-workspace-desk="014"
           data-document-workspace-desk-layout="right-sheet"
           aria-labelledby="document-workspace-desk-title"
@@ -1271,20 +1329,20 @@ export function DocumentWorkspace() {
           )}
         >
           <DocumentWorkspaceInboundReview
+            key={`inbound-review:${contextKey}`}
             items={inboundReviewItems}
             opportunityId={lockedOpportunityId}
             dealId={dealId || null}
             inboundNewIds={inboundNewIds}
             onChanged={() => {
-              void authenticatedJsonFetch(
-                `/api/document-workspace/refinement-014?view=inbound-review&opportunityId=${encodeURIComponent(lockedOpportunityId)}&dealId=${encodeURIComponent(dealId || "")}`,
-              ).then(async (res) => {
-                const json = await res.json().catch(() => ({}));
-                setInboundReviewItems((json?.data?.items ?? []) as DocumentWorkspaceInboundReviewItem[]);
+              setRegistryTick((tick) => tick + 1);
+              void hydrateDocumentRegistryFromServer({ opportunityId: lockedOpportunityId }).catch(() => {
+                toast.error("Review saved. Refresh the workspace to reload the document list.");
               });
             }}
           />
           <DocumentWorkspaceOpsBar
+            onEmail={() => onAction("custom_email")}
             canUpload={canUploadDocuments(user)}
             inboundRecords={unclassified}
             onAddFiles={(input) => void uploadFilesToCategory(input)}
@@ -1477,25 +1535,10 @@ export function DocumentWorkspace() {
                         size="sm"
                         variant="ghost"
                         className="mt-1 h-7 px-2"
-                        onClick={() => {
-                          const version = row.record?.versions.find((v) => v.isCurrent) ?? row.record?.versions[0];
-                          void authenticatedJsonFetch("/api/document-workspace/refinement-014", {
-                            method: "POST",
-                            body: JSON.stringify({
-                              action: "mark_seen",
-                              documentId: row.record?.id,
-                              versionKey: inboundEmailVersionKey({
-                                versionId: version?.id,
-                                versionNumber: version?.version,
-                                uploadedAt: version?.uploadedAt,
-                              }),
-                            }),
-                          }).then(() => {
-                            setInboundNewIds((ids) => ids.filter((id) => id !== row.record?.id));
-                          });
-                        }}
+                        disabled={seenPendingId !== null}
+                        onClick={() => void markInboundSeen(row.record!.id)}
                       >
-                        {DOCUMENT_WORKSPACE_MARK_AS_SEEN_LABEL}
+                        {seenPendingId === row.record.id ? "Saving…" : DOCUMENT_WORKSPACE_MARK_AS_SEEN_LABEL}
                       </Button>
                     ) : null}
                   </td>
@@ -1652,21 +1695,58 @@ export function DocumentWorkspace() {
       ) : null}
 
       <DocumentWorkspaceMailbox
-        open={Boolean(mailbox)}
+        key={`${activePartyKey}|${ownerTab}|${mailbox || "closed"}`}
+        open={Boolean(mailbox) && !composerMustRefuseStaleContext({
+          openedFingerprint: mailboxFingerprint,
+          currentFingerprint: currentCommunicationFingerprint.current,
+          authorised: Boolean(currentCommunicationFingerprint.current),
+        })}
         contextFingerprint={lock?.fingerprint || contextKey}
+        opportunityId={lockedOpportunityId}
+        dealId={dealId || null}
+        initialKind={mailboxKind}
+        onAttachDocument={async uploaded => {
+          if (!lockedLinks || !canUploadDocuments(user) || currentMailboxScope.current !== mailboxScope || composerMustRefuseStaleContext({ openedFingerprint: mailboxFingerprint, currentFingerprint: currentCommunicationFingerprint.current })) {
+            throw new Error(DOCUMENT_WORKSPACE_STALE_CONTEXT);
+          }
+          const { record } = await uploadDocumentToRegistry({
+            file: uploaded,
+            typeRef: createUnclassifiedDocumentTypeRef(),
+            categoryLabel: "Other Documents",
+            uploadedBy: actor,
+            uploadedByUserId: user?.id,
+            links: {
+              ...lockedLinks,
+              participantId: activeParty?.entityKind === "context" ? undefined : activeParty?.participantRowId || undefined,
+              ownerEntityId: activeParty?.entityId || undefined,
+              participantRole: activeParty?.entityKind === "context" ? undefined : activeParty?.role,
+              documentScope: activeParty?.key === "shared" || activeParty?.key === "property" || !activeParty?.entityId ? "shared" : "applicant",
+            },
+            uploadSource: "email",
+            requireServerPersistence: true,
+          });
+          if (currentMailboxScope.current !== mailboxScope || composerMustRefuseStaleContext({ openedFingerprint: mailboxFingerprint, currentFingerprint: currentCommunicationFingerprint.current })) {
+            throw new Error(DOCUMENT_WORKSPACE_STALE_CONTEXT);
+          }
+          return { id: record.id, filename: record.displayName, versionLabel: `v${record.version}` };
+        }}
         mode={mailbox === "request" ? "request" : "send"}
         fromEmail={user?.email || ""}
         senderCc={user?.email || ""}
         initialTo={activeParty?.email || ""}
-        attachments={selectedRows.map((row) => ({
-          id: row.id,
+        attachments={selectedRows.filter(row => row.record).map((row) => ({
+          id: row.record!.id,
           filename: row.record?.displayName || row.typeLabel,
           versionLabel: `v${row.record?.versions.find((v) => v.isCurrent)?.version ?? row.record?.version ?? 1}`,
         }))}
-        requestedList={selectedRows.map((row) => row.typeLabel)}
+        requestedList={mailboxRequestedList}
         secureLink={mailbox === "request" ? secureLink : undefined}
         onClose={() => setMailbox(null)}
         onSaveDraft={({ subject, htmlBody }) => {
+          if (currentMailboxScope.current !== mailboxScope || composerMustRefuseStaleContext({ openedFingerprint: mailboxFingerprint, currentFingerprint: currentCommunicationFingerprint.current })) {
+            toast.error(DOCUMENT_WORKSPACE_STALE_CONTEXT);
+            return;
+          }
           const queued = queueOutboxMessage({
             channel: "email",
             entityType: "opportunity",
@@ -1680,76 +1760,36 @@ export function DocumentWorkspace() {
           pauseOutboxCountdown(queued.id);
           toast.message("Draft saved to Outbox. Nothing has been sent.");
         }}
-        onQueue={({ to, cc, subject, htmlBody, zip }) => {
-          const requestRefs = selectedRequestRefs(
-            selectedRows.filter((row) => row.lodItem && mapReviewStatusToRequestable(row.reviewStatus)).map((row) => row.lodItem!),
-          );
-          const prepare = requestRefs.length
-            ? authenticatedJsonFetch("/api/document-workspace/refinement-014", {
-                method: "POST",
-                body: JSON.stringify({
-                  action: "prepare_handoff",
-                  opportunityId: lockedOpportunityId,
-                  dealId: dealId || null,
-                  channel: "email",
-                  selectedRefs: requestRefs,
-                  to,
-                  cc,
-                  htmlBody,
-                  queueEmail: true,
-                }),
-              })
-            : authenticatedJsonFetch("/api/document-workspace/refinement-014", {
-                method: "POST",
-                body: JSON.stringify({
-                  action: "compose_validate",
-                  opportunityId: lockedOpportunityId,
-                  dealId: dealId || null,
-                  documentIds: selectedRows.map((row) => row.record?.id).filter(Boolean),
-                  to,
-                  cc,
-                  htmlBody,
-                }),
-              });
-          void prepare.then(async (res) => {
-            const json = await res.json().catch(() => ({}));
-            const data = json?.data ?? json;
-            if (!data?.ok && data?.code === "MISSING_OR_INVALID_SENDER_EMAIL") {
-              toast.error(data?.message || DOCUMENT_WORKSPACE_SENDER_CC_MISSING);
-              return;
-            }
-            if (data?.sent) {
-              toast.error("Email was not sent.");
-              return;
-            }
-            const queued = queueOutboxMessage({
-              channel: "email",
-              entityType: "opportunity",
-              entityId: lockedOpportunityId,
-              recipientId: activeParty?.entityId || "customer",
-              recipientName: to[0] || lock?.customerName || "Customer",
-              recipientType: "customer",
+        onQueue={async ({ subject, textBody, documentIds, primaryToRole, internalUserId, includePrimaryTo, toRecipients, ccRecipients }) => {
+          if (currentMailboxScope.current !== mailboxScope || composerMustRefuseStaleContext({ openedFingerprint: mailboxFingerprint, currentFingerprint: currentCommunicationFingerprint.current })) {
+            toast.error(DOCUMENT_WORKSPACE_STALE_CONTEXT);
+            return;
+          }
+          try {
+            const result = await sendTransactionOperationalEmail({
+              opportunityId: lockedOpportunityId,
+              dealId: dealId || null,
+              eventType: mailbox === "request" ? "document_request" : "customer_communication",
               subject,
-              body: data.text || htmlBody,
+              textBody,
+              documentIds, primaryToRole, internalUserId, includePrimaryTo, toRecipients, ccRecipients,
             });
-            pauseOutboxCountdown(queued.id);
-            void authenticatedJsonFetch("/api/document-workspace/refinement-014", {
-              method: "POST",
-              body: JSON.stringify({
-                action: "share_event",
-                opportunityId: lockedOpportunityId,
-                dealId: dealId || null,
-                recipientLabel: to[0] || "Recipient",
-                recipientEmail: to[0] || null,
-                documentIds: selectedRows.map((row) => row.record?.id).filter(Boolean),
-                versionIds: selectedRows.map((row) => row.record?.versions.find((v) => v.isCurrent)?.id).filter(Boolean),
-                attachmentMode: zip ? "zip" : "individual",
-                outboxId: queued.id,
-              }),
-            });
-            toast.message("Queued to Outbox (paused). No email or OTP was sent.");
+            if (currentMailboxScope.current !== mailboxScope || composerMustRefuseStaleContext({ openedFingerprint: mailboxFingerprint, currentFingerprint: currentCommunicationFingerprint.current })) return;
+            if (!result.ok || result.deliveryStatus !== "sent") {
+              toast.error(
+                result.failureCode === "MISSING_OR_INVALID_SENDER_EMAIL"
+                  ? "Your sender email could not be verified."
+                  : result.deliveryStatus === "disabled"
+                    ? "Email sending is currently unavailable."
+                    : "Email was not sent. Please check the recipients and try again.",
+              );
+              return;
+            }
+            toast.success("Email sent");
             setMailbox(null);
-          });
+          } catch {
+            toast.error("Email could not be sent. Please try again.");
+          }
         }}
       />
 

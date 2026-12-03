@@ -4,13 +4,17 @@
  */
 
 /**
- * Max rows for paginated *preview diagnostics* only.
- * Approval / freeze scans the complete selected dataset with no row cap.
+ * Max rows for paginated preview diagnostics only.
+ * Approval reads until the dataset ends, or until the phase-1 ceiling is exceeded.
+ * Stopping at the ceiling before the dataset ends is an incomplete scan.
  */
 export const MARKETING_AUDIENCE_SCAN_MAX_ROWS = 2000 as const;
 
-/** Page size when streaming source rows for audience evaluation. */
-export const MARKETING_AUDIENCE_SCAN_PAGE_SIZE = 100 as const;
+/**
+ * Page size when streaming source rows for audience evaluation.
+ * Sized so a 15,000-recipient approval stays under the Sheets per-minute read quota.
+ */
+export const MARKETING_AUDIENCE_SCAN_PAGE_SIZE = 1000 as const;
 
 /** Sentinel: approval calculations must not apply MARKETING_AUDIENCE_SCAN_MAX_ROWS. */
 export const MARKETING_AUDIENCE_APPROVAL_SCAN_UNLIMITED = true as const;

@@ -1,3 +1,4 @@
+import { resolveCaseReadAccess, assertDealReadAccess } from "@server/services/enterprise-case-visibility/read-access";
 import {
   errorResponse,
   fromAuthError,
@@ -56,9 +57,10 @@ export async function GET(request: Request, context: Ctx) {
     async ({ correlationId }) => {
       try {
         enterpriseDealApiGuard();
-        requireAccessToken(request);
+        const actor = requireAccessToken(request);
+        const readAccess = await resolveCaseReadAccess(actor.userId);
         const include = parseInclude(new URL(request.url));
-        const deal = await enterpriseDealService.getDeal(dealId, include);
+        const deal = await enterpriseDealService.getDeal(dealId, include, readAccess);
         return successResponse(deal, 200, correlationId);
       } catch (err) {
         const mapped = mapDealRouteError(err);
@@ -89,6 +91,8 @@ export async function PATCH(request: Request, context: Ctx) {
       try {
         enterpriseDealApiGuard();
         const actor = requireAccessToken(request);
+        const access = await resolveCaseReadAccess(actor.userId);
+        await assertDealReadAccess(access, dealId);
         const body = await request.json();
         let before: Record<string, unknown> = {};
         try {

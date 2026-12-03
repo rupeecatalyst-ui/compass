@@ -1,7 +1,7 @@
 /**
  * CO-MARKETING-REDESIGN-011 — Admin Marketing Asset Library API.
  * Campaign collateral only. Separate from Document Registry. No campaign send.
- * Fixture storage only — never Hostinger or an external provider.
+ * Durable Prisma storage. Public retrieval remains approved images only.
  */
 
 import {
@@ -20,6 +20,7 @@ import type {
 } from "@/constants/enterprise-marketing-engine/assets";
 import { resolveMarketingOrganizationId } from "@server/services/enterprise-marketing-engine/organization";
 import { marketingAssetService } from "@server/services/enterprise-marketing-engine";
+import { normalizeMarketingAssetRights } from "@/lib/enterprise-marketing-engine/asset-rights";
 
 function requireAdministrator(actor: { role: string }) {
   if (actor.role !== "SUPER_ADMIN" && actor.role !== "ADMIN") {
@@ -55,13 +56,13 @@ export async function GET(request: Request) {
     assertMarketingPermission(ctx, MARKETING_PERMISSIONS.ASSET_MANAGE);
     const assetId = url.searchParams.get("id");
     if (assetId) {
-      const asset = marketingAssetService.get(ctx, assetId);
+      const asset = await marketingAssetService.get(ctx, assetId);
       if (url.searchParams.get("view") === "usage") {
         return successResponse({ asset, usage: asset.usageReferences });
       }
       return successResponse({ asset });
     }
-    const assets = marketingAssetService.list(ctx, {
+    const assets = await marketingAssetService.list(ctx, {
       includeArchived: url.searchParams.get("includeArchived") === "1",
       search: url.searchParams.get("search"),
       assetType: (url.searchParams.get("assetType") as MarketingAssetType | "all" | null) ?? "all",
@@ -106,6 +107,12 @@ export async function POST(request: Request) {
       active?: boolean;
       altText?: string;
       productCategory?: MarketingAssetProductCategory;
+      rights?: {
+        source?: string;
+        license?: string;
+        attribution?: string;
+        restrictions?: string;
+      };
       width?: number | null;
       height?: number | null;
       filename?: string;
@@ -123,7 +130,7 @@ export async function POST(request: Request) {
         return errorResponse(400, "INVALID_INPUT", "assetId is required");
       }
       assertMarketingPermission(ctx, MARKETING_PERMISSIONS.ASSET_MANAGE);
-      const asset = marketingAssetService.archive(ctx, body.assetId);
+      const asset = await marketingAssetService.archive(ctx, body.assetId);
       return successResponse({ asset });
     }
 
@@ -131,7 +138,7 @@ export async function POST(request: Request) {
       if (!body.assetId || typeof body.active !== "boolean") {
         return errorResponse(400, "INVALID_INPUT", "assetId and active are required");
       }
-      const asset = marketingAssetService.setActive(ctx, body.assetId, body.active);
+      const asset = await marketingAssetService.setActive(ctx, body.assetId, body.active);
       return successResponse({ asset });
     }
 
@@ -139,7 +146,7 @@ export async function POST(request: Request) {
       if (!body.assetId || !body.url) {
         return errorResponse(400, "INVALID_INPUT", "assetId and url are required");
       }
-      const asset = marketingAssetService.replace(ctx, body.assetId, {
+      const asset = await marketingAssetService.replace(ctx, body.assetId, {
         url: body.url,
         mimeType: body.mimeType ?? "image/png",
         byteSize: body.byteSize,
@@ -155,7 +162,7 @@ export async function POST(request: Request) {
       if (!body.assetId) {
         return errorResponse(400, "INVALID_INPUT", "assetId is required");
       }
-      const selected = marketingAssetService.selectForCampaign(ctx, body.assetId);
+      const selected = await marketingAssetService.selectForCampaign(ctx, body.assetId);
       return successResponse({ selected });
     }
 
@@ -163,14 +170,14 @@ export async function POST(request: Request) {
       if (!body.assetId || !body.approvalStatus) {
         return errorResponse(400, "INVALID_INPUT", "assetId and approvalStatus are required");
       }
-      const asset = marketingAssetService.setApproval(ctx, body.assetId, body.approvalStatus);
+      const asset = await marketingAssetService.setApproval(ctx, body.assetId, body.approvalStatus);
       return successResponse({ asset });
     }
 
     if (!(body.title?.trim() || body.name?.trim()) || !body.url || !body.category) {
       return errorResponse(400, "INVALID_INPUT", "title, url, and category are required");
     }
-    const asset = marketingAssetService.upload(ctx, {
+    const asset = await marketingAssetService.upload(ctx, {
       title: body.title ?? body.name ?? "",
       name: body.name ?? body.title,
       mimeType: body.mimeType ?? "",
@@ -180,6 +187,7 @@ export async function POST(request: Request) {
       url: body.url,
       byteSize: body.byteSize,
       altText: body.altText,
+      rights: body.rights ? normalizeMarketingAssetRights(body.rights) : undefined,
       productCategory: body.productCategory,
       width: body.width,
       height: body.height,

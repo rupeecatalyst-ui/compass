@@ -29,7 +29,10 @@ import {
   MARKETING_CONTROLLED_TEST_BATCH_SIZES,
   MARKETING_DEFAULT_BATCH_POLICY,
 } from "@/constants/enterprise-marketing-engine/execution";
-import { MARKETING_LIVE_PROVIDER_SENDING_DISABLED } from "@/constants/enterprise-marketing-engine/delivery-operations";
+import {
+  MARKETING_CONTROLLED_FIVE_CONFIRMATION_PHRASE,
+  MARKETING_LIVE_PROVIDER_SENDING_DISABLED,
+} from "@/constants/enterprise-marketing-engine/delivery-operations";
 import {
   assertMarketingDeliveryConfirmation,
 } from "@/lib/enterprise-marketing-engine/delivery-operations";
@@ -133,7 +136,8 @@ export async function POST(request: Request) {
         | "test_send"
         | "reopen_draft"
         | "simulate_launch"
-        | "retry_eligible_failures";
+        | "retry_eligible_failures"
+        | "controlled_five_send";
       /** Lifecycle action when action=transition */
       lifecycleAction?: MarketingCampaignAction;
       campaignId?: string;
@@ -182,14 +186,12 @@ export async function POST(request: Request) {
       note?: string;
       confirmed?: boolean;
       confirmationPhrase?: string;
-      /** Test / EUM grant overrides — never enables send. */
-      marketingPermissions?: string[];
       /** Rejected if present — SAVE must not publish. */
       status?: string;
     };
 
     const action = body.action ?? "create";
-    const ctx = await actorCtx(actor, body.marketingPermissions);
+    const ctx = await actorCtx(actor);
 
     if (body.status !== undefined && action === "save") {
       return errorResponse(
@@ -324,6 +326,13 @@ export async function POST(request: Request) {
       if (!body.campaignId) {
         return errorResponse(400, "INVALID_INPUT", "campaignId is required");
       }
+      if (typeof body.testRecipientEmail !== "string" && body.testRecipientEmail != null) {
+        return errorResponse(400, "INVALID_INPUT", "test_send accepts exactly one recipient email");
+      }
+      const extraRecipients = (body as { testRecipientEmails?: unknown }).testRecipientEmails;
+      if (Array.isArray(extraRecipients)) {
+        return errorResponse(400, "INVALID_INPUT", "test_send cannot expand to multiple recipients");
+      }
       const result = await marketingCampaignService.testSend(ctx, body.campaignId, {
         recipientEmail: body.testRecipientEmail ?? "",
         personalization: body.personalization,
@@ -398,6 +407,13 @@ export async function POST(request: Request) {
           confirmationPhrase: body.confirmationPhrase,
         });
         const tick = await marketingExecutionService.runNextBatch(body.campaignId, org);
+        if (tick.liveProviderInvoked || tick.dryRun !== true || tick.processed > 0 || tick.claimed > 0) {
+          return errorResponse(
+            500,
+            "LIVE_PROVIDER_FORBIDDEN",
+            "Run Next Batch is simulated and must not deliver or advance recipient state.",
+          );
+        }
         return successResponse({
           tick,
           execution: marketingExecutionService.getSummary(body.campaignId),
@@ -414,11 +430,53 @@ export async function POST(request: Request) {
         org,
         testBatchSize,
       );
+      if (
+        tick.liveProviderInvoked ||
+        tick.dryRun !== true ||
+        tick.processed > 0 ||
+        tick.claimed > 0 ||
+        tick.actuallySent === true
+      ) {
+        return errorResponse(
+          500,
+          "LIVE_PROVIDER_FORBIDDEN",
+          "Run Test Batch is simulated and must not deliver or advance recipient state.",
+        );
+      }
       return successResponse({
         tick,
         execution: marketingExecutionService.getSummary(body.campaignId),
-        deliveryLabel: tick.deliveryLabel,
+        deliveryLabel: "SIMULATED",
+        actuallySent: false,
+      });
+    }
+
+    if (action === "controlled_five_send") {
+      if (!body.campaignId) {
+        return errorResponse(400, "INVALID_INPUT", "campaignId is required");
+      }
+      assertMarketingPermission(ctx, MARKETING_PERMISSIONS.CAMPAIGN_SEND);
+      const phrase = (body.confirmationPhrase ?? "").trim().toUpperCase();
+      if (body.confirmed !== true || phrase !== MARKETING_CONTROLLED_FIVE_CONFIRMATION_PHRASE) {
+        return errorResponse(
+          400,
+          "DELIVERY_CONFIRMATION_REQUIRED",
+          `Type ${MARKETING_CONTROLLED_FIVE_CONFIRMATION_PHRASE} to confirm the controlled five-recipient send`,
+        );
+      }
+      const tick = await marketingExecutionService.runControlledFiveRecipientSend(
+        body.campaignId,
+        ctx.organizationId,
+        ctx.userId,
+      );
+      return successResponse({
+        tick,
+        execution: marketingExecutionService.getSummary(body.campaignId),
         actuallySent: tick.actuallySent,
+        recipientCount: tick.recipientCount,
+        notice: tick.actuallySent
+          ? "Controlled five-recipient send recorded provider results for exactly five recipients."
+          : "Controlled five-recipient send did not record five provider acceptances.",
       });
     }
 

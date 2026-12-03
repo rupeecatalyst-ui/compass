@@ -88,3 +88,38 @@ export const enterpriseAccountingCaseClient = {
     );
   },
 };
+
+/** Read-only overlay. The registry still caps each page at 100. */
+const ACCOUNTING_STAGE_OVERLAY_PAGE_SIZE = 100;
+const ACCOUNTING_STAGE_OVERLAY_MAX_PAGES = 20;
+
+/**
+ * Every linked Accounting Case the caller is allowed to see.
+ * A later page failure keeps the pages already read. The first page still throws.
+ */
+export async function listAccountingCasesForStageOverlay(): Promise<EnterpriseAccountingCaseDto[]> {
+  const items: EnterpriseAccountingCaseDto[] = [];
+  let page = 1;
+  for (;;) {
+    let result: {
+      items: EnterpriseAccountingCaseDto[];
+      total: number;
+      pageSize: number;
+    };
+    try {
+      result = await enterpriseAccountingCaseClient.list({
+        page,
+        pageSize: ACCOUNTING_STAGE_OVERLAY_PAGE_SIZE,
+      });
+    } catch (error) {
+      if (page === 1) throw error;
+      break;
+    }
+    items.push(...(result.items ?? []));
+    const size = result.pageSize || ACCOUNTING_STAGE_OVERLAY_PAGE_SIZE;
+    if (page * size >= result.total || (result.items ?? []).length === 0) break;
+    page += 1;
+    if (page > ACCOUNTING_STAGE_OVERLAY_MAX_PAGES) break;
+  }
+  return items;
+}

@@ -29,7 +29,7 @@ import {
 import { enterpriseDealApiClient } from "@/lib/enterprise-deal/deal-api-client";
 import { getRememberedDeal } from "@/lib/enterprise-deal/dual-write-store";
 import { bindSessionDeal } from "@/lib/enterprise-session";
-import { enterpriseAccountingCaseClient } from "@/lib/enterprise-accounting-case/client";
+import { listAccountingCasesForStageOverlay } from "@/lib/enterprise-accounting-case/client";
 import {
   buildDealWorkspaceHref,
   buildOpportunityWorkspaceEntryHref,
@@ -273,11 +273,10 @@ export function MyDealsWorkspace() {
 
   useEffect(() => {
     let cancelled = false;
-    void enterpriseAccountingCaseClient
-      .list({ pageSize: 200 })
-      .then((result) => {
+    void listAccountingCasesForStageOverlay()
+      .then((items) => {
         if (cancelled) return;
-        setAccountingCases(result.items ?? []);
+        setAccountingCases(items);
       })
       .catch(() => {
         /* Accounting overlay is optional; Deal Registry remains SSOT. */
@@ -436,6 +435,14 @@ export function MyDealsWorkspace() {
               return;
             }
             void openDealWorkspace(router, row, groupFromDealRow(row));
+          }}
+          actorSignedIn={Boolean(user?.id)}
+          onAccountingLinked={(dealId, accountingCaseId) => {
+            setAccountingCases((current) =>
+              current.some((item) => item.dealId === dealId)
+                ? current
+                : [...current, { id: accountingCaseId, dealId, status: "open" }],
+            );
           }}
         />
       ) : (

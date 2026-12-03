@@ -7,8 +7,10 @@ import {
   ENTERPRISE_MARKETING_EMAIL_MODE,
   ENTERPRISE_MARKETING_EXECUTION_ENABLED,
   ENTERPRISE_MARKETING_PROVIDER_CONNECT_ENABLED,
+  isMarketingControlledTestSendEnabled,
 } from "@/constants/enterprise-marketing-engine";
-import { applyPersonalization } from "@/lib/enterprise-marketing-engine/personalization";
+import { applyPersonalization, resolvePersonalizationValues } from "@/lib/enterprise-marketing-engine/personalization";
+import { projectAllowlistedSampleValues } from "@/lib/enterprise-marketing-engine/personalisation-catalogue";
 import {
   failClosedMarketingDeliverySuppression,
   marketingDeliveryFingerprints,
@@ -21,9 +23,19 @@ import {
   renderMarketingEmailHtml,
   renderMarketingEmailPlaintext,
 } from "@/lib/enterprise-marketing-engine/email-render";
+import { MARKETING_SMTP_BLOCK } from "@/constants/enterprise-marketing-engine/hostinger-smtp";
+import {
+  attributeHomeLoanCampaignDestination,
+  isCanonicalHomeLoanCampaignProduct,
+} from "@/lib/enterprise-marketing-engine/campaign-entry-gate";
+import { assessMarketingLiveSenderLink } from "@/lib/enterprise-marketing-engine/controlled-five-send";
+import { issueCampaignRecipientToken } from "@/lib/product-journey/campaign-link";
+import { classifyCampaignRecipientRef } from "@/lib/product-journey/campaign-recipient-binding";
+import { withCampaignEntryCtas } from "@/lib/product-journey/campaign-entry-url";
 import { lookupDurableMarketingSend, marketingDurableSendAlreadyCompleted } from "@/lib/enterprise-marketing-engine/durable-send-idempotency";
 import { isMarketingPhase1Sender } from "@/lib/enterprise-marketing-engine/phase1-sender";
 import { marketingPhase1DeliverySender } from "@/lib/enterprise-marketing-engine/phase1-sender-identity";
+import { marketingAssetStore } from "./asset-store";
 import { mapDeliveryOutcomeToLedgerStatus } from "@/lib/enterprise-marketing-engine/email-delivery/map-outcome";
 import { redactMarketingEmail } from "@/lib/enterprise-marketing-engine/email-delivery/redact-email";
 import { validateMarketingEmailDeliveryRequest } from "@/lib/enterprise-marketing-engine/email-delivery/validate-request";
@@ -43,6 +55,7 @@ import { recordMarketingAuditEvent } from "./audit";
 import { createDryRunEmailDeliveryPort } from "./adapters/dry-run-email-delivery.adapter";
 import { createHostingerSmtpEmailDeliveryPort } from "./adapters/hostinger-smtp.adapter";
 import { createHostingerSmtpTransport } from "./adapters/hostinger-smtp-transport";
+import { projectSenderSmtpEnv } from "./operational-mailbox-smtp";
 import { marketingEmailDeliveryRecordStore } from "./delivery-record-store";
 import { marketingExecutionLedgerStore } from "./execution-ledger-store";
 import {
@@ -56,11 +69,69 @@ function nowIso() {
   return new Date().toISOString();
 }
 
-function resolvePort(): MarketingEmailDeliveryPort {
+async function resolvePort(request?: MarketingEmailDeliveryRequest): Promise<MarketingEmailDeliveryPort> {
+  if (request?.builderDryRun) {
+    return createDryRunEmailDeliveryPort();
+  }
   if (ENTERPRISE_MARKETING_EMAIL_MODE === "off") {
     throw new EnterpriseMarketingSafetyError("email.delivery.mode_off");
   }
   if (ENTERPRISE_MARKETING_EMAIL_MODE === "live") {
+    if (request?.productionLiveSend) {
+      const productionGates = {
+        executionEnabled: true,
+        providerConnectEnabled: true,
+        controlledTestSendEnabled: false,
+      };
+      const projected = request.sender ? await projectSenderSmtpEnv(request.sender) : null;
+      if (request.sender) {
+        const smtpEnv = projected ?? {};
+        const senderMatch = {
+          fromEmail: request.sender.fromAddress,
+          fromName: request.sender.displayName,
+          replyTo: request.sender.replyTo?.trim() || request.sender.fromAddress,
+        };
+        return createHostingerSmtpEmailDeliveryPort({
+          transport: createHostingerSmtpTransport({ env: smtpEnv, gates: productionGates, senderMatch }),
+          gates: productionGates,
+          smtpEnv,
+          senderMatch,
+        });
+      }
+      return createHostingerSmtpEmailDeliveryPort({
+        transport: createHostingerSmtpTransport({ gates: productionGates }),
+        gates: productionGates,
+      });
+    }
+    if (request?.controlledTestSend) {
+      if (!isMarketingControlledTestSendEnabled()) {
+        throw new EnterpriseMarketingSafetyError("email.controlled_test_send:live_not_authorized");
+      }
+      const controlledGates = {
+        executionEnabled: false,
+        providerConnectEnabled: false,
+        controlledTestSendEnabled: true,
+      };
+      const projected = request.sender ? await projectSenderSmtpEnv(request.sender) : null;
+      if (request.sender) {
+        const smtpEnv = projected ?? {};
+        const senderMatch = {
+          fromEmail: request.sender.fromAddress,
+          fromName: request.sender.displayName,
+          replyTo: request.sender.replyTo?.trim() || request.sender.fromAddress,
+        };
+        return createHostingerSmtpEmailDeliveryPort({
+          transport: createHostingerSmtpTransport({ env: smtpEnv, gates: controlledGates, senderMatch }),
+          gates: controlledGates,
+          smtpEnv,
+          senderMatch,
+        });
+      }
+      return createHostingerSmtpEmailDeliveryPort({
+        transport: createHostingerSmtpTransport({ gates: controlledGates }),
+        gates: controlledGates,
+      });
+    }
     if (!ENTERPRISE_MARKETING_EXECUTION_ENABLED || !ENTERPRISE_MARKETING_PROVIDER_CONNECT_ENABLED) {
       throw new EnterpriseMarketingSafetyError("email.delivery.live_not_authorized");
     }
@@ -100,13 +171,13 @@ function evaluateDeliverySuppression(request: MarketingEmailDeliveryRequest) {
   return failClosedMarketingDeliverySuppression({ fingerprints, decision });
 }
 
-function resolveSender(input: {
+async function resolveSender(input: {
   organizationId: string;
   senderIdentityId?: string | null;
   fromAddressHint?: string | null;
-}): MarketingEmailDeliverySender | null {
+}): Promise<MarketingEmailDeliverySender | null> {
   if (input.senderIdentityId) {
-    const byId = marketingSenderIdentityStore.get(
+    const byId = await marketingSenderIdentityStore.get(
       input.senderIdentityId,
       input.organizationId,
     );
@@ -116,11 +187,13 @@ function resolveSender(input: {
         displayName: byId.displayName,
         fromAddress: byId.fromAddress,
         replyTo: byId.replyTo,
+        providerProfileId: byId.providerMapping.providerProfileId,
       };
     }
+    return null;
   }
   if (input.fromAddressHint) {
-    const matched = marketingSenderIdentityStore.resolveByFromAddress(
+    const matched = await marketingSenderIdentityStore.resolveByFromAddress(
       input.organizationId,
       input.fromAddressHint,
     );
@@ -130,20 +203,20 @@ function resolveSender(input: {
         displayName: matched.displayName,
         fromAddress: matched.fromAddress,
         replyTo: matched.replyTo,
+        providerProfileId: matched.providerMapping.providerProfileId,
       };
     }
+    return null;
   }
-  const fallback = marketingSenderIdentityStore.getDefaultActive(input.organizationId);
+  const fallback = await marketingSenderIdentityStore.getDefaultActive(input.organizationId);
   if (ENTERPRISE_MARKETING_EMAIL_MODE === "live") {
-    const phase1 = marketingSenderIdentityStore
-      .list(input.organizationId)
-      .find((identity) =>
-        isMarketingPhase1Sender({
-          fromAddress: identity.fromAddress,
-          displayName: identity.displayName,
-          replyTo: identity.replyTo,
-        }),
-      );
+    const phase1 = (await marketingSenderIdentityStore.list(input.organizationId)).find((identity) =>
+      isMarketingPhase1Sender({
+        fromAddress: identity.fromAddress,
+        displayName: identity.displayName,
+        replyTo: identity.replyTo,
+      }),
+    );
     if (phase1?.active) {
       return {
         senderIdentityId: phase1.id,
@@ -163,27 +236,72 @@ function resolveSender(input: {
   };
 }
 
-function personalizationFromRow(row: Record<string, unknown>, columns: {
+function personalizationFromRow(row: Record<string, unknown>, _columns: {
   emailColumn: string | null;
 }) {
   const str = (key: string) => {
     const v = row[key];
     return typeof v === "string" ? v : v != null ? String(v) : "";
   };
-  const emailHeader = columns.emailColumn;
-  const emailValue = emailHeader ? str(emailHeader) : "";
-  const fullName = str("Full Name") || str("Name") || str("full name") || emailValue;
-  const parts = fullName.trim().split(/\s+/);
-  return {
-    firstName: parts[0] ?? "",
-    lastName: parts.slice(1).join(" ") || (parts[0] ?? ""),
-    fullName: fullName || "Subscriber",
-    city: str("City") || str("city"),
-    state: str("State") || str("state"),
-    profession: str("Profession") || str("profession"),
-    company: str("Company") || str("company"),
-    product: str("Product") || str("product"),
-  };
+  const mappedName =
+    str("Full Name") ||
+    str("Name") ||
+    str("full name") ||
+    str("name") ||
+    str("fullName") ||
+    [str("firstName"), str("lastName")].filter(Boolean).join(" ");
+  return resolvePersonalizationValues(
+    projectAllowlistedSampleValues({
+      name: mappedName,
+      location: str("City") || str("city") || str("Location"),
+      productInterest: str("Product") || str("product") || str("Product Interest"),
+    }),
+  );
+}
+
+function campaignLinkSecret(): string {
+  return (
+    process.env.COMPASS_JOURNEY_SESSION_SECRET?.trim() ||
+    process.env.JWT_SECRET?.trim() ||
+    process.env.NEXTAUTH_SECRET?.trim() ||
+    ""
+  );
+}
+
+function campaignRecipientToken(input: {
+  campaignId: string;
+  campaignName?: string | null;
+  productCode: string;
+  row: Record<string, unknown>;
+  snapshotRecipientId?: string | null;
+}): string | null {
+  const secret = campaignLinkSecret();
+  if (!secret) return null;
+  const snapshotRef = input.snapshotRecipientId?.trim() ?? "";
+  const contactRef = ["contactId", "ContactId", "recipientRef", "ecmContactId"]
+    .map((key) => input.row[key])
+    .find((value): value is string => typeof value === "string" && classifyCampaignRecipientRef(value) === "contact");
+  const recipientRef =
+    classifyCampaignRecipientRef(snapshotRef) === "snapshot"
+      ? snapshotRef
+      : typeof contactRef === "string"
+        ? contactRef.trim()
+        : "";
+  if (!recipientRef) return null;
+  try {
+    return issueCampaignRecipientToken(
+      {
+        campaignId: input.campaignId,
+        recipientRef,
+        productCode: input.productCode,
+        sourceCode: "marketing_email",
+        campaignLabel: input.campaignName?.trim() || input.campaignId,
+      },
+      secret,
+    );
+  } catch {
+    return null;
+  }
 }
 
 export const marketingEmailDeliveryService = {
@@ -199,17 +317,16 @@ export const marketingEmailDeliveryService = {
     };
   },
 
-  listSenderIdentities(organizationId: string) {
-    return marketingSenderIdentityStore
-      .list(organizationId)
-      .map((i) => marketingSenderIdentityStore.toPublicDto(i));
+  async listSenderIdentities(organizationId: string) {
+    const rows = await marketingSenderIdentityStore.list(organizationId);
+    return rows.map((i) => marketingSenderIdentityStore.toPublicDto(i));
   },
 
-  upsertSenderIdentity(
+  async upsertSenderIdentity(
     organizationId: string,
     input: Parameters<typeof marketingSenderIdentityStore.upsert>[0],
   ) {
-    const saved = marketingSenderIdentityStore.upsert({ ...input, organizationId });
+    const saved = await marketingSenderIdentityStore.upsert({ ...input, organizationId });
     recordMarketingAuditEvent({
       kind: "email.sender_identity.upsert",
       organizationId,
@@ -219,7 +336,16 @@ export const marketingEmailDeliveryService = {
   },
 
   async deliver(request: MarketingEmailDeliveryRequest): Promise<MarketingEmailDeliveryResult> {
-    assertEmailDeliveryAllowed("email.deliver");
+    if (request.builderDryRun) {
+      if (ENTERPRISE_MARKETING_EMAIL_MODE === "off") {
+        throw new EnterpriseMarketingSafetyError("email.builder_dry_run:mode_off");
+      }
+    } else {
+      assertEmailDeliveryAllowed(
+        request.controlledTestSend ? "email.controlled_test_send" : "email.deliver",
+        { productionLiveSend: request.productionLiveSend === true },
+      );
+    }
 
     const existing = marketingEmailDeliveryRecordStore.getByIdempotencyKey(request.idempotencyKey);
     if (existing) {
@@ -276,7 +402,7 @@ export const marketingEmailDeliveryService = {
     }
 
     const prepared = applyUnsubscribePlaceholders(request);
-    const port = resolvePort();
+    const port = await resolvePort(prepared);
     const result = await port.deliver(prepared);
     this.persistRecord(request, result);
     await this.emitDeliveryEvent(request, result);
@@ -342,19 +468,89 @@ export const marketingEmailDeliveryService = {
     batchId: string;
     idempotencyKey: string;
     recipientFingerprint: string;
+    snapshotRecipientId?: string | null;
     recipientEmail: string;
     senderIdentityId?: string | null;
     fromAddressHint?: string | null;
     version: MarketingCampaignVersion;
     row: Record<string, unknown>;
     trackingEnabled: boolean;
+    product?: string | null;
+    campaignName?: string | null;
+    controlledTestSend?: boolean;
+    productionLiveSend?: boolean;
+    builderDryRun?: boolean;
   }): Promise<{
     delivery: MarketingEmailDeliveryResult;
     ledgerStatus: ReturnType<typeof mapDeliveryOutcomeToLedgerStatus>;
     countsAsProcessed: boolean;
     countsAsFailed: boolean;
   }> {
-    const sender = resolveSender({
+    const builderDryRun = input.builderDryRun === true;
+    if (!isCanonicalHomeLoanCampaignProduct(input.product)) {
+      const delivery: MarketingEmailDeliveryResult = {
+        idempotencyKey: input.idempotencyKey,
+        outcome: "FAILED",
+        errorCode: MARKETING_SMTP_BLOCK.campaignProductInvalid,
+        errorMessage: "Delivery requires the Home Loan product",
+        providerMessageId: null,
+        dryRun: true,
+      };
+      await emitMarketingEngagementEvent({
+        organizationId: input.organizationId,
+        campaignId: input.campaignId,
+        campaignVersionId: input.campaignVersionId,
+        channel: "EMAIL",
+        type: "FAILED",
+        recipientFingerprint: input.recipientFingerprint,
+        idempotencyKey: input.idempotencyKey,
+        batchId: input.batchId,
+        errorCode: MARKETING_SMTP_BLOCK.campaignProductInvalid,
+      });
+      return {
+        delivery,
+        ledgerStatus: "failed",
+        countsAsProcessed: false,
+        countsAsFailed: true,
+      };
+    }
+    const liveSmtp =
+      !builderDryRun &&
+      ENTERPRISE_MARKETING_EMAIL_MODE === "live" &&
+      (Boolean(input.productionLiveSend) ||
+        Boolean(input.controlledTestSend && isMarketingControlledTestSendEnabled()) ||
+        Boolean(ENTERPRISE_MARKETING_EXECUTION_ENABLED && ENTERPRISE_MARKETING_PROVIDER_CONNECT_ENABLED));
+    if (liveSmtp) {
+      const senderLink = assessMarketingLiveSenderLink(input.senderIdentityId);
+      if (!senderLink.ok) {
+        const delivery: MarketingEmailDeliveryResult = {
+          idempotencyKey: input.idempotencyKey,
+          outcome: "FAILED",
+          errorCode: senderLink.code,
+          errorMessage: senderLink.message,
+          providerMessageId: null,
+          dryRun: true,
+        };
+        await emitMarketingEngagementEvent({
+          organizationId: input.organizationId,
+          campaignId: input.campaignId,
+          campaignVersionId: input.campaignVersionId,
+          channel: "EMAIL",
+          type: "FAILED",
+          recipientFingerprint: input.recipientFingerprint,
+          idempotencyKey: input.idempotencyKey,
+          batchId: input.batchId,
+          errorCode: senderLink.code,
+        });
+        return {
+          delivery,
+          ledgerStatus: "failed",
+          countsAsProcessed: false,
+          countsAsFailed: true,
+        };
+      }
+    }
+    const sender = await resolveSender({
       organizationId: input.organizationId,
       senderIdentityId: input.senderIdentityId,
       fromAddressHint: input.fromAddressHint,
@@ -388,16 +584,61 @@ export const marketingEmailDeliveryService = {
     }
 
     const personalization = personalizationFromRow(input.row, { emailColumn: "Email" });
+    const campaignToken = campaignRecipientToken({
+      campaignId: input.campaignId,
+      campaignName: input.campaignName,
+      productCode: "home-loan",
+      row: input.row,
+      snapshotRecipientId: input.snapshotRecipientId,
+    });
+    const entry = attributeHomeLoanCampaignDestination({
+      product: input.product,
+      intendedUrl: input.version.ctaUrl,
+      campaignToken,
+    });
+    if (liveSmtp && !entry.ok) {
+      const delivery: MarketingEmailDeliveryResult = {
+        idempotencyKey: input.idempotencyKey,
+        outcome: "FAILED",
+        errorCode: entry.code ?? "marketing.campaign.entry_invalid",
+        errorMessage: "Live delivery requires a signed Home Loan campaign application URL",
+        providerMessageId: null,
+        dryRun: true,
+      };
+      return {
+        delivery,
+        ledgerStatus: "failed",
+        countsAsProcessed: false,
+        countsAsFailed: true,
+      };
+    }
+    const hydratedContent = await marketingAssetStore.hydrateContentUrls(
+      input.version.content,
+      input.organizationId,
+    );
+    const attributed =
+      entry.ok && entry.url
+        ? withCampaignEntryCtas(hydratedContent, entry.url)
+        : hydratedContent;
+    const ctaLabel = input.version.ctaLabel?.trim();
+    const content = ctaLabel
+      ? {
+          ...attributed,
+          blocks: attributed.blocks.map((block) =>
+            block.type === "cta" ? { ...block, props: { ...block.props, label: ctaLabel } } : block,
+          ),
+        }
+      : attributed;
     const subject = applyPersonalization(input.version.subject, personalization);
     const htmlBody = renderMarketingEmailHtml({
-      content: input.version.content,
+      content,
       subject,
       previewText: input.version.previewText,
       mode: "desktop",
       personalization,
     });
     const textBody = renderMarketingEmailPlaintext({
-      content: input.version.content,
+      content,
       personalization,
     });
 
@@ -421,6 +662,9 @@ export const marketingEmailDeliveryService = {
         campaignVersionId: input.campaignVersionId,
         recipientFingerprint: input.recipientFingerprint,
       },
+      controlledTestSend: input.controlledTestSend === true,
+      productionLiveSend: input.productionLiveSend === true,
+      builderDryRun,
     };
 
     const delivery = await this.deliver(request);

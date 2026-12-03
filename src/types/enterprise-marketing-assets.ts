@@ -9,6 +9,7 @@ import type {
   MarketingAssetType,
 } from "@/constants/enterprise-marketing-engine/assets";
 import type { MarketingAssetCategory } from "@/constants/enterprise-marketing-engine/content";
+import type { MarketingAssetRights } from "@/lib/enterprise-marketing-engine/asset-rights";
 
 export type MarketingAssetUsageKind = "campaign" | "template";
 
@@ -45,8 +46,16 @@ export type MarketingAssetRecord = {
   mimeType: string;
   storageProvider: "fixture";
   storageRef: string;
-  /** Fixture preview URL (data: or https reference). Never a Hostinger put. */
+  /**
+   * Email-safe image URL (https public serve path, or https reference).
+   * Never a data: URL. Public GET still requires APPROVED + checksum.
+   */
   url: string;
+  /**
+   * Authenticated-library preview only (data URL or https reference).
+   * Must not be used as the unauthenticated public serve path.
+   */
+  previewUrl: string;
   byteSize: number;
   fileSize: number;
   width: number | null;
@@ -54,6 +63,7 @@ export type MarketingAssetRecord = {
   uploadedByUserId: string | null;
   uploadedAt: string;
   tags: string[];
+  rights: MarketingAssetRights;
   productCategory: MarketingAssetProductCategory;
   approvalStatus: MarketingAssetApprovalStatus;
   altText: string;
@@ -77,4 +87,5 @@ export type MarketingAssetSelectPayload = {
   alt: string;
   assetType: MarketingAssetType;
   name: string;
+  approvalStatus: MarketingAssetApprovalStatus;
 };

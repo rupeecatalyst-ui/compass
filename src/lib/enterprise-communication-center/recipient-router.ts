@@ -35,6 +35,7 @@ export type RecipientRouterFailureCode =
   | "unsupported_event"
   | "missing_context"
   | "missing_customer_email"
+  | "customer_contact_selection_required"
   | "missing_lender_email"
   | "missing_wealth_partner_email"
   | "missing_internal_email"
@@ -47,12 +48,21 @@ export type TransactionPrimaryToRole =
   | "wealth_partner"
   | "internal_employee";
 
+/** Resolve a selected participant's durable identity, never its displayed email/name. */
+export function internalUserIdForParticipant(participant: { id: string; identityRef?: string } | null): string | null {
+  if (!participant) return null;
+  const identity = participant.identityRef?.match(/^identity:user:([^\s:]+)$/)?.[1];
+  if (identity) return identity;
+  return participant.id.match(/^(?:employee|rm):([^\s:@]+)$/)?.[1] || null;
+}
+
 export type RecipientLenderContactSnapshot = {
   lenderId: string;
   email: string | null;
 };
 
 export type RecipientPartyRef = {
+  name?: string | null;
   role: "customer" | "transaction_manager" | "wealth_partner";
   entityKind: "contact" | "user" | "wealth_partner";
   entityId: string | null;
@@ -83,6 +93,7 @@ export type RecipientRouterResult = RecipientRouterSuccess | RecipientRouterFail
 
 export type RecipientContactSnapshot = {
   id: string;
+  name?: string | null;
   officialEmail: string | null;
   personalEmail: string | null;
   isDeleted?: boolean;
@@ -104,6 +115,8 @@ export type RecipientWealthPartnerSnapshot = {
 
 export type RecipientOpportunitySnapshot = {
   id: string;
+  companyId?: string | null;
+  primaryBorrowerKind?: string;
   primaryContactId: string | null;
   primaryContactEmail: string | null;
   relationshipManagerUserId: string | null;
@@ -113,6 +126,7 @@ export type RecipientOpportunitySnapshot = {
 
 export type RecipientDealSnapshot = {
   id: string;
+  companyId?: string | null;
   opportunityId: string | null;
   primaryContactId: string | null;
   primaryContactEmail: string | null;
@@ -133,6 +147,10 @@ export type TransactionOperationalResolveInput = RecipientRouterResolveInput & {
   primaryToRole: TransactionPrimaryToRole;
   lenderContact?: RecipientLenderContactSnapshot | null;
   internalUser?: RecipientUserSnapshot | null;
+  includePrimaryTo?: boolean;
+  /** Server-resolved SSOT addresses only. */
+  additionalToEmails?: string[];
+  additionalCcEmails?: string[];
 };
 
 const BASIC_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -412,7 +430,9 @@ export function resolveTransactionOperationalRecipients(
 
   const customerEmail = resolveCustomerToEmail({
     contact: customerContact,
-    primaryContactEmailFallback,
+    // A durable Contact reference must use its current authoritative email.
+    // Do not resurrect a stale denormalized address when that Contact is missing.
+    primaryContactEmailFallback: primaryContactId ? null : primaryContactEmailFallback,
   });
 
   const partyRefs: RecipientPartyRef[] = [];
@@ -438,13 +458,15 @@ export function resolveTransactionOperationalRecipients(
 
   let toEmail: string | null = null;
 
-  if (input.primaryToRole === "customer") {
+  const includePrimaryTo = input.includePrimaryTo !== false;
+  if (includePrimaryTo && input.primaryToRole === "customer") {
     toEmail = customerEmail;
     partyRefs.unshift({
       role: "customer",
       entityKind: "contact",
       entityId: primaryContactId,
       email: customerEmail,
+      name: customerContact?.name,
     });
     if (!toEmail) {
       return fail("missing_customer_email", "Customer TO email could not be resolved from SSOT", {
@@ -453,7 +475,7 @@ export function resolveTransactionOperationalRecipients(
         partyRefs,
       });
     }
-  } else if (input.primaryToRole === "lender") {
+  } else if (includePrimaryTo && input.primaryToRole === "lender") {
     const lenderEmail = input.lenderContact?.email?.trim() || "";
     if (!isValidEmailAddress(lenderEmail)) {
       return fail(
@@ -469,7 +491,7 @@ export function resolveTransactionOperationalRecipients(
       entityId: input.lenderContact?.lenderId ?? null,
       email: toEmail,
     });
-  } else if (input.primaryToRole === "wealth_partner") {
+  } else if (includePrimaryTo && input.primaryToRole === "wealth_partner") {
     const wpId = input.opportunity?.sourceWealthPartnerId?.trim() || null;
     if (!wpId || !wealthPartnerEmail) {
       return fail(
@@ -484,7 +506,7 @@ export function resolveTransactionOperationalRecipients(
       (e) => normalizeEmailForCompare(e) === normalizeEmailForCompare(toEmail!),
     );
     if (wpCcIdx >= 0) ccCandidates.splice(wpCcIdx, 1);
-  } else if (input.primaryToRole === "internal_employee") {
+  } else if (includePrimaryTo && input.primaryToRole === "internal_employee") {
     const internal = input.internalUser;
     if (!internal?.isActive || !isValidEmailAddress(internal.email)) {
       return fail(
@@ -503,8 +525,8 @@ export function resolveTransactionOperationalRecipients(
   }
 
   const { to, cc } = dedupeRecipients({
-    to: [toEmail!],
-    cc: ccCandidates,
+    to: [...(toEmail ? [toEmail] : []), ...(input.additionalToEmails ?? [])],
+    cc: [...ccCandidates, ...(input.additionalCcEmails ?? [])],
   });
 
   if (to.length === 0) {

@@ -11,6 +11,10 @@ import type { MarketingReconstructedExecutionState } from "@/lib/enterprise-mark
 import { hasMarketingUnsubscribeBlock } from "@/lib/enterprise-marketing-engine/visual-editor";
 import { estimateMarketingDeliveryPlan } from "@/lib/enterprise-marketing-engine/campaign-builder-shell";
 import {
+  isIncompleteOverLimitAudienceScan,
+  MARKETING_INCOMPLETE_AUDIENCE_COUNT_LABEL,
+} from "@/lib/enterprise-marketing-engine/eligibility-scan";
+import {
   MARKETING_DEFAULT_BATCH_INTERVAL_MS,
   MARKETING_DEFAULT_BATCH_POLICY,
   MARKETING_DEFAULT_BATCH_SIZE,
@@ -18,9 +22,11 @@ import {
 import { MARKETING_LIVE_PROVIDER_SENDING_DISABLED } from "@/constants/enterprise-marketing-engine/delivery-operations";
 import { ENTERPRISE_MARKETING_EXECUTION_ENABLED, ENTERPRISE_MARKETING_PROVIDER_CONNECT_ENABLED } from "@/constants/enterprise-marketing-engine/safety";
 import {
+  MARKETING_PHASE1_BATCH_RECIPIENT_CEILING,
+  MARKETING_PHASE1_CAMPAIGN_AUDIENCE_CEILING,
+  MARKETING_PHASE1_DAILY_RECIPIENT_CEILING,
   MARKETING_PHASE1_FROM_EMAIL,
   MARKETING_PHASE1_FROM_NAME,
-  MARKETING_PHASE1_LIVE_RECIPIENT_CEILING,
   MARKETING_PHASE1_REPLY_TO,
 } from "@/constants/enterprise-marketing-engine/hostinger-smtp";
 
@@ -98,7 +104,10 @@ export function composeMarketingReadinessReview(input: {
   workbookName?: string | null;
   tabName?: string | null;
   columnMap?: MarketingColumnMap | null;
-  preview?: Pick<MarketingAudiencePreviewResult, "counts"> | null;
+  preview?:
+    | (Pick<MarketingAudiencePreviewResult, "counts"> &
+        Partial<Pick<MarketingAudiencePreviewResult, "scanComplete" | "audienceLimitStatus">>)
+    | null;
   snapshot?: (MarketingDurableAudienceSnapshotRecord & {
     snapshotHash?: string;
     sourceRowCount?: number;
@@ -119,13 +128,17 @@ export function composeMarketingReadinessReview(input: {
   const policy = input.batchPolicy ?? input.campaign.batchPolicy ?? MARKETING_DEFAULT_BATCH_POLICY;
   const counts = input.preview?.counts;
   const snapshot = input.snapshot;
-  const eligible = snapshot?.eligibleCount ?? counts?.eligible ?? null;
+  const incompleteOverLimit = isIncompleteOverLimitAudienceScan(input.preview);
+  const frozenEligible = snapshot?.eligibleCount ?? null;
+  const deliveryEligible =
+    frozenEligible ??
+    (incompleteOverLimit || input.preview?.scanComplete === false ? null : counts?.eligible ?? null);
   const delivery = estimateMarketingDeliveryPlan({
     startAt: policy.startAt ?? input.campaign.schedulePlaceholder.startAt ?? "",
     batchSize: policy.batchSize,
     intervalMs: policy.intervalMs,
     dailyMax: policy.dailyMax,
-    eligibleCount: eligible,
+    eligibleCount: deliveryEligible,
   });
   const mapped = input.columnMap
     ? Object.entries(input.columnMap)
@@ -157,7 +170,14 @@ export function composeMarketingReadinessReview(input: {
     { label: "Suppressions", value: display(snapshot?.suppressedCount ?? counts?.suppressed) },
     { label: "Exclusions", value: display(input.excludedCount ?? counts?.excludedByFilter) },
     { label: "Previously contacted", value: display(snapshot?.previouslyContactedCount ?? counts?.previouslyContacted) },
-    { label: "Final frozen eligible count", value: display(snapshot?.eligibleCount ?? eligible) },
+    {
+      label: incompleteOverLimit ? "Eligible audience" : "Final frozen eligible count",
+      value: incompleteOverLimit
+        ? MARKETING_INCOMPLETE_AUDIENCE_COUNT_LABEL
+        : frozenEligible != null
+          ? display(frozenEligible)
+          : "Not frozen",
+    },
     { label: "Snapshot ID", value: display(snapshot?.id) },
     { label: "Snapshot hash", value: display(snapshot?.snapshotHash) },
     { label: "Snapshot time", value: display(snapshot?.frozenAt ?? snapshot?.extractedAt) },
@@ -181,7 +201,9 @@ export function composeMarketingReadinessReview(input: {
     { label: "Approval timestamp", value: display(input.campaign.governance.approvedAt) },
     { label: "Live execution", value: executionEnabled ? "ON" : "OFF" },
     { label: "Provider connect", value: providerConnectEnabled ? "ON" : "OFF" },
-    { label: "Phase-1 live recipient ceiling", value: String(MARKETING_PHASE1_LIVE_RECIPIENT_CEILING) },
+    { label: "Phase-1 campaign audience ceiling", value: String(MARKETING_PHASE1_CAMPAIGN_AUDIENCE_CEILING) },
+    { label: "Phase-1 batch ceiling", value: String(MARKETING_PHASE1_BATCH_RECIPIENT_CEILING) },
+    { label: "Phase-1 daily ceiling", value: String(MARKETING_PHASE1_DAILY_RECIPIENT_CEILING) },
     {
       label: "Phase-1 sender identity",
       value: `${MARKETING_PHASE1_FROM_NAME} <${MARKETING_PHASE1_FROM_EMAIL}> · reply ${MARKETING_PHASE1_REPLY_TO}`,

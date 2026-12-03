@@ -3,7 +3,13 @@
  * No email / WhatsApp / digital provider send. Ledger stores touched recipients only.
  */
 
-import { ENTERPRISE_MARKETING_EXECUTION_ENABLED, type MarketingCampaignStatus } from "@/constants/enterprise-marketing-engine";
+import {
+  ENTERPRISE_MARKETING_EMAIL_MODE,
+  ENTERPRISE_MARKETING_EXECUTION_ENABLED,
+  ENTERPRISE_MARKETING_PROVIDER_CONNECT_ENABLED,
+  isMarketingControlledTestSendEnabled,
+  type MarketingCampaignStatus,
+} from "@/constants/enterprise-marketing-engine";
 import {
   MARKETING_CRON_MAX_CAMPAIGNS_PER_TICK,
   MARKETING_DEFAULT_BATCH_POLICY,
@@ -12,6 +18,7 @@ import {
 import { evaluateFilterDefinition } from "@/lib/enterprise-marketing-engine/audience-filters";
 import {
   assessMarketingRowQuality,
+  marketingConsentDecision,
   buildMarketingRecipientFingerprint,
   detectMarketingSheetColumns,
   isValidMarketingEmail,
@@ -37,6 +44,7 @@ import { marketingCampaignStore } from "./campaign-store";
 import { marketingDataSourceService } from "./data-source.service";
 import { getConfiguredMarketingDurabilityPorts } from "@/lib/enterprise-marketing-engine/durability/composition";
 import {
+  createMarketingPacingProviderProbe,
   marketingPacingTickToExecutionResult,
   runMarketingSnapshotPacingTick,
 } from "@/lib/enterprise-marketing-engine/execution/snapshot-pacing-worker";
@@ -45,8 +53,20 @@ import { marketingExecutionLedgerStore } from "./execution-ledger-store";
 import { emitMarketingEngagementEvent } from "./engagement.service";
 import { marketingExecutionLeaseStore } from "./execution-lease-store";
 import { marketingEmailDeliveryService } from "./email-delivery.service";
+import {
+  createMarketingSnapshotLiveDeliverer,
+  isMarketingSnapshotLiveDeliveryAuthorized,
+} from "./snapshot-live-deliverer";
 import { marketingWhatsAppDeliveryService } from "./whatsapp-delivery.service";
 import { marketingSuppressionStore } from "./suppression-store";
+import { marketingSenderIdentityStore } from "./sender-identity-store";
+import { MARKETING_PACING_CRON_REGISTERED } from "@/lib/enterprise-marketing-engine/execution/cron-activation";
+import {
+  assessMarketingControlledFiveAudience,
+  assessMarketingControlledFiveGates,
+  MARKETING_CONTROLLED_FIVE_RECIPIENT_COUNT,
+} from "@/lib/enterprise-marketing-engine/controlled-five-send";
+import { isMarketingProductionLiveEnabled } from "./production-mode.service";
 
 const RUNNABLE: MarketingCampaignStatus[] = ["SCHEDULED", "RUNNING"];
 
@@ -101,8 +121,38 @@ async function tickFromFrozenSnapshot(input: {
   forceRun?: boolean;
   now?: Date;
   ports: MarketingDurabilityPorts;
+  controlledFiveRecipientSend?: boolean;
 }): Promise<MarketingExecutionTickResult> {
   // SNAPSHOT_REQUIRED — approved execution never rereads the live Google Sheet.
+  const version = await marketingCampaignStore.getVersion(input.versionId);
+  const productionLive = await isMarketingProductionLiveEnabled(input.campaign.organizationId);
+  const liveDeliveryAuthorized = isMarketingSnapshotLiveDeliveryAuthorized({
+    executionEnabled: ENTERPRISE_MARKETING_EXECUTION_ENABLED || productionLive,
+    providerConnectEnabled: ENTERPRISE_MARKETING_PROVIDER_CONNECT_ENABLED || productionLive,
+    campaignStatus: input.campaign.status,
+    approvedAt: input.campaign.governance?.approvedAt,
+    channel: input.campaign.channel,
+  });
+  const probe = createMarketingPacingProviderProbe();
+  const controlledFive =
+    input.controlledFiveRecipientSend === true && Boolean(version) && !liveDeliveryAuthorized;
+  const deliver =
+    version && (liveDeliveryAuthorized || controlledFive)
+      ? createMarketingSnapshotLiveDeliverer({
+          organizationId: input.campaign.organizationId,
+          campaignId: input.campaignId,
+          campaignVersionId: input.versionId,
+          campaignName: input.campaign.name,
+          product: input.campaign.product,
+          senderIdentityId: input.campaign.senderIdentityId,
+          fromAddressHint: input.campaign.sender?.fromAddress,
+          trackingEnabled: version.trackingEnabled,
+          version,
+          probe,
+          controlledTestSend: controlledFive,
+          productionLiveSend: liveDeliveryAuthorized && !controlledFive,
+        })
+      : undefined;
   const tick = await runMarketingSnapshotPacingTick({
     ports: input.ports,
     organizationId: input.campaign.organizationId,
@@ -115,6 +165,10 @@ async function tickFromFrozenSnapshot(input: {
     forceRun: input.forceRun,
     adminTriggered: input.adminTriggered,
     campaignStatus: input.campaign.status,
+    liveDeliveryAuthorized,
+    controlledRecipientDeliveryAuthorized: controlledFive,
+    probe,
+    deliver,
     shouldSuppressDelivery: (recipient) =>
       marketingSuppressionStore.evaluateDelivery({
         organizationId: input.campaign.organizationId,
@@ -266,6 +320,7 @@ async function tickBatchInternal(
     if (!audience) {
       return failBatch(campaignId, lease, "audience_not_found");
     }
+    await marketingSuppressionStore.hydrate(campaign.organizationId);
 
     const port = marketingDataSourceService.getPort(campaign.organizationId);
     if (!port.streamRows || !port.getSchema) {
@@ -288,6 +343,7 @@ async function tickBatchInternal(
     let streamExhausted = false;
 
     while (claimed < batchSize) {
+      const pageStart = cursor ? Math.max(0, Number.parseInt(cursor, 10) || 0) : 0;
       const page = await port.streamRows({
         bindingId: audience.bindingId,
         datasetId: audience.datasetId,
@@ -299,7 +355,9 @@ async function tickBatchInternal(
         break;
       }
 
+      let consumedOnPage = 0;
       for (let i = 0; i < page.rows.length && claimed < batchSize; i += 1) {
+        consumedOnPage = i + 1;
         const row = page.rows[i]!;
         const sourceRowNumber = page.sourceRowNumbers?.[i];
         selected += 1;
@@ -315,10 +373,12 @@ async function tickBatchInternal(
         }
 
         const quality = assessMarketingRowQuality(row, columns, { sourceRowNumber });
+        const consent = marketingConsentDecision(row, columns.consentColumn);
         const rowIneligible =
           !quality.fingerprint ||
           quality.issues.includes("missing_identity") ||
-          quality.issues.includes("invalid_email");
+          quality.issues.includes("invalid_email") ||
+          consent !== "granted";
         if (rowIneligible) {
           skipped += 1;
           const fp = quality.fingerprint ?? `row:${sourceRowNumber ?? selected}`;
@@ -329,6 +389,7 @@ async function tickBatchInternal(
           });
           marketingExecutionLedgerStore.tryClaim({
             campaignId,
+            organizationId: campaign.organizationId,
             campaignVersionId: versionId,
             channel: campaign.channel,
             recipientFingerprint: fp,
@@ -340,7 +401,12 @@ async function tickBatchInternal(
           marketingExecutionLedgerStore.finalize(idempotencyKey, {
             status: "skipped",
             processedAt: nowIso(),
-            lastError: quality.issues.join(",") || "ineligible",
+            lastError:
+              consent !== "granted"
+                ? consent === "denied"
+                  ? "consent_denied"
+                  : "consent_missing"
+                : quality.issues.join(",") || "ineligible",
           });
           continue;
         }
@@ -374,6 +440,7 @@ async function tickBatchInternal(
           suppressed += 1;
           const claim = marketingExecutionLedgerStore.tryClaim({
             campaignId,
+            organizationId: campaign.organizationId,
             campaignVersionId: versionId,
             channel: campaign.channel,
             recipientFingerprint,
@@ -407,6 +474,7 @@ async function tickBatchInternal(
 
         const claim = marketingExecutionLedgerStore.tryClaim({
           campaignId,
+          organizationId: campaign.organizationId,
           campaignVersionId: versionId,
           channel: campaign.channel,
           recipientFingerprint,
@@ -459,6 +527,8 @@ async function tickBatchInternal(
             version,
             row,
             trackingEnabled: version.trackingEnabled,
+            product: campaign.product,
+            campaignName: campaign.name,
           });
           if (deliveryResult.countsAsProcessed) processed += 1;
           else if (deliveryResult.countsAsFailed) failed += 1;
@@ -543,6 +613,10 @@ async function tickBatchInternal(
         }
       }
 
+      if (claimed >= batchSize && consumedOnPage < page.rows.length) {
+        cursor = String(pageStart + consumedOnPage);
+        break;
+      }
       cursor = page.nextCursor;
       if (!page.nextCursor) {
         streamExhausted = true;
@@ -773,11 +847,24 @@ export const marketingExecutionService = {
     if (!campaign) {
       throw Object.assign(new Error("Campaign not found"), { statusCode: 404, code: "NOT_FOUND" });
     }
-    return tickBatchInternal(campaignId, {
-      forceRun: true,
-      adminTriggered: true,
-      holderId: `admin-${Date.now()}`,
+    recordMarketingAuditEvent({
+      kind: "execution.batch.dry_run",
+      organizationId,
+      action: "run_next_batch",
+      objectType: "campaign",
+      objectId: campaignId,
+      detail: {
+        campaignId,
+        simulated: true,
+        actuallySent: false,
+        liveProviderInvoked: false,
+        skippedReason: "simulated_action_does_not_deliver",
+      },
     });
+    return {
+      ...emptyTick(campaignId, "simulated_action_does_not_deliver"),
+      liveProviderInvoked: false,
+    };
   },
 
   /**
@@ -788,47 +875,171 @@ export const marketingExecutionService = {
     campaignId: string,
     organizationId: string,
     testBatchSize: number,
-  ) {
+  ): Promise<
+    MarketingExecutionTickResult & {
+      controlledTest: true;
+      testBatchSize: number;
+      deliveryLabel: "SIMULATED";
+      actuallySent: boolean;
+    }
+  > {
     assertDryRunExecutionAllowed("execution.controlledTest");
     const size = Math.max(1, Math.min(20, Math.floor(testBatchSize)));
     const campaign = await marketingCampaignStore.getForOrg(campaignId, organizationId);
     if (!campaign) {
       throw Object.assign(new Error("Campaign not found"), { statusCode: 404, code: "NOT_FOUND" });
     }
-    const base = resolveBatchPolicy(campaign.batchPolicy);
-    const scheduleStart = campaign.schedulePlaceholder?.startAt ?? base.startAt;
-    const policy: MarketingBatchPolicy = {
-      ...base,
-      batchSize: size,
-      dailyMax: Math.max(base.dailyMax, size),
-      startAt: scheduleStart ?? base.startAt,
-    };
-    await this.configure(campaignId, organizationId, policy, { resetCursor: false });
-    const tick = await tickBatchInternal(campaignId, {
-      forceRun: true,
-      adminTriggered: true,
-      holderId: `test-${Date.now()}`,
-    });
     recordMarketingAuditEvent({
       kind: "execution.batch.dry_run",
       organizationId,
+      action: "run_test_batch",
+      objectType: "campaign",
+      objectId: campaignId,
       detail: {
         campaignId,
         controlledTest: true,
         testBatchSize: size,
         simulated: true,
         actuallySent: false,
-        claimed: tick.claimed,
+        liveProviderInvoked: false,
+        claimed: 0,
+        processed: 0,
+        skippedReason: "simulated_action_does_not_deliver",
+      },
+    });
+    return {
+      ...emptyTick(campaignId, "simulated_action_does_not_deliver"),
+      liveProviderInvoked: false,
+      controlledTest: true,
+      testBatchSize: size,
+      deliveryLabel: "SIMULATED",
+      actuallySent: false,
+    };
+  },
+
+  /**
+   * One authorised batch of exactly five frozen recipients.
+   * Uses the controlled-test SMTP gate. Organisation-wide execution stays off.
+   * Campaign status is left unchanged so the pacing cron cannot continue the send.
+   */
+  async runControlledFiveRecipientSend(
+    campaignId: string,
+    organizationId: string,
+    actorUserId?: string | null,
+  ) {
+    assertDryRunExecutionAllowed("execution.controlledFive");
+    const gates = assessMarketingControlledFiveGates({
+      campaignId,
+      executionEnabled: ENTERPRISE_MARKETING_EXECUTION_ENABLED,
+      providerConnectEnabled: ENTERPRISE_MARKETING_PROVIDER_CONNECT_ENABLED,
+      controlledTestSendEnabled: isMarketingControlledTestSendEnabled(),
+      productionLiveEnabled: await isMarketingProductionLiveEnabled(organizationId),
+      emailMode: ENTERPRISE_MARKETING_EMAIL_MODE,
+      pacingCronRegistered: MARKETING_PACING_CRON_REGISTERED,
+    });
+    if (!gates.ok) {
+      throw Object.assign(new Error(gates.message), { statusCode: 403, code: gates.code });
+    }
+    const campaign = await marketingCampaignStore.getForOrg(campaignId, organizationId);
+    if (!campaign) {
+      throw Object.assign(new Error("Campaign not found"), { statusCode: 404, code: "NOT_FOUND" });
+    }
+    const ports = getConfiguredMarketingDurabilityPorts();
+    if (!ports) {
+      throw Object.assign(new Error("Controlled send requires a durable frozen audience snapshot"), {
+        statusCode: 400,
+        code: "SNAPSHOT_REQUIRED",
+      });
+    }
+    const snapshots = await ports.snapshots.listByCampaign(organizationId, campaignId);
+    const snapshot = [...snapshots].sort((a, b) => b.frozenAt.localeCompare(a.frozenAt))[0];
+    if (!snapshot) {
+      throw Object.assign(new Error("Controlled send requires a durable frozen audience snapshot"), {
+        statusCode: 400,
+        code: "SNAPSHOT_REQUIRED",
+      });
+    }
+    const recipients = await ports.snapshotRecipients.listBySnapshot(organizationId, snapshot.id);
+    const sender = campaign.senderIdentityId
+      ? await marketingSenderIdentityStore.get(campaign.senderIdentityId, organizationId)
+      : null;
+    const audience = assessMarketingControlledFiveAudience({
+      campaignStatus: campaign.status,
+      approvedAt: campaign.governance?.approvedAt,
+      channel: campaign.channel,
+      eligibleCount: snapshot.eligibleCount,
+      recipientCount: recipients.length,
+      fromAddress: campaign.sender?.fromAddress,
+      fromName: campaign.sender?.fromName,
+      senderIdentityId: campaign.senderIdentityId,
+      sender,
+    });
+    if (!audience.ok) {
+      throw Object.assign(new Error(audience.message), { statusCode: 403, code: audience.code });
+    }
+    const versionId = campaign.activePublishedVersionId ?? campaign.currentDraftVersionId;
+    const version = await marketingCampaignStore.getVersion(versionId);
+    if (!version) {
+      throw Object.assign(new Error("Campaign version is required before the controlled send"), {
+        statusCode: 400,
+        code: "VERSION_REQUIRED",
+      });
+    }
+    const base = resolveBatchPolicy(campaign.batchPolicy);
+    const policy: MarketingBatchPolicy = {
+      ...base,
+      batchSize: MARKETING_CONTROLLED_FIVE_RECIPIENT_COUNT,
+      dailyMax: Math.max(base.dailyMax, MARKETING_CONTROLLED_FIVE_RECIPIENT_COUNT),
+    };
+    await this.configure(campaignId, organizationId, policy, { resetCursor: false });
+    const lease = marketingExecutionLeaseStore.get(campaignId);
+    if (!lease) {
+      throw Object.assign(new Error("Execution lease not configured"), {
+        statusCode: 400,
+        code: "EXECUTION_NOT_CONFIGURED",
+      });
+    }
+    const tick = await tickFromFrozenSnapshot({
+      campaignId,
+      campaign,
+      versionId,
+      lease,
+      holderId: `controlled-five-${actorUserId ?? "admin"}-${Date.now()}`,
+      adminTriggered: true,
+      forceRun: true,
+      ports,
+      controlledFiveRecipientSend: true,
+    });
+    const actuallySent =
+      tick.processed === MARKETING_CONTROLLED_FIVE_RECIPIENT_COUNT &&
+      tick.failed === 0 &&
+      tick.liveProviderInvoked === true;
+    recordMarketingAuditEvent({
+      kind: "execution.batch.frozen_snapshot",
+      organizationId,
+      actorUserId: actorUserId ?? null,
+      action: "controlled_five_send",
+      objectType: "campaign",
+      objectId: campaignId,
+      versionId,
+      detail: {
+        campaignId,
+        controlledFive: true,
+        recipientCount: recipients.length,
         processed: tick.processed,
-        skippedReason: tick.skippedReason ?? null,
+        failed: tick.failed,
+        claimed: tick.claimed,
+        suppressed: tick.suppressed,
+        actuallySent,
+        liveProviderInvoked: tick.liveProviderInvoked === true,
+        organisationExecutionEnabled: false,
       },
     });
     return {
       ...tick,
-      controlledTest: true as const,
-      testBatchSize: size,
-      deliveryLabel: "SIMULATED" as const,
-      actuallySent: false as const,
+      controlledFive: true as const,
+      recipientCount: MARKETING_CONTROLLED_FIVE_RECIPIENT_COUNT,
+      actuallySent,
     };
   },
 

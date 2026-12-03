@@ -2,6 +2,7 @@
 
 import {
   CalendarClock,
+  GripVertical,
   Mail,
   MessageCircle,
   Phone,
@@ -14,12 +15,14 @@ import type { MyDealsKanbanFieldId } from "@/constants/my-deals-kanban";
 import { primaryMyDealsKanbanAlert } from "@/lib/my-deals/kanban-alerts";
 import { nextStageLabelForDeal } from "@/lib/my-deals/kanban-board";
 import { resolveMyDealsKanbanCta } from "@/lib/my-deals/kanban-cta";
+import { myDealsWonStatusLabel } from "@/lib/post-disbursement-confirmation/settlement-handoff-presentation";
 import {
   kanbanActionAvailability,
   resolveKanbanDealParticipants,
 } from "@/lib/my-deals/kanban-participants";
 import type { DealRegistryRow } from "@/types/deal-registry";
 import { cn } from "@/lib/utils";
+import type { PointerEvent as ReactPointerEvent } from "react";
 import type { MyDealsKanbanComposerKind } from "./my-deals-kanban-composer";
 
 function present(value: string | null | undefined): string | null {
@@ -55,6 +58,11 @@ export function MyDealsKanbanCard({
   onOpenDeal,
   onOpenHref,
   onComposer,
+  moveEnabled,
+  moveTitle,
+  dragging,
+  onGripPointerDown,
+  onGripClick,
 }: {
   row: DealRegistryRow;
   columnId: string;
@@ -62,6 +70,11 @@ export function MyDealsKanbanCard({
   onOpenDeal: (row: DealRegistryRow) => void;
   onOpenHref: (href: string) => void;
   onComposer: (kind: MyDealsKanbanComposerKind, row: DealRegistryRow) => void;
+  moveEnabled: boolean;
+  moveTitle?: string;
+  dragging?: boolean;
+  onGripPointerDown: (event: ReactPointerEvent<HTMLButtonElement>) => void;
+  onGripClick: () => void;
 }) {
   const participants = resolveKanbanDealParticipants(row);
   const call = kanbanActionAvailability(participants, "call");
@@ -70,18 +83,38 @@ export function MyDealsKanbanCard({
   const alert = primaryMyDealsKanbanAlert(row);
   const cta = resolveMyDealsKanbanCta(row, columnId);
   const nextStage = nextStageLabelForDeal(row);
+  const wonStatus = myDealsWonStatusLabel(row);
   const has = (id: MyDealsKanbanFieldId) => visibleFields.has(id);
 
   return (
     <article
-      className="rounded-md border border-zinc-800 bg-zinc-950/90 p-1.5 shadow-sm"
+      className={cn(
+        "relative rounded-md border border-zinc-800 bg-zinc-950/90 p-1.5 shadow-sm",
+        dragging && "outline outline-2 outline-teal-300",
+      )}
       data-deal-id={row.enterpriseDealId || row.id}
       data-surface="my-deals-kanban-card"
       data-density="operational-compact"
     >
-      <h3 className="truncate text-[13px] font-semibold leading-tight text-zinc-50">
-        {row.borrowerName}
-      </h3>
+      <div className="flex items-start gap-1">
+        <button
+          type="button"
+          aria-label={`Drag ${row.borrowerName} to another stage`}
+          aria-haspopup="menu"
+          title={moveTitle || "Drag to an eligible stage, or press to choose a stage"}
+          disabled={!moveEnabled}
+          onPointerDown={onGripPointerDown}
+          onClick={onGripClick}
+          className="inline-flex h-5 shrink-0 cursor-grab items-center gap-0.5 rounded border border-zinc-500 bg-zinc-900 px-1.5 text-[10px] font-semibold text-zinc-50 hover:border-teal-300 hover:text-teal-100 active:cursor-grabbing disabled:cursor-not-allowed disabled:border-zinc-800 disabled:text-zinc-600"
+          style={{ touchAction: "none" }}
+        >
+          <GripVertical className="h-3.5 w-3.5" />
+          Drag
+        </button>
+        <h3 className="min-w-0 flex-1 truncate text-[13px] font-semibold leading-tight text-zinc-50">
+          {row.borrowerName}
+        </h3>
+      </div>
       <div className="mt-0.5 flex min-w-0 items-center gap-1">
         <LenderLogo
           lender={row.selectedLender}
@@ -193,7 +226,16 @@ export function MyDealsKanbanCard({
         <OptionalLine show={has("paymentStatus")} label="Payment" value={row.paymentStatus} />
       </div>
 
-      <div className="mt-1 flex flex-nowrap gap-1 overflow-x-auto">
+      {wonStatus ? (
+        <p
+          className="mt-1 truncate text-[10px] font-semibold leading-4 text-teal-200"
+          title={wonStatus}
+        >
+          {wonStatus}
+        </p>
+      ) : null}
+
+      <div className="mt-1 flex min-w-0 flex-nowrap gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <ActionChip
           label="Call"
           icon={Phone}

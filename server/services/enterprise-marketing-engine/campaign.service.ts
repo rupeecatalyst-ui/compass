@@ -5,6 +5,7 @@
 
 import {
   ENTERPRISE_MARKETING_EXECUTION_ENABLED,
+  ENTERPRISE_MARKETING_PROVIDER_CONNECT_ENABLED,
   MARKETING_PERMISSIONS,
   type MarketingCampaignAction,
   type MarketingCampaignStatus,
@@ -15,7 +16,11 @@ import {
   marketingCampaignEditPolicy,
   MARKETING_ACTION_TARGET_STATUS,
 } from "@/constants/enterprise-marketing-engine/transitions";
-import { cloneContentDocument, syncCampaignFormFieldsIntoContent } from "@/lib/enterprise-marketing-engine/content-blocks";
+import {
+  cloneContentDocument,
+  extractCtaFieldsFromContent,
+  syncCampaignFormFieldsIntoContent,
+} from "@/lib/enterprise-marketing-engine/content-blocks";
 import { paragraphTextFromDocument, sanitizeMarketingContentDocument } from "@/lib/enterprise-marketing-engine/visual-editor";
 import {
   renderMarketingEmailHtml,
@@ -39,9 +44,9 @@ import {
   pickAudiencePreviewSample,
 } from "@/lib/enterprise-marketing-engine/preview-workspace";
 import {
-  assertMarketingLiveTestSendAllowlistIfLive,
+  assertMarketingBuilderDryRunRecipient,
   assertMarketingTestSendConfirmed,
-  assertMarketingTestSendDryRunOnly,
+  buildMarketingControlledTestSendIdempotencyKey,
   forceMarketingTestSendNotActuallySent,
   listMarketingTestSendHistory,
   recordMarketingTestSendHistory,
@@ -49,8 +54,6 @@ import {
 import { MARKETING_TEST_SEND_DRY_RUN_NOTICE } from "@/constants/enterprise-marketing-engine/personalisation";
 import {
   MARKETING_PHASE1_FROM_EMAIL,
-  MARKETING_PHASE1_FROM_NAME,
-  MARKETING_PHASE1_REPLY_TO,
 } from "@/constants/enterprise-marketing-engine/hostinger-smtp";
 import { MARKETING_LIVE_PROVIDER_SENDING_DISABLED } from "@/constants/enterprise-marketing-engine/delivery-operations";
 import {
@@ -80,8 +83,9 @@ import {
   isCurrentFrozenMarketingAudienceSnapshot,
   runMarketingPrePublishChecks,
 } from "@/lib/enterprise-marketing-engine/pre-publish";
-import { assertMarketingSenderEligibleForCampaignApproval } from "@/lib/enterprise-marketing-engine/sender-eligibility";
-import { assertMarketingLiveExecutionGate } from "@/lib/enterprise-marketing-engine/safety";
+import { assertLinkedCampaignSender, assertMarketingSenderEligibleForCampaignApproval } from "@/lib/enterprise-marketing-engine/sender-eligibility";
+import { assertMarketingLaunchAllowed } from "@/lib/enterprise-marketing-engine/safety";
+import { isMarketingProductionLiveEnabled } from "./production-mode.service";
 import type {
   MarketingCampaign,
   MarketingCampaignPreviewPayload,
@@ -97,6 +101,7 @@ import type { MarketingBatchPolicy } from "@/types/enterprise-marketing-executio
 import { recordMarketingAuditEvent } from "./audit";
 import { marketingAudienceDefinitionStore } from "./audience-definition-store";
 import { marketingAudienceService } from "./audience.service";
+import { marketingAssetStore } from "./asset-store";
 import { marketingCampaignStore } from "./campaign-store";
 import { marketingEmailDeliveryService } from "./email-delivery.service";
 import { marketingSenderIdentityStore } from "./sender-identity-store";
@@ -206,7 +211,13 @@ export const marketingCampaignService = {
     if (!campaign) {
       throw Object.assign(new Error("Campaign not found"), { statusCode: 404, code: "NOT_FOUND" });
     }
-    const draft = await marketingCampaignStore.getVersion(campaign.currentDraftVersionId);
+    const draftRaw = await marketingCampaignStore.getVersion(campaign.currentDraftVersionId);
+    const draft = draftRaw?.content
+      ? {
+          ...draftRaw,
+          content: await marketingAssetStore.hydrateContentUrls(draftRaw.content, organizationId),
+        }
+      : draftRaw;
     const versions = await marketingCampaignStore.listVersions(campaignId);
     const editPolicy = marketingCampaignEditPolicy(campaign.status);
     return { campaign, draft, versions, editPolicy };
@@ -450,13 +461,21 @@ export const marketingCampaignService = {
         ? sanitizeMarketingContentDocument(input.content)
         : draftBefore?.content ?? null;
       if (baseContent) {
-        versionPatch.content = syncCampaignFormFieldsIntoContent(baseContent, {
+        const hydrated = await marketingAssetStore.hydrateContentUrls(baseContent, organizationId);
+        const contentIsSsot = input.content !== undefined;
+        versionPatch.content = syncCampaignFormFieldsIntoContent(hydrated, {
           ctaLabel:
             input.ctaLabel !== undefined ? input.ctaLabel : draftBefore?.ctaLabel ?? null,
           ctaUrl: input.ctaUrl !== undefined ? input.ctaUrl : draftBefore?.ctaUrl ?? null,
           disclaimer:
             input.disclaimer !== undefined ? input.disclaimer : draftBefore?.disclaimer ?? null,
+          overlayCta: !contentIsSsot || input.ctaLabel !== undefined || input.ctaUrl !== undefined,
         });
+        if (contentIsSsot && input.ctaLabel === undefined && input.ctaUrl === undefined) {
+          const cta = extractCtaFieldsFromContent(versionPatch.content);
+          versionPatch.ctaLabel = cta.label;
+          versionPatch.ctaUrl = cta.url;
+        }
       }
 
       await marketingCampaignStore.updateDraftVersion(campaignId, organizationId, versionPatch);
@@ -536,8 +555,9 @@ export const marketingCampaignService = {
     }
 
     // SEND-capable actions remain state-only — never call providers
+    const productionLive = await isMarketingProductionLiveEnabled(organizationId);
     if (action === "RUN" || action === "SCHEDULE") {
-      assertMarketingLiveExecutionGate();
+      assertMarketingLaunchAllowed(productionLive);
     }
 
     const from = existing.status;
@@ -551,12 +571,18 @@ export const marketingCampaignService = {
 
     if (action === "APPROVE") {
       const linkedSender = existing.senderIdentityId
-        ? marketingSenderIdentityStore.get(existing.senderIdentityId, organizationId)
+        ? await marketingSenderIdentityStore.get(existing.senderIdentityId, organizationId)
         : null;
       assertMarketingSenderEligibleForCampaignApproval({
         identity: linkedSender,
         senderIdentityId: existing.senderIdentityId,
-        productionCapable: ENTERPRISE_MARKETING_EXECUTION_ENABLED,
+        productionCapable: productionLive || ENTERPRISE_MARKETING_EXECUTION_ENABLED,
+      });
+      assertLinkedCampaignSender({
+        identity: linkedSender,
+        senderIdentityId: existing.senderIdentityId,
+        campaignFromAddress: existing.sender?.fromAddress,
+        campaignFromName: existing.sender?.fromName,
       });
       const mapping = loadCampaignMapping(actor, existing.audienceId);
       const frozenAudience = await loadCurrentFrozenSnapshot(existing, draft);
@@ -725,6 +751,7 @@ export const marketingCampaignService = {
           fromStatus: from,
           action,
           actorUserId: actor.userId ?? null,
+          batchPolicy: existing.batchPolicy,
         });
       } else if (action === "PAUSE") {
         marketingExecutionService.onPause(campaignId);
@@ -936,7 +963,7 @@ export const marketingCampaignService = {
       confirmed: input.confirmed,
       confirmationPhrase: input.confirmationPhrase,
     });
-    const recipientEmail = assertMarketingLiveTestSendAllowlistIfLive(input.recipientEmail);
+    const recipientEmail = assertMarketingBuilderDryRunRecipient(input.recipientEmail);
     const preview = await this.preview(actor, campaignId, input.personalization, {
       sampleRecipientId: input.sampleRecipientId,
     });
@@ -946,37 +973,41 @@ export const marketingCampaignService = {
     }
 
     const organizationId = orgId(actor.organizationId);
-    const batchId = `test-send-${Date.now()}`;
-    const idempotencyKey = `mkt-test:${campaignId}:${recipientEmail}:${batchId}`;
+    const batchId = `test-send:${campaignId}:${draft.id}:${recipientEmail}`;
+    const idempotencyKey = buildMarketingControlledTestSendIdempotencyKey({
+      organizationId,
+      campaignId,
+      campaignVersionId: draft.id,
+      recipientEmail,
+    });
 
-    const delivery = await marketingEmailDeliveryService.deliver({
-      idempotencyKey,
+    const claimed = await marketingEmailDeliveryService.deliverForExecutionClaim({
       organizationId,
       campaignId,
       campaignVersionId: draft.id,
       batchId,
+      idempotencyKey,
       recipientFingerprint: `email:${recipientEmail}`,
+      snapshotRecipientId: input.sampleRecipientId,
       recipientEmail,
-      sender: {
-        senderIdentityId: campaign.senderIdentityId || "mkt-sender-phase1-hostinger-smtp",
-        displayName: MARKETING_PHASE1_FROM_NAME,
-        fromAddress: MARKETING_PHASE1_FROM_EMAIL,
-        replyTo: MARKETING_PHASE1_REPLY_TO,
-      },
-      subject: preview.subject,
-      htmlBody: preview.htmlDesktop,
-      textBody: preview.plaintext,
-      assetRefs: [],
-      tracking: {
-        enabled: draft.trackingEnabled,
-        campaignId,
-        batchId,
-        campaignVersionId: draft.id,
-        recipientFingerprint: `email:${recipientEmail}`,
-      },
+      senderIdentityId: campaign.senderIdentityId,
+      fromAddressHint: campaign.sender?.fromAddress ?? MARKETING_PHASE1_FROM_EMAIL,
+      version: draft,
+      row: { Email: recipientEmail, ...(input.personalization ?? {}) },
+      trackingEnabled: draft.trackingEnabled,
+      product: campaign.product,
+      campaignName: campaign.name,
+      controlledTestSend: true,
+      builderDryRun: true,
     });
+    const delivery = claimed.delivery;
 
-    assertMarketingTestSendDryRunOnly({ dryRun: delivery.dryRun });
+    if (delivery.dryRun !== true) {
+      throw Object.assign(new Error("Test send adapter must remain dry-run. No provider call is authorised."), {
+        statusCode: 403,
+        code: "TEST_SEND_PROVIDER_FORBIDDEN",
+      });
+    }
     const liveAccepted =
       delivery.dryRun !== true && (delivery.outcome === "ACCEPTED" || delivery.outcome === "SENT");
     const actuallySent = forceMarketingTestSendNotActuallySent(liveAccepted);
@@ -1013,8 +1044,10 @@ export const marketingCampaignService = {
         testRecipientEmail: recipientEmail,
         dryRun: delivery.dryRun === true,
         actuallySent,
+        outcome: delivery.outcome,
         idempotencyKey,
         providerMessageId: delivery.providerMessageId ?? null,
+        errorMessage: failureReason,
         createdByUserId: actor.userId ?? null,
         createdAt: history.timestamp,
         updatedAt: history.timestamp,
@@ -1202,11 +1235,16 @@ export const marketingCampaignService = {
     const history = listMarketingTestSendHistory(campaignId);
     const frozenAudience = await loadCurrentFrozenSnapshot(campaign, draft);
     const snapshot = frozenAudience.snapshot;
+    const productionLive = await isMarketingProductionLiveEnabled(campaign.organizationId);
     return composeMarketingReadinessReview({
       campaign,
       version: draft,
       columnMap: snapshot?.columnMap ?? mapping.columnMap,
       snapshot,
+      liveGates: {
+        executionEnabled: productionLive || ENTERPRISE_MARKETING_EXECUTION_ENABLED,
+        providerConnectEnabled: productionLive || ENTERPRISE_MARKETING_PROVIDER_CONNECT_ENABLED,
+      },
       unresolvedWarnings: unresolvedPersonalisationTokens({
         subject: draft.subject,
         preheader: draft.previewText,

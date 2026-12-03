@@ -39,14 +39,17 @@ async function fileToBase64(file: Blob): Promise<string | null> {
 
 async function syncLargeBinaryToServer(input: {
   opportunityId: string;
+  dealId?: string | null;
   clientRecordId: string;
   contentBlob: Blob;
   filename?: string;
+  throwOnError?: boolean;
 }): Promise<boolean> {
   const token = getAccessToken();
   if (!token) return false;
   const form = new FormData();
   form.set("opportunityId", input.opportunityId);
+  if (input.dealId) form.set("dealId", input.dealId);
   form.set("clientRecordId", input.clientRecordId);
   form.set("file", input.contentBlob, input.filename || "document.pdf");
   try {
@@ -57,10 +60,14 @@ async function syncLargeBinaryToServer(input: {
       },
       body: form,
     });
-    if (!res.ok) return false;
-    const body = (await res.json()) as Envelope<{ hasContent?: boolean }>;
-    return Boolean(body.success && body.data?.hasContent);
-  } catch {
+    const body = (await res.json().catch(() => ({}))) as Envelope<{ hasContent?: boolean }>;
+    if (!res.ok || !body.success || !body.data?.hasContent) {
+      if (input.throwOnError) throw new Error(body.error?.message || "Document binary persistence was not confirmed (" + res.status + ").");
+      return false;
+    }
+    return true;
+  } catch (error) {
+    if (input.throwOnError) throw error;
     return false;
   }
 }
@@ -101,13 +108,13 @@ async function backfillMetadataOnlyLargeDocumentsFromLocalBlob(input: {
 /** Best-effort push of a local registry record to Postgres. */
 export async function syncDocumentRecordToServer(
   record: DocumentRegistryRecord,
-  opts?: { opportunityNumber?: string | null; contentBlob?: Blob | null },
-): Promise<void> {
-  if (typeof window === "undefined") return;
-  if (!isEnterprisePersistencePrisma()) return;
-  if (!getAccessToken()) return;
+  opts?: { opportunityNumber?: string | null; contentBlob?: Blob | null; throwOnError?: boolean },
+): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  if (!isEnterprisePersistencePrisma()) return false;
+  if (!getAccessToken()) return false;
   const opportunityId = record.links.opportunityId?.trim();
-  if (!opportunityId) return;
+  if (!opportunityId) return false;
 
   const blob = opts?.contentBlob ?? null;
   const isLarge = Boolean(blob && blob.size > ETD_INLINE_CONTENT_BYTES_MAX);
@@ -118,7 +125,7 @@ export async function syncDocumentRecordToServer(
   }
 
   try {
-    await authenticatedJsonFetch("/api/enterprise-transaction-documents", {
+    const response = await authenticatedJsonFetch("/api/enterprise-transaction-documents", {
       method: "POST",
       body: JSON.stringify({
         opportunityId,
@@ -151,17 +158,27 @@ export async function syncDocumentRecordToServer(
         contentBase64,
       }),
     });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.success) {
+      if (opts?.throwOnError) throw new Error(result.error?.message || "Document could not be persisted (" + response.status + ").");
+      return false;
+    }
 
     if (isLarge && blob) {
-      await syncLargeBinaryToServer({
+      return await syncLargeBinaryToServer({
         opportunityId,
+        dealId: record.links.dealId,
         clientRecordId: record.id,
         contentBlob: blob,
         filename: record.originalFilename,
+        throwOnError: opts?.throwOnError,
       });
     }
-  } catch {
+    return !blob || Boolean(result.data?.hasContent);
+  } catch (error) {
+    if (opts?.throwOnError) throw error;
     /* non-blocking — local registry remains authoring cache */
+    return false;
   }
 }
 

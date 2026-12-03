@@ -18,6 +18,7 @@ import { MARKETING_PERMISSIONS } from "@/constants/enterprise-marketing-engine/p
 import { assertMarketingPermission } from "@/lib/enterprise-marketing-engine/permissions";
 import { filterMarketingAssetLibrary } from "@/lib/enterprise-marketing-engine/asset-library";
 import { forbidDestructiveMarketingAssetDelete } from "@/lib/enterprise-marketing-engine/asset-usage";
+import type { MarketingAssetRights } from "@/lib/enterprise-marketing-engine/asset-rights";
 import { recordMarketingAuditEvent } from "./audit";
 import { marketingAssetStore } from "./asset-store";
 import type { MarketingAssetSelectPayload } from "@/types/enterprise-marketing-assets";
@@ -45,7 +46,7 @@ function assertNoSend() {
 }
 
 export const marketingAssetService = {
-  list(
+  async list(
     actor: Actor,
     opts?:
       | boolean
@@ -61,7 +62,7 @@ export const marketingAssetService = {
     const organizationId = orgId(actor.organizationId);
     const includeArchived = typeof opts === "boolean" ? opts : opts?.includeArchived === true;
     const query = typeof opts === "boolean" || !opts ? {} : opts;
-    const assets = marketingAssetStore.list(organizationId, { includeArchived });
+    const assets = await marketingAssetStore.list(organizationId, { includeArchived });
     return filterMarketingAssetLibrary(assets, {
       includeArchived,
       search: query.search,
@@ -71,29 +72,30 @@ export const marketingAssetService = {
     });
   },
 
-  get(actor: Actor, assetId: string) {
+  async get(actor: Actor, assetId: string) {
     assertNoSend();
     const organizationId = orgId(actor.organizationId);
-    const asset = marketingAssetStore.getForOrg(assetId, organizationId);
+    const asset = await marketingAssetStore.getForOrg(assetId, organizationId);
     if (!asset) {
       throw Object.assign(new Error("Asset not found"), { statusCode: 404, code: "NOT_FOUND" });
     }
     return asset;
   },
 
-  upload(
+  async upload(
     actor: Actor,
     input: {
       title: string;
       mimeType: string;
       category: MarketingAssetCategory;
       tags?: string[];
-      /** data URL, https reference, or fixture preview — never a Hostinger put. */
+      /** Payload: data URL, https reference, or fixture preview — never a Hostinger put. */
       url: string;
       byteSize?: number;
       assetType?: MarketingAssetType | string | null;
       name?: string;
       altText?: string | null;
+      rights?: MarketingAssetRights | null;
       productCategory?: MarketingAssetProductCategory | string | null;
       width?: number | null;
       height?: number | null;
@@ -110,7 +112,7 @@ export const marketingAssetService = {
         { statusCode: 400, code: "ASSET_TOO_LARGE" },
       );
     }
-    const asset = marketingAssetStore.upsert({
+    const asset = await marketingAssetStore.upsert({
       organizationId,
       title: input.title,
       name: input.name ?? input.title,
@@ -121,6 +123,7 @@ export const marketingAssetService = {
       url: input.url,
       byteSize,
       altText: input.altText,
+      rights: input.rights,
       productCategory: input.productCategory,
       width: input.width,
       height: input.height,
@@ -131,12 +134,19 @@ export const marketingAssetService = {
       kind: "asset.upload",
       actorUserId: actor.userId ?? null,
       organizationId,
-      detail: { assetId: asset.id, storageRef: asset.storageRef, storageProvider: asset.storageProvider },
+      detail: {
+        assetId: asset.id,
+        storageRef: asset.storageRef,
+        storageProvider: asset.storageProvider,
+        sourceUrl: asset.rights.sourceUrl || null,
+        license: asset.rights.license || null,
+        commercialEmail: asset.rights.commercialEmail || null,
+      },
     });
     return asset;
   },
 
-  replace(
+  async replace(
     actor: Actor,
     assetId: string,
     input: {
@@ -153,7 +163,7 @@ export const marketingAssetService = {
     assertMarketingPermission(actor, MARKETING_PERMISSIONS.ASSET_MANAGE);
     const organizationId = orgId(actor.organizationId);
     const byteSize = input.byteSize ?? Buffer.byteLength(input.url, "utf8");
-    const asset = marketingAssetStore.replace(assetId, organizationId, {
+    const asset = await marketingAssetStore.replace(assetId, organizationId, {
       url: input.url,
       mimeType: input.mimeType,
       byteSize,
@@ -178,11 +188,11 @@ export const marketingAssetService = {
     return asset;
   },
 
-  archive(actor: Actor, assetId: string) {
+  async archive(actor: Actor, assetId: string) {
     assertNoSend();
     assertMarketingPermission(actor, MARKETING_PERMISSIONS.ASSET_MANAGE);
     const organizationId = orgId(actor.organizationId);
-    const asset = marketingAssetStore.archive(assetId, organizationId);
+    const asset = await marketingAssetStore.archive(assetId, organizationId);
     recordMarketingAuditEvent({
       kind: "asset.archive",
       actorUserId: actor.userId ?? null,
@@ -192,11 +202,11 @@ export const marketingAssetService = {
     return asset;
   },
 
-  setActive(actor: Actor, assetId: string, active: boolean) {
+  async setActive(actor: Actor, assetId: string, active: boolean) {
     assertNoSend();
     assertMarketingPermission(actor, MARKETING_PERMISSIONS.ASSET_MANAGE);
     const organizationId = orgId(actor.organizationId);
-    const asset = marketingAssetStore.setActive(assetId, organizationId, active);
+    const asset = await marketingAssetStore.setActive(assetId, organizationId, active);
     recordMarketingAuditEvent({
       kind: "asset.archive",
       actorUserId: actor.userId ?? null,
@@ -206,16 +216,34 @@ export const marketingAssetService = {
     return asset;
   },
 
-  setApproval(actor: Actor, assetId: string, approvalStatus: MarketingAssetApprovalStatus) {
+  async setApproval(actor: Actor, assetId: string, approvalStatus: MarketingAssetApprovalStatus) {
     assertNoSend();
     assertMarketingPermission(actor, MARKETING_PERMISSIONS.ASSET_MANAGE);
     const organizationId = orgId(actor.organizationId);
-    return marketingAssetStore.setApproval(assetId, organizationId, approvalStatus);
+    const current = await this.get(actor, assetId);
+    const asset = await marketingAssetStore.setApproval(assetId, organizationId, approvalStatus);
+    recordMarketingAuditEvent({
+      kind: "asset.approval",
+      actorUserId: actor.userId ?? null,
+      organizationId,
+      objectType: "marketing_asset",
+      objectId: assetId,
+      previousState: current.approvalStatus,
+      resultingState: asset.approvalStatus,
+      detail: { assetId, from: current.approvalStatus, to: asset.approvalStatus },
+    });
+    return asset;
   },
 
-  selectForCampaign(actor: Actor, assetId: string): MarketingAssetSelectPayload {
+  async selectForCampaign(actor: Actor, assetId: string): Promise<MarketingAssetSelectPayload> {
     assertNoSend();
-    const asset = this.get(actor, assetId);
+    const asset = await this.get(actor, assetId);
+    if (asset.approvalStatus !== "APPROVED" || asset.archived) {
+      throw Object.assign(new Error("Only an approved image can be selected for a campaign."), {
+        statusCode: 400,
+        code: "ASSET_NOT_APPROVED",
+      });
+    }
     const payload: MarketingAssetSelectPayload = {
       assetId: asset.id,
       organizationId: asset.organizationId,
@@ -223,6 +251,7 @@ export const marketingAssetService = {
       alt: asset.altText,
       assetType: asset.assetType,
       name: asset.name,
+      approvalStatus: asset.approvalStatus,
     };
     recordMarketingAuditEvent({
       kind: "asset.select_for_campaign",

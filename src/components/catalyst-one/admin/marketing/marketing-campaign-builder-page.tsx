@@ -5,7 +5,7 @@
  * Save Draft never publishes. Steps 1–5 cannot send. Exit returns to Registry.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Loader2, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -32,12 +32,14 @@ import {
   MARKETING_CHANNEL_CONTRACTS,
   MARKETING_CHANNEL_NOT_CONFIGURED_LABEL,
   MARKETING_DEFAULT_BATCH_POLICY,
+  MARKETING_PHASE1_CAMPAIGN_AUDIENCE_CEILING,
   MARKETING_FILTER_OPS,
   MARKETING_GOOGLE_CONFIGURATION_REQUIRED_LABEL,
   MARKETING_PERMISSIONS,
   MARKETING_TEST_MODE_BANNER,
   MARKETING_LIVE_PROVIDER_SENDING_DISABLED,
   MARKETING_WORKBOOK_CONNECTION_LABELS,
+  marketingCampaignEditPolicy,
 } from "@/constants/enterprise-marketing-engine";
 import { ROUTES } from "@/constants/routes";
 import { createEmptyContentDocument } from "@/lib/enterprise-marketing-engine/content-blocks";
@@ -76,10 +78,17 @@ import {
   validateMarketingBuilderStep,
   type MarketingBuilderDraft,
 } from "@/lib/enterprise-marketing-engine/campaign-builder-shell";
+import { isCanonicalHomeLoanCampaignProduct } from "@/lib/enterprise-marketing-engine/campaign-entry-gate";
 import { composeMarketingReadinessReview, projectMarketingDeliveryOperations } from "@/lib/enterprise-marketing-engine/readiness-review";
-import { hasMarketingPermission } from "@/lib/enterprise-marketing-engine/permissions";
+import { canWithdrawMarketingCampaignToDraft } from "@/lib/enterprise-marketing-engine/campaign-registry";
+import {
+  hasMarketingPermission,
+  marketingPermissionActorFromUser,
+} from "@/lib/enterprise-marketing-engine/permissions";
+import { useAuthContext } from "@/components/providers/auth-provider";
 import type { MarketingCampaign, MarketingCampaignVersion, MarketingContentDocument, MarketingContentTemplate, MarketingPrePublishCheckResult } from "@/types/enterprise-marketing-campaign";
 import type { MarketingAudienceDefinition, MarketingAudiencePreviewResult, MarketingFilterDefinition } from "@/types/enterprise-marketing-audience";
+import { marketingAudienceEligibleLabel } from "@/lib/enterprise-marketing-engine/eligibility-scan";
 import type { MarketingColumnMap } from "@/types/enterprise-marketing-durability";
 import type { MarketingExecutionSummary } from "@/types/enterprise-marketing-execution";
 import { toast } from "sonner";
@@ -87,8 +96,6 @@ import "@/styles/marketing-command-centre.css";
 import "@/styles/marketing-visual-editor.css";
 
 type ApiEnvelope<T> = { success: boolean; data?: T; error?: { message?: string } };
-
-const ACTOR = { role: "ADMIN" as const };
 
 function bodyFromContent(version: MarketingCampaignVersion | null): string {
   return version ? paragraphTextFromDocument(version.content) : "";
@@ -113,7 +120,12 @@ export function MarketingCampaignBuilderPage({
   initialStep?: number;
 }) {
   const router = useRouter();
-  const canCreate = hasMarketingPermission(ACTOR, MARKETING_PERMISSIONS.CAMPAIGN_CREATE);
+  const { user } = useAuthContext();
+  const actor = useMemo(
+    () => marketingPermissionActorFromUser(user),
+    [user?.id, user?.role, user?.organizationId],
+  );
+  const canCreate = hasMarketingPermission(actor, MARKETING_PERMISSIONS.CAMPAIGN_CREATE);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -126,6 +138,7 @@ export function MarketingCampaignBuilderPage({
   const [name, setName] = useState("");
   const [internalDescription, setInternalDescription] = useState("");
   const [objective, setObjective] = useState("");
+  const [product, setProduct] = useState("");
   const [channel, setChannel] = useState<(typeof MARKETING_CHANNELS)[number]>("EMAIL");
   const [ownerUserId, setOwnerUserId] = useState("");
   const [tagsText, setTagsText] = useState("");
@@ -139,10 +152,47 @@ export function MarketingCampaignBuilderPage({
   const [exclusions, setExclusions] = useState<MarketingFilterDefinition>(emptyMarketingFilters());
   const [eligibleCount, setEligibleCount] = useState<number | null>(null);
   const [audienceCounts, setAudienceCounts] = useState<MarketingAudiencePreviewResult["counts"] | null>(null);
+  const [preview, setPreview] = useState<MarketingAudiencePreviewResult | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [previewPending, setPreviewPending] = useState(false);
+  const [audienceSelection, setAudienceSelection] = useState<"dataset" | "segment">("dataset");
+  const [segmentCap, setSegmentCap] = useState<number>(MARKETING_PHASE1_CAMPAIGN_AUDIENCE_CEILING);
+  const [requireVerifiedPermission, setRequireVerifiedPermission] = useState(true);
+  const [inventory, setInventory] = useState<{
+    complete: boolean;
+    notice: string;
+    code: string | null;
+    counts: {
+      sourceRecordsExamined: number;
+      uniqueEmails: number;
+      duplicates: number;
+      missingOrInvalidEmail: number;
+      suppressedOrUnsubscribed: number;
+      permissionGranted: number;
+      permissionMissing: number;
+      permissionUnknown: number;
+      permissionWithdrawn: number;
+      technicallyEligible: number;
+      authorisedForSending: number;
+      excludedByFilter: number;
+    };
+  } | null>(null);
   const [executionSummary, setExecutionSummary] = useState<MarketingExecutionSummary | null>(null);
   const [snapshotStatus, setSnapshotStatus] = useState<MarketingBuilderDraft["snapshotStatus"]>("Unavailable");
   const [senderName, setSenderName] = useState("");
   const [senderAddress, setSenderAddress] = useState("");
+  const [selectedSenderIdentityId, setSelectedSenderIdentityId] = useState<string | null>(null);
+  const [senderIdentities, setSenderIdentities] = useState<
+    Array<{
+      id: string;
+      displayName: string;
+      fromAddress: string;
+      active: boolean;
+      simulated?: boolean;
+      approvalStatus?: string;
+      verificationStatus?: string;
+    }>
+  >([]);
   const [subject, setSubject] = useState("");
   const [preheader, setPreheader] = useState("");
   const [templateId, setTemplateId] = useState("");
@@ -185,6 +235,7 @@ export function MarketingCampaignBuilderPage({
       name,
       internalDescription,
       objective,
+      product,
       channel,
       ownerUserId,
       tags: parseTags(tagsText),
@@ -217,6 +268,7 @@ export function MarketingCampaignBuilderPage({
       name,
       internalDescription,
       objective,
+      product,
       channel,
       ownerUserId,
       tagsText,
@@ -254,12 +306,16 @@ export function MarketingCampaignBuilderPage({
     setName(campaignRow.name);
     setInternalDescription(campaignRow.internalDescription ?? "");
     setObjective(campaignRow.objective ?? "");
+    setProduct(
+      isCanonicalHomeLoanCampaignProduct(campaignRow.product) ? "home-loan" : (campaignRow.product ?? ""),
+    );
     setChannel(campaignRow.channel);
     setOwnerUserId(campaignRow.routingPlaceholder.ownerUserId ?? campaignRow.governance.createdByUserId ?? "");
     setTagsText((campaignRow.routingPlaceholder.tags ?? []).join(", "));
     setAudienceId(campaignRow.audienceId ?? "");
     setSenderName(campaignRow.sender.fromName);
     setSenderAddress(campaignRow.sender.fromAddress);
+    setSelectedSenderIdentityId(campaignRow.senderIdentityId ?? null);
     setSubject(version?.subject ?? "");
     setPreheader(version?.previewText ?? "");
     setTemplateId(campaignRow.templateId ?? campaignRow.whatsappTemplateId ?? "");
@@ -277,10 +333,12 @@ export function MarketingCampaignBuilderPage({
     setWindowStart(campaignRow.batchPolicy?.sendWindowStart ?? MARKETING_DEFAULT_BATCH_POLICY.sendWindowStart);
     setWindowEnd(campaignRow.batchPolicy?.sendWindowEnd ?? MARKETING_DEFAULT_BATCH_POLICY.sendWindowEnd);
     setDailyMax(campaignRow.batchPolicy?.dailyMax ?? MARKETING_DEFAULT_BATCH_POLICY.dailyMax);
-    setPersonalizationSample({
-      ...MARKETING_PERSONALIZATION_FALLBACKS,
-      senderName: campaignRow.sender.fromName || MARKETING_PERSONALIZATION_FALLBACKS.senderName,
-    });
+    setPersonalizationSample((current) =>
+      resolvePersonalisationWithFallbacks({
+        ...current,
+        senderName: campaignRow.sender.fromName || MARKETING_PERSONALIZATION_FALLBACKS.senderName,
+      }),
+    );
   }, []);
 
   const loadCampaign = useCallback(async () => {
@@ -329,11 +387,14 @@ export function MarketingCampaignBuilderPage({
           setTemplates(tplBody.data?.templates ?? []);
         }
         if (statusRes.ok) {
-          const statusBody = (await statusRes.json()) as ApiEnvelope<{ safety: typeof liveGates }>;
+          const statusBody = (await statusRes.json()) as ApiEnvelope<{
+            safety: typeof liveGates & { productionLiveEnabled?: boolean };
+          }>;
           if (statusBody.success && statusBody.data?.safety) {
+            const productionLive = statusBody.data.safety.productionLiveEnabled === true;
             setLiveGates({
-              executionEnabled: statusBody.data.safety.executionEnabled === true,
-              providerConnectEnabled: statusBody.data.safety.providerConnectEnabled === true,
+              executionEnabled: statusBody.data.safety.executionEnabled === true || productionLive,
+              providerConnectEnabled: statusBody.data.safety.providerConnectEnabled === true || productionLive,
             });
           }
         }
@@ -350,6 +411,32 @@ export function MarketingCampaignBuilderPage({
               setFilters(audience.filterDefinition ?? emptyMarketingFilters());
               setExclusions(audience.exclusionDefinition ?? emptyMarketingFilters());
               setSnapshotStatus(audience.lastSnapshotId ? "Frozen" : audience.mappingConfirmed ? "Not frozen" : "Unavailable");
+              try {
+                const sampleRes = await authenticatedJsonFetch("/api/admin/marketing/audiences", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    action: "preview",
+                    audienceId: audience.id,
+                  }),
+                });
+                const sampleBody = (await sampleRes.json()) as ApiEnvelope<{
+                  preview: MarketingAudiencePreviewResult;
+                }>;
+                const samples = sampleBody.data?.preview?.sampleRecipients ?? [];
+                if (!cancelled && samples.length) {
+                  setSampleRecipients(samples);
+                  setSelectedSampleId(samples[0]?.id ?? null);
+                  setPersonalizationSample(
+                    resolvePersonalisationWithFallbacks({
+                      ...samples[0]?.values,
+                      senderName: detail.campaign.sender.fromName,
+                    }),
+                  );
+                }
+              } catch {
+                // Frozen audience is unchanged. Preview samples stay unavailable until eligibility can be read.
+              }
             }
           }
         }
@@ -371,6 +458,20 @@ export function MarketingCampaignBuilderPage({
     // Capture the restored server draft once after load, not on every keystroke.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, campaign?.id]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const res = await authenticatedJsonFetch("/api/admin/marketing/sender-identities");
+      const body = (await res.json()) as ApiEnvelope<{ identities?: typeof senderIdentities }>;
+      if (!cancelled && res.ok && body.success && body.data?.identities) {
+        setSenderIdentities(body.data.identities);
+      }
+    })().catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -425,6 +526,39 @@ export function MarketingCampaignBuilderPage({
     };
   }, [bindingId, datasetId]);
 
+  const previewScope = JSON.stringify({
+    bindingId,
+    datasetId,
+    columnMap,
+    mappingConfirmed,
+    filters,
+    exclusions,
+  });
+  const previewScopeRef = useRef(previewScope);
+  useEffect(() => {
+    if (previewScopeRef.current === previewScope) return;
+    previewScopeRef.current = previewScope;
+    setPreview(null);
+    setPreviewError(null);
+    setEligibleCount(null);
+    setAudienceCounts(null);
+    setSnapshotStatus((current) => (current === "Frozen" ? current : "Unavailable"));
+  }, [previewScope]);
+
+  function audienceDefinitionFilters(): MarketingFilterDefinition {
+    const cap = Math.min(
+      MARKETING_PHASE1_CAMPAIGN_AUDIENCE_CEILING,
+      Math.max(1, Math.floor(Number(segmentCap) || MARKETING_PHASE1_CAMPAIGN_AUDIENCE_CEILING)),
+    );
+    if (audienceSelection !== "segment") {
+      return { ...filters, segment: null };
+    }
+    return {
+      ...filters,
+      segment: { mode: "next_unassigned", eligibleCap: cap },
+    };
+  }
+
   async function persistAudience(): Promise<string | null> {
     if (!bindingId || !datasetId || !columnMap.email) return audienceId || null;
     const res = await authenticatedJsonFetch("/api/admin/marketing/audiences", {
@@ -437,8 +571,14 @@ export function MarketingCampaignBuilderPage({
         bindingId,
         datasetId,
         campaignId,
-        filterDefinition: filters,
+        filterDefinition: audienceDefinitionFilters(),
         exclusionDefinition: exclusions,
+        eligibilityRules: {
+          requireIdentity: true,
+          requireValidEmailIfPresent: true,
+          excludeDuplicatesInScan: true,
+          requireVerifiableMarketingPermission: requireVerifiedPermission,
+        },
         columnMap,
         mappingConfirmed,
         confirmMapping: mappingConfirmed,
@@ -458,12 +598,19 @@ export function MarketingCampaignBuilderPage({
       toast.error("Not authorised to save drafts");
       return false;
     }
+    if (campaign && !marketingCampaignEditPolicy(campaign.status).contentEditable) {
+      toast.error(
+        `Content is locked in status ${campaign.status}. Withdraw to Draft or clone.`,
+      );
+      return false;
+    }
     setBusy(true);
     try {
       const nextAudienceId = await persistAudience();
       const content = emailContent;
       const payload = {
         ...marketingBuilderDraftSavePayload(campaignId, { ...draft, audienceId: nextAudienceId ?? "" }),
+        ...(selectedSenderIdentityId ? { senderIdentityId: selectedSenderIdentityId } : {}),
         content,
         whatsappTemplateId: channel === "WHATSAPP" ? templateId || null : null,
         templateId: channel === "EMAIL" ? templateId || null : undefined,
@@ -518,36 +665,96 @@ export function MarketingCampaignBuilderPage({
     }
   }
 
-  async function runPreviewEligibility() {
-    if (!bindingId || !datasetId) return;
+  async function runMasterAnalysis() {
+    if (!bindingId || !datasetId || !columnMap.email) {
+      toast.error("Select the worksheet and email column before analysing the master.");
+      return;
+    }
     setBusy(true);
     try {
       const res = await authenticatedJsonFetch("/api/admin/marketing/audiences", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: "preview",
-          audienceId: audienceId || undefined,
+          action: "analyse_master",
           bindingId,
           datasetId,
-          filterDefinition: filters,
+          filterDefinition: { ...filters, segment: null },
           exclusionDefinition: exclusions,
           columnMap,
           mappingConfirmed,
+          refreshSource: true,
         }),
       });
-      const body = (await res.json()) as ApiEnvelope<{
-        preview: {
-          counts: MarketingAudiencePreviewResult["counts"];
-          sampleRecipients?: MarketingPersonalisationSampleRecipient[];
-        };
-      }>;
-      if (!res.ok || !body.success || !body.data?.preview) {
-        throw new Error(body.error?.message ?? "Eligibility preview failed");
+      const body = (await res.json()) as ApiEnvelope<{ inventory: NonNullable<typeof inventory> }>;
+      if (!res.ok || !body.success || !body.data?.inventory) {
+        throw new Error(body.error?.message || "Master analysis failed");
       }
-      setAudienceCounts(body.data.preview.counts);
-      setEligibleCount(body.data.preview.counts.eligible);
-      const samples = body.data.preview.sampleRecipients ?? [];
+      setInventory(body.data.inventory);
+      if (!body.data.inventory.complete) {
+        toast.error("Master analysis is incomplete. It cannot approve a segment.");
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Master analysis failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function runPreviewEligibility(opts?: { refreshSource?: boolean }) {
+    if (!bindingId || !datasetId) {
+      const message = "Select the authorised workbook and worksheet tab before running eligibility preview.";
+      setPreview(null);
+      setPreviewError(message);
+      setEligibleCount(null);
+      setAudienceCounts(null);
+      toast.error(message);
+      return;
+    }
+    setBusy(true);
+    setPreviewPending(true);
+    setPreview(null);
+    setPreviewError(null);
+    setEligibleCount(null);
+    setAudienceCounts(null);
+    try {
+      const res = await authenticatedJsonFetch("/api/admin/marketing/audiences", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "preview",
+          bindingId,
+          datasetId,
+          filterDefinition: audienceDefinitionFilters(),
+          exclusionDefinition: exclusions,
+          columnMap,
+          mappingConfirmed,
+          refreshSource: opts?.refreshSource === true,
+        }),
+      });
+      const body = (await res.json()) as ApiEnvelope<{ preview: MarketingAudiencePreviewResult }> & {
+        error?: { code?: string; message?: string; details?: Record<string, string[]> };
+      };
+      const nextPreview = body.data?.preview;
+      if (!res.ok || !body.success || !nextPreview || typeof nextPreview.counts?.eligible !== "number") {
+        if (body.error?.code === "SHEETS_QUOTA_EXCEEDED") {
+          const synced = body.error.details?.lastSuccessfulSyncAt?.[0];
+          throw new Error(
+            synced
+              ? `${body.error.message} Use Retry after the quota window resets.`
+              : body.error.message || "Google Sheets read quota was exceeded. Retry after the quota window resets.",
+          );
+        }
+        throw new Error(body.error?.message || "Eligibility preview failed");
+      }
+      setPreview(nextPreview);
+      setAudienceCounts(nextPreview.counts);
+      setEligibleCount(
+        nextPreview.scanComplete === false && nextPreview.audienceLimitStatus === "over_limit"
+          ? null
+          : nextPreview.counts.eligible,
+      );
+      const samples = nextPreview.sampleRecipients ?? [];
       setSampleRecipients(samples);
       setSelectedSampleId(samples[0]?.id ?? null);
       if (samples[0]) {
@@ -558,17 +765,28 @@ export function MarketingCampaignBuilderPage({
           }),
         );
       }
-      setSnapshotStatus(mappingConfirmed ? "Not frozen" : "Unavailable");
+      setSnapshotStatus((current) => {
+        if (current === "Frozen") return current;
+        return mappingConfirmed ? "Not frozen" : "Unavailable";
+      });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Eligibility preview failed");
+      const message = err instanceof Error ? err.message : "Eligibility preview failed";
+      setPreview(null);
+      setPreviewError(message);
       setEligibleCount(null);
       setAudienceCounts(null);
+      toast.error(message);
     } finally {
+      setPreviewPending(false);
       setBusy(false);
     }
   }
 
   async function freezeAudienceSnapshot() {
+    if (!preview || previewError || previewPending) {
+      toast.error("Run a successful eligibility preview before freezing a snapshot");
+      return;
+    }
     if (!mappingConfirmed || !columnMap.email) {
       toast.error("Confirm the email column mapping before freezing a snapshot");
       return;
@@ -701,8 +919,9 @@ export function MarketingCampaignBuilderPage({
     ? composeMarketingBuilderReview({
         draft,
         status: campaign.status,
-        actor: ACTOR,
+        actor,
         executionEnabled: liveGates.executionEnabled,
+        providerConnectEnabled: liveGates.providerConnectEnabled,
         prePublish,
       })
     : null;
@@ -761,11 +980,51 @@ export function MarketingCampaignBuilderPage({
     if (execRes.ok && execBody.data?.execution) setExecutionSummary(execBody.data.execution);
   }
 
-  async function transition(lifecycleAction: "SUBMIT_FOR_REVIEW" | "APPROVE") {
+  async function withdrawToDraft() {
+    if (!campaign || !canWithdrawMarketingCampaignToDraft(campaign.status, actor)) {
+      toast.error("Withdraw to Draft is not available for this campaign.");
+      return;
+    }
     setBusy(true);
     try {
-      const saved = await saveDraft();
-      if (!saved) return;
+      const res = await authenticatedJsonFetch("/api/admin/marketing/campaigns", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "transition",
+          campaignId,
+          lifecycleAction: "REOPEN_DRAFT",
+        }),
+      });
+      const body = (await res.json()) as ApiEnvelope<{ campaign: MarketingCampaign }>;
+      if (!res.ok || !body.success) {
+        throw new Error(body.error?.message ?? "Withdraw to Draft failed");
+      }
+      toast.success("Campaign withdrawn to Draft. Content, audience, and schedule were preserved.");
+      await loadCampaign();
+      await loadReview();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Withdraw to Draft failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function transition(lifecycleAction: "SUBMIT_FOR_REVIEW" | "APPROVE" | "SCHEDULE") {
+    if (lifecycleAction === "APPROVE" && review && !review.canApprove) {
+      toast.error(review.approveReason ?? "Approve is not available.");
+      return;
+    }
+    if (lifecycleAction === "SCHEDULE" && review && !review.canLaunch) {
+      toast.error(review.launchReason ?? "Schedule / Launch is not available.");
+      return;
+    }
+    setBusy(true);
+    try {
+      if (lifecycleAction === "SUBMIT_FOR_REVIEW") {
+        const saved = await saveDraft();
+        if (!saved) return;
+      }
       const res = await authenticatedJsonFetch("/api/admin/marketing/campaigns", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -797,6 +1056,11 @@ export function MarketingCampaignBuilderPage({
   }
 
   const currentStep = MARKETING_CAMPAIGN_BUILDER_STEPS[step - 1];
+  const eligibilityPreviewReady = preview != null && previewError == null && !previewPending;
+  const contentLocked = campaign ? !marketingCampaignEditPolicy(campaign.status).contentEditable : false;
+  const canWithdraw = campaign
+    ? canWithdrawMarketingCampaignToDraft(campaign.status, actor)
+    : false;
 
   return (
     <div className="mkt-cc mkt-cc-page mkt-builder-shell">
@@ -817,7 +1081,24 @@ export function MarketingCampaignBuilderPage({
           <Button type="button" variant="outline" className="rounded-xl" onClick={requestExit}>
             Exit to Campaign Registry
           </Button>
-          <Button type="button" className="rounded-xl" disabled={busy || !canCreate} onClick={() => void saveDraft()}>
+          {canWithdraw ? (
+            <Button
+              type="button"
+              variant="secondary"
+              className="rounded-xl"
+              disabled={busy}
+              onClick={() => void withdrawToDraft()}
+            >
+              Withdraw to Draft
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            className="rounded-xl"
+            disabled={busy || !canCreate || contentLocked}
+            title={contentLocked ? "Withdraw to Draft before saving content" : undefined}
+            onClick={() => void saveDraft()}
+          >
             <Save className="mr-2 h-4 w-4" aria-hidden />
             Save Draft
           </Button>
@@ -827,6 +1108,13 @@ export function MarketingCampaignBuilderPage({
       {!(liveGates.executionEnabled && liveGates.providerConnectEnabled) ? (
         <div className="mkt-cc-banner" role="status">
           {MARKETING_TEST_MODE_BANNER}
+        </div>
+      ) : null}
+
+      {contentLocked ? (
+        <div className="mkt-cc-banner" role="status">
+          Content is locked while this campaign is {campaign ? MARKETING_CAMPAIGN_STATUS_LABELS[campaign.status] : "in review"}.
+          Withdraw to Draft to edit. Campaign ID, content, audience, schedule, and history are preserved.
         </div>
       ) : null}
 
@@ -906,6 +1194,17 @@ export function MarketingCampaignBuilderPage({
                         {item}
                       </SelectItem>
                     ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label>Product</Label>
+                <Select value={product || undefined} onValueChange={setProduct}>
+                  <SelectTrigger id="mkt-builder-product">
+                    <SelectValue placeholder="Select product" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="home-loan">Home Loan</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -1186,22 +1485,147 @@ export function MarketingCampaignBuilderPage({
                   ))}
                 </div>
               </div>
+              <h3 className="font-semibold">Master worksheet</h3>
+              <p className="text-sm text-muted-foreground">
+                Full-worksheet analysis is separate from the eligibility preview and from a frozen segment.
+                The campaign ceiling is {MARKETING_PHASE1_CAMPAIGN_AUDIENCE_CEILING.toLocaleString("en-US")} recipients.
+                Missing permission is not consent.
+              </p>
+              <div className="flex flex-wrap items-end gap-3">
+                <Button type="button" variant="outline" disabled={busy || !columnMap.email} onClick={() => void runMasterAnalysis()}>
+                  Analyse entire worksheet
+                </Button>
+                <div className="space-y-1">
+                  <Label htmlFor="mkt-audience-selection">Audience selection</Label>
+                  <Select value={audienceSelection} onValueChange={(value) => setAudienceSelection(value as "dataset" | "segment")}>
+                    <SelectTrigger id="mkt-audience-selection" className="w-[240px]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="dataset">Full selected dataset</SelectItem>
+                      <SelectItem value="segment">Next unassigned segment</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {audienceSelection === "segment" ? (
+                  <div className="space-y-1">
+                    <Label htmlFor="mkt-segment-cap">Segment size</Label>
+                    <Input
+                      id="mkt-segment-cap"
+                      type="number"
+                      min={1}
+                      max={MARKETING_PHASE1_CAMPAIGN_AUDIENCE_CEILING}
+                      value={segmentCap}
+                      onChange={(event) => setSegmentCap(Number(event.target.value))}
+                      className="w-[140px]"
+                    />
+                  </div>
+                ) : null}
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={requireVerifiedPermission}
+                    onChange={(event) => setRequireVerifiedPermission(event.target.checked)}
+                  />
+                  Only verifiable marketing permission
+                </label>
+              </div>
+              {inventory ? (
+                <div className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4" data-mkt-master-inventory={inventory.complete ? "complete" : "incomplete"}>
+                  <p>Scan: {inventory.complete ? "Complete" : "Incomplete"}</p>
+                  <p>Source records: {inventory.counts.sourceRecordsExamined}</p>
+                  <p>Unique emails: {inventory.counts.uniqueEmails}</p>
+                  <p>Duplicates: {inventory.counts.duplicates}</p>
+                  <p>Missing or invalid email: {inventory.counts.missingOrInvalidEmail}</p>
+                  <p>Suppressed or unsubscribed: {inventory.counts.suppressedOrUnsubscribed}</p>
+                  <p>Permission granted: {inventory.counts.permissionGranted}</p>
+                  <p>Permission missing: {inventory.counts.permissionMissing}</p>
+                  <p>Permission unknown: {inventory.counts.permissionUnknown}</p>
+                  <p>Permission withdrawn: {inventory.counts.permissionWithdrawn}</p>
+                  <p>Technically eligible: {inventory.complete ? inventory.counts.technicallyEligible : "Incomplete"}</p>
+                  <p>Authorised to send: {inventory.complete ? inventory.counts.authorisedForSending : "Incomplete"}</p>
+                  <p className="sm:col-span-2 lg:col-span-4 text-muted-foreground">{inventory.notice}</p>
+                </div>
+              ) : null}
               <h3 className="font-semibold">Eligibility preview</h3>
               <div className="flex flex-wrap items-center gap-3">
-                <Button type="button" variant="outline" disabled={busy} onClick={() => void runPreviewEligibility()}>
-                  Eligibility preview
+                <Button type="button" variant="outline" disabled={busy} onClick={() => void runPreviewEligibility()} data-mkt-eligibility-preview="true">
+                  {previewPending ? "Checking eligibility…" : "Eligibility preview"}
                 </Button>
+                {previewError?.includes("quota") ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => void runPreviewEligibility({ refreshSource: true })}
+                    data-mkt-sheets-quota-retry="true"
+                  >
+                    Retry after quota
+                  </Button>
+                ) : null}
                 <Button
                   type="button"
-                  disabled={busy || !mappingConfirmed || !columnMap.email}
+                  disabled={busy || !eligibilityPreviewReady || !mappingConfirmed || !columnMap.email}
                   onClick={() => void freezeAudienceSnapshot()}
                   data-mkt-freeze-snapshot="true"
                 >
                   Freeze audience snapshot
                 </Button>
-                <p className="text-sm">Eligible: {eligibleCount ?? "Unavailable"}</p>
-                <p className="text-sm">Snapshot: {snapshotStatus}</p>
               </div>
+              {previewError ? (
+                <p
+                  role="alert"
+                  data-mkt-eligibility-error="true"
+                  data-mkt-sheets-quota={previewError.includes("quota") ? "true" : undefined}
+                  className="text-sm font-semibold text-destructive"
+                >
+                  {previewError}
+                </p>
+              ) : null}
+              {previewPending ? (
+                <p className="text-sm text-muted-foreground" data-mkt-eligibility-pending="true">
+                  Checking eligibility…
+                </p>
+              ) : null}
+              <div
+                className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4"
+                data-mkt-eligibility-result={preview ? "ready" : "unavailable"}
+              >
+                <p>
+                  Eligible:{" "}
+                  {preview
+                    ? marketingAudienceEligibleLabel({
+                        scanComplete: preview.scanComplete,
+                        audienceLimitStatus: preview.audienceLimitStatus,
+                        eligible: preview.counts.eligible,
+                      })
+                    : "Unavailable"}
+                </p>
+                <p>Snapshot: {snapshotStatus}</p>
+                {preview ? (
+                  <>
+                    <p>Source rows: {preview.counts.totalRows}</p>
+                    <p>Rows examined: {preview.counts.scanned}</p>
+                    <p>
+                      Ineligible:{" "}
+                      {preview.counts.eligible == null
+                        ? "Not calculated"
+                        : Math.max(0, preview.counts.scanned - preview.counts.eligible)}
+                    </p>
+                    <p>Invalid or missing email: {preview.counts.invalid}</p>
+                    <p>Duplicates: {preview.counts.duplicate}</p>
+                    <p>Suppressed or unsubscribed: {preview.counts.suppressed}</p>
+                    <p>Filter exclusions: {preview.counts.excludedByFilter}</p>
+                    <p>Previously contacted: {preview.counts.previouslyContacted}</p>
+                  </>
+                ) : null}
+              </div>
+              {preview?.scanCapped ? (
+                <p className="text-xs text-muted-foreground">
+                  Preview scanned the first {preview.scanMaxRows} rows.
+                </p>
+              ) : null}
+              {preview?.notice ? <p className="text-xs text-muted-foreground">{preview.notice}</p> : null}
             </div>
           ) : null}
 
@@ -1209,13 +1633,52 @@ export function MarketingCampaignBuilderPage({
             <div className="mt-6 grid gap-4 md:grid-cols-2">
               {channel === "EMAIL" ? (
                 <>
+              <div className="space-y-1.5 md:col-span-2">
+                <Label htmlFor="mkt-builder-sender-identity">Sender identity</Label>
+                <Select
+                  value={selectedSenderIdentityId ?? ""}
+                  onValueChange={(identityId) => {
+                    const identity = senderIdentities.find((row) => row.id === identityId);
+                    if (!identity) return;
+                    setSelectedSenderIdentityId(identity.id);
+                    setSenderName(identity.displayName);
+                    setSenderAddress(identity.fromAddress);
+                  }}
+                >
+                  <SelectTrigger id="mkt-builder-sender-identity">
+                    <SelectValue placeholder="Select a verified sender" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {senderIdentities.map((identity) => {
+                      const eligible =
+                        identity.active &&
+                        identity.simulated !== true &&
+                        identity.approvalStatus === "APPROVED" &&
+                        identity.verificationStatus === "VERIFIED";
+                      return (
+                        <SelectItem key={identity.id} value={identity.id} disabled={!eligible}>
+                          {identity.displayName} &lt;{identity.fromAddress}&gt;
+                          {eligible ? "" : ` · ${identity.approvalStatus ?? "DRAFT"} / ${identity.verificationStatus ?? "PENDING"}`}
+                        </SelectItem>
+                      );
+                    })}
+                  </SelectContent>
+                </Select>
+              </div>
               <div className="space-y-1.5">
                 <Label htmlFor="mkt-builder-from-name">Sender name</Label>
-                <Input id="mkt-builder-from-name" value={senderName} onChange={(e) => setSenderName(e.target.value)} />
+                <Input id="mkt-builder-from-name" value={senderName} readOnly />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="mkt-builder-from-address">Sender address</Label>
-                <Input id="mkt-builder-from-address" value={senderAddress} onChange={(e) => setSenderAddress(e.target.value)} />
+                <Input id="mkt-builder-from-address" value={senderAddress} readOnly />
+                <p className="text-xs text-muted-foreground">
+                  {selectedSenderIdentityId
+                    ? `Linked sender identity: ${selectedSenderIdentityId}`
+                    : senderAddress
+                      ? "This campaign is not linked to a registered sender. Select a verified identity before a live send."
+                      : "Select a verified sender. The From name and address come from that identity."}
+                </p>
               </div>
                   <div className="space-y-1.5 md:col-span-2">
                     <Label htmlFor="mkt-builder-subject">Subject</Label>
@@ -1426,8 +1889,10 @@ export function MarketingCampaignBuilderPage({
               <MarketingControlledTestPanel campaignId={campaignId} history={testHistory} onHistory={setTestHistory} />
               <MarketingDeliveryOperationsPanel
                 campaignId={campaignId}
-                actor={ACTOR}
+                actor={actor}
                 display={deliveryOps}
+                campaignStatus={campaign?.status}
+                productionLive={liveGates.executionEnabled && liveGates.providerConnectEnabled}
                 onRefresh={() => {
                   void loadReview();
                   void loadCampaign();
@@ -1441,10 +1906,20 @@ export function MarketingCampaignBuilderPage({
                     : MARKETING_LIVE_PROVIDER_SENDING_DISABLED}
                 </p>
                 <div className="flex flex-wrap gap-2">
+                {canWithdraw ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => void withdrawToDraft()}
+                  >
+                    Withdraw to Draft
+                  </Button>
+                ) : null}
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={busy}
+                  disabled={busy || contentLocked}
                   onClick={() => void transition("SUBMIT_FOR_REVIEW")}
                 >
                   Submit for review
@@ -1460,8 +1935,9 @@ export function MarketingCampaignBuilderPage({
                 <Button
                   type="button"
                   variant="secondary"
-                  disabled
-                  title={review.launchReason ?? "Launch unavailable"}
+                  disabled={busy || !review.canLaunch}
+                  title={review.launchReason ?? undefined}
+                  onClick={() => void transition("SCHEDULE")}
                 >
                   Schedule / Launch
                 </Button>
@@ -1480,7 +1956,18 @@ export function MarketingCampaignBuilderPage({
           Back
         </Button>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" disabled={busy} onClick={() => void saveDraft()}>
+          {canWithdraw ? (
+            <Button type="button" variant="outline" disabled={busy} onClick={() => void withdrawToDraft()}>
+              Withdraw to Draft
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy || contentLocked}
+            title={contentLocked ? "Withdraw to Draft before saving content" : undefined}
+            onClick={() => void saveDraft()}
+          >
             Save Draft
           </Button>
           {step < 6 ? (

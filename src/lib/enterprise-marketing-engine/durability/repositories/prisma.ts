@@ -5,6 +5,7 @@
 
 import type {
   MarketingDurableAudienceDefinitionRecord,
+  MarketingDurableAudienceSnapshotRecord,
   MarketingDurableAuditEventRecord,
   MarketingDurableDeliveryBatchRecord,
   MarketingDurableEngagementEventRecord,
@@ -17,6 +18,7 @@ import type {
   MarketingDurableTestSendRecord,
 } from "@/types/enterprise-marketing-durability";
 import type { MarketingDurabilityPorts } from "@/types/enterprise-marketing-durability-ports";
+import { createMarketingScopedId } from "@/lib/enterprise-marketing-engine/scoped-id";
 import { marketingDurabilityUnavailable } from "../errors";
 import { decideMarketingBatchClaim, decideMarketingRecipientClaim } from "../claim";
 import { MARKETING_APPROVED_RETRY_POLICY } from "../retry-policy";
@@ -76,6 +78,60 @@ function audienceSnapshotFromRow(row: Record<string, unknown>): MarketingDurable
   };
 }
 
+function audienceSnapshotCreateData(record: MarketingDurableAudienceSnapshotRecord) {
+  return {
+    id: record.id,
+    organizationId: record.organizationId,
+    campaignId: record.campaignId,
+    campaignVersionId: record.campaignVersionId,
+    audienceDefinitionId: record.audienceDefinitionId ?? null,
+    sourceBindingId: record.sourceBindingId,
+    sourceWorkbookId: record.sourceWorkbookId,
+    sourceTabId: record.sourceTabId,
+    sourceTabName: record.sourceTabName,
+    extractedAt: requireDate(record.extractedAt),
+    frozenAt: requireDate(record.frozenAt),
+    frozenByUserId: record.frozenByUserId,
+    eligibleCount: record.eligibleCount,
+    estimatedBatchCount: record.estimatedBatchCount,
+    columnMapJson: { ...record.columnMap, _snapshotHash: record.snapshotHash ?? null },
+    filterSnapshotJson: record.filterSnapshot ?? {},
+    exclusionSnapshotJson: record.exclusionSnapshot ?? null,
+    sourceRowCount: record.sourceRowCount ?? 0,
+    validEmailCount: record.validEmailCount ?? 0,
+    duplicateCount: record.duplicateCount ?? 0,
+    invalidCount: record.invalidCount ?? 0,
+    suppressedCount: record.suppressedCount ?? 0,
+    previouslyContactedCount: record.previouslyContactedCount ?? 0,
+    createdByUserId: record.createdByUserId,
+    updatedByUserId: record.updatedByUserId,
+    createdAt: requireDate(record.createdAt),
+    updatedAt: requireDate(record.updatedAt),
+  };
+}
+
+function snapshotRecipientCreateData(record: MarketingDurableSnapshotRecipientRecord) {
+  return {
+    id: record.id,
+    organizationId: record.organizationId,
+    snapshotId: record.snapshotId,
+    campaignId: record.campaignId,
+    sourceWorkbookId: record.sourceWorkbookId,
+    sourceTabId: record.sourceTabId,
+    sourceTabName: record.sourceTabName,
+    sourceRowNumber: record.sourceRowNumber,
+    sourceStableKey: record.sourceStableKey,
+    recipientFingerprint: record.recipientFingerprint,
+    normalizedEmail: record.normalizedEmail,
+    displayName: record.displayName ?? null,
+    normalizedMobile: record.normalizedMobile ?? null,
+    mappedAttributesJson: record.mappedAttributesJson ?? {},
+    assignedBatchNumber: record.assignedBatchNumber,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
+  };
+}
+
 export function createPrismaMarketingDurabilityPorts(
   client: MarketingDurabilityPrismaSurface,
 ): MarketingDurabilityPorts {
@@ -86,6 +142,66 @@ export function createPrismaMarketingDurabilityPorts(
 
   return {
     kind: MARKETING_PRISMA_ADAPTER_KIND,
+    async allocateSourceSegment(input, allocate) {
+      return db.$transaction(async (tx) => {
+        // Lock the one binding row, re-read assignments, then insert the
+        // snapshot on this same transaction. A second freeze waits, then
+        // sees every email or sees none if this transaction rolls back.
+        const locked = await tx.enterpriseMarketingSheetBinding.updateMany({
+          where: {
+            id: input.sourceBindingId,
+            organizationId: input.organizationId,
+            spreadsheetId: input.sourceWorkbookId,
+          },
+          data: { updatedAt: new Date() },
+        });
+        if (locked.count !== 1) {
+          throw Object.assign(new Error("Authorised workbook binding could not be locked"), {
+            statusCode: 409,
+            code: "SOURCE_LOCK_UNAVAILABLE",
+          });
+        }
+        const rows = (await tx.enterpriseMarketingSnapshotRecipient.findMany({
+          where: {
+            organizationId: input.organizationId,
+            sourceWorkbookId: input.sourceWorkbookId,
+            sourceTabId: input.sourceTabId,
+          },
+        })) as Array<{ normalizedEmail?: string }>;
+        const assignedEmails = new Set(
+          rows
+            .map((row) => (row.normalizedEmail ?? "").trim().toLowerCase())
+            .filter((email) => email.length > 0),
+        );
+        return allocate({
+          assignedEmails,
+          persist: async (snapshot, recipients) => {
+            await tx.enterpriseMarketingAudienceSnapshot.create({
+              data: audienceSnapshotCreateData(snapshot),
+            });
+            const recipientDelegate = tx.enterpriseMarketingSnapshotRecipient;
+            const payload = recipients.map(snapshotRecipientCreateData);
+            if (recipientDelegate.createMany) {
+              const CHUNK = 1000;
+              for (let i = 0; i < payload.length; i += CHUNK) {
+                await recipientDelegate.createMany({
+                  data: payload.slice(i, i + CHUNK),
+                  skipDuplicates: true,
+                });
+              }
+            } else {
+              for (const data of payload) {
+                try {
+                  await recipientDelegate.create({ data });
+                } catch (error) {
+                  if (!isPrismaUniqueConflict(error)) throw error;
+                }
+              }
+            }
+          },
+        });
+      }, { maxWait: 20000, timeout: 180000 });
+    },
     bindings: {
       async upsert(record) {
         const data = {
@@ -177,35 +293,7 @@ export function createPrismaMarketingDurabilityPorts(
     snapshots: {
       async insert(record) {
         const row = (await db.enterpriseMarketingAudienceSnapshot.create({
-          data: {
-            id: record.id,
-            organizationId: record.organizationId,
-            campaignId: record.campaignId,
-            campaignVersionId: record.campaignVersionId,
-            audienceDefinitionId: record.audienceDefinitionId ?? null,
-            sourceBindingId: record.sourceBindingId,
-            sourceWorkbookId: record.sourceWorkbookId,
-            sourceTabId: record.sourceTabId,
-            sourceTabName: record.sourceTabName,
-            extractedAt: requireDate(record.extractedAt),
-            frozenAt: requireDate(record.frozenAt),
-            frozenByUserId: record.frozenByUserId,
-            eligibleCount: record.eligibleCount,
-            estimatedBatchCount: record.estimatedBatchCount,
-            columnMapJson: { ...record.columnMap, _snapshotHash: record.snapshotHash ?? null },
-            filterSnapshotJson: record.filterSnapshot ?? {},
-            exclusionSnapshotJson: record.exclusionSnapshot ?? null,
-            sourceRowCount: record.sourceRowCount ?? 0,
-            validEmailCount: record.validEmailCount ?? 0,
-            duplicateCount: record.duplicateCount ?? 0,
-            invalidCount: record.invalidCount ?? 0,
-            suppressedCount: record.suppressedCount ?? 0,
-            previouslyContactedCount: record.previouslyContactedCount ?? 0,
-            createdByUserId: record.createdByUserId,
-            updatedByUserId: record.updatedByUserId,
-            createdAt: requireDate(record.createdAt),
-            updatedAt: requireDate(record.updatedAt),
-          },
+          data: audienceSnapshotCreateData(record),
         })) as Record<string, unknown>;
         return audienceSnapshotFromRow(row);
       },
@@ -227,7 +315,9 @@ export function createPrismaMarketingDurabilityPorts(
         let inserted = 0;
         for (const record of records) {
           try {
-            await db.enterpriseMarketingSnapshotRecipient.create({ data: record });
+            await db.enterpriseMarketingSnapshotRecipient.create({
+              data: snapshotRecipientCreateData(record),
+            });
             inserted += 1;
           } catch (error) {
             if (!isPrismaUniqueConflict(error)) throw error;
@@ -245,6 +335,18 @@ export function createPrismaMarketingDurabilityPorts(
           where: { organizationId, snapshotId },
         })) as MarketingDurableSnapshotRecipientRecord[];
         return rows.filter((row) => !completedRecipientIds.has(row.id));
+      },
+      async listAssignedEmails(query) {
+        const rows = (await db.enterpriseMarketingSnapshotRecipient.findMany({
+          where: {
+            organizationId: query.organizationId,
+            sourceWorkbookId: query.sourceWorkbookId,
+            sourceTabId: query.sourceTabId,
+          },
+        })) as Array<{ normalizedEmail?: string }>;
+        return rows
+          .map((row) => (row.normalizedEmail ?? "").trim().toLowerCase())
+          .filter((email) => email.length > 0);
       },
     },
     batches: {
@@ -284,6 +386,7 @@ export function createPrismaMarketingDurabilityPorts(
           try {
             const record = (await tx.enterpriseMarketingDeliveryBatch.create({
               data: {
+                id: createMarketingScopedId("mkt-batch", input.organizationId),
                 organizationId: input.organizationId,
                 campaignId: input.campaignId,
                 snapshotId: input.snapshotId,
@@ -292,6 +395,8 @@ export function createPrismaMarketingDurabilityPorts(
                 plannedSize: input.plannedSize,
                 status: "processing",
                 dryRun: input.dryRun ?? true,
+                createdByUserId: input.workerId,
+                updatedByUserId: input.workerId,
               },
             })) as MarketingDurableDeliveryBatchRecord;
             return { ok: true, duplicate: false, record };
@@ -382,22 +487,49 @@ export function createPrismaMarketingDurabilityPorts(
             return { ok: true, duplicate: false, record };
           }
           try {
+            const snapshotRecipient = (await tx.enterpriseMarketingSnapshotRecipient.findFirst({
+              where: {
+                id: input.snapshotRecipientId,
+                organizationId: input.organizationId,
+                snapshotId: input.snapshotId,
+                campaignId: input.campaignId,
+              },
+            })) as MarketingDurableSnapshotRecipientRecord | null;
+            if (
+              !snapshotRecipient?.sourceWorkbookId ||
+              !snapshotRecipient.sourceTabId ||
+              !snapshotRecipient.sourceTabName ||
+              !snapshotRecipient.recipientFingerprint
+            ) {
+              throw Object.assign(new Error("Delivery ledger requires the frozen snapshot recipient"), {
+                statusCode: 409,
+                code: "SNAPSHOT_RECIPIENT_REQUIRED",
+              });
+            }
             const record = (await tx.enterpriseMarketingRecipientLedger.create({
               data: {
+                id: createMarketingScopedId("mkt-led", input.organizationId),
                 organizationId: input.organizationId,
                 campaignId: input.campaignId,
                 campaignVersionId: input.campaignVersionId,
                 snapshotId: input.snapshotId,
                 snapshotRecipientId: input.snapshotRecipientId,
-                channel: input.channel,
-                normalizedEmail: input.normalizedEmail,
-                sourceStableKey: input.sourceStableKey,
-                idempotencyKey: input.idempotencyKey,
                 batchId: input.batchId,
                 batchNumber: input.batchNumber,
+                channel: input.channel,
+                sourceWorkbookId: snapshotRecipient.sourceWorkbookId,
+                sourceTabId: snapshotRecipient.sourceTabId,
+                sourceTabName: snapshotRecipient.sourceTabName,
+                sourceRowNumber: snapshotRecipient.sourceRowNumber,
+                sourceStableKey: input.sourceStableKey,
+                recipientFingerprint: snapshotRecipient.recipientFingerprint,
+                normalizedEmail: input.normalizedEmail,
                 status: "processing",
+                idempotencyKey: input.idempotencyKey,
                 attemptCount: 1,
                 claimedAt: new Date(),
+                createdByUserId: input.workerId,
+                updatedByUserId: input.workerId,
               },
             })) as MarketingDurableLedgerRecord;
             return { ok: true, duplicate: false, record };

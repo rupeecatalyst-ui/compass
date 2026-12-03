@@ -1,3 +1,5 @@
+import type { MarketingBatchPolicy } from "@/types/enterprise-marketing-execution";
+
 /**
  * CO-MARKETING-REDESIGN-001 — Durable operating-record contracts.
  * Framework-independent. Not a prospect database. Live send remains disabled.
@@ -145,6 +147,9 @@ export type MarketingDurableSnapshotRecipientRecord = {
   sourceStableKey: string;
   recipientFingerprint: string;
   normalizedEmail: string;
+  displayName?: string | null;
+  normalizedMobile?: string | null;
+  mappedAttributesJson?: Record<string, string> | null;
   assignedBatchNumber: number | null;
   createdAt: string;
   updatedAt: string;
@@ -195,6 +200,8 @@ export type MarketingDurableExecutionLeaseRecord = MarketingDurableActorStamp & 
   organizationId: string;
   campaignId: string;
   snapshotId: string | null;
+  /** Prisma column `batch_policy_json`. Required on create. Campaign delivery policy, not a default. */
+  batchPolicyJson: MarketingBatchPolicy;
   nextRunAt: string | null;
   streamCursor: string | null;
   lastCompletedBatchNumber: number | null;
@@ -237,8 +244,12 @@ export type MarketingDurableTestSendRecord = {
   testRecipientEmail: string;
   dryRun: boolean;
   actuallySent: boolean;
+  /** Required Prisma column `outcome` (unmapped text). Delivery result, not an enum. */
+  outcome: string;
   idempotencyKey: string;
   providerMessageId: string | null;
+  /** Nullable Prisma column `error_message`. Null when the dry-run was accepted. */
+  errorMessage: string | null;
   createdByUserId: string | null;
   createdAt: string;
   updatedAt: string;

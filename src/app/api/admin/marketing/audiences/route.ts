@@ -74,7 +74,8 @@ export async function POST(request: Request) {
     const ctx = await actorCtx(actor);
     assertMarketingPermission(ctx, MARKETING_PERMISSIONS.CAMPAIGN_CREATE);
     const body = (await request.json().catch(() => ({}))) as {
-      action?: "upsert" | "preview" | "delete" | "freeze";
+      action?: "upsert" | "preview" | "delete" | "freeze" | "analyse_master";
+      resumeCursor?: string | null;
       id?: string;
       name?: string;
       description?: string | null;
@@ -94,6 +95,7 @@ export async function POST(request: Request) {
       confirmMapping?: boolean;
       headers?: string[];
       fullScan?: boolean;
+      refreshSource?: boolean;
     };
 
     const action = body.action ?? "upsert";
@@ -134,12 +136,34 @@ export async function POST(request: Request) {
       });
     }
 
+    if (action === "analyse_master") {
+      if (!body.bindingId || !body.datasetId || !body.filterDefinition) {
+        return errorResponse(
+          400,
+          "INVALID_INPUT",
+          "analyse_master requires bindingId, datasetId, and filterDefinition",
+        );
+      }
+      const inventory = await marketingAudienceService.analyseMaster(ctx, {
+        bindingId: body.bindingId,
+        datasetId: body.datasetId,
+        filterDefinition: body.filterDefinition,
+        exclusionDefinition: body.exclusionDefinition,
+        columnMap: body.columnMap,
+        mapping: body.mapping,
+        mappingConfirmed: body.mappingConfirmed,
+        refreshSource: body.refreshSource,
+        resumeCursor: body.resumeCursor,
+      });
+      return successResponse({ inventory });
+    }
+
     if (action === "preview") {
       if (body.audienceId) {
         const preview = await marketingAudienceService.previewSaved(
           ctx,
           body.audienceId,
-          { fullScan: body.fullScan },
+          { fullScan: body.fullScan, refreshSource: body.refreshSource },
         );
         return successResponse({ preview });
       }
@@ -161,6 +185,7 @@ export async function POST(request: Request) {
         mapping: body.mapping,
         mappingConfirmed: body.mappingConfirmed,
         fullScan: body.fullScan,
+        refreshSource: body.refreshSource,
       });
       return successResponse({ preview });
     }

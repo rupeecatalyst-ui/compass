@@ -40,7 +40,12 @@ import {
 import { productRegistryRepository } from "@server/repositories/product-registry/product-registry.repository";
 
 import { enterpriseRegistryAuditService } from "@server/services/enterprise-registry/audit.service";
+import { canonicalStoredProductCode } from "@/lib/enterprise-lender-registry/published-program-match";
 import { validateProgramCreditRiskPolicyRef } from "@/lib/enterprise-lender-registry/resolve-program-policy";
+import {
+  presentPolicyChangeHistory,
+  type ProgrammeGovernanceCommand,
+} from "@/lib/enterprise-lender-registry/programme-versioning";
 import { normalizeProgramLodRequirements } from "@/lib/document-requests/resolve-program-lod";
 
 function normalizeProgramLodInput(input: {
@@ -666,6 +671,37 @@ export class LenderRegistryService {
 
   }
 
+  async governProgramme(
+    id: string,
+    command: ProgrammeGovernanceCommand,
+    actorUserId: string,
+    actorName?: string,
+  ) {
+    const existing = await this.getProgramById(id);
+    if (!existing) throw new Error("Lender program not found.");
+    return lenderRegistryRepository.governProgramme(id, command, {
+      userId: actorUserId,
+      name: actorName,
+    });
+  }
+
+  async listProgramHistory(programId: string) {
+    const program = await this.getProgramById(programId);
+    if (!program) throw new Error("Lender program not found.");
+    const events = await lenderRegistryRepository.listProgramAudit(programId);
+    return presentPolicyChangeHistory(
+      events.map((event) => ({
+        at: event.createdAt.toISOString(),
+        actorName: event.actorName,
+        actorUserId: event.actorUserId,
+        reason: event.reason,
+        action: event.action,
+        previousValue: (event.previousValue ?? null) as Record<string, unknown> | null,
+        newValue: (event.newValue ?? null) as Record<string, unknown> | null,
+      })),
+    );
+  }
+
 
 
   async createProgram(input: CreateLenderProgramInput, actorName?: string) {
@@ -700,16 +736,25 @@ export class LenderRegistryService {
 
     if (duplicate) throw new Error(`Lender program "${input.code}" already exists.`);
 
-    const policyCheck = validateProgramCreditRiskPolicyRef(input.creditRiskPolicyRef);
+    const storedProductCode = canonicalStoredProductCode(input.productCode);
+    if ((input.productCode ?? "").trim() && !storedProductCode) {
+      throw new Error("Product code is not a canonical Product Master code.");
+    }
+    const policyCheck = validateProgramCreditRiskPolicyRef(input.creditRiskPolicyRef, input.lenderId);
     if (!policyCheck.ok) throw new Error(policyCheck.error);
 
     const lodNorm = normalizeProgramLodInput(input);
-    const created = await lenderRegistryRepository.createProgram(organizationId, {
-      ...input,
-      ...lodNorm,
-      requiredDocumentTypeIds:
-        (lodNorm.requiredDocumentTypeIds as never) ?? input.requiredDocumentTypeIds,
-    });
+    const created = await lenderRegistryRepository.createProgram(
+      organizationId,
+      {
+        ...input,
+        ...(storedProductCode ? { productCode: storedProductCode } : {}),
+        ...lodNorm,
+        requiredDocumentTypeIds:
+          (lodNorm.requiredDocumentTypeIds as never) ?? input.requiredDocumentTypeIds,
+      },
+      { actorName, reason: "lender_program_created" },
+    );
 
     await enterpriseRegistryAuditService.recordChange({
 
@@ -777,14 +822,23 @@ export class LenderRegistryService {
 
 
 
+    const storedProductCode =
+      input.productCode !== undefined ? canonicalStoredProductCode(input.productCode) : undefined;
+    if (input.productCode !== undefined && (input.productCode ?? "").trim() && !storedProductCode) {
+      throw new Error("Product code is not a canonical Product Master code.");
+    }
     if (input.creditRiskPolicyRef !== undefined) {
-      const policyCheck = validateProgramCreditRiskPolicyRef(input.creditRiskPolicyRef);
+      const policyCheck = validateProgramCreditRiskPolicyRef(
+        input.creditRiskPolicyRef,
+        input.lenderId || existing.lenderId,
+      );
       if (!policyCheck.ok) throw new Error(policyCheck.error);
     }
 
     const lodNorm = normalizeProgramLodInput(input);
     const updated = await lenderRegistryRepository.updateProgram(id, {
       ...input,
+      ...(storedProductCode ? { productCode: storedProductCode } : {}),
       ...(lodNorm.requiredDocumentTypeIds !== undefined
         ? { requiredDocumentTypeIds: lodNorm.requiredDocumentTypeIds as never }
         : {}),

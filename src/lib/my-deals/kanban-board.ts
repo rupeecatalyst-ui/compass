@@ -24,6 +24,11 @@ function isCompletedAccountingCase(status?: string | null): boolean {
   return raw === "completed" || raw === "closed" || raw === "settled";
 }
 
+/** A linked Accounting Case is the operational Accounting stage. Lender stage stays separate. */
+export function isLinkedAccountingDeal(accountingCaseId?: string | null): boolean {
+  return Boolean(String(accountingCaseId ?? "").trim());
+}
+
 function isRejectedSubStage(subStage: string | null | undefined): boolean {
   const raw = String(subStage ?? "").trim().toLowerCase().replace(/\s+/g, "_");
   return raw === REJECTED_SUB || raw === "rejected";
@@ -42,7 +47,7 @@ export function resolveMyDealsKanbanColumnId(row: DealRegistryRow): string {
     return COMPLETED;
   }
 
-  if (row.accountingCaseId?.trim()) {
+  if (isLinkedAccountingDeal(row.accountingCaseId)) {
     return MY_DEALS_KANBAN_ACCOUNTING_COLUMN_ID;
   }
 

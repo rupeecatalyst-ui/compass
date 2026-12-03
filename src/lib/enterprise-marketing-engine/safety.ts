@@ -10,6 +10,7 @@ import {
   ENTERPRISE_MARKETING_HANDOFF_ENABLED,
   ENTERPRISE_MARKETING_PROVIDER_CONNECT_ENABLED,
   ENTERPRISE_MARKETING_WHATSAPP_MODE,
+  isMarketingControlledTestSendEnabled,
 } from "@/constants/enterprise-marketing-engine";
 
 export class EnterpriseMarketingSafetyError extends Error {
@@ -36,16 +37,31 @@ export function assertMarketingLiveExecutionGate(
   if (!enabled) throw new EnterpriseMarketingSafetyError("campaign.execution");
 }
 
-/** Allows dry_run email delivery; live requires explicit flags + PO authorization. */
-export function assertEmailDeliveryAllowed(operation = "email.deliver"): void {
+/** Allows dry_run email delivery. Live campaign send requires durable production mode or both env gates. */
+export function assertEmailDeliveryAllowed(
+  operation = "email.deliver",
+  options?: { productionLiveSend?: boolean },
+): void {
   if (ENTERPRISE_MARKETING_EMAIL_MODE === "off") {
     throw new EnterpriseMarketingSafetyError(`${operation}:mode_off`);
   }
+  if (operation === "email.controlled_test_send") {
+    if (ENTERPRISE_MARKETING_EMAIL_MODE === "live" && !isMarketingControlledTestSendEnabled() && !options?.productionLiveSend) {
+      throw new EnterpriseMarketingSafetyError(`${operation}:live_not_authorized`);
+    }
+    return;
+  }
   if (ENTERPRISE_MARKETING_EMAIL_MODE === "live") {
+    if (options?.productionLiveSend) return;
     if (!ENTERPRISE_MARKETING_EXECUTION_ENABLED || !ENTERPRISE_MARKETING_PROVIDER_CONNECT_ENABLED) {
       throw new EnterpriseMarketingSafetyError(`${operation}:live_not_authorized`);
     }
   }
+}
+
+export function assertMarketingLaunchAllowed(productionLive: boolean, operation = "campaign.execution"): void {
+  if (productionLive || ENTERPRISE_MARKETING_EXECUTION_ENABLED) return;
+  throw new EnterpriseMarketingSafetyError(operation);
 }
 
 /** Allows dry_run WhatsApp delivery; live requires explicit flags + PO authorization. */

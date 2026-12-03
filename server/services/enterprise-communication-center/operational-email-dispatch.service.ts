@@ -1,3 +1,5 @@
+import { appendTransactionEmailHtmlSignature, appendTransactionEmailSignature } from "@/lib/enterprise-communication-center/transaction-email-signature";
+import type { EmailRecipientSelections } from "@/lib/enterprise-communication-center/recipient-selection";
 /**
  * CO-C1-COMMUNICATION-001 — Unified server-side operational transaction email dispatch.
  * RecipientRouter → ECC CUSTOMERS → Hostinger SMTP → EAR + ENE.
@@ -19,10 +21,11 @@ import type { EnterpriseCommunicationProfileRecord } from "@/types/enterprise-co
 import { enterpriseActivityService } from "@server/services/enterprise-activity/enterprise-activity.service";
 import { enterpriseCommunicationCenterService } from "@server/services/enterprise-communication-center/ecc.service";
 import { loadAndResolveTransactionOperationalRecipients } from "@server/services/enterprise-communication-center/recipient-router.service";
-import { prisma } from "@server/lib/prisma";
 import { enforceMandatoryInitiatingSenderCc } from "@/lib/enterprise-communication-center/initiating-sender-cc";
 import { sendOperationalSmtpMessage } from "@server/services/enterprise-communication-center/smtp-transport.service";
 import { enterpriseNotificationService } from "@server/services/enterprise-notification/enterprise-notification.service";
+import { loadTransactionEmailAttachments } from "./transaction-email-attachments.service";
+import { resolveAuthenticatedDocumentWorkspaceActor } from "@server/services/document-workspace/document-workspace-access.service";
 
 export type OperationalEmailDeliveryStatus =
   | "sent"
@@ -72,11 +75,20 @@ export type DispatchOperationalTransactionEmailInput = {
   actorName: string;
   subject: string;
   textBody: string;
+  htmlBody?: string;
   primaryToRole?: TransactionPrimaryToRole;
   internalUserId?: string | null;
+  includePrimaryTo?: EmailRecipientSelections["includePrimaryTo"];
+  toRecipients?: EmailRecipientSelections["toRecipients"];
+  ccRecipients?: EmailRecipientSelections["ccRecipients"];
   customerDisplayName?: string | null;
   opportunityReference?: string | null;
   sourceSystem?: string;
+  documentIds?: string[];
+  /** Customer-initiated mail CCs the signed-in employee. System mail does not invent one. */
+  initiation?: "operator" | "system";
+  /** Stable id so a retry records the same communication instead of a second send. */
+  sourceEventId?: string;
 };
 
 function resolveCustomersProfile(
@@ -112,6 +124,9 @@ export async function previewOperationalTransactionEmail(input: {
   dealId?: string | null;
   primaryToRole?: TransactionPrimaryToRole;
   internalUserId?: string | null;
+  includePrimaryTo?: EmailRecipientSelections["includePrimaryTo"];
+  toRecipients?: EmailRecipientSelections["toRecipients"];
+  ccRecipients?: EmailRecipientSelections["ccRecipients"];
 }): Promise<OperationalEmailPreviewResult> {
   const primaryToRole = input.primaryToRole ?? "customer";
   const recipientResolution = await loadAndResolveTransactionOperationalRecipients({
@@ -121,6 +136,9 @@ export async function previewOperationalTransactionEmail(input: {
     dealId: input.dealId ?? null,
     primaryToRole,
     internalUserId: input.internalUserId ?? null,
+    includePrimaryTo: input.includePrimaryTo,
+    toRecipients: input.toRecipients,
+    ccRecipients: input.ccRecipients,
   });
 
   const profile = await loadCustomersProfile();
@@ -145,7 +163,9 @@ export async function previewOperationalTransactionEmail(input: {
 export async function dispatchOperationalTransactionEmail(
   input: DispatchOperationalTransactionEmailInput,
 ): Promise<OperationalEmailDispatchResult> {
-  const sourceEventId = `txn-email:${input.eventType}:${input.opportunityId}:${Date.now()}`;
+  const sourceEventId =
+    input.sourceEventId?.trim() ||
+    `txn-email:${input.eventType}:${input.opportunityId}:${Date.now()}`;
   const dealId = input.dealId?.trim() || null;
   const primaryToRole = input.primaryToRole ?? "customer";
   const sourceSystem = input.sourceSystem?.trim() || "operational_email";
@@ -211,6 +231,9 @@ export async function dispatchOperationalTransactionEmail(
     dealId,
     primaryToRole,
     internalUserId: input.internalUserId ?? null,
+    includePrimaryTo: input.includePrimaryTo,
+    toRecipients: input.toRecipients,
+    ccRecipients: input.ccRecipients,
   });
 
   if (!recipients.ok) {
@@ -246,30 +269,32 @@ export async function dispatchOperationalTransactionEmail(
     });
   }
 
-  const initiatingUser = await prisma.user.findFirst({
-    where: { id: input.actorUserId },
-    select: { id: true, email: true, isActive: true },
-  });
-  const senderCc = enforceMandatoryInitiatingSenderCc({
-    to: recipients.to,
-    cc: recipients.cc,
-    initiatingUser: {
-      id: input.actorUserId,
-      email: initiatingUser?.email,
-      isActive: initiatingUser?.isActive,
-    },
-  });
-  if (!senderCc.ok) {
-    return baseFailure({
-      deliveryStatus: "failed",
+  const systemMail = input.initiation === "system";
+  let signatureName = "COMPASS";
+  if (!systemMail) {
+    const initiatingUser = await resolveAuthenticatedDocumentWorkspaceActor({ userId: input.actorUserId });
+    const senderCc = enforceMandatoryInitiatingSenderCc({
       to: recipients.to,
       cc: recipients.cc,
-      message: senderCc.message,
-      failureCode: senderCc.code,
+      initiatingUser: {
+        id: initiatingUser.userId,
+        email: initiatingUser.email,
+        isActive: initiatingUser.isActive,
+      },
     });
+    if (!senderCc.ok) {
+      return baseFailure({
+        deliveryStatus: "failed",
+        to: recipients.to,
+        cc: recipients.cc,
+        message: senderCc.message,
+        failureCode: senderCc.code,
+      });
+    }
+    recipients.to = senderCc.to;
+    recipients.cc = senderCc.cc;
+    signatureName = initiatingUser.displayName ?? "";
   }
-  recipients.to = senderCc.to;
-  recipients.cc = senderCc.cc;
 
   const profile = await loadCustomersProfile();
   if (!profile?.active || profile.smtpProvider !== "smtp") {
@@ -301,6 +326,10 @@ export async function dispatchOperationalTransactionEmail(
   }
 
   const messageId = buildMessageId(sourceEventId);
+  const attachments = await loadTransactionEmailAttachments({
+    actorUserId: input.actorUserId, organizationId: input.organizationId,
+    opportunityId: input.opportunityId, dealId, documentIds: input.documentIds ?? [],
+  });
 
   const send = await sendOperationalSmtpMessage({
     host,
@@ -313,8 +342,12 @@ export async function dispatchOperationalTransactionEmail(
     to: recipients.to,
     cc: recipients.cc,
     subject,
-    textBody,
+    textBody: appendTransactionEmailSignature(input.textBody, signatureName),
+    htmlBody: input.htmlBody?.trim()
+      ? appendTransactionEmailHtmlSignature(input.htmlBody, signatureName)
+      : undefined,
     messageId,
+    attachments,
     ehloName: "catalyst-one-transaction-email",
   });
 
@@ -401,6 +434,7 @@ export async function dispatchOperationalTransactionEmail(
       primaryToRole,
       messageId,
       kind: "email_sent",
+      documentIds: input.documentIds ?? [],
     },
   });
 

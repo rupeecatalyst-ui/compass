@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, MoreHorizontal } from "lucide-react";
 import { ROUTES } from "@/constants/routes";
@@ -72,7 +72,10 @@ import {
   POST_DISBURSEMENT_CONFIRMATION_STAGE,
   POST_DISBURSEMENT_CONFIRMATION_SUB_STAGES,
 } from "@/constants/post-disbursement-confirmation";
+import { buildAccountingCaseHref } from "@/lib/accounting-workspace/resolve-workbench";
+import { enterpriseAccountingCaseClient } from "@/lib/enterprise-accounting-case/client";
 import { postDisbursementApiClient } from "@/lib/post-disbursement-confirmation/client";
+import { lenderSettlementActions } from "@/lib/post-disbursement-confirmation/settlement-handoff-presentation";
 import { enterpriseDealApiClient } from "@/lib/enterprise-deal/deal-api-client";
 import type {
   LenderCaseStage,
@@ -163,6 +166,8 @@ export function LenderPipelineBoard({
   onRemoveDeal?: (dealId: string, card: LoanLenderExecution) => Promise<void>;
 }) {
   const router = useRouter();
+  const linkedCaseIdsRef = useRef<Record<string, string>>({});
+  const [linkedCaseIds, setLinkedCaseIds] = useState<Record<string, string>>({});
   const [dragOverStage, setDragOverStage] = useState<LenderCaseStage | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [addOpenInternal, setAddOpenInternal] = useState(false);
@@ -255,6 +260,53 @@ export function LenderPipelineBoard({
     return map;
   }, [cases]);
 
+  const rememberAccountingCase = (dealId: string, accountingCaseId: string) => {
+    const id = accountingCaseId.trim();
+    const key = dealId.trim();
+    if (!key || !id) return;
+    linkedCaseIdsRef.current = { ...linkedCaseIdsRef.current, [key]: id };
+    setLinkedCaseIds({ ...linkedCaseIdsRef.current });
+  };
+
+  const wonDealKey = cases
+    .filter((c) => String(c.lifecycleStatus ?? "").trim().toLowerCase() === "won")
+    .map((c) => (c.enterpriseDealId || c.id).trim())
+    .filter(Boolean)
+    .sort()
+    .join(",");
+
+  useEffect(() => {
+    const missing = wonDealKey
+      .split(",")
+      .filter((dealId) => dealId && !linkedCaseIdsRef.current[dealId]);
+    if (missing.length === 0) return;
+    let cancelled = false;
+    void (async () => {
+      const found: Record<string, string> = {};
+      await Promise.all(
+        missing.map(async (dealId) => {
+          try {
+            const page = await enterpriseAccountingCaseClient.list({
+              dealId,
+              pageSize: 1,
+            });
+            const match =
+              page.items.find((item) => item.dealId === dealId) ?? page.items[0];
+            if (match?.id) found[dealId] = match.id;
+          } catch {
+            // Keep Open Accounting Case hidden until the linked case can be read.
+          }
+        }),
+      );
+      if (cancelled || Object.keys(found).length === 0) return;
+      linkedCaseIdsRef.current = { ...linkedCaseIdsRef.current, ...found };
+      setLinkedCaseIds({ ...linkedCaseIdsRef.current });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [wonDealKey]);
+
   const applyMove = (caseId: string, stage: LenderCaseStage, patch?: Partial<LoanLenderExecution>) => {
     const next = cases.map((c) =>
       c.id === caseId
@@ -328,7 +380,7 @@ export function LenderPipelineBoard({
 
     if (stage === POST_DISBURSEMENT_CONFIRMATION_STAGE) {
       toast.message(
-        "Post-Disbursement Confirmation opens automatically three days after Disbursed.",
+        "Use Initiate Settlement on a fully disbursed Deal. Lender confirmation stays a separate step.",
       );
       setDragOverStage(null);
       setDraggingId(null);
@@ -347,7 +399,7 @@ export function LenderPipelineBoard({
     // `stage` is already narrowed away from disbursed / post_disbursement_confirmation above.
     if (normalizeLenderCaseStage(c.caseStage) === "disbursed") {
       toast.message(
-        "Disbursed cases advance to Post-Disbursement Confirmation via the server timer.",
+        "Disbursed cases move to Accounting with Initiate Settlement. The three-day timer does not block that handoff.",
       );
       setDragOverStage(null);
       setDraggingId(null);
@@ -809,8 +861,9 @@ export function LenderPipelineBoard({
         const result = await postDisbursementApiClient.confirmReceived(dealId, {
           rowVersion,
         });
+        rememberAccountingCase(dealId, result.accountingCaseId);
         applyMove(caseId, POST_DISBURSEMENT_CONFIRMATION_STAGE, {
-          caseSubStage: POST_DISBURSEMENT_CONFIRMATION_SUB_STAGES.received,
+          caseSubStage: result.subStage || POST_DISBURSEMENT_CONFIRMATION_SUB_STAGES.received,
           enterpriseDealRowVersion: result.rowVersion,
         });
         toast.success(
@@ -819,9 +872,45 @@ export function LenderPipelineBoard({
             : "Confirmation Received — Accounting Case activated.",
         );
       } catch (err) {
-        toast.error(
-          err instanceof Error ? err.message : "Failed to record confirmation",
+        toast.error(err instanceof Error ? err.message : "Confirmation failed");
+      }
+    })();
+  };
+
+  const initiateSettlement = (caseId: string) => {
+    const c = cases.find((x) => x.id === caseId);
+    if (!c) return;
+    void (async () => {
+      try {
+        const dealId = (c.enterpriseDealId || c.id || "").trim();
+        if (!dealId) {
+          toast.error("Deal id is missing for settlement handoff.");
+          return;
+        }
+        let rowVersion = c.enterpriseDealRowVersion;
+        if (rowVersion == null) {
+          const deal = await enterpriseDealApiClient.getDeal(dealId);
+          rowVersion = deal.rowVersion;
+        }
+        if (rowVersion == null) {
+          toast.error("Deal version is missing — reload the workspace and try again.");
+          return;
+        }
+        const result = await postDisbursementApiClient.initiateSettlement(dealId, rowVersion);
+        rememberAccountingCase(dealId, result.accountingCaseId);
+        applyMove(caseId, POST_DISBURSEMENT_CONFIRMATION_STAGE, {
+          caseSubStage:
+            result.subStage || POST_DISBURSEMENT_CONFIRMATION_SUB_STAGES.pending,
+          enterpriseDealRowVersion: result.rowVersion,
+          lifecycleStatus: result.lifecycleStatus ?? "won",
+        });
+        toast.success(
+          result.idempotentReplay
+            ? "Settlement already handed off. Accounting already has this Deal."
+            : "Settlement handed off. Deal is WON. Lender confirmation is still required before invoicing.",
         );
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Settlement handoff failed");
       }
     })();
   };
@@ -912,6 +1001,13 @@ export function LenderPipelineBoard({
                         onReorderUp={() => reorderIdentified(c.id, "up")}
                         onReorderDown={() => reorderIdentified(c.id, "down")}
                         onConfirmReceived={() => confirmPostDisbursementReceived(c.id)}
+                        onInitiateSettlement={() => initiateSettlement(c.id)}
+                        accountingCaseId={
+                          linkedCaseIds[(c.enterpriseDealId || c.id).trim()]
+                        }
+                        onOpenAccountingCase={(accountingCaseId) => {
+                          router.push(buildAccountingCaseHref(accountingCaseId));
+                        }}
                       />
                     ))}
                     {colCases.length === 0 && (
@@ -1377,6 +1473,9 @@ function LenderCaseKanbanCard({
   onReorderUp,
   onReorderDown,
   onConfirmReceived,
+  onInitiateSettlement,
+  accountingCaseId,
+  onOpenAccountingCase,
 }: {
   context: DealPipelineContext;
   stageLabel: string;
@@ -1396,12 +1495,17 @@ function LenderCaseKanbanCard({
   onReorderUp: () => void;
   onReorderDown: () => void;
   onConfirmReceived: () => void;
+  onInitiateSettlement: () => void;
+  accountingCaseId?: string | null;
+  onOpenAccountingCase: (accountingCaseId: string) => void;
 }) {
   const stage = normalizeLenderCaseStage(caseExecution.caseStage);
   const identified = stage === "identified";
-  const confirmationPending = isPostDisbursementConfirmationPending({
-    caseStage: caseExecution.caseStage,
+  const settlement = lenderSettlementActions({
+    caseStage: stage,
     caseSubStage: caseExecution.caseSubStage,
+    lifecycleStatus: caseExecution.lifecycleStatus,
+    accountingCaseId,
   });
   const product = caseExecution.product ?? loan.loanProduct;
   const loanAmount = caseExecution.expectedLoanAmount ?? loan.requiredAmount ?? 0;
@@ -1580,10 +1684,17 @@ function LenderCaseKanbanCard({
             {subStage}
           </span>
         </div>
-        {confirmationPending ? (
+        {settlement.statusLabel ? (
+          <p
+            className="mt-1 text-[10px] font-semibold leading-snug text-foreground"
+            title={settlement.statusLabel}
+          >
+            {settlement.statusLabel}
+          </p>
+        ) : settlement.showConfirmationReceived ? (
           <p
             className="mt-1 text-[10px] font-bold uppercase tracking-wide text-red-600 dark:text-red-400"
-            title="The three-day post-disbursement period has elapsed and lender confirmation is now required."
+            title="Lender confirmation is still required before invoicing."
           >
             {LENDER_CONFIRMATION_PENDING_KANBAN_LABEL}
           </p>
@@ -1665,7 +1776,38 @@ function LenderCaseKanbanCard({
             Start Login
           </Button>
         ) : null}
-        {confirmationPending ? (
+        {settlement.showInitiateSettlement ? (
+          <Button
+            type="button"
+            size="sm"
+            className="h-6 px-1.5 text-[9px]"
+            onClick={onInitiateSettlement}
+          >
+            Initiate Settlement
+          </Button>
+        ) : null}
+        {settlement.partialDisbursement ? (
+          <p className="w-full text-[10px] font-medium text-amber-800 dark:text-amber-200">
+            Partial disbursement. Settlement handoff stays closed.
+          </p>
+        ) : null}
+        {settlement.showFullyDisbursedHint ? (
+          <p className="w-full text-[10px] font-medium text-muted-foreground">
+            Set Fully Disbursed before Initiate Settlement.
+          </p>
+        ) : null}
+        {settlement.accountingCaseId ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="h-6 px-1.5 text-[9px]"
+            onClick={() => onOpenAccountingCase(settlement.accountingCaseId!)}
+          >
+            Open Accounting Case
+          </Button>
+        ) : null}
+        {settlement.showConfirmationReceived ? (
           <Button
             type="button"
             size="sm"

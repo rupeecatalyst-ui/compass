@@ -1,3 +1,5 @@
+import { resolveEmailRecipientSelections } from "./recipient-directory.service";
+import type { EmailRecipientSelections } from "@/lib/enterprise-communication-center/recipient-selection";
 /**
  * CO-ECC-RECIPIENT-001 — Phase 1 RecipientRouter Prisma loader.
  * Loads Opportunity/Deal/Contact/User/WealthPartner SSOT, then calls pure resolver.
@@ -18,6 +20,7 @@ import {
 } from "@/lib/enterprise-communication-center/recipient-router";
 import type { EnterpriseCommunicationEventType } from "@/types/enterprise-communication-center";
 import { prisma } from "@server/lib/prisma";
+import { resolvePilotOrganizationId } from "@server/repositories/ecm/organization.repository";
 
 export type LoadRecipientRouterInput = {
   organizationId: string;
@@ -26,16 +29,21 @@ export type LoadRecipientRouterInput = {
   dealId?: string | null;
   primaryToRole?: TransactionPrimaryToRole;
   internalUserId?: string | null;
+  includePrimaryTo?: EmailRecipientSelections["includePrimaryTo"];
+  toRecipients?: EmailRecipientSelections["toRecipients"];
+  ccRecipients?: EmailRecipientSelections["ccRecipients"];
 };
 
 function mapContact(row: {
   id: string;
+  name?: string | null;
   officialEmail: string | null;
   personalEmail: string | null;
   isDeleted: boolean;
 }): RecipientContactSnapshot {
   return {
     id: row.id,
+    name: row.name,
     officialEmail: row.officialEmail,
     personalEmail: row.personalEmail,
     isDeleted: row.isDeleted,
@@ -52,6 +60,10 @@ export async function loadAndResolveTransactionOperationalRecipients(
   const organizationId = input.organizationId.trim();
   const opportunityId = input.opportunityId?.trim() || null;
   const dealId = input.dealId?.trim() || null;
+  // User accounts belong to the existing single pilot organization (User has no org column).
+  if (organizationId !== await resolvePilotOrganizationId()) {
+    throw Object.assign(new Error("Unauthorized recipient organization"), { statusCode: 404, code: "NOT_FOUND" });
+  }
 
   let deal: RecipientDealSnapshot | null = null;
   let dealLenderId: string | null = null;
@@ -63,6 +75,7 @@ export async function loadAndResolveTransactionOperationalRecipients(
         id: true,
         opportunityId: true,
         primaryContactId: true,
+        companyId: true,
         primaryContactEmail: true,
         relationshipManagerUserId: true,
         primaryOwnerUserId: true,
@@ -74,6 +87,7 @@ export async function loadAndResolveTransactionOperationalRecipients(
         id: dealRow.id,
         opportunityId: dealRow.opportunityId,
         primaryContactId: dealRow.primaryContactId,
+        companyId: dealRow.companyId,
         primaryContactEmail: dealRow.primaryContactEmail,
         relationshipManagerUserId: dealRow.relationshipManagerUserId,
         primaryOwnerUserId: dealRow.primaryOwnerUserId,
@@ -83,6 +97,9 @@ export async function loadAndResolveTransactionOperationalRecipients(
   }
 
   const oppIdToLoad = opportunityId || deal?.opportunityId || null;
+  if (dealId && (!deal || (opportunityId && deal.opportunityId !== opportunityId))) {
+    throw Object.assign(new Error("Deal does not belong to this Opportunity"), { statusCode: 404, code: "NOT_FOUND" });
+  }
   let opportunity: RecipientOpportunitySnapshot | null = null;
   if (oppIdToLoad) {
     const oppRow = await prisma.enterpriseOpportunity.findFirst({
@@ -90,6 +107,8 @@ export async function loadAndResolveTransactionOperationalRecipients(
       select: {
         id: true,
         primaryContactId: true,
+        companyId: true,
+        primaryBorrowerKind: true,
         primaryContactEmail: true,
         relationshipManagerUserId: true,
         primaryOwnerUserId: true,
@@ -100,6 +119,8 @@ export async function loadAndResolveTransactionOperationalRecipients(
       opportunity = {
         id: oppRow.id,
         primaryContactId: oppRow.primaryContactId,
+        companyId: oppRow.companyId,
+        primaryBorrowerKind: oppRow.primaryBorrowerKind,
         primaryContactEmail: oppRow.primaryContactEmail,
         relationshipManagerUserId: oppRow.relationshipManagerUserId,
         primaryOwnerUserId: oppRow.primaryOwnerUserId,
@@ -108,6 +129,32 @@ export async function loadAndResolveTransactionOperationalRecipients(
     }
   }
 
+  // Company borrowers have no primary Contact FK. Reuse their governed active
+  // Company–Contact links; never infer identity from a company name or email.
+  // Only a single unambiguous eligible contact can be the default recipient.
+  // Multiple representatives require explicit contact selection in the composer.
+  const companyId = deal?.companyId || opportunity?.companyId;
+  let companyContact: RecipientContactSnapshot | null = null;
+  let requiresCompanyContactSelection = false;
+  if (companyId && !deal?.primaryContactId && !opportunity?.primaryContactId) {
+    if (opportunity) opportunity = { ...opportunity, primaryContactEmail: null };
+    if (deal) deal = { ...deal, primaryContactEmail: null };
+    const links = await prisma.ecmCompanyContactLink.findMany({
+      where: {
+        organizationId, companyId, status: "active",
+        company: { organizationId, enabled: true, isDeleted: false, status: { not: "archived" } },
+        contact: { organizationId, enabled: true, isDeleted: false, status: { not: "archived" } },
+      },
+      select: { contact: { select: { id: true, name: true, officialEmail: true, personalEmail: true, isDeleted: true } } },
+    });
+    const eligible = new Map(links.map(link => [link.contact.id, mapContact(link.contact)]));
+    requiresCompanyContactSelection = eligible.size > 1;
+    if (eligible.size === 1) {
+      companyContact = [...eligible.values()][0];
+      if (opportunity) opportunity = { ...opportunity, primaryContactId: companyContact.id };
+      if (deal) deal = { ...deal, primaryContactId: companyContact.id };
+    }
+  }
   const contactIds = new Set<string>();
   const userIds = new Set<string>();
   const wpIds = new Set<string>();
@@ -130,14 +177,16 @@ export async function loadAndResolveTransactionOperationalRecipients(
 
   const contactsById: Record<string, RecipientContactSnapshot | undefined> = {};
   const usersById: Record<string, RecipientUserSnapshot | undefined> = {};
+  const authorisedInternalIds = new Set<string>();
   const wealthPartnersById: Record<string, RecipientWealthPartnerSnapshot | undefined> =
     {};
 
   if (contactIds.size > 0) {
     const contacts = await prisma.ecmContact.findMany({
-      where: { organizationId, id: { in: [...contactIds] } },
+      where: { organizationId, id: { in: [...contactIds] }, enabled: true, isDeleted: false, status: { not: "archived" } },
       select: {
         id: true,
+        name: true,
         officialEmail: true,
         personalEmail: true,
         isDeleted: true,
@@ -151,9 +200,10 @@ export async function loadAndResolveTransactionOperationalRecipients(
   if (userIds.size > 0) {
     const users = await prisma.user.findMany({
       where: { id: { in: [...userIds] } },
-      select: { id: true, email: true, isActive: true },
+      select: { id: true, email: true, isActive: true, role: true },
     });
     for (const u of users) {
+      if (u.isActive && u.role !== "VIEWER") authorisedInternalIds.add(u.id);
       usersById[u.id] = {
         id: u.id,
         email: u.email,
@@ -239,16 +289,25 @@ export async function loadAndResolveTransactionOperationalRecipients(
   }
 
   const internalUser =
-    primaryToRole === "internal_employee" && internalUserId
+    primaryToRole === "internal_employee" && internalUserId && authorisedInternalIds.has(internalUserId)
       ? usersById[internalUserId] ?? null
       : null;
 
-  return resolveTransactionOperationalRecipients({
+  if (input.includePrimaryTo !== undefined && typeof input.includePrimaryTo !== "boolean") throw Object.assign(new Error("Invalid primary recipient selection"), { statusCode: 400 });
+  const additional = await resolveEmailRecipientSelections(organizationId, input.toRecipients, input.ccRecipients);
+  const result = resolveTransactionOperationalRecipients({
     ...resolveInput,
     primaryToRole,
     lenderContact,
     internalUser,
+    includePrimaryTo: input.includePrimaryTo,
+    additionalToEmails: additional.to,
+    additionalCcEmails: additional.cc,
   });
+  if (!result.ok && result.code === "missing_customer_email" && requiresCompanyContactSelection) {
+    return { ...result, code: "customer_contact_selection_required", message: "Company borrower requires an explicit communication Contact selection" };
+  }
+  return result;
 }
 
 /** Customer-primary TO — convenience wrapper for document_request and similar. */

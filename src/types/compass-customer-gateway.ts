@@ -146,6 +146,7 @@ export type CompassRecommendationCardDto = {
   interestRateLabel: string | null;
   estimatedEmiLabel: string | null;
   processingTimeLabel: string | null;
+  matchScore?: number | null;
   reasons: string[];
   benefits: string[];
   tentativeOfferLabel?: string | null;
@@ -157,6 +158,7 @@ export type CompassRecommendationCardDto = {
   compassAdvantageLabel?: string | null;
   whyThisRecommendation?: string | null;
   matchState?: string | null;
+  programmeId?: string | null;
   programmeVersion?: number | null;
   dtoSource: "enterprise_compass_recommendations";
 };

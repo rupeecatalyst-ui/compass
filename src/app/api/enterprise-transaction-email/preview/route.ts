@@ -1,3 +1,4 @@
+import type { EmailRecipientSelections } from "@/lib/enterprise-communication-center/recipient-selection";
 import {
   errorResponse,
   fromAuthError,
@@ -11,9 +12,9 @@ import {
   enterpriseOpportunityApiGuard,
   mapOpportunityRouteError,
 } from "@/app/api/enterprise-opportunities/_lib/route-utils";
-import { enterpriseOpportunityService } from "@server/services/enterprise-opportunity";
+import { resolveDocumentWorkspaceAccess } from "@server/services/document-workspace/document-workspace-access.service";
+import { enforceMandatoryInitiatingSenderCc } from "@/lib/enterprise-communication-center/initiating-sender-cc";
 import {
-  dispatchOperationalTransactionEmail,
   previewOperationalTransactionEmail,
 } from "@server/services/enterprise-communication-center/operational-email-dispatch.service";
 
@@ -24,7 +25,7 @@ export async function POST(request: Request) {
       return errorResponse(503, "PERSISTENCE_REQUIRED", "Requires prisma persistence");
     }
     enterpriseOpportunityApiGuard();
-    requireAccessToken(request);
+    const actor = requireAccessToken(request);
 
     const body = (await request.json().catch(() => ({}))) as {
       opportunityId?: string;
@@ -32,6 +33,9 @@ export async function POST(request: Request) {
       eventType?: string;
       primaryToRole?: TransactionPrimaryToRole;
       internalUserId?: string | null;
+      includePrimaryTo?: EmailRecipientSelections["includePrimaryTo"];
+      toRecipients?: EmailRecipientSelections["toRecipients"];
+      ccRecipients?: EmailRecipientSelections["ccRecipients"];
     };
 
     const opportunityId = String(body.opportunityId || "").trim();
@@ -44,18 +48,34 @@ export async function POST(request: Request) {
       return errorResponse(400, "UNSUPPORTED_EVENT", `Unsupported event type: ${eventType}`);
     }
 
-    const opp = await enterpriseOpportunityService.getOpportunity(opportunityId);
+    const authorised = await resolveDocumentWorkspaceAccess({ userId: actor.userId, capability: "share", opportunityId, dealId: body.dealId });
 
     const result = await previewOperationalTransactionEmail({
-      organizationId: opp.organizationId,
+      organizationId: authorised.organizationId,
       eventType,
-      opportunityId: opp.id,
-      dealId: body.dealId?.trim() || null,
+      opportunityId: authorised.opportunityId,
+      dealId: authorised.dealId,
       primaryToRole: body.primaryToRole ?? "customer",
       internalUserId: body.internalUserId ?? null,
+      includePrimaryTo: body.includePrimaryTo,
+      toRecipients: body.toRecipients,
+      ccRecipients: body.ccRecipients,
     });
 
-    return successResponse(result);
+    const senderCc = enforceMandatoryInitiatingSenderCc({
+      to: result.recipientResolution.to,
+      cc: result.recipientResolution.cc,
+      initiatingUser: { id: authorised.actor.userId, email: authorised.actor.email, isActive: authorised.actor.isActive },
+    });
+    if (!senderCc.ok) return errorResponse(422, senderCc.code, "Your sender email could not be verified.");
+    if (result.recipientResolution.ok) {
+      result.recipientResolution.to = senderCc.to;
+      result.recipientResolution.cc = senderCc.cc;
+    }
+
+    return successResponse({ ...result, initiatingSender: {
+      id: authorised.actor.userId, name: authorised.actor.displayName, email: senderCc.senderEmail,
+    } });
   } catch (err) {
     const mapped = mapOpportunityRouteError(err);
     if (mapped.status === 401 || mapped.status === 404 || mapped.status === 503) {

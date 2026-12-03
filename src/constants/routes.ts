@@ -21,6 +21,8 @@ export const ROUTES = {
   /** CO-ARCH-003 — Enterprise Opportunity Registry (requirement queue). */
   MY_OPPORTUNITIES: "/my-opportunities",
   CHANAKYA_RADAR: "/chanakya-radar",
+  /** Employee daily workspace for Opportunities and active lender Deals. */
+  CASE_WORKBENCH: "/case-workbench",
   /**
    * @deprecated Prefer DEALS / buildDealWorkspaceHref / Loan Journey.
    * CO-ARCH-002 — `/loan-files` is a redirect shell only (Loan File book retired).
@@ -145,6 +147,7 @@ export const ROUTES = {
   ADMIN_MARKETING_ATTRIBUTION: "/admin/marketing/attribution",
   ADMIN_MARKETING_ANALYTICS: "/admin/marketing/analytics",
   ADMIN_MARKETING_SETTINGS: "/admin/marketing/settings",
+  ADMIN_MARKETING_SENDER_INSPECT: "/admin/marketing/sender-inspect",
   /** CO-WP-ACCESS-001 — Wealth Partner Access & Entitlements */
   ADMIN_PARTNER_ENTITLEMENTS: "/admin/partner-entitlements",
   /** CO-AI-G2-W8 — Shadow Mode Dashboard (Product Owner review only) */
@@ -267,6 +270,7 @@ export const PROTECTED_ROUTES = [
   ROUTES.MY_OPPORTUNITIES,
   ROUTES.MY_DEALS,
   ROUTES.CHANAKYA_RADAR,
+  ROUTES.CASE_WORKBENCH,
   ROUTES.LOAN_FILES,
   ROUTES.DEALS,
   ROUTES.LOAN_JOURNEY,
@@ -339,6 +343,7 @@ export const PROTECTED_ROUTES = [
   ROUTES.ADMIN_MARKETING_ATTRIBUTION,
   ROUTES.ADMIN_MARKETING_ANALYTICS,
   ROUTES.ADMIN_MARKETING_SETTINGS,
+  ROUTES.ADMIN_MARKETING_SENDER_INSPECT,
   ROUTES.ADMIN_PARTNER_ENTITLEMENTS,
   ROUTES.ADMIN_SHADOW_MODE_DASHBOARD,
   ROUTES.ADMIN_ENTERPRISE_COMMUNICATION,

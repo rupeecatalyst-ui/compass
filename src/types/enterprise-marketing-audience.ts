@@ -22,10 +22,18 @@ export type MarketingFilterRule = {
   value?: string | string[];
 };
 
+/** Next unassigned eligible recipients from one workbook tab. Absent means the full selected dataset. */
+export type MarketingAudienceSegmentClause = {
+  mode: "next_unassigned";
+  /** Capped by the phase-1 audience ceiling at scan time. */
+  eligibleCap: number;
+};
+
 export type MarketingFilterDefinition = {
   version: 1;
   logic: "AND" | "OR";
   rules: MarketingFilterRule[];
+  segment?: MarketingAudienceSegmentClause | null;
 };
 
 export type MarketingSuppressionPolicy = {
@@ -41,6 +49,12 @@ export type MarketingEligibilityRules = {
   excludeDuplicatesInScan: boolean;
   /** When true, skip identities already sent/delivered on a prior campaign in this org. */
   excludePreviouslyContacted?: boolean;
+  /**
+   * When true, only a verifiable granted consent value is eligible.
+   * Missing or unknown permission is excluded. It is never treated as granted.
+   * Absent or false preserves the current organisation consent policy.
+   */
+  requireVerifiableMarketingPermission?: boolean;
 };
 
 export type MarketingAudienceDefinition = {
@@ -79,6 +93,9 @@ export type MarketingAudiencePreviewResult = {
     externalKeyColumn: string | null;
   };
   scannedRows: number;
+  /** False when an approval scan stopped before the source dataset was exhausted. */
+  scanComplete: boolean;
+  audienceLimitStatus: "within_limit" | "over_limit";
   scanCapped: boolean;
 /** Preview diagnostics may paginate; 0 means the approval/full scan had no cap. */
   scanMaxRows: number;
@@ -90,7 +107,8 @@ export type MarketingAudiencePreviewResult = {
     scanned: number;
     validEmails: number;
     invalidEmails: number;
-    eligible: number;
+    /** Null when the scan stopped early and the eligible audience was not calculated. */
+    eligible: number | null;
     excludedByFilter: number;
     invalid: number;
     duplicate: number;
@@ -106,7 +124,8 @@ export type MarketingAudiencePreviewResult = {
       | "invalid"
       | "duplicate"
       | "suppressed"
-      | "previously_contacted";
+      | "previously_contacted"
+      | "already_assigned";
     issues: string[];
   }>;
   /** Allowlisted mapped fields from eligible preview rows — never mobile/consent/email. */
