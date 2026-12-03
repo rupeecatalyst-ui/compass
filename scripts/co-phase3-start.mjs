@@ -2,8 +2,11 @@
  * Starts the already built release against the disposable database.
  * Secrets stay in this process and are not printed.
  */
-import { spawn } from "node:child_process";
+import { spawn, execSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
+
+const commit = execSync("git rev-parse HEAD", { encoding: "utf8" }).trim();
+console.log(`PHASE4_COMMIT ${commit}`);
 
 const databaseUrl = "postgresql://postgres@127.0.0.1:54329/r06_commercial_test";
 const env = {

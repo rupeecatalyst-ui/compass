@@ -635,7 +635,7 @@ async function databaseTests() {
 
 async function main() {
   const { createRequire } = await import("node:module");
-  const require = createRequire("C:/c1-min-roi-display/package.json");
+  const require = createRequire(import.meta.url);
   const serverOnly = require.resolve("server-only");
   require.cache[serverOnly] = {
     id: serverOnly,

@@ -46,6 +46,7 @@ import {
   normalizeMobileCapture,
   normalizeOtpVerification,
   resolvePublishedJourney,
+  type JourneyCondition,
   type JourneyDraft,
 } from "@/lib/product-journey/publication";
 
@@ -55,12 +56,24 @@ function compassOtpEnabled(): boolean {
   return readCompassOtpConfig().deliveryEnabled;
 }
 
-function equalsCondition(condition: { op?: string; fieldId?: string; value?: string | number | boolean } | undefined): {
-  field?: string;
-  values?: string[];
-} {
-  if (!condition || condition.op !== "equals" || !condition.fieldId || condition.value == null) return {};
-  return { field: condition.fieldId, values: [String(condition.value)] };
+export function projectPublicEqualsGate(
+  condition: JourneyCondition | undefined,
+): { field?: string; values?: string[] } {
+  if (!condition) return {};
+  if (condition.op === "equals") {
+    if (!condition.fieldId || condition.value == null) return {};
+    return { field: condition.fieldId, values: [String(condition.value)] };
+  }
+  if (condition.op !== "or" || condition.conditions.length === 0) return {};
+  const parts = condition.conditions.map((child) => projectPublicEqualsGate(child));
+  if (parts.some((part) => !part.field || !part.values?.length)) return {};
+  const field = parts[0]?.field;
+  if (!field || parts.some((part) => part.field !== field)) return {};
+  return { field, values: parts.flatMap((part) => part.values ?? []) };
+}
+
+function equalsCondition(condition: JourneyCondition | undefined) {
+  return projectPublicEqualsGate(condition);
 }
 
 function monthlyIncomeMaxWhenMap(): Record<string, number> {

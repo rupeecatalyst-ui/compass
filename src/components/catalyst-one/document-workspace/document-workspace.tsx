@@ -1387,7 +1387,7 @@ export function DocumentWorkspace() {
                 <th className="py-2">Status</th>
                 <th className="py-2">Files</th>
                 <th className="py-2">Requested</th>
-                <th className="py-2">Received</th>
+                <th className="min-w-[6.5rem] py-2 tracking-normal">Received</th>
                 <th className="py-2">Validity</th>
                 <th className="py-2">Reviewer</th>
                 <th className="py-2">Remarks</th>
