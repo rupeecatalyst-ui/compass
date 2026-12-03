@@ -48,6 +48,18 @@ async function verify(databaseUrl: string) {
   }
   if (!process.env.NODE_ENV) process.env.NODE_ENV = "test";
 
+  const { createRequire } = await import("node:module");
+  const require = createRequire(import.meta.url);
+  const serverOnly = require.resolve("server-only");
+  require.cache[serverOnly] = {
+    id: serverOnly,
+    filename: serverOnly,
+    loaded: true,
+    exports: {},
+    children: [],
+    paths: [],
+  } as NodeModule;
+
   const { PrismaClient, Prisma } = await import("@prisma/client");
   const { clearPilotOrganizationCache } = await import("../server/repositories/ecm/organization.repository.ts");
   const { postDisbursementConfirmationService } = await import("../server/services/post-disbursement-confirmation/post-disbursement-confirmation.service.ts");

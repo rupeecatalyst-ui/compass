@@ -30,6 +30,42 @@ import { buildDealVisibilityOrFilters } from "@server/services/enterprise-case-v
  * Create the pending PDC schedule if missing. Existing rows are never overwritten.
  * Does not update EnterpriseDeal (preserves updatedAt / disbursedAt).
  */
+/**
+ * Serialises Deal cancellation with Accounting Case creation.
+ * The Deal row lock is held until the surrounding transaction commits.
+ * A database error escapes the transaction, so the Deal is not cancelled.
+ */
+export async function lockDealForAccountingBoundary(
+  tx: Prisma.TransactionClient,
+  input: { organizationId: string; dealId: string; intent: "cancel" | "accounting" },
+) {
+  const locked = await tx.$queryRaw<Array<{ id: string; lifecycle_status: string }>>`
+    SELECT id, lifecycle_status
+    FROM enterprise_deals
+    WHERE id = ${input.dealId}
+      AND organization_id = ${input.organizationId}
+      AND is_deleted = false
+    FOR UPDATE
+  `;
+  if (locked.length === 0) throw new DealNotFoundError();
+  if (input.intent === "cancel") {
+    const accountingCase = await tx.enterpriseAccountingCase.findFirst({
+      where: { organizationId: input.organizationId, dealId: input.dealId },
+      select: { id: true },
+    });
+    if (accountingCase) {
+      throw new DealValidationError(
+        "Deals linked to an Accounting Case cannot be cancelled.",
+      );
+    }
+  }
+  if (input.intent === "accounting" && locked[0]?.lifecycle_status === "cancelled") {
+    throw new DealValidationError(
+      "A cancelled Deal cannot be linked to an Accounting Case.",
+    );
+  }
+}
+
 export async function ensurePendingPostDisbursementSchedule(
   db: Prisma.TransactionClient | PrismaClient,
   input: { organizationId: string; dealId: string; dueAt: Date },
@@ -1006,6 +1042,13 @@ export class EnterpriseDealRepository {
     const enteringDisbursed =
       stageChanged && input.toGrossStage === "disbursed";
     const updated = await prisma.$transaction(async (tx) => {
+      if (input.toLifecycleStatus === "cancelled") {
+        await lockDealForAccountingBoundary(tx, {
+          organizationId: input.organizationId,
+          dealId: input.dealId,
+          intent: "cancel",
+        });
+      }
       const result = await tx.enterpriseDeal.updateMany({
         where: {
           id: input.dealId,

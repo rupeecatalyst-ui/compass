@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@server/lib/prisma";
 import { resolvePilotOrganizationId } from "@server/repositories/ecm/organization.repository";
+import { lockDealForAccountingBoundary } from "@server/repositories/enterprise-deal/enterprise-deal.repository";
 import {
   PDC_LENDER_CONFIRMATION_TASK,
   POST_DISBURSEMENT_CONFIRMATION_STAGE,
@@ -428,6 +429,11 @@ export class PostDisbursementConfirmationService {
           code: "DEAL_NOT_FOUND",
         });
       }
+      await lockDealForAccountingBoundary(tx, {
+        organizationId,
+        dealId: deal.id,
+        intent: "accounting",
+      });
       if (!actorMayInitiateSettlement(actorUserId)) {
         throw Object.assign(new Error("You are not authorised to initiate settlement for this Deal"), {
           statusCode: 403,
@@ -635,6 +641,11 @@ export class PostDisbursementConfirmationService {
           code: "DEAL_NOT_FOUND",
         });
       }
+      await lockDealForAccountingBoundary(tx, {
+        organizationId,
+        dealId: deal.id,
+        intent: "accounting",
+      });
 
       const opportunity = deal.opportunityId
         ? await tx.enterpriseOpportunity.findFirst({
