@@ -229,6 +229,11 @@ model Organization {
   enterpriseDealWorkflowBindings     EnterpriseDealWorkflowBinding[]
   postDisbursementSchedules          EnterprisePostDisbursementSchedule[]
   enterpriseAccountingCases          EnterpriseAccountingCase[]
+  enterpriseCommercialRevenueSettlements EnterpriseCommercialRevenueSettlement[]
+  enterprisePartnerPayoutSettlements EnterprisePartnerPayoutSettlement[]
+  enterpriseAdvantageSettlements      EnterpriseAdvantageSettlement[]
+  enterpriseCommercialRevenueAdjustments EnterpriseCommercialRevenueAdjustment[]
+  enterpriseAccountingModeConversions EnterpriseAccountingModeConversion[]
   /// CO-ADMIN-004 — Production Reset run audit (immutable history)
   productionResetRuns                ProductionResetRun[]
   /// CO-PERF-001 — Enterprise Metrics Engine read models
@@ -3337,6 +3342,8 @@ model EnterpriseOpportunity {
   product        EnterpriseProduct? @relation(fields: [productId], references: [id], onDelete: Restrict)
   deals          EnterpriseDeal[]
   advantageCommitmentEvents EnterpriseOpportunityAdvantageCommitmentEvent[]
+  partnerPayoutSettlements EnterprisePartnerPayoutSettlement[]
+  advantageSettlements     EnterpriseAdvantageSettlement[]
   compassHomeLoanAssessment CompassHomeLoanAssessment?
   compassExpertSlaEvents    CompassExpertSlaEvent[]
   opportunityAssessment     EnterpriseOpportunityAssessment?
@@ -3753,6 +3760,15 @@ model EnterpriseAccountingCase {
   createdBy              String    @map("created_by")
   updatedBy              String    @map("updated_by")
   rowVersion             Int       @default(1) @map("row_version")
+  /// Null means the historical invoice path. commercial is the post-cutover operating mode.
+  commercialMode         String?   @map("commercial_mode")
+  disbursementSnapshotAmount Decimal? @map("disbursement_snapshot_amount") @db.Decimal(18, 2)
+  disbursementSnapshotAt DateTime? @map("disbursement_snapshot_at")
+  revenueConfirmedAt     DateTime? @map("revenue_confirmed_at")
+  revenueConfirmedBy     String?   @map("revenue_confirmed_by")
+  billingCompletedAt     DateTime? @map("billing_completed_at")
+  billingCompletedBy     String?   @map("billing_completed_by")
+  externalBillingReference String? @map("external_billing_reference")
   createdAt              DateTime  @default(now()) @map("created_at")
   updatedAt              DateTime  @updatedAt @map("updated_at")
 
@@ -3760,6 +3776,9 @@ model EnterpriseAccountingCase {
   deal         EnterpriseDeal @relation(fields: [dealId], references: [id], onDelete: Restrict)
   invoices     EnterpriseAccountingInvoice[]
   payments     EnterpriseAccountingPayment[]
+  commercialRevenueSettlements EnterpriseCommercialRevenueSettlement[]
+  commercialRevenueAdjustments EnterpriseCommercialRevenueAdjustment[]
+  modeConversions      EnterpriseAccountingModeConversion[]
 
   @@unique([organizationId, dealId], map: "eac_org_deal_key")
   @@index([organizationId, status, updatedAt(sort: Desc)], map: "eac_org_status_updated_idx")
@@ -3969,6 +3988,160 @@ model EnterpriseAccountingCreditNote {
   @@unique([organizationId, creditNoteNumber], map: "eacn_org_number_key")
   @@index([organizationId, invoiceId, status], map: "eacn_org_invoice_status_idx")
   @@map("enterprise_accounting_credit_notes")
+}
+
+/// Commercial revenue discharged against an Accounting Case. Not an invoice payment.
+model EnterpriseCommercialRevenueSettlement {
+  id                    String    @id @default(cuid())
+  organizationId        String    @map("organization_id")
+  accountingCaseId      String    @map("accounting_case_id")
+  amount                Decimal   @db.Decimal(18, 2)
+  settlementDate        DateTime  @map("settlement_date")
+  externalReference     String?   @map("external_reference")
+  remarks               String?   @db.Text
+  supportingDocumentId  String?   @map("supporting_document_id")
+  /// draft | submitted | rejected | posted | voided. Only posted reduces outstanding.
+  status                String
+  idempotencyKey        String    @map("idempotency_key")
+  payloadHash           String    @map("payload_hash")
+  submittedBy           String?   @map("submitted_by")
+  submittedAt           DateTime? @map("submitted_at")
+  postedBy              String?   @map("posted_by")
+  postedAt              DateTime? @map("posted_at")
+  rejectedBy            String?   @map("rejected_by")
+  rejectedAt            DateTime? @map("rejected_at")
+  rejectionReason       String?   @map("rejection_reason") @db.Text
+  voidedBy              String?   @map("voided_by")
+  voidedAt              DateTime? @map("voided_at")
+  voidReason            String?   @map("void_reason") @db.Text
+  rowVersion            Int       @default(1) @map("row_version")
+  createdBy             String    @map("created_by")
+  updatedBy             String    @map("updated_by")
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  organization   Organization             @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  accountingCase EnterpriseAccountingCase @relation(fields: [accountingCaseId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, idempotencyKey], map: "ecrs_org_idem_key")
+  @@index([organizationId, accountingCaseId, status], map: "ecrs_org_case_status_idx")
+  @@map("enterprise_commercial_revenue_settlements")
+}
+
+/// Opportunity-level partner payout settlement. The commitment is derived, not stored on each Deal.
+model EnterprisePartnerPayoutSettlement {
+  id                    String    @id @default(cuid())
+  organizationId        String    @map("organization_id")
+  opportunityId         String    @map("opportunity_id")
+  amount                Decimal   @db.Decimal(18, 2)
+  settlementDate        DateTime  @map("settlement_date")
+  externalReference     String?   @map("external_reference")
+  remarks               String?   @db.Text
+  supportingDocumentId  String?   @map("supporting_document_id")
+  status                String
+  idempotencyKey        String    @map("idempotency_key")
+  payloadHash           String    @map("payload_hash")
+  submittedBy           String?   @map("submitted_by")
+  submittedAt           DateTime? @map("submitted_at")
+  postedBy              String?   @map("posted_by")
+  postedAt              DateTime? @map("posted_at")
+  rejectedBy            String?   @map("rejected_by")
+  rejectedAt            DateTime? @map("rejected_at")
+  rejectionReason       String?   @map("rejection_reason") @db.Text
+  voidedBy              String?   @map("voided_by")
+  voidedAt              DateTime? @map("voided_at")
+  voidReason            String?   @map("void_reason") @db.Text
+  rowVersion            Int       @default(1) @map("row_version")
+  createdBy             String    @map("created_by")
+  updatedBy             String    @map("updated_by")
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  organization Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  opportunity  EnterpriseOpportunity @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, idempotencyKey], map: "epps_org_idem_key")
+  @@index([organizationId, opportunityId, status], map: "epps_org_opp_status_idx")
+  @@map("enterprise_partner_payout_settlements")
+}
+
+/// Opportunity-level Customer Advantage settlement. Does not copy the commitment onto sibling cases.
+model EnterpriseAdvantageSettlement {
+  id                    String    @id @default(cuid())
+  organizationId        String    @map("organization_id")
+  opportunityId         String    @map("opportunity_id")
+  amount                Decimal   @db.Decimal(18, 2)
+  settlementDate        DateTime  @map("settlement_date")
+  externalReference     String?   @map("external_reference")
+  remarks               String?   @db.Text
+  supportingDocumentId  String?   @map("supporting_document_id")
+  status                String
+  idempotencyKey        String    @map("idempotency_key")
+  payloadHash           String    @map("payload_hash")
+  submittedBy           String?   @map("submitted_by")
+  submittedAt           DateTime? @map("submitted_at")
+  postedBy              String?   @map("posted_by")
+  postedAt              DateTime? @map("posted_at")
+  rejectedBy            String?   @map("rejected_by")
+  rejectedAt            DateTime? @map("rejected_at")
+  rejectionReason       String?   @map("rejection_reason") @db.Text
+  voidedBy              String?   @map("voided_by")
+  voidedAt              DateTime? @map("voided_at")
+  voidReason            String?   @map("void_reason") @db.Text
+  rowVersion            Int       @default(1) @map("row_version")
+  createdBy             String    @map("created_by")
+  updatedBy             String    @map("updated_by")
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  organization Organization          @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  opportunity  EnterpriseOpportunity @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, idempotencyKey], map: "eas_org_idem_key")
+  @@index([organizationId, opportunityId, status], map: "eas_org_opp_status_idx")
+  @@map("enterprise_advantage_settlements")
+}
+
+/// Governed change to a frozen disbursement snapshot or commission percentage. Does not edit the Deal.
+model EnterpriseCommercialRevenueAdjustment {
+  id                           String   @id @default(cuid())
+  organizationId               String   @map("organization_id")
+  accountingCaseId             String   @map("accounting_case_id")
+  previousDisbursementSnapshot Decimal? @map("previous_disbursement_snapshot") @db.Decimal(18, 2)
+  revisedDisbursementSnapshot  Decimal? @map("revised_disbursement_snapshot") @db.Decimal(18, 2)
+  previousCommissionPercent    Decimal? @map("previous_commission_percent") @db.Decimal(9, 4)
+  revisedCommissionPercent     Decimal? @map("revised_commission_percent") @db.Decimal(9, 4)
+  previousConfirmedRevenue     Decimal? @map("previous_confirmed_revenue") @db.Decimal(18, 2)
+  revisedConfirmedRevenue      Decimal? @map("revised_confirmed_revenue") @db.Decimal(18, 2)
+  reason                       String   @db.Text
+  authorisedBy                 String   @map("authorised_by")
+  createdAt                    DateTime @default(now()) @map("created_at")
+
+  organization   Organization             @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  accountingCase EnterpriseAccountingCase @relation(fields: [accountingCaseId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, accountingCaseId, createdAt], map: "ecra_org_case_created_idx")
+  @@map("enterprise_commercial_revenue_adjustments")
+}
+
+/// Audited conversion of an eligible Accounting Case onto the commercial path.
+model EnterpriseAccountingModeConversion {
+  id               String   @id @default(cuid())
+  organizationId   String   @map("organization_id")
+  accountingCaseId String   @map("accounting_case_id")
+  idempotencyKey   String   @map("idempotency_key")
+  fromMode         String?  @map("from_mode")
+  toMode           String   @map("to_mode")
+  previewJson      Json     @map("preview_json")
+  approvedBy       String   @map("approved_by")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  organization   Organization             @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  accountingCase EnterpriseAccountingCase @relation(fields: [accountingCaseId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, idempotencyKey], map: "eamc_org_idem_key")
+  @@index([accountingCaseId], map: "eamc_case_idx")
+  @@map("enterprise_accounting_mode_conversions")
 }
 
 model EnterpriseDealSnapshot {

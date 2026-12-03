@@ -179,6 +179,28 @@ export class EnterpriseAccountingCaseService {
         code: "INVALID_ROW_VERSION",
       });
     }
+    const existingCase = await enterpriseAccountingCaseRepository.findById(
+      await resolvePilotOrganizationId(),
+      caseId,
+    );
+    if (existingCase?.commercialMode === "commercial") {
+      const governed = [
+        "status",
+        "finalAmount",
+        "disbursedAmount",
+        "commissionPercent",
+        "expectedCommission",
+        "confirmedInvoiceAmount",
+        "payoutAmount",
+        "tdsAmount",
+      ] as const;
+      if (governed.some((field) => input[field] !== undefined)) {
+        throw Object.assign(
+          new Error("Commercial revenue is confirmed and settled through the commercial accounting workflow"),
+          { statusCode: 409, code: "COMMERCIAL_FIELD_GOVERNED" },
+        );
+      }
+    }
     const introduced = decideDealCannotIntroduceCommitment({
       opportunityAmount: null,
       incomingDealAmount: (input as Record<string, unknown>).advantageCommittedAmount,
@@ -258,8 +280,13 @@ export class EnterpriseAccountingCaseService {
       data.disbursedAmount = decimal(commercial.amountDisbursed, "disbursedAmount");
       data.commissionPercent = decimal(commercial.payoutPercent, "commissionPercent");
       data.expectedCommission = decimal(commercial.payoutCommission, "expectedCommission");
-      data.payoutAmount = decimal(commercial.payoutCommission, "payoutAmount");
-      data.confirmedInvoiceAmount = decimal(commercial.taxableValue, "confirmedInvoiceAmount");
+      if (existingCase?.commercialMode === "commercial") {
+        data.revenueConfirmedAt = new Date();
+        data.revenueConfirmedBy = actorUserId;
+      } else {
+        data.payoutAmount = decimal(commercial.payoutCommission, "payoutAmount");
+        data.confirmedInvoiceAmount = decimal(commercial.taxableValue, "confirmedInvoiceAmount");
+      }
       data.reconciliationJson = json({
         ...(typeof input.reconciliation === "object" && input.reconciliation
           ? input.reconciliation

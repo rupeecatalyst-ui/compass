@@ -14,9 +14,11 @@ import {
 export function AccountingWorkbenchNav({
   active,
   onChange,
+  showHistorical = false,
 }: {
   active: AccountingWorkbenchId;
   onChange: (id: AccountingWorkbenchId) => void;
+  showHistorical?: boolean;
 }) {
   return (
     <nav
@@ -39,6 +41,20 @@ export function AccountingWorkbenchNav({
           {wb.label}
         </button>
       ))}
+      {showHistorical ? (
+        <button
+          type="button"
+          onClick={() => onChange("invoices")}
+          className={cn(
+            "shrink-0 rounded-md px-2.5 py-1.5 text-[11px] font-medium leading-snug transition-colors",
+            active === "invoices" || active === "receivables" || active === "payouts" || active === "collections" || active === "gst_tax"
+              ? "bg-teal-600 text-white shadow-sm"
+              : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+          )}
+        >
+          Historical invoices
+        </button>
+      ) : null}
     </nav>
   );
 }

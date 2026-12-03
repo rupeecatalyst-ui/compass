@@ -44,6 +44,7 @@ import {
 } from "./accounting-workbench-views";
 import { InvoicePartyMasterWorkbench } from "./invoice-party-master-workbench";
 import { ChanakyaFinancialInsights } from "./chanakya-financial-insights";
+import { CommercialAccountingPanels } from "./commercial-accounting-panels";
 
 /** Org-scoped accounting desk entity id for Business Notes (module-level). */
 const ACCOUNTING_NOTES_ENTITY_ID = "accounting-workspace";
@@ -227,32 +228,38 @@ export function AccountingWorkspace() {
               }
             />
             <div data-layer="workspace_navigation">
-              <AccountingWorkbenchNav active={workbench} onChange={setWorkbench} />
+              <AccountingWorkbenchNav
+                active={workbench}
+                onChange={setWorkbench}
+                showHistorical={canRaiseInvoice}
+              />
             </div>
           </>
         }
         bodyClassName="px-3 pb-4 pt-3 sm:px-4 lg:px-6"
       >
-        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_17.5rem] xl:grid-cols-[minmax(0,1fr)_18.5rem]">
+        <div className={workbench === "invoices" || workbench === "receivables" || workbench === "payouts" || workbench === "collections" || workbench === "gst_tax" ? "grid gap-3 lg:grid-cols-[minmax(0,1fr)_17.5rem]" : "min-w-0"}>
           <div className="min-w-0" data-accounting-workbench={workbench}>
             {workbench === "dashboard" ? (
+              <CommercialAccountingPanels view="overview" canApprove={canRaiseInvoice} />
+            ) : null}
+            {workbench === "revenue_accounts" ? (
+              <CommercialAccountingPanels view="revenue" canApprove={canRaiseInvoice} focusCaseId={focusCaseId} />
+            ) : null}
+            {workbench === "partner_payouts" ? (
+              <CommercialAccountingPanels view="partner" canApprove={canRaiseInvoice} />
+            ) : null}
+            {workbench === "customer_advantage" ? (
+              <CommercialAccountingPanels view="advantage" canApprove={canRaiseInvoice} />
+            ) : null}
+            {workbench === "invoices" ? (
               <div className="space-y-3">
-                <AccountingCasesPanel
-                  cases={cases}
-                  loading={casesLoading}
-                  error={casesError}
-                  onReload={reloadCases}
-                  focusCaseId={focusCaseId}
-                  caption={ACCOUNTING_HANDOFF_EXPLANATION}
-                />
                 <AccountingDashboardWorkbench
                   summary={{
                     ...seed.summary,
-                    invoicesRaised: paymentSummary?.invoicesRaised ?? 0,
-                    outstandingReceivables: paymentSummary?.outstanding ?? 0,
-                    todaysCollections: paymentSummary?.todaysCollections ?? 0,
                     expectedPayouts: paymentSummary?.totalInvoiced ?? 0,
-                    gstCollected: 0,
+                    outstandingReceivables: paymentSummary?.outstanding ?? 0,
+                    todaysCollections: paymentSummary?.totalReceived ?? 0,
                   }}
                   paymentSummary={paymentSummary}
                   activity={seed.activity}
@@ -260,10 +267,6 @@ export function AccountingWorkspace() {
                   onOpenReceivables={() => setWorkbench("receivables")}
                   onOpenPayouts={() => setWorkbench("payouts")}
                 />
-              </div>
-            ) : null}
-            {workbench === "invoices" ? (
-              <div className="space-y-3">
                 <AccountingCasesPanel
                   cases={cases}
                   loading={casesLoading}
@@ -371,9 +374,11 @@ export function AccountingWorkspace() {
               </div>
             ) : null}
           </div>
-          <aside className="lg:sticky lg:top-[4.5rem] lg:self-start">
-            <ChanakyaFinancialInsights insights={insights} />
-          </aside>
+          {workbench === "invoices" || workbench === "receivables" || workbench === "payouts" || workbench === "collections" || workbench === "gst_tax" ? (
+            <aside className="lg:sticky lg:top-[4.5rem] lg:self-start">
+              <ChanakyaFinancialInsights insights={insights} />
+            </aside>
+          ) : null}
         </div>
       </EnterpriseWorkspaceShell>
     </div>

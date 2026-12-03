@@ -483,6 +483,7 @@ export class PostDisbursementConfirmationService {
           finalAmount: deal.approvedAmount,
           disbursedAmount: deal.fulfilledAmount,
           disbursedDate: deal.disbursedAt,
+          commercialMode: "commercial",
           confirmationSource: SETTLEMENT_HANDOFF_SOURCE,
           confirmedBy: actorUserId,
           confirmedAt: now,
@@ -680,6 +681,21 @@ export class PostDisbursementConfirmationService {
             { statusCode: 409, code: "ACCOUNTING_CASE_MISSING" },
           );
         }
+        if (
+          existingCase.commercialMode === "commercial" &&
+          existingCase.disbursementSnapshotAmount == null
+        ) {
+          await tx.enterpriseAccountingCase.update({
+            where: { id: existingCase.id },
+            data: {
+              disbursementSnapshotAmount: deal.fulfilledAmount,
+              disbursementSnapshotAt: now,
+              disbursedAmount: deal.fulfilledAmount,
+              updatedBy: actorUserId,
+              rowVersion: { increment: 1 },
+            },
+          });
+        }
         return {
           dealId: deal.id,
           grossStage: POST_DISBURSEMENT_CONFIRMATION_STAGE,
@@ -722,29 +738,64 @@ export class PostDisbursementConfirmationService {
         });
       }
 
+      const existingCase = await tx.enterpriseAccountingCase.findUnique({
+        where: { dealId: deal.id },
+      });
+      const commercial = !existingCase || existingCase.commercialMode === "commercial";
       const confirmed = accountingCasePayload(input, deal, advantageSnapshot);
+      const commercialPayload = { ...confirmed };
+      delete commercialPayload.expectedCommission;
+      delete commercialPayload.confirmedInvoiceAmount;
+      delete commercialPayload.payoutAmount;
+      delete commercialPayload.tdsAmount;
+      delete commercialPayload.shortPaymentAmount;
+      delete commercialPayload.commissionPercent;
+      delete commercialPayload.disbursedAmount;
+      const snapshotMissing = existingCase?.disbursementSnapshotAmount == null;
+      const commercialWrite = {
+        ...commercialPayload,
+        commercialMode: "commercial" as const,
+        finalAmount: deal.approvedAmount,
+        disbursedAmount: snapshotMissing ? deal.fulfilledAmount : existingCase?.disbursedAmount,
+        ...(snapshotMissing
+          ? {
+              disbursementSnapshotAmount: deal.fulfilledAmount,
+              disbursementSnapshotAt: now,
+            }
+          : {}),
+      };
       const accountingCase = await tx.enterpriseAccountingCase.upsert({
         where: { dealId: deal.id },
         create: {
           organizationId,
           dealId: deal.id,
           status: "commercial_capture",
-          ...confirmed,
+          ...commercialWrite,
           confirmationSource: "human",
           confirmedBy: actorUserId,
           confirmedAt: now,
           createdBy: actorUserId,
           updatedBy: actorUserId,
         },
-        update: {
-          ...confirmed,
-          status: "commercial_capture",
-          confirmationSource: "human",
-          confirmedBy: actorUserId,
-          confirmedAt: now,
-          updatedBy: actorUserId,
-          rowVersion: { increment: 1 },
-        },
+        update: commercial
+          ? {
+              ...commercialWrite,
+              status: "commercial_capture",
+              confirmationSource: "human",
+              confirmedBy: actorUserId,
+              confirmedAt: now,
+              updatedBy: actorUserId,
+              rowVersion: { increment: 1 },
+            }
+          : {
+              ...confirmed,
+              status: "commercial_capture",
+              confirmationSource: "human",
+              confirmedBy: actorUserId,
+              confirmedAt: now,
+              updatedBy: actorUserId,
+              rowVersion: { increment: 1 },
+            },
       });
 
       await completeOwnerConfirmationTasks(

@@ -11,6 +11,9 @@
 
 export type AccountingWorkbenchId =
   | "dashboard"
+  | "revenue_accounts"
+  | "partner_payouts"
+  | "customer_advantage"
   | "invoices"
   | "receivables"
   | "payouts"
@@ -28,47 +31,19 @@ export interface AccountingWorkbenchDef {
 }
 
 export const ACCOUNTING_WORKBENCHES: readonly AccountingWorkbenchDef[] = [
-  {
-    id: "dashboard",
-    label: "Dashboard",
-    description: "Executive financial KPIs and activity overview",
-  },
-  {
-    id: "invoices",
-    label: "Invoices",
-    description: "Invoice Workbench — draft, generated, sent, paid, cancelled, credit notes",
-  },
-  {
-    id: "receivables",
-    label: "Receivables",
-    description: "Receivables Workbench — outstanding, ageing, follow-ups, commitments",
-  },
-  {
-    id: "payouts",
-    label: "Payouts",
-    description: "Inbound Commission Receipts — expected, received, pending (not RM / Wealth Partner payouts)",
-  },
-  {
-    id: "collections",
-    label: "Collections",
-    description: "Collections Workbench — calendar, recovery, reminder queue",
-  },
-  {
-    id: "gst_tax",
-    label: "GST & Tax",
-    description: "GST & Tax Workbench — GST summary, GSTR, TDS, tax exports",
-  },
-  {
-    id: "invoice_party_master",
-    label: "Invoice Party Master",
-    description:
-      "Accounting Invoice Party Master — curated commission invoice parties linked to Contact/Company Registry",
-  },
-  {
-    id: "notes",
-    label: "Notes",
-    description: "Enterprise Business Notes for Accounting Workspace",
-  },
+  { id: "dashboard", label: "Overview", description: "Commercial disbursement, revenue, and settlement position" },
+  { id: "revenue_accounts", label: "Revenue Accounts", description: "One revenue account for each Accounting Case" },
+  { id: "partner_payouts", label: "Partner Payouts", description: "Opportunity-level partner payout commitments and settlements" },
+  { id: "customer_advantage", label: "Customer Advantage", description: "Opportunity-level Advantage commitments and settlements" },
+  { id: "invoice_party_master", label: "Billing Parties", description: "Billing party master" },
+] as const;
+
+export const HISTORICAL_ACCOUNTING_WORKBENCHES: readonly AccountingWorkbenchDef[] = [
+  { id: "invoices", label: "Historical invoices", description: "Issued invoices, payments, and credit notes" },
+  { id: "receivables", label: "Historical receivables", description: "Invoice outstanding" },
+  { id: "payouts", label: "Historical receipts", description: "Inbound invoice receipts" },
+  { id: "collections", label: "Historical collections", description: "Invoice collection activity" },
+  { id: "gst_tax", label: "Historical tax", description: "Historical GST and TDS records" },
 ] as const;
 
 export const DEFAULT_ACCOUNTING_WORKBENCH: AccountingWorkbenchId = "dashboard";
