@@ -13,6 +13,7 @@ import { dedupeLendersForSelection } from "@/lib/enterprise-lender-registry/pres
 import type { LoanFile } from "@/types/catalyst-one";
 import type { EnterpriseLenderProgramRecord } from "@/types/enterprise-lender-registry";
 import { authenticatedJsonFetch } from "@/lib/api-client";
+import { isPublishedCommercialProgram } from "@/lib/enterprise-lender-registry/program-architecture";
 import { matchPublishedProgramme } from "@/lib/product-programme-operations/match-published";
 import { canonicalizeProductCode } from "@/lib/product-programme-operations/product-aliases";
 import { approxCibilBandToLowerBound } from "@/lib/product-programme-operations/cibil-band";
@@ -130,7 +131,11 @@ export async function recommendPublishedLendersFromRegistryAsync(input: {
       programmes = [];
     }
   }
-  return recommendPublishedLendersFromOptions(options, { ...input, programmes, limit });
+  return recommendPublishedLendersFromOptions(options, {
+    ...input,
+    programmes: programmes.filter(isPublishedCommercialProgram),
+    limit,
+  });
 }
 
 /**
@@ -144,7 +149,12 @@ export function recommendPublishedLendersFromOptions(
   const limit = input.limit ?? 8;
   const canonical = options.filter(isCanonicalDealLenderOption);
   if (canonical.length === 0) return [];
-  return scoreAndRank(canonical, input.file, limit, input.programmes ?? []);
+  return scoreAndRank(
+    canonical,
+    input.file,
+    limit,
+    (input.programmes ?? []).filter(isPublishedCommercialProgram),
+  );
 }
 
 function scoreAndRank(
