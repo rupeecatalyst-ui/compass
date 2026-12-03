@@ -394,9 +394,21 @@ export function EnterpriseLenderSearch({
 
     if (!selectedLender) return;
 
+    if (!programId) {
+
+      setSelectedProgramIdLocal(null);
+
+      onSelect({ lender: selectedLender, program: null });
+
+      return;
+
+    }
+
     const program = programs.find((p) => p.id === programId) ?? null;
 
-    setSelectedProgramIdLocal(programId);
+    if (!program) return;
+
+    setSelectedProgramIdLocal(program.id);
 
     onSelect({ lender: selectedLender, program });
 
@@ -634,7 +646,7 @@ export function EnterpriseLenderSearch({
 
           <Label className="text-[10px] uppercase text-muted-foreground">
 
-            Lender Program{requireProgram ? " *" : ""}
+            {requireProgram ? "Lender Programme *" : "Lender Programme (Optional)"}
 
           </Label>
 
@@ -644,11 +656,13 @@ export function EnterpriseLenderSearch({
 
           ) : programs.length === 0 ? (
 
-            <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-300">
+            <p className={cn("mt-1 text-[11px]", requireProgram ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground")}>
 
-              No active programs for this lender. Select another lender or ask
+              {requireProgram
 
-              Administration to publish a program.
+                ? "No active programs for this lender. Select another lender or ask Administration to publish a program."
+
+                : "No published programme available. You can still add this lender for manual transaction execution."}
 
             </p>
 
@@ -664,7 +678,7 @@ export function EnterpriseLenderSearch({
 
             >
 
-              <option value="">Select program…</option>
+              <option value="">{requireProgram ? "Select programme…" : "No programme — manual execution"}</option>
 
               {programs.map((p) => (
 

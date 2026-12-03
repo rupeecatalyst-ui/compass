@@ -34,6 +34,8 @@ import {
   assertOperationalStatus,
   assertPriority,
   assertProductFamily,
+  assertSelectedLenderProgram,
+  normalizeOptionalLenderProgramId,
   assertRowVersion,
   validateStageTransition,
 } from "@server/services/enterprise-deal/deal-validation";
@@ -150,7 +152,7 @@ export class EnterpriseDealService {
       organizationId,
       opportunityId,
       lenderId,
-      lenderProgramId: body.lenderProgramId ? String(body.lenderProgramId) : null,
+      lenderProgramId: normalizeOptionalLenderProgramId(body.lenderProgramId),
       productFamily,
       grossStage,
       actorUserId,
@@ -732,14 +734,14 @@ export class EnterpriseDealService {
             isDeleted: false,
           },
         });
-        if (!program) {
-          throw new DealValidationError(
-            "lenderProgramId must belong to the selected Lender",
-          );
-        }
-        data.lenderProgramId = program.id;
-        data.primaryCounterpartyProgramId = program.id;
-        nextProgramId = program.id;
+        const acceptedProgramId = assertSelectedLenderProgram({
+          programId: input.lenderProgramId,
+          programLenderId: program?.lenderId ?? null,
+          selectedLenderId: effectiveLenderId,
+        });
+        data.lenderProgramId = acceptedProgramId;
+        data.primaryCounterpartyProgramId = acceptedProgramId;
+        nextProgramId = acceptedProgramId;
       } else {
         data.lenderProgramId = null;
         data.primaryCounterpartyProgramId = null;

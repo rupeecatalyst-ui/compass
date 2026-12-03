@@ -21,6 +21,7 @@ import {
   DealConflictError,
   DealNotFoundError,
   DealValidationError,
+  assertSelectedLenderProgram,
 } from "@server/services/enterprise-deal/deal-validation";
 import { emitDealTimelineToEarBestEffort } from "@server/services/enterprise-activity/deal-timeline-ear";
 import { buildDealVisibilityOrFilters } from "@server/services/enterprise-case-visibility/build-visibility-where";
@@ -241,9 +242,11 @@ export class EnterpriseDealRepository {
           isDeleted: false,
         },
       });
-      if (!program) {
-        throw new DealValidationError("lenderProgramId must belong to the selected Lender");
-      }
+      assertSelectedLenderProgram({
+        programId: input.lenderProgramId,
+        programLenderId: program?.lenderId ?? null,
+        selectedLenderId: input.lenderId,
+      });
     }
 
     const existingPair = await this.findByOpportunityAndLender(

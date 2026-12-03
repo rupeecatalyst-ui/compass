@@ -204,7 +204,7 @@ export function DealWorkspaceHost() {
         label?: string | null;
         code?: string | null;
       };
-      program: { id: string; label?: string | null };
+      program: { id: string; label?: string | null } | null;
       expectedLoanAmount?: number;
       caseSubStage?: string;
       lenderSalesContact: {
@@ -230,7 +230,7 @@ export function DealWorkspaceHost() {
           lenderId: input.lender.id,
           lenderName:
             input.lender.displayName || input.lender.label || "Lender",
-          lenderProgramId: input.program.id,
+          lenderProgramId: input.program?.id ?? null,
           lenderCode: input.lender.code ?? undefined,
           expectedLoanAmount: input.expectedLoanAmount,
           caseSubStage: input.caseSubStage,
