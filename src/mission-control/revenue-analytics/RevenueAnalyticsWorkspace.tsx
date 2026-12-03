@@ -26,6 +26,8 @@ import {
   type EnterpriseAccountingCaseDto,
 } from "@/lib/enterprise-accounting-case/client";
 import { enterpriseAccountingInvoiceClient } from "@/lib/enterprise-accounting-invoice/client";
+import { commercialAccountingClient } from "@/lib/enterprise-commercial-accounting/client";
+import { explainNetUnavailable, formatInr } from "@/lib/enterprise-commercial-accounting";
 import { loadMissionControlCertifiedSnapshot } from "@/mission-control/shared/load-mission-control-snapshot";
 import { McAnalyticsExpandCard } from "@/mission-control/shared/ui/McAnalyticsExpandCard";
 import { WorkspaceLoadingState } from "@/mission-control/shared/ui";
@@ -435,6 +437,7 @@ function RevenueAnalyticsBody({ model }: { model: RevenueAnalyticsModel }) {
 export function RevenueAnalyticsWorkspace() {
   const [loading, setLoading] = useState(true);
   const [model, setModel] = useState<RevenueAnalyticsModel | null>(null);
+  const [commercialNote, setCommercialNote] = useState("Loading authoritative commercial revenue…");
 
   useEffect(() => {
     let cancelled = false;
@@ -458,6 +461,19 @@ export function RevenueAnalyticsWorkspace() {
           cases: caseResult.items,
         });
         setModel(derived);
+        const commercial = await commercialAccountingClient.metrics().catch(() => null);
+        if (cancelled) return;
+        if (!commercial) {
+          setCommercialNote("Authoritative commercial revenue is unavailable.");
+        } else {
+          const org = commercial.organisation;
+          const net = org.netCommercialRevenue == null
+            ? explainNetUnavailable(org.netUnavailableReason)
+            : formatInr(org.netCommercialRevenue);
+          setCommercialNote(
+            `Commercial gross ${formatInr(org.grossCommercialRevenue)} · settled ${formatInr(org.revenueSettled)} · outstanding ${formatInr(org.revenueOutstanding)} · net ${net}. Historical invoice receipts are excluded.`,
+          );
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -475,17 +491,17 @@ export function RevenueAnalyticsWorkspace() {
         </p>
         <h1 className="mt-1 text-xl font-semibold tracking-tight text-zinc-50">Revenue Analytics</h1>
         <p className="mt-1 max-w-2xl text-[12px] text-zinc-500">
-          Accounting records and processes revenue. Mission Control analyses it. Expected, invoiced, and
-          received figures are kept distinct.
+          The charts below remain historical invoice revenue: expected Deal value, invoiced net receivable, and posted invoice receipts. They are not commercial settlements. GST is not commercial revenue and TDS is not a commercial expense. The commercial line uses deriveCommercialManagementMetrics and is not added to the invoice charts.
         </p>
         {model ? (
           <p className="mt-2 text-[11px] tabular-nums text-zinc-600">
             As of {new Date(model.asOf).toLocaleString()} · Sources: {model.sources.join(" · ")}
           </p>
         ) : null}
+        <p className="mt-2 text-[12px] text-teal-200/90">{commercialNote}</p>
       </div>
     ),
-    [model],
+    [model, commercialNote],
   );
 
   if (loading) {

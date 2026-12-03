@@ -81,6 +81,7 @@ export function calculatePartnerPayoutCommitment(
     });
   }
   const combined = confirmedGrossAmounts.reduce((sum, amount) => sum + toPaise(amount), 0);
+  // The stored share remains Float. Rounding happens here, in paise, and does not change the column.
   return fromPaise(Math.round((combined * partnerSharePercent) / 100));
 }
 
@@ -440,6 +441,8 @@ export function assessCommercialConversion(input: {
   postedPaymentCount: number;
   creditNoteCount: number;
   tdsRecorded: boolean;
+  voidedPaymentCount?: number;
+  historicalTaxRecorded?: boolean;
 }): { eligible: true } | { eligible: false; reasons: string[] } {
   if (input.commercialMode === COMMERCIAL_MODE) return { eligible: true };
   const reasons: string[] = [];
@@ -447,6 +450,8 @@ export function assessCommercialConversion(input: {
   if (input.postedPaymentCount > 0) reasons.push("POSTED_INVOICE_PAYMENT");
   if (input.creditNoteCount > 0) reasons.push("CREDIT_NOTE");
   if (input.tdsRecorded) reasons.push("TDS_RECORDED");
+  if ((input.voidedPaymentCount ?? 0) > 0) reasons.push("VOIDED_INVOICE_PAYMENT");
+  if (input.historicalTaxRecorded) reasons.push("HISTORICAL_TAX");
   return reasons.length ? { eligible: false, reasons } : { eligible: true };
 }
 

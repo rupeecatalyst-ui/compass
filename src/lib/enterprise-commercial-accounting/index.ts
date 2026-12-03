@@ -25,6 +25,12 @@ export {
   toPaise,
 } from "@/lib/enterprise-commercial-accounting/derive";
 
+export {
+  COMMERCIAL_SUBMISSION_PERMISSION_SOURCE,
+  decideCommercialSubmission,
+  explainNetUnavailable,
+} from "@/lib/enterprise-commercial-accounting/submission-access";
+
 export type {
   CommercialCaseFact,
   CommercialManagementMetrics,

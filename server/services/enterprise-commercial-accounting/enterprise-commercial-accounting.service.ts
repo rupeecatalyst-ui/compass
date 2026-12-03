@@ -29,10 +29,12 @@ import {
   isCommercialSettlementApprover,
   outstandingAfterPosted,
   resolveIdempotentReplay,
+  toPaise,
   type CommercialCaseFact,
   type CommercialManagementMetrics,
   type PostedSettlementFact,
 } from "@/lib/enterprise-commercial-accounting";
+import { decideCommercialSubmission } from "@/lib/enterprise-commercial-accounting/submission-access";
 
 export type CommercialActor = { userId: string; role: string };
 
@@ -243,6 +245,102 @@ function findByIdempotency(
   return db.enterpriseAdvantageSettlement.findUnique({ where });
 }
 
+async function participantUserIds(
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+  scope: { dealId?: string; opportunityId?: string },
+) {
+  const dealIds = new Set<string>();
+  const ids: string[] = [];
+  if (scope.dealId) dealIds.add(scope.dealId);
+  if (scope.opportunityId) {
+    const opportunity = await tx.enterpriseOpportunity.findFirst({
+      where: { id: scope.opportunityId, organizationId, isDeleted: false },
+      select: { primaryOwnerUserId: true, relationshipManagerUserId: true },
+    });
+    ids.push(opportunity?.primaryOwnerUserId ?? "", opportunity?.relationshipManagerUserId ?? "");
+    const deals = await tx.enterpriseDeal.findMany({
+      where: { organizationId, opportunityId: scope.opportunityId, isDeleted: false },
+      select: { id: true, primaryOwnerUserId: true, relationshipManagerUserId: true },
+    });
+    for (const deal of deals) {
+      dealIds.add(deal.id);
+      ids.push(deal.primaryOwnerUserId ?? "", deal.relationshipManagerUserId ?? "");
+    }
+  }
+  if (scope.dealId) {
+    const deal = await tx.enterpriseDeal.findFirst({
+      where: { id: scope.dealId, organizationId, isDeleted: false },
+      select: { opportunityId: true, primaryOwnerUserId: true, relationshipManagerUserId: true },
+    });
+    ids.push(deal?.primaryOwnerUserId ?? "", deal?.relationshipManagerUserId ?? "");
+    if (deal?.opportunityId) {
+      const opportunity = await tx.enterpriseOpportunity.findFirst({
+        where: { id: deal.opportunityId, organizationId, isDeleted: false },
+        select: { primaryOwnerUserId: true, relationshipManagerUserId: true },
+      });
+      ids.push(opportunity?.primaryOwnerUserId ?? "", opportunity?.relationshipManagerUserId ?? "");
+    }
+  }
+  if (dealIds.size) {
+    const assignments = await tx.enterpriseDealAssignment.findMany({
+      where: {
+        organizationId,
+        dealId: { in: [...dealIds] },
+        isDeleted: false,
+        OR: [{ effectiveUntil: null }, { effectiveUntil: { gt: new Date() } }],
+      },
+      select: { userId: true },
+    });
+    ids.push(...assignments.map((row) => row.userId));
+  }
+  return ids;
+}
+
+async function supervisesParticipant(actorUserId: string, participantUserIds: string[]) {
+  const actor = actorUserId.trim();
+  let frontier = [...new Set(participantUserIds.map((id) => id.trim()).filter(Boolean))];
+  for (let depth = 0; depth < 8 && frontier.length; depth += 1) {
+    const rows = await prisma.user.findMany({
+      where: { id: { in: frontier }, isActive: true },
+      select: { reportingManagerId: true },
+    });
+    const managers = rows.map((row) => row.reportingManagerId ?? "").filter(Boolean);
+    if (managers.includes(actor)) return true;
+    frontier = [...new Set(managers)];
+  }
+  return false;
+}
+
+async function assertCommitmentCoversPosted(
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+  kind: "partner" | "advantage",
+  opportunityId: string,
+  nextPartnerPercent: number | null,
+  nextAdvantageAmount: number | null,
+) {
+  if (kind === "partner") {
+    const position = await partnerOutstanding(tx, organizationId, opportunityId);
+    const posted = position.posted.reduce((sum, amount) => sum + toPaise(amount), 0);
+    if (posted <= 0) return;
+    const gross = await siblingGross(tx, organizationId, opportunityId);
+    const commitment = calculatePartnerPayoutCommitment(gross, nextPartnerPercent);
+    if (commitment == null || toPaise(commitment) < posted) {
+      fail("The partner share would fall below partner settlements already posted", "PARTNER_COMMITMENT_BELOW_POSTED", 409);
+    }
+    return;
+  }
+  const postedRows = await tx.enterpriseAdvantageSettlement.findMany({
+    where: { organizationId, opportunityId, status: COMMERCIAL_SETTLEMENT_STATUS.posted },
+  });
+  const posted = postedRows.reduce((sum, row) => sum + toPaise(Number(row.amount)), 0);
+  if (posted <= 0) return;
+  if (nextAdvantageAmount == null || toPaise(nextAdvantageAmount) < posted) {
+    fail("The Advantage commitment would fall below Advantage settlements already posted", "ADVANTAGE_COMMITMENT_BELOW_POSTED", 409);
+  }
+}
+
 export class EnterpriseCommercialAccountingService {
   private async organizationId() {
     return resolvePilotOrganizationId();
@@ -372,6 +470,7 @@ export class EnterpriseCommercialAccountingService {
     return prisma.$transaction(async (tx) => {
       await lockCase(tx, organizationId, caseId);
       const row = await loadCase(tx, organizationId, caseId);
+      await this.assertCanSubmit(tx, organizationId, actor, { dealId: row.dealId });
       if (row.commercialMode !== COMMERCIAL_MODE) {
         fail("Invoice-mode cases keep the historical revenue writer", "INVOICE_MODE_CASE", 409);
       }
@@ -440,6 +539,7 @@ export class EnterpriseCommercialAccountingService {
     return prisma.$transaction(async (tx) => {
       await lockCase(tx, organizationId, caseId);
       const row = await loadCase(tx, organizationId, caseId);
+      await this.assertCanSubmit(tx, organizationId, actor, { dealId: row.dealId });
       if (row.commercialMode !== COMMERCIAL_MODE) fail("Invoice-mode cases are not billed on this path", "INVOICE_MODE_CASE", 409);
       if (!row.revenueConfirmedAt || row.commissionPercent == null) {
         fail("Confirm the commission percentage before marking billing complete", "REVENUE_UNCONFIRMED", 409);
@@ -476,6 +576,7 @@ export class EnterpriseCommercialAccountingService {
     return prisma.$transaction(async (tx) => {
       await lockCase(tx, organizationId, caseId);
       const row = await loadCase(tx, organizationId, caseId);
+      await this.assertCanSubmit(tx, organizationId, actor, { dealId: row.dealId });
       await this.assertRevenueSettlementReady(tx, organizationId, row, amount);
       const documentId = await assertDocument(tx, organizationId, input.supportingDocumentId, {
         dealId: row.dealId,
@@ -699,6 +800,44 @@ export class EnterpriseCommercialAccountingService {
     });
   }
 
+  async protectPartnerShareChange(organizationId: string, opportunityId: string, nextPercent: number | null) {
+    await prisma.$transaction(async (tx) => {
+      await lockOpportunity(tx, organizationId, opportunityId);
+      await assertCommitmentCoversPosted(tx, organizationId, "partner", opportunityId, nextPercent, null);
+    });
+  }
+
+  async protectAdvantageCommitment(organizationId: string, opportunityId: string, nextAmount: number | null) {
+    await prisma.$transaction(async (tx) => {
+      await lockOpportunity(tx, organizationId, opportunityId);
+      await assertCommitmentCoversPosted(tx, organizationId, "advantage", opportunityId, null, nextAmount);
+    });
+  }
+
+  private async assertCanSubmit(
+    tx: Prisma.TransactionClient,
+    organizationId: string,
+    actor: CommercialActor,
+    scope: { dealId?: string; opportunityId?: string },
+  ) {
+    const participants = await participantUserIds(tx, organizationId, scope);
+    const decision = decideCommercialSubmission({
+      role: actor.role,
+      actorUserId: actor.userId,
+      participantUserIds: participants,
+      supervisesParticipant: await supervisesParticipant(actor.userId, participants),
+    });
+    if (!decision.allowed) {
+      fail(
+        decision.code === "SUBMISSION_ROLE_DENIED"
+          ? "This role cannot submit commercial revenue, partner payout, or Advantage settlements"
+          : "You can submit a settlement only for a transaction you own, are assigned to, or supervise",
+        decision.code,
+        403,
+      );
+    }
+  }
+
   private async assertRevenueSettlementReady(
     tx: Prisma.TransactionClient,
     organizationId: string,
@@ -786,6 +925,7 @@ export class EnterpriseCommercialAccountingService {
     ]);
     return prisma.$transaction(async (tx) => {
       await lockOpportunity(tx, organizationId, opportunityId);
+      await this.assertCanSubmit(tx, organizationId, actor, { opportunityId });
       await this.assertObligationRoom(tx, organizationId, kind, opportunityId, amount);
       const documentId = await assertDocument(tx, organizationId, input.supportingDocumentId, { opportunityId });
       const saved = await this.insertSettlement(tx, kind, {
@@ -977,19 +1117,24 @@ export class EnterpriseCommercialAccountingService {
       where: { organizationId, accountingCaseId: caseId },
     });
     const payments = await tx.enterpriseAccountingPayment.findMany({
-      where: { organizationId, accountingCaseId: caseId, status: "posted" },
+      where: { organizationId, accountingCaseId: caseId },
     });
     const creditNotes = invoices.length
       ? await tx.enterpriseAccountingCreditNote.count({
           where: { organizationId, invoiceId: { in: invoices.map((invoice) => invoice.id) } },
         })
       : 0;
+    const historicalTax = invoices.some(
+      (invoice) => Number(invoice.gstAmount) > 0 || Number(invoice.tdsAmount) > 0,
+    );
     const assessment = assessCommercialConversion({
       commercialMode: row.commercialMode,
       activeInvoiceCount: invoices.filter((invoice) => invoice.documentStatus !== "cancelled").length,
-      postedPaymentCount: payments.length,
+      postedPaymentCount: payments.filter((payment) => payment.status === "posted").length,
       creditNoteCount: creditNotes,
       tdsRecorded: asNumber(row.tdsAmount) != null && asNumber(row.tdsAmount) !== 0,
+      voidedPaymentCount: payments.filter((payment) => payment.status === "voided").length,
+      historicalTaxRecorded: historicalTax,
     });
     return {
       caseId,
@@ -1000,7 +1145,7 @@ export class EnterpriseCommercialAccountingService {
       historicalPayoutAmount: asNumber(row.payoutAmount),
       historicalConfirmedInvoiceAmount: asNumber(row.confirmedInvoiceAmount),
       activeInvoices: invoices.filter((invoice) => invoice.documentStatus !== "cancelled").length,
-      postedPayments: payments.length,
+      postedPayments: payments.filter((payment) => payment.status === "posted").length,
       creditNotes,
       proposedMode: COMMERCIAL_MODE,
       settlementsCreated: 0,

@@ -42,6 +42,14 @@ export async function persistCompassAdvantageCommitment(input: {
   if (committedAmountsEqual(existing.advantageCommittedAmount, amount)) {
     return { amount, updated: false };
   }
+  const { enterpriseCommercialAccountingService } = await import(
+    "@server/services/enterprise-commercial-accounting/enterprise-commercial-accounting.service"
+  );
+  await enterpriseCommercialAccountingService.protectAdvantageCommitment(
+    input.organizationId,
+    input.opportunityId,
+    Number(amount),
+  );
 
   const now = new Date();
   await prisma.enterpriseOpportunity.update({

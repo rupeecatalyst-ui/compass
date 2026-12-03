@@ -434,7 +434,7 @@ async function makeCase(dealId: string, gross: number, disbursed: number) {
 }
 const caseA = await makeCase(dealA.id, grossA, 10_000_000);
 const caseB = await makeCase(dealB.id, grossB, 5_000_000);
-const employee = { userId: "employee-1", role: "RM" };
+const employee = { userId: "owner-1", role: "ANALYST" };
 const admin = { userId: "admin-1", role: "ADMIN" };
 const submitted = await enterpriseCommercialAccountingService.submitRevenueSettlement(
   caseA.id,

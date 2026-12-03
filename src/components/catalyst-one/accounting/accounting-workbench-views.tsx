@@ -316,11 +316,11 @@ export function AccountingGstTaxWorkbench({
       <WorkbenchHeader
         eyebrow="GST & Tax Workbench"
         title="Tax operations desk"
-        description="Invoice Party GSTIN / TDS attributes are live. GST collected, GSTR filing, and invoice tax presentation remain unbound."
+        description="Historical GST is the sum of GST on issued invoices. This desk does not calculate new tax, and the commercial workspace does not use it."
       />
       <div className="grid gap-2 sm:grid-cols-2">
         <MetricTile
-          label="GST Collected"
+          label="Historical GST on issued invoices"
           value={formatINRCompact(summary.gstCollected)}
         />
         <MetricTile

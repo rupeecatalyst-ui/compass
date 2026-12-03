@@ -350,7 +350,14 @@ export function AccountingWorkspace() {
                   onReload={reloadCases}
                   caption="Case tdsAmount is commercial capture. GST collected, GSTR filing, and invoice tax presentation are unbound until an invoice ledger exists."
                 />
-                <AccountingGstTaxWorkbench summary={seed.summary} />
+                <AccountingGstTaxWorkbench
+                  summary={{
+                    ...seed.summary,
+                    gstCollected: durableInvoices
+                      .filter((invoice) => invoice.documentStatus !== "cancelled")
+                      .reduce((sum, invoice) => sum + (invoice.gstAmount || 0), 0),
+                  }}
+                />
               </div>
             ) : null}
             {workbench === "invoice_party_master" || workbench === "payee_master" ? (

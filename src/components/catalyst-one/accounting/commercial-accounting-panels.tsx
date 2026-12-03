@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { formatInr, formatPercent } from "@/lib/enterprise-commercial-accounting";
+import { formatInr, formatPercent, explainNetUnavailable } from "@/lib/enterprise-commercial-accounting";
 import {
   commercialAccountingClient,
   type CommercialMetricsResponse,
@@ -41,7 +41,7 @@ export function CommercialAccountingPanels(props: {
   const load = useCallback(async () => {
     setError(null);
     try {
-      if (props.view === "overview") setMetrics(await commercialAccountingClient.metrics(financialYear || undefined));
+      if (props.view === "overview") setMetrics(await commercialAccountingClient.metrics({ financialYear: financialYear || undefined }));
       if (props.view === "revenue") {
         const result = await commercialAccountingClient.registry({
           ...(query ? { q: query } : {}),
@@ -128,9 +128,12 @@ export function CommercialAccountingPanels(props: {
             <Metric label="Advantage commitments" value={money(organisation.advantageCommitments)} />
             <Metric label="Advantage settled" value={money(organisation.advantageSettlements)} />
             <Metric label="Advantage outstanding" value={money(organisation.advantageOutstanding)} />
-            <Metric label="Net commercial revenue" value={organisation.netCommercialRevenue == null ? organisation.netUnavailableReason ?? "Unavailable" : money(organisation.netCommercialRevenue)} />
+            <Metric label="Net commercial revenue" value={organisation.netCommercialRevenue == null ? "Unavailable" : money(organisation.netCommercialRevenue)} />
             <Metric label="Collection efficiency" value={period.collectionEfficiency == null ? "Not available" : `${(period.collectionEfficiency * 100).toFixed(2)}%`} />
           </div>
+          {organisation.netCommercialRevenue == null ? (
+            <p className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-foreground">{explainNetUnavailable(organisation.netUnavailableReason)}</p>
+          ) : null}
           <p className="text-xs text-muted-foreground">
             Figures use the commercial derivation as of {metrics.asOf} ({metrics.timeZone}). Revenue stays with the Deal owner. Historical invoice receipts are not included in revenue settled. {period.historical.limitation}
           </p>

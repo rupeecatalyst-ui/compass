@@ -38,9 +38,10 @@ export type CommercialMetricsResponse = {
 };
 
 export const commercialAccountingClient = {
-  async metrics(financialYear?: string) {
+  async metrics(input?: { financialYear?: string; ownerUserId?: string }) {
     const query = new URLSearchParams({ view: "metrics" });
-    if (financialYear) query.set("financialYear", financialYear);
+    if (input?.financialYear) query.set("financialYear", input.financialYear);
+    if (input?.ownerUserId) query.set("ownerUserId", input.ownerUserId);
     return read<CommercialMetricsResponse>(
       await authenticatedJsonFetch(`/api/commercial-accounting?${query.toString()}`),
     );
