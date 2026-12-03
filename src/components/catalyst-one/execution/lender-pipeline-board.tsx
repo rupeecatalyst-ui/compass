@@ -142,7 +142,7 @@ export function LenderPipelineBoard({
    */
   onIdentifyLender?: (input: {
     lender: EnterpriseLenderRecord;
-    program: EnterpriseLenderProgramRecord;
+    program: EnterpriseLenderProgramRecord | null;
     expectedLoanAmount?: number;
     caseSubStage?: string;
     /** CO-LR-013 — Mandatory Sales Contact (Banker). */
@@ -524,10 +524,6 @@ export function LenderPipelineBoard({
       toast.error("Select a Lender from the Enterprise Lender Registry.");
       return;
     }
-    if (!pendingProgram) {
-      toast.error("Select a Lender Program belonging to the chosen Lender.");
-      return;
-    }
     if (!pendingSalesContact?.contactId) {
       toast.error("Select or create a Lender Sales Contact before identifying the lender.");
       return;
@@ -577,7 +573,7 @@ export function LenderPipelineBoard({
             code: pendingLender.code,
           });
           onTimeline(
-            `Enterprise Deal created: ${displayName} · Program ${pendingProgram.label} · Sales Contact ${pendingSalesContact.contactName}`,
+            `Enterprise Deal created: ${displayName}${pendingProgram ? ` · Program ${pendingProgram.label}` : ""} · Sales Contact ${pendingSalesContact.contactName}`,
           );
           finishClose();
         } catch (err) {
@@ -604,9 +600,10 @@ export function LenderPipelineBoard({
       lenderCustomerCareEmail: pendingLender.customerCareEmail ?? undefined,
       lenderHeadquarters: pendingLender.headquartersLabel ?? undefined,
       lenderRegistryId: pendingLender.id,
-      lenderProgramId: pendingProgram.id,
-      lenderProgramLabel: pendingProgram.label,
+      lenderProgramId: pendingProgram?.id,
+      lenderProgramLabel: pendingProgram?.label,
       ...(() => {
+        if (!pendingProgram) return {};
         const r = resolvePolicyForProgram({ program: pendingProgram });
         return {
           creditRiskPolicyRef:
@@ -631,7 +628,7 @@ export function LenderPipelineBoard({
       caseSubStage: addForm.caseSubStage || undefined,
       expectedLoanAmount: addForm.expectedLoanAmount,
       product: loan.loanProduct,
-      expectedRoi: pendingProgram.roiPercent ?? undefined,
+      expectedRoi: pendingProgram?.roiPercent ?? undefined,
       probability: "medium",
       isPrimary: cases.length === 0,
       relationshipManager: loan.relationshipManager,
@@ -652,7 +649,7 @@ export function LenderPipelineBoard({
     });
     onChange([next, ...cases]);
     onTimeline(
-      `Lender identified: ${next.lender} · Program ${pendingProgram.label}${
+      `Lender identified: ${next.lender}${pendingProgram ? ` · Program ${pendingProgram.label}` : ""}${
         next.lenderCode ? ` (${next.lenderCode})` : ""
       } · Sales Contact ${pendingSalesContact.contactName}`,
     );
@@ -1070,7 +1067,7 @@ export function LenderPipelineBoard({
                   lender: lender.displayName || lender.label,
                 }));
               }}
-              requireProgram
+              requireProgram={false}
             />
             <LenderSalesContactCapture
               lenderId={pendingLender?.id}
@@ -1121,15 +1118,13 @@ export function LenderPipelineBoard({
               type="button"
               size="sm"
               onClick={submitAddCase}
-              disabled={!pendingLender || !pendingProgram || !pendingSalesContact?.contactId}
+              disabled={!pendingLender || !pendingSalesContact?.contactId}
               title={
                 !pendingLender
                   ? "Select a lender from the Enterprise Lender Registry that is not already on this Opportunity"
-                  : !pendingProgram
-                    ? "Select a lender program"
-                    : !pendingSalesContact?.contactId
-                      ? "Select or create a Lender Sales Contact"
-                      : undefined
+                  : !pendingSalesContact?.contactId
+                    ? "Select or create a Lender Sales Contact"
+                    : undefined
               }
             >
               Identify Lender

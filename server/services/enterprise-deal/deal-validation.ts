@@ -74,6 +74,29 @@ export function assertOptionalEnum<T extends string>(
   return s as T;
 }
 
+/** Manual Deal creation may omit a programme. A blank value is absent, not a placeholder id. */
+export function normalizeOptionalLenderProgramId(value: unknown): string | null {
+  if (value == null) return null;
+  const raw = String(value).trim();
+  return raw.length > 0 ? raw : null;
+}
+
+/**
+ * A selected programme must belong to the selected lender.
+ * Absence is allowed. A missing or mismatched programme record is rejected.
+ */
+export function assertSelectedLenderProgram(input: {
+  programId: string | null;
+  programLenderId: string | null;
+  selectedLenderId: string;
+}): string | null {
+  if (!input.programId) return null;
+  if (!input.programLenderId || input.programLenderId !== input.selectedLenderId) {
+    throw new DealValidationError("lenderProgramId must belong to the selected Lender");
+  }
+  return input.programId;
+}
+
 export function assertLifecycleStatus(value: unknown) {
   return assertOptionalEnum(value, DEAL_LIFECYCLE_STATUSES, "lifecycleStatus");
 }
