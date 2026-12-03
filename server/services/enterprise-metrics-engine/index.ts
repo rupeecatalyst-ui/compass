@@ -27,6 +27,7 @@ import {
   type ChanakyaNightModeScheduleConfig,
 } from "@/constants/chanakya-operating-model";
 import { composeMissionControlExecutiveSnapshot } from "@server/services/enterprise-metrics-engine/compose-mission-control-snapshot";
+import { resolveApprovedRadarWorkingDayPolicy } from "@/lib/chanakya-radar/operational-policy";
 import { FRESH_LOGIN_DEAL_STAGES } from "@/constants/opportunity-business-source";
 import { deriveDashboardVisualAnalytics } from "@/lib/user-home-dashboard/visual-analytics/derive-dashboard-visual-analytics";
 import { serializeOpportunity } from "@server/services/enterprise-opportunity/opportunity-serialize";
@@ -461,6 +462,31 @@ export class EnterpriseMetricsEngineService {
     };
   }
 
+  /**
+   * Pages every non-deleted, non-archived Deal. Called only after a Radar
+   * working-day policy is approved, so the legacy 500-row snapshot is unchanged
+   * until that cutover.
+   */
+  private async listDealsForOperationalRadar(organizationId: string) {
+    const pageSize = 500;
+    const rows: Awaited<ReturnType<typeof prisma.enterpriseDeal.findMany>> = [];
+    let cursor: string | undefined;
+    for (;;) {
+      const page = await prisma.enterpriseDeal.findMany({
+        where: { organizationId, isDeleted: false, archived: false },
+        take: pageSize,
+        ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
+        orderBy: { id: "asc" },
+      });
+      rows.push(...page);
+      if (page.length < pageSize) break;
+      const last = page[page.length - 1];
+      if (!last) break;
+      cursor = last.id;
+    }
+    return rows.map(serializeDeal);
+  }
+
   async runNightlySnapshot(options: EmeComputeOptions = {}) {
     return this.runSnapshot({
       ...options,
@@ -600,12 +626,16 @@ export class EnterpriseMetricsEngineService {
         } else {
           try {
             // CO-RADAR-005 — batch-load Enterprise Deal Timeline SSOT into Radar projection.
+            const radarPolicy = resolveApprovedRadarWorkingDayPolicy();
+            const radarDealApi = radarPolicy
+              ? await this.listDealsForOperationalRadar(orgId)
+              : dealApi;
             const timelinesByDealId = await enterpriseDealService.listTimelinesForDeals(
-              dealApi.map((d) => d.id),
+              radarDealApi.map((d) => d.id),
               50,
             );
             const mc = composeMissionControlExecutiveSnapshot({
-              deals: dealApi as never,
+              deals: radarDealApi as never,
               opportunities: oppApi.map((o) => ({
                 id: o.id,
                 lifecycleStatus: o.lifecycleStatus,

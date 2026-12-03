@@ -122,7 +122,7 @@ export function ChanakyaRadarSnapshotChrome({
 
             ? "Snapshot pending — Administrator refresh required"
 
-            : "View only · Administrator refresh"}
+            : "View only · Score is organisation-wide · Scope filters the deals shown"}
 
         </p>
 

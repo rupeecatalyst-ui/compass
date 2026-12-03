@@ -358,7 +358,7 @@ export function ChanakyaRadarWorkspace() {
     () => ({
       ...baseDashboard,
       rows: scopedRows,
-      activeCount: scopedRows.length || baseDashboard.activeCount,
+      activeCount: scopedRows.length,
     }),
     [baseDashboard, scopedRows],
   );

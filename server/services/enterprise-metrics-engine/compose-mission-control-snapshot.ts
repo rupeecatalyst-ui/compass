@@ -4,6 +4,8 @@
  */
 
 import { buildChanakyaRadarDashboard } from "@/lib/chanakya-radar/derive-dashboard";
+import { buildOperationalRadarDashboard } from "@/lib/chanakya-radar/operational-dashboard";
+import { resolveApprovedRadarWorkingDayPolicy } from "@/lib/chanakya-radar/operational-policy";
 import type { ChanakyaRadarDashboardModel } from "@/lib/chanakya-radar/derive-dashboard";
 import { listActiveRadarDealFiles } from "@/lib/chanakya-radar/radar-deal-source";
 import { deriveBusinessHealthScore } from "@/lib/enterprise-business-intelligence/business-health";
@@ -112,7 +114,44 @@ export function composeMissionControlExecutiveSnapshot(input: {
     ),
   );
 
-  const radar = buildChanakyaRadarDashboard(files);
+  const approvedWorkingDayPolicy = resolveApprovedRadarWorkingDayPolicy();
+  const radar = approvedWorkingDayPolicy
+    ? buildOperationalRadarDashboard({
+        asOf: new Date(asOf),
+        policy: approvedWorkingDayPolicy,
+        deals: input.deals.map((deal) => {
+          const source = deal as typeof deal & { productCode?: string | null };
+          return {
+          dealId: source.id,
+          productCode: source.productCode ?? null,
+          createdAt: deal.createdAt ?? null,
+          stageEnteredAt: deal.stageEnteredAt ?? null,
+          grossStage: deal.grossStage,
+          archived: deal.archived,
+          isDeleted: deal.isDeleted,
+          lifecycleStatus: deal.lifecycleStatus,
+          borrower: deal.primaryContactName || deal.companyName || null,
+          productLabel: deal.productLabel ?? null,
+          amount: deal.requestedAmount ?? null,
+          dealNumber: deal.dealNumber,
+          opportunityNumber: deal.opportunityNumber ?? null,
+          relationshipManager: deal.relationshipManagerName ?? null,
+          primaryOwnerUserId: deal.primaryOwnerUserId ?? null,
+          relationshipManagerUserId: deal.relationshipManagerUserId ?? null,
+          events: (timelinesByDealId[source.id] ?? []).map((event) => ({
+            id: event.id,
+            eventType: event.eventType,
+            occurredAt: event.occurredAt,
+            summary: event.summary,
+            payload:
+              event.payload && typeof event.payload === "object"
+                ? (event.payload as Record<string, unknown>)
+                : null,
+          })),
+        };
+        }),
+      })
+    : buildChanakyaRadarDashboard(files);
   const ctx: EbiDataContext = {
     asOf,
     files,

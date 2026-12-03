@@ -90,6 +90,13 @@ export interface ChanakyaRadarDealRow {
   classificationReason: string;
   /** Next best action from Decision Engine. */
   recommendation: string;
+  /** Revised operational category, present only after the working-day policy is approved. */
+  radarCategory?: "secured_standard" | "unsecured_fast";
+  /** Working days since the qualifying event. Absent on the legacy snapshot. */
+  workingDaysSinceActivity?: number;
+  stageAgeWorkingDays?: number | null;
+  nextInactivityThreshold?: string;
+  lifecycleCondition?: "hold" | "active";
 }
 
 export interface ChanakyaRadarKpiCard {
@@ -122,6 +129,12 @@ export interface ChanakyaRadarDashboardModel {
     dominantCategory: string;
     totalActive: number;
   };
+  /** Deals withheld from a quadrant because the product or timestamps are not reliable. */
+  operationalExceptions?: Array<{
+    dealId: string;
+    status: "unclassified" | "data_quality" | "excluded";
+    reason: string;
+  }>;
 }
 
 function daysSince(iso?: string): number {
@@ -194,6 +207,14 @@ export function mapHealthToQuadrant(
   return classifyOperationalDeal(file).quadrant;
 }
 
+/** Existing needle pull by quadrant. Not an inactivity classification weight. */
+export const RADAR_QUADRANT_ATTENTION_PULL: Record<ChanakyaOperationalQuadrantId, number> = {
+  at_risk: 2.4,
+  needs_attention: 1.9,
+  follow_up_required: 1.55,
+  on_track: 0.12,
+};
+
 function dealWeight(file: LoanFile, quadrant: ChanakyaOperationalQuadrantId): number {
   const amount = file.requiredAmount || file.loanAmount || 0;
   const sizeFactor = Math.min(3, 1 + amount / 50_000_000);
@@ -236,14 +257,7 @@ function attentionImpactWeight(
     (pendingDocCount(file) > 0 ? 0.25 : 0) +
     (openTaskCount(file) > 0 ? 0.25 : 0) +
     (file.isDelayed ? 0.35 : 0);
-  const quadrantPull =
-    quadrant === "at_risk"
-      ? 2.4
-      : quadrant === "needs_attention"
-        ? 1.9
-        : quadrant === "follow_up_required"
-          ? 1.55
-          : 0.12;
+  const quadrantPull = RADAR_QUADRANT_ATTENTION_PULL[quadrant];
   const workedDamp = workedToday ? 0.45 : 1;
   return Math.max(
     0.05,
