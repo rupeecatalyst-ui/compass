@@ -4,7 +4,10 @@ import { mapPrismaAttachmentToDomain } from "./mappers";
 
 export class EnterpriseRegistryAttachmentRepository {
   async create(input: CreateRegistryAttachmentInput) {
-    const row = await prisma.enterpriseRegistryAttachment.create({
+    const { withOwnedStorageKey } = await import(
+      "@server/services/enterprise-transaction-documents/storage-key-lock"
+    );
+    const row = await withOwnedStorageKey(input.storageKey, (tx) => tx.enterpriseRegistryAttachment.create({
       data: {
         organizationId: input.organizationId,
         registryModule: input.registryModule,
@@ -15,7 +18,7 @@ export class EnterpriseRegistryAttachmentRepository {
         byteSize: input.byteSize,
         uploadedBy: input.uploadedBy,
       },
-    });
+    }));
     return mapPrismaAttachmentToDomain(row);
   }
 

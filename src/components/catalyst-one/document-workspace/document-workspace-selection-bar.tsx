@@ -7,12 +7,14 @@ export function DocumentWorkspaceSelectionBar({
   onClear,
   onRequest,
   onSend,
+  onDownload,
   onWhatsApp,
 }: {
   selectedCount: number;
   onClear: () => void;
   onRequest: () => void;
   onSend: () => void;
+  onDownload?: () => void;
   onWhatsApp?: () => void;
 }) {
   return (
@@ -28,8 +30,13 @@ export function DocumentWorkspaceSelectionBar({
         Request Documents
       </Button>
       <Button type="button" size="sm" variant="outline" className="h-7" onClick={onSend}>
-        Send Documents
+        Email Selected
       </Button>
+      {onDownload ? (
+        <Button type="button" size="sm" variant="outline" className="h-7" onClick={onDownload}>
+          Download Selected
+        </Button>
+      ) : null}
       {onWhatsApp ? (
         <Button type="button" size="sm" variant="outline" className="h-7" onClick={onWhatsApp}>
           WhatsApp checklist

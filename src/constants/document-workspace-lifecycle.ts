@@ -15,6 +15,8 @@ export const DOCUMENT_WORKSPACE_STATUS_DELETED = "deleted";
 export const DOCUMENT_WORKSPACE_STATUS_ELIGIBLE_FOR_PURGE = "eligible_for_purge";
 export const DOCUMENT_WORKSPACE_STATUS_SUPERSEDED = "superseded";
 export const DOCUMENT_WORKSPACE_STATUS_QUARANTINED = "quarantined";
+/** Technical availability only. Not a business review status. */
+export const DOCUMENT_WORKSPACE_STATUS_UPLOAD_PENDING = "upload_pending";
 
 export const DOCUMENT_WORKSPACE_PURGE_STATUS_ELIGIBLE = "eligible_for_purge";
 
@@ -22,6 +24,7 @@ export const DOCUMENT_WORKSPACE_INACTIVE_LIFECYCLE_STATUSES = [
   DOCUMENT_WORKSPACE_STATUS_DELETED,
   DOCUMENT_WORKSPACE_STATUS_ELIGIBLE_FOR_PURGE,
   DOCUMENT_WORKSPACE_STATUS_SUPERSEDED,
+  DOCUMENT_WORKSPACE_STATUS_UPLOAD_PENDING,
 ] as const;
 
 export const DOCUMENT_WORKSPACE_MALWARE_STATUS_NOT_CONFIGURED = "not_configured";
@@ -70,6 +73,7 @@ export function isDocumentWorkspaceInactiveLifecycleStatus(status: string | null
 export function isSafePriorDocumentStatus(status: string | null | undefined): boolean {
   const value = String(status || "").toLowerCase();
   if (!value) return false;
+  if (value === DOCUMENT_WORKSPACE_STATUS_UPLOAD_PENDING) return true;
   if (isDocumentWorkspaceInactiveLifecycleStatus(value)) return false;
   if (value === DOCUMENT_WORKSPACE_STATUS_QUARANTINED) return false;
   return true;

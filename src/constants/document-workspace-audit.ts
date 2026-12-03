@@ -24,6 +24,8 @@ export const DOCUMENT_WORKSPACE_AUDIT_ACTIONS = {
   DOCUMENT_PREVIEWED: "document_previewed",
   DOCUMENT_DOWNLOADED: "document_downloaded",
   DOCUMENT_REPLACED: "document_replaced",
+  DOCUMENT_REPLACEMENT_CLEANUP_FAILED: "document_replacement_cleanup_failed",
+  DOCUMENT_REPLACEMENT_CLEANUP_RETAINED: "document_replacement_cleanup_retained",
   DOCUMENT_STATUS_CHANGED: "document_status_changed",
   DOCUMENT_REVIEWED: "document_reviewed",
   DOCUMENT_ACCEPTED: "document_accepted",

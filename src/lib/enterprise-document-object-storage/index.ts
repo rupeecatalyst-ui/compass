@@ -5,6 +5,7 @@ export type {
   DocumentObjectStoragePort,
 } from "./ports";
 export {
+  assertStorageKeyMatchesDocument,
   assertStorageKeyMatchesOpportunity,
   buildDocumentObjectStorageKey,
 } from "./build-storage-key";

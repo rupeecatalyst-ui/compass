@@ -2233,17 +2233,18 @@ export const partnerBusinessService = {
     });
 
     const replaced = Boolean(replaceId);
+    const fileStored = persisted.statusLabel !== "Upload pending";
     const labelForActivity = isFreeform ? title : lodItem!.label;
     const fileLabel = input.fileName
       ? `${labelForActivity} (${input.relativePath || input.fileName})`
       : labelForActivity;
-    pushActivity(
+    if (fileStored) pushActivity(
       detail,
       replaced ? "Document Replaced" : "Document Uploaded",
       "Document",
       `${fileLabel} ${replaced ? "replaced" : "uploaded"} via Catalyst Connect.`,
     );
-    pushTimeline(
+    if (fileStored) pushTimeline(
       detail,
       modeIn === "folder" ? "Folder document uploaded" : "Document uploaded",
       isFreeform
@@ -2251,7 +2252,7 @@ export const partnerBusinessService = {
         : `${fileLabel} added for Enterprise LOD item (awaiting Catalyst One review).`,
     );
 
-    await enterpriseActivityService.emitBestEffort({
+    if (fileStored) await enterpriseActivityService.emitBestEffort({
       eventKind: EAR_EVENT_KINDS.DOCUMENTS,
       sourceSystem: EAR_SOURCE_SYSTEMS.PARTNER,
       sourceEventId: `wp-doc:${persisted.documentId}:${replaced ? "replaced" : "uploaded"}`,
@@ -2277,7 +2278,7 @@ export const partnerBusinessService = {
       actorName: userDisplayName || partnerDisplayName,
     });
 
-    if (input.packageComplete && input.packageId?.trim()) {
+    if (fileStored && input.packageComplete && input.packageId?.trim()) {
       const count = Math.max(1, Math.round(Number(input.packageFileCount) || 1));
       await enterpriseActivityService.emitBestEffort({
         eventKind: EAR_EVENT_KINDS.DOCUMENTS,

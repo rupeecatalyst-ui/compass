@@ -3,7 +3,7 @@
  * Authorised binary fetch for preview/download. Bytes are never written to durable browser storage.
  */
 
-import { getAccessToken } from "@/lib/api-client";
+import { authenticatedJsonFetch, getAccessToken } from "@/lib/api-client";
 import {
   revokeDocumentObjectUrl,
   trackDocumentObjectUrl,
@@ -31,13 +31,11 @@ export async function fetchAuthorisedDocumentObjectUrl(input: {
   mimeType?: string | null;
   disposition?: "inline" | "attachment";
 }): Promise<string | null> {
-  const token = getAccessToken();
-  if (!token) return null;
   const documentId = input.documentId.trim();
   const opportunityId = input.opportunityId.trim();
-  if (!documentId || !opportunityId) return null;
-  const res = await fetch(buildAuthorisedDocumentBinaryUrl(input), {
-    headers: { Authorization: `Bearer ${token}` },
+  if (!documentId || !opportunityId || !getAccessToken()) return null;
+  const res = await authenticatedJsonFetch(buildAuthorisedDocumentBinaryUrl(input), {
+    method: "GET",
   });
   if (!res.ok) return null;
   const bytes = await res.arrayBuffer();

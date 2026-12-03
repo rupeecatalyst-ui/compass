@@ -1342,7 +1342,10 @@ export class EnterpriseDealRepository {
     actorUserId: string;
   }) {
     await this.requireDeal(input.organizationId, input.dealId);
-    const row = await prisma.enterpriseDealDocumentLink.create({
+    const { withOwnedStorageKey } = await import(
+      "@server/services/enterprise-transaction-documents/storage-key-lock"
+    );
+    const row = await withOwnedStorageKey(input.storageKey, (tx) => tx.enterpriseDealDocumentLink.create({
       data: {
         organizationId: input.organizationId,
         dealId: input.dealId,
@@ -1355,7 +1358,7 @@ export class EnterpriseDealRepository {
         createdBy: input.actorUserId,
         updatedBy: input.actorUserId,
       },
-    });
+    }));
     await this.appendTimelineEvent({
       organizationId: input.organizationId,
       dealId: input.dealId,
@@ -1389,7 +1392,10 @@ export class EnterpriseDealRepository {
     });
     if (!existing) throw new DealNotFoundError("Document link not found");
 
-    const row = await prisma.enterpriseDealDocumentLink.update({
+    const { withOwnedStorageKey } = await import(
+      "@server/services/enterprise-transaction-documents/storage-key-lock"
+    );
+    const row = await withOwnedStorageKey(input.storageKey, (tx) => tx.enterpriseDealDocumentLink.update({
       where: { id: input.linkId },
       data: {
         ...(input.status !== undefined ? { status: input.status } : {}),
@@ -1399,7 +1405,7 @@ export class EnterpriseDealRepository {
         ...(input.extension !== undefined ? { extension: input.extension } : {}),
         updatedBy: input.actorUserId,
       },
-    });
+    }));
 
     await this.appendTimelineEvent({
       organizationId: input.organizationId,

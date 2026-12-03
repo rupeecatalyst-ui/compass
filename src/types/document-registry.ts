@@ -71,6 +71,8 @@ export type DocumentRegistryUploadSource =
 
 export interface DocumentRegistryRecord {
   id: string;
+  /** Authoritative EnterpriseTransactionDocument id when it differs from the local cache id. */
+  durableDocumentId?: string;
   /** EDIE checklist type reference, e.g. doc:pan */
   typeRef: string;
   categoryLabel: string;

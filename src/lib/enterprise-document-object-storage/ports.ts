@@ -36,4 +36,14 @@ export type DocumentObjectStoragePort = {
     opportunityId: string;
     storageKey: string;
   }): Promise<DocumentObjectGetResult | null>;
+  /**
+   * Delete one exact key after the caller has proved it is no longer referenced.
+   * Must not list or sweep other objects.
+   */
+  deleteExact(input: {
+    organizationId: string;
+    opportunityId: string;
+    documentId: string;
+    storageKey: string;
+  }): Promise<{ deleted: boolean; reason?: string }>;
 };

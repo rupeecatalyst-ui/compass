@@ -140,6 +140,23 @@ export function documentWorkspaceHttpError(err: unknown): {
   if (status === 404) {
     return { status, code: e.code || "NOT_FOUND", message: publicDocumentWorkspaceAccessMessage(404) };
   }
+  if (status === 409) {
+    return {
+      status,
+      code: e.code || "CONFLICT",
+      message: "This document changed. Refresh and try again.",
+    };
+  }
+  if (status === 413) {
+    return { status, code: e.code || "OBJECT_TOO_LARGE", message: "The file is too large." };
+  }
+  if (status === 503) {
+    return {
+      status,
+      code: e.code || "UNAVAILABLE",
+      message: "Document storage is unavailable.",
+    };
+  }
   if (status >= 500) {
     return { status: 500, code: "DOCUMENT_WORKSPACE_FAILED", message: "Document Workspace request failed" };
   }

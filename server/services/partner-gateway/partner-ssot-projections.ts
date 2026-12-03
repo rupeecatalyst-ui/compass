@@ -4,6 +4,7 @@
  * CO-DOC-ARCH-001 — stamps WEALTH_PARTNER via existing uploadSource (no parallel store).
  */
 import { randomUUID } from "node:crypto";
+import { prisma } from "@server/lib/prisma";
 import {
   documentRegistrySourceLabel,
   toDocumentUploadSource,
@@ -32,11 +33,12 @@ const PARTNER_HIDDEN_NOTE_CATEGORIES = new Set([
 
 function documentStatusLabel(status: string): string {
   const s = (status || "").toLowerCase();
+  if (s === "upload_pending") return "Upload pending";
   if (s.includes("reject")) return "Rejected";
   if (s.includes("reupload") || s.includes("re_upload")) return "Re-upload Required";
   if (s.includes("verif") || s === "pending") return "Pending Verification";
   if (s === "verified" || s === "complete") return "Verified";
-  if (s === "active" || s.includes("upload")) return "Uploaded";
+  if (s === "active" || s === "uploaded") return "Uploaded";
   return status || "Uploaded";
 }
 
@@ -132,8 +134,20 @@ export async function upsertPartnerOpportunityDocument(input: {
 }): Promise<PartnerOpportunityDocumentDto> {
   const relativePath = (input.relativePath || "").replace(/\\/g, "/").trim();
   const packageId = input.packageId?.trim() || "";
+  const requestedReplacement = input.replaceDocumentId?.trim() || "";
+  const existingReplacement = requestedReplacement
+    ? await prisma.enterpriseTransactionDocument.findFirst({
+        where: {
+          organizationId: input.organizationId,
+          opportunityId: input.opportunityId,
+          OR: [{ id: requestedReplacement }, { clientRecordId: requestedReplacement }],
+        },
+        select: { clientRecordId: true },
+      })
+    : null;
   const clientRecordId =
-    input.replaceDocumentId?.trim() ||
+    existingReplacement?.clientRecordId ||
+    requestedReplacement ||
     (packageId && relativePath
       ? stableFolderClientRecordId(input.opportunityId, packageId, relativePath)
       : `wp-${input.opportunityId}-${input.typeRef}-${randomUUID().replace(/-/g, "").slice(0, 12)}`);

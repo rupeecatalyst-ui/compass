@@ -63,7 +63,14 @@ export async function GET(request: Request) {
     const scoped = authorised.dealId
       ? items.filter((item) => (item.dealId || "") === authorised.dealId)
       : items;
-    return successResponse({ items: scoped.map(toPublicDurableDocumentDto) });
+    const recovery = await enterpriseTransactionDocumentService.listRecoveryForOrganization(
+      authorised.organizationId,
+      authorised.opportunityId,
+    );
+    return successResponse({
+      items: scoped.map(toPublicDurableDocumentDto),
+      recovery,
+    });
   } catch (err) {
     return wrap(err);
   }
@@ -139,6 +146,10 @@ export async function POST(request: Request) {
         opportunityId: authorised.opportunityId,
         dealId: authorised.dealId ?? body.dealId ?? null,
         uploadedBy: authorised.actor.email || authorised.actor.userId,
+        verifiedAt: null,
+        verifiedBy: null,
+        expectedContentVersion:
+          typeof body.expectedContentVersion === "number" ? body.expectedContentVersion : null,
       },
     );
     return successResponse(toPublicDurableDocumentDto(item), 201);

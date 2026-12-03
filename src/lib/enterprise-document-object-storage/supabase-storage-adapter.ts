@@ -13,6 +13,7 @@ import {
   ETD_STORAGE_PROVIDER_SUPABASE,
 } from "@/constants/enterprise-document-object-storage";
 import {
+  assertStorageKeyMatchesDocument,
   assertStorageKeyMatchesOpportunity,
   buildDocumentObjectStorageKey,
 } from "./build-storage-key";
@@ -137,5 +138,42 @@ export const supabaseDocumentObjectStorage: DocumentObjectStoragePort = {
       byteLength: buf.length,
       contentHash: null,
     };
+  },
+
+  async deleteExact(input: {
+    organizationId: string;
+    opportunityId: string;
+    documentId: string;
+    storageKey: string;
+  }): Promise<{ deleted: boolean; reason?: string }> {
+    const cfg = supabaseConfig();
+    if (!cfg) return { deleted: false, reason: "STORAGE_UNAVAILABLE" };
+    if (
+      !assertStorageKeyMatchesDocument(
+        input.storageKey,
+        input.organizationId,
+        input.opportunityId,
+        input.documentId,
+      )
+    ) {
+      return { deleted: false, reason: "KEY_CONTEXT" };
+    }
+    const endpoint = `${cfg.url}/storage/v1/object/${encodeURIComponent(cfg.bucket)}/${input.storageKey
+      .split("/")
+      .map(encodeURIComponent)
+      .join("/")}`;
+    try {
+      const res = await fetch(endpoint, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${cfg.key}`,
+          apikey: cfg.key,
+        },
+      });
+      if (!res.ok) return { deleted: false, reason: "PROVIDER_ERROR" };
+      return { deleted: true };
+    } catch {
+      return { deleted: false, reason: "PROVIDER_ERROR" };
+    }
   },
 };

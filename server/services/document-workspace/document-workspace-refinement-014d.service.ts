@@ -109,8 +109,13 @@ function requireReviewReason(reason: string | null | undefined): string {
   return trimmed;
 }
 
-function snapshotToJson(snapshot: InboundClassificationSnapshot): Prisma.InputJsonValue {
-  return { ...snapshot };
+function snapshotToJson(snapshot: InboundClassificationSnapshot, previous?: unknown): Prisma.InputJsonValue {
+  const json: Record<string, unknown> = { ...snapshot };
+  if (previous && typeof previous === "object" && !Array.isArray(previous)) {
+    const governance = (previous as Record<string, unknown>).workspaceGovernance;
+    if (governance && typeof governance === "object") json.workspaceGovernance = governance;
+  }
+  return json as Prisma.InputJsonValue;
 }
 
 export type InboundReviewQueueItem = {
@@ -276,7 +281,11 @@ export async function reviewInboundAttachment(input: {
 
   const prior = parseInboundClassificationJson(document.inboundClassificationJson);
   if (document.inboundClassificationJson && !prior) {
-    portalFailure(409, "STALE_REVIEW", "This item's review details are unavailable. Refresh before reviewing it.");
+    const raw = document.inboundClassificationJson as Record<string, unknown>;
+    const governanceOnly = Boolean(raw.workspaceGovernance) && !raw.outcome;
+    if (!governanceOnly) {
+      portalFailure(409, "STALE_REVIEW", "This item's review details are unavailable. Refresh before reviewing it.");
+    }
   }
   if (document.uploadSource !== "email" || document.status !== "active" || document.deletedAt ||
       document.opportunityId !== authorised.opportunityId ||
@@ -334,7 +343,10 @@ export async function reviewInboundAttachment(input: {
       decidedByUserId: authorised.actor.userId,
       otherExplicitlyConfirmed: false,
     };
-    await persistReview({ inboundClassificationJson: snapshotToJson(snapshot), verifiedAt: null });
+    await persistReview({
+      inboundClassificationJson: snapshotToJson(snapshot, document.inboundClassificationJson),
+      verifiedAt: null,
+    });
     await appendDocumentWorkspaceAuditBestEffort({
       organizationId: authorised.organizationId,
       actorType: DOCUMENT_WORKSPACE_AUDIT_ACTOR_EMPLOYEE,
@@ -414,7 +426,7 @@ export async function reviewInboundAttachment(input: {
       typeRef: nextTypeRef,
       categoryLabel: typeLabel,
       participantId: input.participantId || document.participantId,
-      inboundClassificationJson: snapshotToJson(snapshot),
+      inboundClassificationJson: snapshotToJson(snapshot, document.inboundClassificationJson),
   });
   await appendDocumentWorkspaceAuditBestEffort({
     organizationId: authorised.organizationId,
@@ -533,6 +545,7 @@ async function loadChecklistItems(authorised: DocumentWorkspaceAuthorisedContext
   lodVersionId: string | null;
   programmeVersionRef: string | null;
   incompleteProgramme: boolean;
+  lodGenerationFailure: string | null;
   product: string;
   customerDisplayName: string;
   safeTransactionReference: string;
@@ -613,6 +626,7 @@ async function loadChecklistItems(authorised: DocumentWorkspaceAuthorisedContext
     ? durableRequest.items.map(mapDurableItemToLodState)
     : [];
   let lodVersionId = durableRequest?.lodVersionId ?? null;
+  let lodGenerationFailure: string | null = null;
   if (durableRequest?.programmeVersionRef) {
     programmeVersionRef = durableRequest.programmeVersionRef;
   }
@@ -620,6 +634,9 @@ async function loadChecklistItems(authorised: DocumentWorkspaceAuthorisedContext
     const generated = generateOpportunityLod({
       productLabel: opportunity.productLabel || "Loan",
       employmentType: opportunity.employmentTypeCode,
+      customerName: opportunity.primaryContactName,
+      customerMobile: opportunity.primaryContactMobile,
+      customerEmail: opportunity.primaryContactEmail,
       publishedProgramme,
     });
     if (!lodItems.length) {
@@ -628,6 +645,7 @@ async function loadChecklistItems(authorised: DocumentWorkspaceAuthorisedContext
   } catch (err) {
     if (err instanceof EdieLodCertificationError) {
       incompleteProgramme = true;
+      lodGenerationFailure = err.message || "The list of documents could not be generated.";
       if (!lodItems.length) lodItems = [];
     } else {
       throw err;
@@ -776,6 +794,7 @@ async function loadChecklistItems(authorised: DocumentWorkspaceAuthorisedContext
     lodVersionId,
     programmeVersionRef,
     incompleteProgramme,
+    lodGenerationFailure,
     product: opportunity.productLabel || "Loan",
     customerDisplayName: opportunity.primaryContactName || "Customer",
     safeTransactionReference: opportunity.opportunityNumber || opportunity.id.slice(0, 8),
