@@ -11,6 +11,9 @@ import { ROUTES } from "@/constants/routes";
 
 const WORKBENCH_IDS = new Set<AccountingWorkbenchId>([
   "dashboard",
+  "revenue_accounts",
+  "partner_payouts",
+  "customer_advantage",
   "invoices",
   "receivables",
   "payouts",
@@ -41,7 +44,15 @@ const TAB_ALIASES: Record<string, AccountingWorkbenchId> = {
   invoice_party_master: "invoice_party_master",
   payee_master: "invoice_party_master",
   notes: "notes",
-  dashboard: "dashboard",
+  overview: "dashboard",
+  revenue_accounts: "revenue_accounts",
+  revenue: "revenue_accounts",
+  partner_payouts: "partner_payouts",
+  partner: "partner_payouts",
+  customer_advantage: "customer_advantage",
+  advantage: "customer_advantage",
+  billing: "invoice_party_master",
+  billing_parties: "invoice_party_master",
 };
 
 const ACTION_ALIASES: Record<string, AccountingWorkbenchId> = {

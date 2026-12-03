@@ -4,16 +4,39 @@
  * CO-C1-DASH-001 — My Performance (EBI / ETE productivity only — no invented formulas).
  */
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAuthContext } from "@/components/providers/auth-provider";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatINRCompact } from "@/lib/format-currency";
 import { composeRmWorkspaceSnapshot } from "@/lib/enterprise-rm-workspace";
+import { commercialAccountingClient } from "@/lib/enterprise-commercial-accounting/client";
+import { explainNetUnavailable, formatInr } from "@/lib/enterprise-commercial-accounting";
 
 export function MyPerformanceSection() {
   const { user } = useAuthContext();
   const snap = useMemo(() => composeRmWorkspaceSnapshot(user), [user]);
   const { pipeline, productivity } = snap;
+  const [commercialLabel, setCommercialLabel] = useState("Loading commercial revenue…");
+
+  useEffect(() => {
+    if (!user?.id) return;
+    let cancelled = false;
+    void commercialAccountingClient.metrics({ ownerUserId: user.id }).then((result) => {
+      if (cancelled) return;
+      const period = result.period;
+      const net = period.netCommercialRevenue == null
+        ? explainNetUnavailable(period.netUnavailableReason)
+        : formatInr(period.netCommercialRevenue);
+      setCommercialLabel(
+        `Your commercial gross ${formatInr(period.grossCommercialRevenue)} · outstanding ${formatInr(period.revenueOutstanding)} · net ${net}`,
+      );
+    }).catch(() => {
+      if (!cancelled) setCommercialLabel("Commercial revenue is unavailable from the authoritative derivation.");
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
 
   const metrics = [
     { label: "Opportunities", value: String(pipeline.myOpportunities) },
@@ -48,7 +71,7 @@ export function MyPerformanceSection() {
       <div>
         <h2 className="text-sm font-semibold tracking-tight">My Performance</h2>
         <p className="text-[12px] text-muted-foreground">
-          Authoritative EBI / ETE metrics for your desk — no parallel KPI engine.
+          Pipeline activity stays on the EBI / ETE desk. Commercial revenue below uses deriveCommercialManagementMetrics for your Deal ownership and is not a second formula.
         </p>
       </div>
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
@@ -65,6 +88,7 @@ export function MyPerformanceSection() {
         <CardContent className="space-y-1 p-4 text-sm">
           <p>{productivity.pipelineMovementLabel}</p>
           <p className="text-muted-foreground">{productivity.weeklyTrendLabel}</p>
+          <p className="text-muted-foreground">{commercialLabel}</p>
         </CardContent>
       </Card>
     </section>

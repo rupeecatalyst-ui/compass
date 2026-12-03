@@ -920,6 +920,16 @@ export class EnterpriseOpportunityService {
               sourceWealthPartnerId: nextWpId,
               participationRole: nextRole,
             });
+      if (patch.commercialRevenueSharePercent !== existing.commercialRevenueSharePercent) {
+        const { enterpriseCommercialAccountingService } = await import(
+          "@server/services/enterprise-commercial-accounting/enterprise-commercial-accounting.service"
+        );
+        await enterpriseCommercialAccountingService.protectPartnerShareChange(
+          organizationId,
+          opportunityId,
+          patch.commercialRevenueSharePercent ?? null,
+        );
+      }
     }
 
     try {

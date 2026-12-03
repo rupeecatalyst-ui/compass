@@ -623,6 +623,19 @@ export class EnterpriseMetricsEngineService {
               })),
               timelinesByDealId: timelinesByDealId as never,
             });
+            let commercialAccounting: unknown = null;
+            try {
+              const { enterpriseCommercialAccountingService } = await import(
+                "../enterprise-commercial-accounting/enterprise-commercial-accounting.service"
+              );
+              commercialAccounting = await enterpriseCommercialAccountingService.metrics({});
+            } catch (error) {
+              commercialAccounting = {
+                unavailable: true,
+                reason: error instanceof Error ? error.message : "Commercial metrics unavailable",
+              };
+            }
+            const mcPayload = { ...mc, commercialAccounting, sourceModules: [...mc.sourceModules, "deriveCommercialManagementMetrics"] };
             if (keysWanted.has(EME_MISSION_CONTROL_SNAPSHOT_KEY) || input.runType !== "event_refresh") {
               writes.push({
                 metricKey: EME_MISSION_CONTROL_SNAPSHOT_KEY,
@@ -632,8 +645,8 @@ export class EnterpriseMetricsEngineService {
                 numericValue: mc.ebi.health.overallScore,
                 score: mc.ebi.health.overallScore,
                 band: mc.ebi.health.status,
-                payload: mc,
-                sourceModules: mc.sourceModules,
+                payload: mcPayload,
+                sourceModules: mcPayload.sourceModules,
               });
             }
             if (keysWanted.has(EME_MISSION_CONTROL_RADAR_KEY) || input.runType !== "event_refresh") {

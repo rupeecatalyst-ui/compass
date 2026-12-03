@@ -26,6 +26,25 @@ import { projectPostDisbursementConfirmationEvidence } from "./evidence-projecti
 
 import { pushAttentionReason } from "./attention-radar-evidence";
 
+async function readCommercialManagement(): Promise<Record<string, unknown>> {
+  try {
+    const { enterpriseCommercialAccountingService } = await import(
+      "@server/services/enterprise-commercial-accounting/enterprise-commercial-accounting.service"
+    );
+    return {
+      availability: "available",
+      source: "deriveCommercialManagementMetrics",
+      ...(await enterpriseCommercialAccountingService.metrics({})),
+    };
+  } catch (error) {
+    return {
+      availability: "unavailable",
+      source: "deriveCommercialManagementMetrics",
+      reason: error instanceof Error ? error.message : "Commercial metrics unavailable",
+    };
+  }
+}
+
 const DEFAULT_INVOICE_LIMIT = 50;
 const PORTFOLIO_INVOICE_LIMIT = 200;
 
@@ -416,7 +435,8 @@ export async function projectCommercialAccountingContext(input: {
         "post_disbursement_confirmation",
         "deriveInvoiceReceivable",
       ],
-      note: "Read-only commercial projection — no invoice/payment/credit-note mutations exposed.",
+      note: "Historical invoice projection. It is not added to commercial settled revenue. Organisation commercial totals are deriveCommercialManagementMetrics.",
+      commercialManagement: await readCommercialManagement(),
     });
   } catch {
     return {
@@ -522,7 +542,8 @@ export async function projectPortfolioCommercialSnapshot(input: {
         "deriveInvoiceReceivable",
         "enterprise_deal (post_disbursement_confirmation stage)",
       ],
-      note: "Portfolio totals aggregated from deriveInvoiceReceivable per invoice — read-only.",
+      note: "Historical invoice totals use deriveInvoiceReceivable and are not commercial settlements. Organisation commercial revenue is commercialManagement from deriveCommercialManagementMetrics.",
+      commercialManagement: await readCommercialManagement(),
     });
   } catch {
     return {

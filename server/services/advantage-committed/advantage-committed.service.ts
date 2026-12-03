@@ -317,6 +317,14 @@ export async function correctAdvantageCommitted(input: {
     approvedByUserId: input.approvedByUserId,
   });
   const nextVersion = ((existing as CommitmentColumns).advantageCommitmentVersion ?? 0) + 1;
+  const { enterpriseCommercialAccountingService } = await import(
+    "@server/services/enterprise-commercial-accounting/enterprise-commercial-accounting.service"
+  );
+  await enterpriseCommercialAccountingService.protectAdvantageCommitment(
+    input.organizationId,
+    input.opportunityId,
+    Number(validated.revised),
+  );
   const originalId = (existing as CommitmentColumns).advantageCommitmentId ?? null;
   const event = await db.enterpriseOpportunityAdvantageCommitmentEvent.create({
       data: {

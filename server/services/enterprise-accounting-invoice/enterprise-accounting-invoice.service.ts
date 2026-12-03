@@ -413,6 +413,12 @@ export class EnterpriseAccountingInvoiceService {
           code: "ACCOUNTING_CASE_NOT_FOUND",
         });
       }
+      if (accountingCase.commercialMode === "commercial") {
+        throw Object.assign(
+          new Error("Commercial-mode cases do not raise an internal invoice"),
+          { statusCode: 409, code: "COMMERCIAL_MODE_NO_INVOICE" },
+        );
+      }
 
       const deal = await tx.enterpriseDeal.findFirst({
         where: { id: accountingCase.dealId, organizationId, isDeleted: false },
