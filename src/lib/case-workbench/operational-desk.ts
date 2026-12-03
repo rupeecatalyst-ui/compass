@@ -1,4 +1,6 @@
 import { canonicalProductDisplayLabel } from "@/constants/enterprise-product-master";
+import { buildOpportunityWorkspaceStageHref } from "@/constants/opportunity-workspace-stages";
+import { buildLenderPipelineHref } from "@/lib/loan-journey/adr-018-routing";
 /**
  * Case Workbench — read model (Phase B Step 1).
  *
@@ -186,6 +188,29 @@ export function deskFlex(
   if (area === "opportunities") return { opportunities: work, deals: 0, action };
   if (area === "deals") return { opportunities: 0, deals: work, action };
   return { opportunities: work * 0.4, deals: work * 0.6, action };
+}
+
+/** Opportunity Workspace for one Opportunity. The id is the registry identifier. */
+export function deskOpportunityWorkspaceHref(opportunityId: string): string {
+  const id = opportunityId.trim();
+  if (!id) return "";
+  return buildOpportunityWorkspaceStageHref("opportunity_creation", { opportunityId: id });
+}
+
+/**
+ * One consolidated lender Workspace for a grouped transaction.
+ * The path uses one existing Deal as the route anchor. Sibling lenders load
+ * from that Opportunity inside the existing Deal Workspace.
+ */
+export function deskTransactionWorkspaceHref(
+  group: Pick<DeskDealGroup, "opportunityId" | "deals">,
+): string {
+  const anchor = group.deals[0];
+  if (!anchor?.id) return "";
+  return buildLenderPipelineHref({
+    dealId: anchor.id,
+    opportunityId: group.opportunityId,
+  });
 }
 
 export function dealTableRows(groups: DeskDealGroup[]): Array<{ deal: DeskDeal; customerSpan: number }> {
