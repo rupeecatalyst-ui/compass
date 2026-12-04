@@ -46,6 +46,21 @@ function fail(message: string, code: string, statusCode = 400): never {
   throw Object.assign(new Error(message), { statusCode, code });
 }
 
+function assertSettlementWithinOutstanding(outstanding: number, amount: number) {
+  try {
+    assertCanPostSettlement(outstanding, amount);
+  } catch (error) {
+    if (error && typeof error === "object" && (error as { code?: string }).code === "OVER_SETTLEMENT") {
+      fail(
+        error instanceof Error ? error.message : "Settlement exceeds outstanding commercial revenue",
+        "OVER_SETTLEMENT",
+        409,
+      );
+    }
+    throw error;
+  }
+}
+
 function asNumber(value: Prisma.Decimal | number | null | undefined): number | null {
   if (value == null) return null;
   const numeric = Number(value);
@@ -971,7 +986,7 @@ export class EnterpriseCommercialAccountingService {
       fail("Settlement is available after billing is complete and while revenue remains outstanding", "SETTLEMENT_NOT_READY", 409);
     }
     const gross = asNumber(row.expectedCommission) ?? 0;
-    assertCanPostSettlement(outstandingAfterPosted(gross, postedAmounts(settlements)), amount);
+    assertSettlementWithinOutstanding(outstandingAfterPosted(gross, postedAmounts(settlements)), amount);
   }
 
   private async decideRevenue(
@@ -1146,7 +1161,7 @@ export class EnterpriseCommercialAccountingService {
       if (position.commitment == null || position.outstanding == null) {
         fail("Partner share has not been approved for this Opportunity", "PARTNER_SHARE_ABSENT", 409);
       }
-      assertCanPostSettlement(position.outstanding, amount);
+      assertSettlementWithinOutstanding(position.outstanding, amount);
       return;
     }
     const opportunity = await tx.enterpriseOpportunity.findFirst({
@@ -1158,7 +1173,7 @@ export class EnterpriseCommercialAccountingService {
     const posted = await tx.enterpriseAdvantageSettlement.findMany({
       where: { organizationId, opportunityId, status: COMMERCIAL_SETTLEMENT_STATUS.posted },
     });
-    assertCanPostSettlement(
+    assertSettlementWithinOutstanding(
       outstandingAfterPosted(commitment, posted.map((row) => Number(row.amount))),
       amount,
     );
