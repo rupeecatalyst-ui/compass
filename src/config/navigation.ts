@@ -217,7 +217,7 @@ export const primaryDomainNavigation: NavGroup = {
       href: ROUTES.DOCUMENT_WORKSPACE,
       icon: FileStack,
     },
-    { title: "Investments", href: ROUTES.INVESTMENTS, icon: LineChart },
+    { title: "Investments", href: ROUTES.INVESTMENTS, icon: LineChart, badge: "Soon" },
     { title: "Tasks", href: ROUTES.TASKS, icon: ListTodo },
     { title: "Sticky Notes", href: ROUTES.STICKY_NOTES, icon: StickyNote },
     {
