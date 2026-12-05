@@ -6446,7 +6446,6 @@ model EnterpriseInvestmentPresentation {
   @@unique([caseId, version], map: "eip_case_version_key")
   @@map("enterprise_investment_presentations")
 }
-}
 
 /// Organisation-day sequence for Investment Case references. Not an Opportunity or Deal sequence.
 model EnterpriseInvestmentCaseNumberSequence {
