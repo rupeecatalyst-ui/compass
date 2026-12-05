@@ -6,11 +6,18 @@ import type {
 import { deriveChanakyaOpportunityRecommendationsFromOptions } from "@/lib/chanakya-opportunity-recommendations";
 import { recommendPublishedLendersFromOptions } from "@/lib/enterprise-lender-registry/recommend-from-registry";
 import { buildPartnerRecommendationLoanFile } from "@/lib/enterprise-partner-recommendations/project";
+import { projectPublicProgrammeMatchInput } from "@/lib/compass-customer-gateway/public-programme-match";
 import type { PartnerOpportunityDetailDto } from "@/types/enterprise-partner-business";
 import type { PublishedLenderOption } from "@/lib/enterprise-lender-registry/published-directory";
 import type { EnterpriseLenderProgramRecord } from "@/types/enterprise-lender-registry";
 import { lenderRegistryService } from "@server/services/lender-registry/lender-registry.service";
 import { isPublishedCommercialProgram } from "@/lib/enterprise-lender-registry/program-architecture";
+import { recommendationProgrammeIds } from "@/lib/enterprise-lender-registry/programme-versioning";
+import {
+  projectPublishedProgrammeCommercials,
+  validatedRequestedAmountRupees,
+} from "@/lib/compass-customer-gateway/public-programme-commercials";
+import { authoritativeMinimumRoi } from "@/lib/enterprise-lender-registry/programme-pricing";
 import type { HomeLoanRecommendationEngineResult } from "@/lib/home-loan-recommendation/engine";
 
 function tierForRank(rank: number): CompassRecommendationCardDto["tier"] {
@@ -22,6 +29,23 @@ function tierForRank(rank: number): CompassRecommendationCardDto["tier"] {
 function inr(value: number | null | undefined): string | null {
   if (value == null) return null;
   return `₹${value.toLocaleString("en-IN")}`;
+}
+
+/**
+ * Customer-facing explanation for a successful published-programme match.
+ * Programme codes and policy ids stay on the internal ranker reason.
+ */
+export const PUBLIC_PROGRAMME_MATCH_EXPLANATION =
+  "This published programme matches the details you provided.";
+
+/** Validated requested amount: number, numeric string, decimal, or formatted rupee label. */
+export function authoritativeRequestedAmountRupees(amount: unknown): number | null {
+  return validatedRequestedAmountRupees(amount);
+}
+
+export function publicRequestedAmountLabel(amount: unknown): string | null {
+  const rupees = authoritativeRequestedAmountRupees(amount);
+  return rupees == null ? null : inr(rupees);
 }
 
 export function projectHlBtEngineRecommendations(
@@ -91,41 +115,92 @@ export function projectHlBtEngineRecommendations(
   };
 }
 
+const CUSTOMER_LENDER_CARD_LIMIT = 12;
+
+function customerMinimumRoi(
+  programmeById: Map<string, EnterpriseLenderProgramRecord>,
+  programmeId: string | null | undefined,
+): number | null {
+  if (!programmeId) return null;
+  return authoritativeMinimumRoi(programmeById.get(programmeId) ?? {}).percent;
+}
+
+/** Eligible cards already. Order is Minimum ROI, then lender name, then programme id. */
+function compareCustomerLenderCards(
+  left: CompassRecommendationCardDto,
+  right: CompassRecommendationCardDto,
+  programmeById: Map<string, EnterpriseLenderProgramRecord>,
+): number {
+  const leftRate = customerMinimumRoi(programmeById, left.programmeId);
+  const rightRate = customerMinimumRoi(programmeById, right.programmeId);
+  if (leftRate != null && rightRate != null && leftRate !== rightRate) return leftRate - rightRate;
+  if (leftRate != null && rightRate == null) return -1;
+  if (leftRate == null && rightRate != null) return 1;
+  const byName = left.displayName.localeCompare(right.displayName);
+  if (byName !== 0) return byName;
+  return (left.programmeId ?? "").localeCompare(right.programmeId ?? "");
+}
+
 /**
- * Public journey ranker. Reuses recommendPublishedLendersFromRegistry's
- * option entry and the published-programme matcher. An empty legitimate
- * match stays an empty result.
+ * Public journey ranker. Eligibility stays with the published-programme matcher.
+ * Customer order is Minimum ROI ascending. The shared registry ranker is not reordered.
  */
 export function projectRegistryProgrammeRecommendations(input: {
   detail: PartnerOpportunityDetailDto;
   lenders: PublishedLenderOption[];
   programs: EnterpriseLenderProgramRecord[];
+  /** EnterpriseOpportunity.requestedAmount. Not a formatted label. */
+  requestedAmount?: unknown;
 }): CompassRecommendationsDto {
   const file = buildPartnerRecommendationLoanFile(input.detail);
   const ranked = recommendPublishedLendersFromOptions(input.lenders, {
     file,
     programmes: input.programs,
-    limit: 8,
+    limit: Math.max(input.lenders.length, 1),
+    matchInput: projectPublicProgrammeMatchInput(input.detail),
   });
-  const cards: CompassRecommendationCardDto[] = ranked.map((row) => ({
+  const programmeById = new Map(input.programs.map((program) => [program.id, program]));
+  const cards: CompassRecommendationCardDto[] = ranked.map((row) => {
+    const program = row.programmeId ? programmeById.get(row.programmeId) : undefined;
+    const commercials = projectPublishedProgrammeCommercials({
+      program,
+      requestedAmount: input.requestedAmount,
+    });
+    return {
     lenderRef: row.lenderRef,
     displayName: row.lenderName,
     rank: row.rank,
     tier: tierForRank(row.rank),
-    interestRateLabel: null,
-    estimatedEmiLabel: null,
-    processingTimeLabel: null,
-    reasons: [row.reason].filter(Boolean),
+    interestRateLabel: commercials.interestRateLabel,
+    estimatedEmiLabel: commercials.estimatedEmiLabel,
+    tenureLabel: commercials.tenureLabel,
+    matchScore: row.score,
+    processingTimeLabel: commercials.processingTimeLabel,
+    reasons: [PUBLIC_PROGRAMME_MATCH_EXPLANATION],
     benefits: [],
+    tentativeOfferLabel: commercials.tentativeOfferLabel,
+    tentativeOfferRupees: commercials.tentativeOfferRupees,
+    requestedAmountLabel: commercials.requestedAmountLabel,
+    whyThisRecommendation: PUBLIC_PROGRAMME_MATCH_EXPLANATION,
+    programmeId: row.programmeId ?? null,
     programmeVersion: row.programmeVersion,
     dtoSource: "enterprise_compass_recommendations" as const,
-  }));
+  };
+  });
+  const presented = cards
+    .sort((left, right) => compareCustomerLenderCards(left, right, programmeById))
+    .slice(0, CUSTOMER_LENDER_CARD_LIMIT)
+    .map((card, index) => ({
+      ...card,
+      rank: index + 1,
+      tier: tierForRank(index + 1),
+    }));
   return {
     status: "ready",
-    message: cards.length
+    message: presented.length
       ? "Published programme matches for this requirement."
       : "No published programme matches this requirement.",
-    cards,
+    cards: presented,
     dtoSource: "enterprise_compass_recommendations",
   };
 }
@@ -144,8 +219,16 @@ export async function projectCompassRecommendations(input: {
 
   let programmes: EnterpriseLenderProgramRecord[] = [];
   try {
-    const listed = await lenderRegistryService.queryPrograms({ pageSize: 500, enabled: true });
-    programmes = listed.items.filter(isPublishedCommercialProgram);
+    const collected: EnterpriseLenderProgramRecord[] = [];
+    for (let page = 1; page <= 500; page += 1) {
+      const listed = await lenderRegistryService.queryPrograms({ page, pageSize: 200, enabled: true });
+      collected.push(...listed.items);
+      if (listed.items.length < 200) break;
+    }
+    const allowed = recommendationProgrammeIds(collected);
+    programmes = collected.filter(
+      (program) => allowed.has(program.id) && isPublishedCommercialProgram(program),
+    );
   } catch {
     programmes = [];
   }

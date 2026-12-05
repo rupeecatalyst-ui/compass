@@ -52,6 +52,10 @@ export const LEGACY_JOURNEY_ROLE_FALLBACK = {
     "employerName",
     "propertyCategory",
     "constructionStatus",
+    "assessment:borrower.ageYears",
+    "ageYears",
+    "assessment:borrower.residency",
+    "residency",
   ],
   enrichment: ["remarks"],
   documentPrefix: "document",
@@ -87,16 +91,20 @@ const RECOMMENDATION_KEYS = new Set([
   "employerName",
   "propertyCategory",
   "constructionStatus",
+  "assessment:borrower.ageYears",
+  "ageYears",
+  "assessment:borrower.residency",
+  "residency",
 ]);
 
 const ENRICHMENT_KEYS = new Set(["remarks"]);
 
-export const GOVERNED_CUSTOMER_RECOMMENDATION = {
-  connected: false,
-  source: "unavailable",
-  blocker:
-    "The governed CHANAKYA customer eligibility service is not available on this baseline. No lender recommendation is shown.",
-} as const;
+/**
+ * COMPASS customer recommendations execute the published-programme matcher.
+ * The stored journey stamp `governed_chanakya` means that matcher.
+ * It does not mean canonical Opportunity Assessment eligibility.
+ */
+export const PUBLIC_CUSTOMER_RECOMMENDATION_EXECUTOR = "published_programme_matcher" as const;
 
 export function journeyRoleSource(field: {
   journeyRole?: PublicFieldPurpose | null;
