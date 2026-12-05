@@ -32,6 +32,7 @@ const TARGET_FIELDS = [
   "employmentTypeCode",
   "employerName",
   "occupation",
+  "ageYears",
   "monthlyIncomeLabel",
   "annualTurnoverLabel",
   "approxCibilScore",

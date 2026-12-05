@@ -97,7 +97,7 @@ export default function InvestmentsPage() {
     <div className="space-y-4">
       <PageHeader
         title="Investments"
-        description="Mutual Fund cases you are assigned, or that sit in your reporting line. These are not loan Opportunities or Deals."
+        description="Internal preview. Mutual Fund cases you are assigned, or that sit in your reporting line. These are not loan Opportunities or Deals."
       />
       <form
         className="flex flex-col gap-2 sm:flex-row"
