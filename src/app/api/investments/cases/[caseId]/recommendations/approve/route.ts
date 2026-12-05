@@ -11,7 +11,7 @@ import type { ApiResponse } from "@/types/api";
 
 type RouteContext = { params: Promise<{ caseId: string }> };
 
-export async function POST(request: Request, context?: RouteContext) {
+export async function POST(request: Request, context: RouteContext) {
   try {
     if (!isEnterprisePersistencePrisma()) {
       throw new Error("Investments requires ENTERPRISE_PERSISTENCE_MODE=prisma");
