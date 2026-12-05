@@ -31,8 +31,8 @@ const published = projectPublishedProgrammeCommercials({
   },
   requestedAmount: "₹50,00,000",
 });
-assert.equal(published.rateSource, "roiPercent");
-assert.equal(published.interestRateLabel, "8.5%");
+assert.equal(published.rateSource, "absent");
+assert.equal(published.interestRateLabel, null);
 assert.equal(published.eligibleAmountSource, "published-ceiling-and-requested");
 assert.equal(published.tentativeOfferRupees, 5_000_000);
 assert.equal(published.tentativeOfferLabel, "₹50,00,000");
@@ -41,17 +41,17 @@ assert.equal(published.tenureSource, "maxTenureMonths");
 assert.equal(published.tenureLabel, "240 months");
 assert.equal(published.processingTimeSource, "averageTatDays");
 assert.equal(published.processingTimeLabel, "15 days");
-assert.equal(published.emiSource, "calculated");
-assert.match(published.estimatedEmiLabel ?? "", /^₹/);
+assert.equal(published.emiSource, "absent");
+assert.equal(published.estimatedEmiLabel, null);
 
 const rangeOnly = projectPublishedProgrammeCommercials({
   program: { minRoiPercent: 8.25, maxRoiPercent: 9.1, maxTenureMonths: 240, maxFundingAmount: 7_500_000 },
   requestedAmount: 6_000_000,
 });
-assert.equal(rangeOnly.rateSource, "roiRange");
-assert.equal(rangeOnly.interestRateLabel, "8.25% – 9.1%");
-assert.equal(rangeOnly.emiSource, "absent");
-assert.equal(rangeOnly.estimatedEmiLabel, null);
+assert.equal(rangeOnly.rateSource, "minRoiPercent");
+assert.equal(rangeOnly.interestRateLabel, "Indicative 8.25%");
+assert.equal(rangeOnly.emiSource, "calculated");
+assert.match(rangeOnly.estimatedEmiLabel ?? "", /^₹/);
 assert.equal(rangeOnly.tentativeOfferRupees, 6_000_000);
 
 const absent = projectPublishedProgrammeCommercials({
@@ -70,7 +70,7 @@ const minOnly = projectPublishedProgrammeCommercials({
   requestedAmount: 5_000_000,
 });
 assert.equal(minOnly.rateSource, "minRoiPercent");
-assert.equal(minOnly.interestRateLabel, "8.75%");
+assert.equal(minOnly.interestRateLabel, "Indicative 8.75%");
 assert.equal(minOnly.tentativeOfferRupees, 4_000_000);
 assert.equal(minOnly.emiSource, "calculated");
 
