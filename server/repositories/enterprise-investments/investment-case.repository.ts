@@ -558,7 +558,7 @@ export const investmentCaseRepository = {
         capability: input.capability,
         action: input.action,
         actorUserId: input.actorUserId,
-        detail: input.detail,
+        detail: input.detail as Prisma.InputJsonValue | undefined,
       },
     });
   },

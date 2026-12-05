@@ -15,11 +15,11 @@ export type StoredInvestmentPolicy = {
 };
 
 function asPolicy(value: Prisma.JsonValue): EpdePolicy {
-  return value as EpdePolicy;
+  return value as unknown as EpdePolicy;
 }
 
 function asVersion(value: Prisma.JsonValue): EpdePolicyVersion {
-  return value as EpdePolicyVersion;
+  return value as unknown as EpdePolicyVersion;
 }
 
 /**
