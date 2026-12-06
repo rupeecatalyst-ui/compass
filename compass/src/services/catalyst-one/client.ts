@@ -15,6 +15,7 @@ import { enqueueJourneyAnswerSave } from "@/services/catalyst-one/answer-save-qu
 import { recallCampaignToken, rememberCampaignToken } from "@/lib/campaign-entry";
 import { readProductCodeFromPathname } from "@/config/compass-lending-products";
 import type { CompassJourneyConfig } from "@/lib/journey-config";
+import { compassJourneyConfigQuery } from "@/lib/launch-product-code";
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -128,7 +129,7 @@ export async function fetchCompassJourneyConfig(
       ? "&requirePublished=1"
       : "";
   const response = await fetch(
-    `/api/journey/config?productCode=${encodeURIComponent(productCode)}${version}${campaignQuery}${requirePublished}`,
+    `/api/journey/config?${compassJourneyConfigQuery(productCode)}${version}${campaignQuery}${requirePublished}`,
     { cache: "no-store" },
   );
   if (!response.ok) {

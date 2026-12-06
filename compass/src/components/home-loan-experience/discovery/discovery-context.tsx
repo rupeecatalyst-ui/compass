@@ -32,6 +32,10 @@ import {
 } from "@/lib/journey-config";
 import { clearDiscoveryLaunchUrl } from "@/discovery-template/launch-discovery";
 import {
+  resolveDiscoveryLaunchProduct,
+  shouldStartDiscoveryLaunch,
+} from "@/lib/launch-product-code";
+import {
   fetchCompassJourneyConfig,
   fetchCompassLod,
   fetchCompassResume,
@@ -181,7 +185,7 @@ type DiscoveryContextValue = {
   submitting: boolean;
   submissionResult: CompassSubmitResponse | null;
   submissionError: string | null;
-  launchDiscovery: (productCode?: string) => void;
+  launchDiscovery: (productCode?: unknown) => void;
   openDiscovery: () => void;
   closeDiscovery: () => void;
   setAnswer: <K extends keyof DiscoveryAnswers>(key: K, value: DiscoveryAnswers[K]) => void;
@@ -242,6 +246,13 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
   const [journeyConfigPhase, setJourneyConfigPhase] = useState<WelcomeConfigPhase>("loading");
   const rememberedWelcome = useRef(false);
   const welcomeAdvanceInFlight = useRef(false);
+  const launchStateRef = useRef<{
+    isOpen: boolean;
+    productCode: string;
+    phase: WelcomeConfigPhase;
+  }>({ isOpen: false, productCode: "", phase: "loading" });
+  const configRequestSerial = useRef(0);
+  launchStateRef.current = { isOpen, productCode, phase: journeyConfigPhase };
   const sessionStartInFlight = useRef(false);
   const [step, setStep] = useState("welcome");
   const [answers, setAnswers] = useState<DiscoveryAnswers>(defaultAnswers);
@@ -271,20 +282,58 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
   const [submissionResult, setSubmissionResult] = useState<CompassSubmitResponse | null>(null);
   const [submissionError, setSubmissionError] = useState<string | null>(null);
 
-  const launchDiscovery = useCallback((nextProductCode?: string) => {
+  const launchDiscovery = useCallback((nextProductCode?: unknown) => {
     if (typeof window !== "undefined") {
       clearDiscoveryLaunchUrl();
     }
-    const resolved = nextProductCode || readProductCodeFromLocation();
-    if (!resolved) {
+    const resolution = resolveDiscoveryLaunchProduct(nextProductCode, readProductCodeFromLocation());
+    if (resolution.status !== "resolved") {
+      configRequestSerial.current += 1;
+      launchStateRef.current = { isOpen: true, productCode: "", phase: "unavailable" };
       setProductCode("");
       setJourneyConfig(null);
       setConfigUnavailable(true);
       setJourneyConfigPhase("unavailable");
       setIsOpen(true);
       setStep("welcome");
+      document.body.style.overflow = "hidden";
       return;
     }
+    const resolved = resolution.productCode;
+    const currentLaunch = launchStateRef.current;
+    if (
+      !shouldStartDiscoveryLaunch({
+        requestedProductCode: resolved,
+        openProductCode: currentLaunch.productCode,
+        isOpen: currentLaunch.isOpen,
+        phase: currentLaunch.phase,
+      })
+    ) {
+      return;
+    }
+    launchStateRef.current = { isOpen: true, productCode: resolved, phase: "loading" };
+    const serial = ++configRequestSerial.current;
+    const applyLoadedConfig = (config: CompassJourneyConfig) => {
+      if (configRequestSerial.current !== serial) return;
+      if (config.campaignHandoff && config.campaignHandoff.valid === false) {
+        setJourneyConfig(null);
+        setConfigUnavailable(true);
+        setJourneyConfigPhase("unavailable");
+        launchStateRef.current = { isOpen: true, productCode: resolved, phase: "unavailable" };
+        return;
+      }
+      setJourneyConfig(config);
+      setConfigUnavailable(false);
+      setJourneyConfigPhase("ready");
+      launchStateRef.current = { isOpen: true, productCode: resolved, phase: "ready" };
+    };
+    const applyUnavailableConfig = () => {
+      if (configRequestSerial.current !== serial) return;
+      setJourneyConfig(null);
+      setConfigUnavailable(true);
+      setJourneyConfigPhase("unavailable");
+      launchStateRef.current = { isOpen: true, productCode: resolved, phase: "unavailable" };
+    };
     setProductCode((previous) => {
       if (previous !== resolved) {
         setJourneyComplete(false);
@@ -300,7 +349,6 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
         setAnswers(mergeStoredAnswers(stored));
         setJourneyConfig(null);
         setConfigUnavailable(false);
-        setJourneyConfigPhase("loading");
         rememberedWelcome.current = false;
         welcomeAdvanceInFlight.current = false;
       }
@@ -320,24 +368,13 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
       setJourneySessionToken(resumedToken);
       void fetchCompassResume(resumedToken)
         .then((resume) => {
+          if (configRequestSerial.current !== serial) return;
           setOpportunityRef(resume.opportunityRef);
           setMobileVerified(Boolean(resume.mobileVerified));
           if (resume.journeyVersion) {
             void fetchCompassJourneyConfig(resolved, resume.journeyVersion)
-              .then((config) => {
-                if (config.campaignHandoff && config.campaignHandoff.valid === false) {
-                  setJourneyConfig(null);
-                  setConfigUnavailable(true);
-                  return;
-                }
-                setJourneyConfig(config);
-                setConfigUnavailable(false);
-                setJourneyConfigPhase("ready");
-              })
-              .catch(() => {
-                setConfigUnavailable(true);
-                setJourneyConfigPhase("unavailable");
-              });
+              .then(applyLoadedConfig)
+              .catch(applyUnavailableConfig);
           }
           setAnswers((prev) => {
             const resumedPreferences = Object.prototype.hasOwnProperty.call(resume.answers ?? {}, "selectedLenderPreferences")
@@ -369,26 +406,14 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
         .catch(() => undefined);
     }
     void fetchCompassJourneyConfig(resolved)
-      .then((config) => {
-        if (config.campaignHandoff && config.campaignHandoff.valid === false) {
-          setJourneyConfig(null);
-          setConfigUnavailable(true);
-          return;
-        }
-        setJourneyConfig(config);
-        setConfigUnavailable(false);
-        setJourneyConfigPhase("ready");
-      })
-      .catch(() => {
-        setJourneyConfig(null);
-        setConfigUnavailable(true);
-        setJourneyConfigPhase("unavailable");
-      });
+      .then(applyLoadedConfig)
+      .catch(applyUnavailableConfig);
   }, []);
 
   const openDiscovery = launchDiscovery;
 
   const closeDiscovery = useCallback(() => {
+    launchStateRef.current = { ...launchStateRef.current, isOpen: false };
     setIsOpen(false);
     document.body.style.overflow = "";
   }, []);
