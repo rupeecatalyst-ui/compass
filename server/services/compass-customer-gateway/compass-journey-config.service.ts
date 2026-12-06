@@ -88,6 +88,21 @@ function monthlyIncomeMaxWhenMap(): Record<string, number> {
   return map;
 }
 
+function hlbtCustomerHelp(
+  enterpriseProductCode: string,
+  fieldKey: string,
+  helpText: string | undefined,
+): string | undefined {
+  if (enterpriseProductCode !== "HOME_LOAN_BT") return helpText;
+  if (fieldKey === "annualTurnoverLabel") {
+    return "Annual business turnover. This is turnover, not profit, taxable income, or monthly business income.";
+  }
+  if (fieldKey === "monthlyIncomeLabel" || fieldKey === "monthlyIncome") {
+    return "Monthly salary income.";
+  }
+  return helpText;
+}
+
 function mapControlType(field: IdcFieldDef): CompassJourneyFieldType {
   if (field.control === "city_search") return "city";
   if (field.control === "select" || field.control === "lender_search") return "select";
@@ -189,13 +204,17 @@ export async function buildCompassJourneyConfig(
         continue;
       }
       const match = captureRows.find((row) => journeyFieldMatchesIdcKey(row, field.key));
+      const mapped = mapIdcField(
+        field,
+        partnerConfig.optionSets,
+        section.sectionId,
+        definition.enterpriseProductCode,
+      );
       fields.push({
-        ...mapIdcField(
-          field,
-          partnerConfig.optionSets,
-          section.sectionId,
-          definition.enterpriseProductCode,
-        ),
+        ...mapped,
+        label:
+          definition.enterpriseProductCode === "HOME_LOAN_BT" && match?.label ? match.label : mapped.label,
+        helpText: hlbtCustomerHelp(definition.enterpriseProductCode, field.key, mapped.helpText),
         required: match ? match.mandatoryForRecommendation : Boolean(field.required),
         capture: true,
         mandatoryForRecommendation: match?.mandatoryForRecommendation,
@@ -464,8 +483,22 @@ export async function buildIdcJourneyDraft(
       ) {
         continue;
       }
+      const mapped = mapIdcField(
+        field,
+        partnerConfig.optionSets,
+        section.sectionId,
+        definition.enterpriseProductCode,
+      );
+      const bootstrapMatch = bootstrapProductJourneyFields(definition.enterpriseProductCode).find((row) =>
+        journeyFieldMatchesIdcKey(row, field.key),
+      );
       fields.push({
-        ...mapIdcField(field, partnerConfig.optionSets, section.sectionId, definition.enterpriseProductCode),
+        ...mapped,
+        label:
+          definition.enterpriseProductCode === "HOME_LOAN_BT" && bootstrapMatch?.label
+            ? bootstrapMatch.label
+            : mapped.label,
+        helpText: hlbtCustomerHelp(definition.enterpriseProductCode, field.key, mapped.helpText),
         sectionOrder: section.displayOrder,
       });
     }
@@ -559,13 +592,17 @@ export function buildCompassJourneyConfigFromRows(
         continue;
       }
       const match = captureRows.find((row) => journeyFieldMatchesIdcKey(row, field.key));
+      const mapped = mapIdcField(
+        field,
+        partnerConfig.optionSets,
+        section.sectionId,
+        definition.enterpriseProductCode,
+      );
       fields.push({
-        ...mapIdcField(
-          field,
-          partnerConfig.optionSets,
-          section.sectionId,
-          definition.enterpriseProductCode,
-        ),
+        ...mapped,
+        label:
+          definition.enterpriseProductCode === "HOME_LOAN_BT" && match?.label ? match.label : mapped.label,
+        helpText: hlbtCustomerHelp(definition.enterpriseProductCode, field.key, mapped.helpText),
         required: match ? match.mandatoryForRecommendation : Boolean(field.required),
         capture: true,
         mandatoryForRecommendation: match?.mandatoryForRecommendation,

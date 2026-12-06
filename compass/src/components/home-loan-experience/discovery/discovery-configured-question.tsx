@@ -43,6 +43,7 @@ export function DiscoveryConfiguredQuestions({
   const { journeyConfig, answers, setFieldAnswer, goNext, nudgeCompass } = useDiscovery();
   const [draft, setDraft] = useState("");
   const [cities, setCities] = useState<CityHit[]>([]);
+  const [lenders, setLenders] = useState<Array<{ id: string; label: string }>>([]);
   const [skipped, setSkipped] = useState<string[]>([]);
   const bag = answers.fieldAnswers ?? {};
   const monetaryControl = (journeyConfig?.journeyVersion ?? 0) >= 2;
@@ -86,6 +87,24 @@ export function DiscoveryConfiguredQuestions({
     setDraft("");
     setCities([]);
   }, [field?.fieldId]);
+
+  useEffect(() => {
+    if (!field || field.fieldId !== "currentLendingInstitution") return;
+    const query = draft.trim();
+    if (query.length < 2) {
+      setLenders([]);
+      return;
+    }
+    const handle = window.setTimeout(() => {
+      void fetch(`/api/journey/lenders?q=${encodeURIComponent(query)}`)
+        .then((response) => (response.ok ? response.json() : { lenders: [] }))
+        .then((body: { lenders?: Array<{ id: string; label: string }> }) =>
+          setLenders(Array.isArray(body.lenders) ? body.lenders : []),
+        )
+        .catch(() => setLenders([]));
+    }, 250);
+    return () => window.clearTimeout(handle);
+  }, [draft, field]);
 
   useEffect(() => {
     if (!field || field.fieldType !== "city") return;
@@ -216,7 +235,7 @@ export function DiscoveryConfiguredQuestions({
       helpText={field.helpText}
       message={draftInvalid ? rangeMessage : rangeMessage && !field.options?.length && field.fieldType !== "city" ? rangeMessage : null}
       action={
-        field.options?.length || field.fieldType === "city"
+        field.options?.length || field.fieldType === "city" || field.fieldId === "currentLendingInstitution"
           ? null
           : {
               label: "Continue",
@@ -225,7 +244,27 @@ export function DiscoveryConfiguredQuestions({
             }
       }
     >
-      {field.options?.length ? (
+      {field.fieldId === "currentLendingInstitution" ? (
+        <div className="space-y-3">
+          <input
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            placeholder="Search lender"
+            className={cn(GOVERNED_CONTROL, "px-4")}
+            aria-label={field.label}
+          />
+          {lenders.map((lender) => (
+            <button
+              key={lender.id}
+              type="button"
+              onClick={() => save(lender.id, lender.label)}
+              className="w-full rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4 text-left text-sm font-medium hover:border-primary/30"
+            >
+              {lender.label}
+            </button>
+          ))}
+        </div>
+      ) : field.options?.length ? (
         <div className="grid gap-3">
           {field.options.map((option) => (
             <button

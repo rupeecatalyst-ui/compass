@@ -87,6 +87,8 @@ export function compassPersistedAnswerKeys(productCode: CompassProductCode): Set
   if (definition.transactionType === "balance_transfer") {
     keys.add("currentLender");
     keys.add("currentLendingInstitution");
+    keys.add("annualTurnover");
+    keys.add("annualTurnoverLabel");
     keys.add("outstandingLoanAmount");
     keys.add("outstandingLoanAmountLabel");
     keys.add("topUpChoice");

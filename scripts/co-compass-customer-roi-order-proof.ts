@@ -1,7 +1,7 @@
 /**
  * Customer COMPASS lender order. No database.
- * Eligibility and the shared registry ranker stay in place.
- * The customer list orders eligible lenders by Minimum ROI, then name.
+ * Eligibility and order stay with the published-programme ranker CHANAKYA uses.
+ * COMPASS attaches commercials and does not reorder or drop those results.
  */
 import assert from "node:assert/strict";
 import { recommendPublishedLendersFromOptions } from "../src/lib/enterprise-lender-registry/recommend-from-registry";
@@ -116,30 +116,41 @@ const shown = projectRegistryProgrammeRecommendations({
 });
 assert.deepEqual(
   shown.cards.map((card) => card.displayName),
-  ["Zeta Bank", "Alpha Bank"],
+  registryOrder.map((row) => row.lenderName),
 );
 assert.deepEqual(
   shown.cards.map((card) => card.rank),
-  [1, 2],
+  registryOrder.map((row) => row.rank),
 );
-assert.equal(shown.cards[0]?.programmeId, "zeta-current");
-assert.equal(shown.cards[0]?.programmeVersion, 6);
-assert.equal(shown.cards[0]?.interestRateLabel, "Indicative 7.10% – 8.50%");
-assert.equal(shown.cards[1]?.interestRateLabel, "Indicative 7.40% – 8.10%");
+assert.equal(shown.cards[0]?.programmeId, registryOrder[0]?.programmeId);
+assert.equal(shown.cards[0]?.programmeVersion, registryOrder[0]?.programmeVersion);
+assert.equal(shown.cards.find((card) => card.displayName === "Zeta Bank")?.interestRateLabel, "Indicative 7.10%");
+assert.equal(shown.cards.find((card) => card.displayName === "Alpha Bank")?.interestRateLabel, "Indicative 7.40%");
 assert.equal(shown.cards[0]?.tier, "best");
 
+const tiePrograms = [
+  programme("zeta-tie", "zeta-bank", { minRoiExact: "7.25", maxRoiExact: "7.25" }),
+  programme("alpha-tie", "alpha-bank", { minRoiExact: "7.25", roiPercent: 6 }),
+];
+const tieRegistry = recommendPublishedLendersFromOptions(lenders, {
+  file: buildPartnerRecommendationLoanFile(detail),
+  programmes: tiePrograms,
+  limit: 12,
+  matchInput: projectPublicProgrammeMatchInput(detail),
+});
 const sameRate = projectRegistryProgrammeRecommendations({
   detail,
   lenders,
-  programs: [
-    programme("zeta-tie", "zeta-bank", { minRoiExact: "7.25", maxRoiExact: "7.25" }),
-    programme("alpha-tie", "alpha-bank", { minRoiExact: "7.25", roiPercent: 6 }),
-  ],
+  programs: tiePrograms,
   requestedAmount: 5_000_000,
 });
 assert.deepEqual(
   sameRate.cards.map((card) => card.displayName),
-  ["Alpha Bank", "Zeta Bank"],
+  tieRegistry.map((row) => row.lenderName),
+);
+assert.deepEqual(
+  sameRate.cards.map((card) => card.rank),
+  tieRegistry.map((row) => row.rank),
 );
 assert.equal(sameRate.cards[0]?.interestRateLabel, "Indicative 7.25%");
 
@@ -154,15 +165,27 @@ const commercial = projectRegistryProgrammeRecommendations({
 });
 assert.equal(commercial.cards.length, 0);
 
+const duplicateLenders = [lender("alpha-bank", "Alpha Bank")];
+const duplicatePrograms = [
+  programme("alpha-a", "alpha-bank", { minRoiExact: "7.10" }),
+  programme("alpha-b", "alpha-bank", { minRoiExact: "7.25" }),
+];
+const duplicateRegistry = recommendPublishedLendersFromOptions(duplicateLenders, {
+  file: buildPartnerRecommendationLoanFile(detail),
+  programmes: duplicatePrograms,
+  limit: 12,
+  matchInput: projectPublicProgrammeMatchInput(detail),
+});
 const duplicated = projectRegistryProgrammeRecommendations({
   detail,
-  lenders: [lender("alpha-bank", "Alpha Bank")],
-  programs: [
-    programme("alpha-a", "alpha-bank", { minRoiExact: "7.10" }),
-    programme("alpha-b", "alpha-bank", { minRoiExact: "7.25" }),
-  ],
+  lenders: duplicateLenders,
+  programs: duplicatePrograms,
   requestedAmount: 5_000_000,
 });
-assert.equal(duplicated.cards.length, 0);
+assert.deepEqual(
+  duplicated.cards.map((card) => card.programmeId),
+  duplicateRegistry.map((row) => row.programmeId),
+);
+assert.equal(duplicated.cards.length, duplicateRegistry.length);
 
-console.log("customer compass minimum-roi order passed");
+console.log("customer compass ranker order passed");

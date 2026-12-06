@@ -64,7 +64,10 @@ export function customerInputFromCompassAnswers(
     constitution: typeof answers.constitution === "string" ? answers.constitution : null,
     residency: typeof answers.residency === "string" ? answers.residency : null,
     cibilBand: (answers.approxCibilScore as string | number | null) ?? null,
-    monthlyIncomeRupees: num(answers.monthlyIncome),
+    monthlyIncomeRupees:
+      productCode === "home-loan-balance-transfer" && employmentFamily === "self_employed"
+        ? null
+        : num(answers.monthlyIncome),
     existingMonthlyEmiRupees: num(answers.existingEmi),
     currentHomeLoanEmiRupees: emi.valueRupees,
     currentHomeLoanEmiCertainty: emi.certainty,

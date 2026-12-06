@@ -18,6 +18,11 @@ import {
 import { persistDiscoveryAnswers, persistJourneyToken, restoreDiscoveryAnswers, restoreJourneyToken } from "@/lib/discovery-session";
 import { shouldBypassEmptyConfiguredStage } from "@/lib/configured-stage-questions";
 import { ANALYSIS_CUSTOMER_WAIT_MS } from "@/lib/lender-match-request";
+import {
+  decideWelcomeContinuation,
+  shouldFlushRememberedWelcome,
+  type WelcomeConfigPhase,
+} from "@/lib/welcome-continuation";
 import type { CompassJourneyConfig } from "@/lib/journey-config";
 import {
   governedDiscoveryStepOrder,
@@ -62,6 +67,10 @@ export type DiscoveryAnswers = {
   facilityType?: string;
   projectCost?: number;
   currentLender?: string;
+  /** Enterprise Lender Directory id for the institution that holds the loan being transferred. */
+  currentLendingInstitution?: string;
+  repaymentTrack?: "yes" | "no" | "not_sure";
+  delayedEmiCount?: number;
   outstandingLoanAmount?: number;
   approxCibilScore?: string;
   displayName?: string;
@@ -120,6 +129,11 @@ const defaultAnswers: DiscoveryAnswers = {
 };
 
 function shouldSkipAnsweredStage(candidate: string, merged: DiscoveryAnswers, mobileVerified: boolean): boolean {
+  const employment = String(merged.incomeType || "").trim();
+  const selfEmployed =
+    employment.startsWith("self-employed") || employment === "professional" || employment === "business";
+  if (candidate === "annualTurnover" && !selfEmployed) return true;
+  if (candidate === "delayedEmiCount" && merged.repaymentTrack !== "no") return true;
   if (mobileVerified && (candidate === "mobile" || candidate === "otp")) return true;
   if (candidate === "displayName" && (merged.displayName ?? "").trim().length >= 2) return true;
   if (
@@ -142,6 +156,7 @@ type DiscoveryContextValue = {
   productCode: string;
   step: string;
   configUnavailable: boolean;
+  journeyConfigPhase: WelcomeConfigPhase;
   answers: DiscoveryAnswers;
   journeyConfig: CompassJourneyConfig | null;
   compassNudge: number;
@@ -173,6 +188,8 @@ type DiscoveryContextValue = {
   setFieldAnswer: (fieldId: string, value: string, displayLabel?: string) => void;
   selectMatchedLender: (selection: LenderPreference) => "selected" | "removed" | "limit";
   goNext: (arg?: Partial<DiscoveryAnswers> | { nativeEvent?: unknown }) => void;
+  beginFromWelcome: () => void;
+  retryJourneyConfig: () => void;
   goBack: () => void;
   nudgeCompass: () => void;
   completeJourney: () => void;
@@ -222,6 +239,10 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
   const [launchKey, setLaunchKey] = useState(0);
   const [productCode, setProductCode] = useState("");
   const [configUnavailable, setConfigUnavailable] = useState(false);
+  const [journeyConfigPhase, setJourneyConfigPhase] = useState<WelcomeConfigPhase>("loading");
+  const rememberedWelcome = useRef(false);
+  const welcomeAdvanceInFlight = useRef(false);
+  const sessionStartInFlight = useRef(false);
   const [step, setStep] = useState("welcome");
   const [answers, setAnswers] = useState<DiscoveryAnswers>(defaultAnswers);
   const answersRef = useRef(answers);
@@ -259,6 +280,7 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
       setProductCode("");
       setJourneyConfig(null);
       setConfigUnavailable(true);
+      setJourneyConfigPhase("unavailable");
       setIsOpen(true);
       setStep("welcome");
       return;
@@ -278,9 +300,15 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
         setAnswers(mergeStoredAnswers(stored));
         setJourneyConfig(null);
         setConfigUnavailable(false);
+        setJourneyConfigPhase("loading");
+        rememberedWelcome.current = false;
+        welcomeAdvanceInFlight.current = false;
       }
       return resolved;
     });
+    setJourneyConfigPhase("loading");
+    rememberedWelcome.current = false;
+    welcomeAdvanceInFlight.current = false;
     setLaunchKey((k) => k + 1);
     setIsOpen(true);
     setStep("welcome");
@@ -304,8 +332,12 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
                 }
                 setJourneyConfig(config);
                 setConfigUnavailable(false);
+                setJourneyConfigPhase("ready");
               })
-              .catch(() => setConfigUnavailable(true));
+              .catch(() => {
+                setConfigUnavailable(true);
+                setJourneyConfigPhase("unavailable");
+              });
           }
           setAnswers((prev) => {
             const resumedPreferences = Object.prototype.hasOwnProperty.call(resume.answers ?? {}, "selectedLenderPreferences")
@@ -345,10 +377,12 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
         }
         setJourneyConfig(config);
         setConfigUnavailable(false);
+        setJourneyConfigPhase("ready");
       })
       .catch(() => {
         setJourneyConfig(null);
         setConfigUnavailable(true);
+        setJourneyConfigPhase("unavailable");
       });
   }, []);
 
@@ -448,10 +482,12 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
   );
 
   const goNext = useCallback((arg?: Partial<DiscoveryAnswers> | { nativeEvent?: unknown }) => {
-    const merged =
-      arg &&
+    const isClickEvent =
+      arg != null &&
       typeof arg === "object" &&
-      !("nativeEvent" in arg)
+      ("nativeEvent" in arg || "currentTarget" in arg || "target" in arg);
+    const merged =
+      arg && typeof arg === "object" && !isClickEvent
         ? { ...answers, ...(arg as Partial<DiscoveryAnswers>) }
         : answers;
     setStep((current) => {
@@ -506,11 +542,61 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
     });
   }, [configUnavailable, productCode, journeyConfig, answers, mobileVerified]);
 
+  const beginFromWelcome = useCallback(() => {
+    const decision = decideWelcomeContinuation({
+      phase: journeyConfigPhase,
+      advanceInFlight: welcomeAdvanceInFlight.current,
+    });
+    if (decision === "remember") {
+      rememberedWelcome.current = true;
+      return;
+    }
+    if (decision !== "advance") return;
+    welcomeAdvanceInFlight.current = true;
+    goNext();
+    window.setTimeout(() => {
+      welcomeAdvanceInFlight.current = false;
+    }, 0);
+  }, [goNext, journeyConfigPhase]);
+
+  useEffect(() => {
+    if (!shouldFlushRememberedWelcome(journeyConfigPhase, rememberedWelcome.current)) return;
+    rememberedWelcome.current = false;
+    beginFromWelcome();
+  }, [beginFromWelcome, journeyConfigPhase]);
+
+  const retryJourneyConfig = useCallback(() => {
+    if (!productCode) return;
+    setJourneyConfig(null);
+    setConfigUnavailable(false);
+    setJourneyConfigPhase("loading");
+    void fetchCompassJourneyConfig(productCode)
+      .then((config) => {
+        if (config.campaignHandoff && config.campaignHandoff.valid === false) {
+          setJourneyConfig(null);
+          setConfigUnavailable(true);
+          setJourneyConfigPhase("unavailable");
+          return;
+        }
+        setJourneyConfig(config);
+        setConfigUnavailable(false);
+        setJourneyConfigPhase("ready");
+      })
+      .catch(() => {
+        setJourneyConfig(null);
+        setConfigUnavailable(true);
+        setJourneyConfigPhase("unavailable");
+      });
+  }, [productCode]);
+
   const completeJourney = useCallback(() => {
     setJourneyComplete(true);
   }, []);
 
   const startJourneySession = useCallback(async (otpVerificationToken?: string) => {
+    if (journeySessionToken || sessionStartInFlight.current) return;
+    sessionStartInFlight.current = true;
+    try {
     const started = await startCompassJourney({
       productCode,
       mobile: answers.mobile,
@@ -531,7 +617,10 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
     if (started.campaignEmail?.value && started.campaignEmail.independentlyVerified === false) {
       setAnswer("personalEmail", started.campaignEmail.value);
     }
-  }, [answers.city, answers.mobile, productCode, setAnswer]);
+    } finally {
+      sessionStartInFlight.current = false;
+    }
+  }, [answers.city, answers.mobile, journeySessionToken, productCode, setAnswer]);
 
   const intelligenceRequest = useRef<Promise<boolean> | null>(null);
 
@@ -714,6 +803,7 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
       answers,
       journeyConfig,
       configUnavailable,
+      journeyConfigPhase,
       compassNudge,
       journeyComplete,
       sarathiActivated,
@@ -740,6 +830,8 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
       setFieldAnswer,
       selectMatchedLender,
       goNext,
+      beginFromWelcome,
+      retryJourneyConfig,
       goBack,
       nudgeCompass,
       completeJourney,
@@ -759,6 +851,7 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
       answers,
       journeyConfig,
       configUnavailable,
+      journeyConfigPhase,
       compassNudge,
       journeyComplete,
       sarathiActivated,
@@ -785,6 +878,8 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
       setFieldAnswer,
       selectMatchedLender,
       goNext,
+      beginFromWelcome,
+      retryJourneyConfig,
       goBack,
       nudgeCompass,
       completeJourney,

@@ -193,6 +193,11 @@ export function buildPartnerOpportunityJourneyConfig(): PartnerOpportunityJourne
       industry: ecmDomainOptions("industry"),
       lendingType: optionsFromPairs([...LEAD_INFORMATION_LENDING_TYPE_OPTIONS]),
       transactionType: optionsFromPairs([...LEAD_INFORMATION_TRANSACTION_OPTIONS]),
+      repaymentTrack: [
+        { value: "yes", label: "Yes, on time" },
+        { value: "no", label: "No, some EMIs were delayed" },
+        { value: "not_sure", label: "Not sure" },
+      ],
       propertyCategory: PROGRAMME_PROPERTY_CATEGORIES.map((item) => ({
         value: item.id,
         label: item.label,

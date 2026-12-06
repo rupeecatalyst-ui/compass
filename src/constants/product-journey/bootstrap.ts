@@ -185,24 +185,87 @@ const HLBT_EXTRA: ProductJourneyFieldRow[] = [
     displayOrder: 35,
     captureStepId: "outstandingLoanAmount",
     idcKeys: ["outstandingLoanAmountLabel"],
-    seedReason: "Current COMPASS HLBT outstanding capture.",
+    seedReason: "Balance transfer requirement. Customer wording is Outstanding Loan Amount.",
   },
   {
     fieldId: "assessment:balanceTransfer.existingLenderInstitution",
-    label: "Current Lender",
+    label: "Who is your current lender?",
     applicability: "all",
     capture: true,
-    mandatoryForRecommendation: false,
+    mandatoryForRecommendation: true,
     displayOrder: 34,
     captureStepId: "currentLender",
     idcKeys: ["currentLendingInstitution"],
-    seedReason: "Current COMPASS HLBT current-lender capture.",
+    seedReason: "Enterprise Lender Directory id. Not limited to published HLBT programmes.",
   },
 ];
 
+const HLBT_REPAYMENT: ProductJourneyFieldRow[] = [
+  {
+    fieldId: "assessment:balanceTransfer.repaymentTrack",
+    label: "Have you repaid this home loan on time?",
+    applicability: "all",
+    capture: true,
+    mandatoryForRecommendation: true,
+    displayOrder: 36,
+    captureStepId: "repaymentTrack",
+    idcKeys: ["repaymentTrack"],
+    seedReason: "Existing repaymentTrack fact. Compared with the programme repayment policy. No lender rule is hardcoded.",
+  },
+  {
+    fieldId: "assessment:balanceTransfer.delayedEmiCount",
+    label: "How many EMIs were delayed?",
+    applicability: "all",
+    capture: true,
+    mandatoryForRecommendation: false,
+    displayOrder: 37,
+    captureStepId: "delayedEmiCount",
+    idcKeys: ["delayedEmiCount"],
+    seedReason: "Existing delayedEmiCount fact. Asked only when repayment was not on time.",
+  },
+];
+
+function cloneJourneyRow(row: ProductJourneyFieldRow): ProductJourneyFieldRow {
+  return { ...row, idcKeys: row.idcKeys ? [...row.idcKeys] : undefined };
+}
+
+/** Home Loan rows stay unchanged. HLBT clones them and changes only its own income, obligations, and balance-transfer questions. */
+function homeLoanBalanceTransferCapture(): ProductJourneyFieldRow[] {
+  const rows = HL_CAPTURE.map(cloneJourneyRow);
+  const income = rows.find((row) => row.fieldId === "assessment:incomeAndObligations.monthlyIncome");
+  if (income) {
+    income.label = "What is your monthly salary income?";
+    income.seedReason = "HLBT salaried salary income. The Home Loan journey keeps its own income wording.";
+  }
+  const turnover = rows.find((row) => row.idcKeys?.includes("annualTurnoverLabel"));
+  if (turnover) {
+    turnover.label = "What is your annual business turnover?";
+    turnover.captureStepId = "annualTurnover";
+    turnover.mandatoryForRecommendation = true;
+    turnover.seedReason =
+      "HLBT self-employed annual business turnover. Stored as turnover, not profit or taxable income, and not used as salaried FOIR income.";
+  }
+  const obligations = rows.find((row) => row.fieldId === "assessment:incomeAndObligations.existingMonthlyObligations");
+  if (obligations) {
+    obligations.label = "Other monthly EMIs";
+    obligations.seedReason = "Other financial obligations. Excludes the EMI of the home loan being transferred.";
+  }
+  const requested = rows.find((row) => row.fieldId === "assessment:loanRequirement.requestedAmount");
+  if (requested) {
+    requested.capture = false;
+    requested.captureStepId = null;
+    requested.mandatoryForRecommendation = false;
+    requested.seedReason =
+      "HLBT uses Outstanding Loan Amount as the balance-transfer requirement. The Home Loan requested-amount question stays on Home Loan only.";
+  }
+  return [...rows, ...HLBT_EXTRA.map(cloneJourneyRow), ...HLBT_REPAYMENT.map(cloneJourneyRow)].sort(
+    (a, b) => a.displayOrder - b.displayOrder,
+  );
+}
+
 export const PRODUCT_JOURNEY_BOOTSTRAP: Record<string, ProductJourneyFieldRow[]> = {
   HOME_LOAN: HL_CAPTURE,
-  HOME_LOAN_BT: [...HL_CAPTURE, ...HLBT_EXTRA].sort((a, b) => a.displayOrder - b.displayOrder),
+  HOME_LOAN_BT: homeLoanBalanceTransferCapture(),
 };
 
 export function bootstrapProductJourneyFields(productCode: string | null | undefined): ProductJourneyFieldRow[] {

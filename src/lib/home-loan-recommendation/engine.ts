@@ -288,13 +288,12 @@ function assessProgrammePolicyFit(program: AssessableProgramme, customer: Custom
   if (program.topUpPurposeRequired && customer.journeyKind === "home_loan_balance_transfer_topup" && !customer.topUpPurpose) {
     return "more_information_required";
   }
-  if (program.repaymentCleanRequired === true && customer.repaymentTrack === "no") {
+  if (program.repaymentCleanRequired === true && customer.repaymentTrack !== "yes") {
     return "more_information_required";
   }
   if (
     program.maxDelayedEmis != null &&
-    customer.delayedEmiCount != null &&
-    customer.delayedEmiCount > program.maxDelayedEmis
+    (customer.delayedEmiCount == null || customer.delayedEmiCount > program.maxDelayedEmis)
   ) {
     return "more_information_required";
   }

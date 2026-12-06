@@ -29,10 +29,12 @@ function LenderRow({
   lender,
   preference,
   onSelect,
+  emiLabel,
 }: {
   lender: LenderRecommendationResult;
   preference: number | null;
   onSelect: () => void;
+  emiLabel: string;
 }) {
   const selected = preference != null;
   const offer = publishedCommercialLabel(lender.tentativeOffer);
@@ -79,7 +81,7 @@ function LenderRow({
         <Field label="Eligible offer" value={offer} />
         <Field label="Requested amount" value={requested} />
         <Field label="ROI" value={roi} emphasize />
-        <Field label="EMI" value={emi} />
+        <Field label={emiLabel} value={emi} />
         <Field label="Tenure" value={tenure} />
         <Field label="Processing time" value={time} />
       </dl>
@@ -205,6 +207,7 @@ export function DiscoveryLendersStep() {
             <LenderRow
               key={lender.id}
               lender={lender}
+              emiLabel={productCode === "home-loan-balance-transfer" ? "Illustrative EMI" : "EMI"}
               preference={preferenceIndex >= 0 ? preferenceIndex + 1 : null}
               onSelect={() => {
                 const status = selectMatchedLender(choice);

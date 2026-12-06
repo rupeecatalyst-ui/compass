@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, ArrowRight, Check, Search, X } from "lucide-react";
 import { DiscoveryAdvantageStep } from "@/components/home-loan-experience/discovery/discovery-advantage-step";
@@ -338,6 +338,169 @@ function EmailStep() {
   );
 }
 
+function CurrentLenderStep() {
+  const { answers, setAnswer, setFieldAnswer, goNext } = useDiscovery();
+  const [query, setQuery] = useState("");
+  const [lenders, setLenders] = useState<Array<{ id: string; label: string }>>([]);
+  const [error, setError] = useState<string | null>(null);
+  const selectedId = answers.currentLendingInstitution ?? "";
+
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2) {
+      setLenders([]);
+      return;
+    }
+    const handle = window.setTimeout(() => {
+      void fetch(`/api/journey/lenders?q=${encodeURIComponent(q)}`)
+        .then(async (response) => {
+          const body = (await response.json().catch(() => null)) as {
+            lenders?: Array<{ id: string; label: string }>;
+            error?: string;
+          } | null;
+          if (!response.ok) {
+            setError(body?.error || "Lender search is unavailable.");
+            setLenders([]);
+            return;
+          }
+          setError(null);
+          setLenders(Array.isArray(body?.lenders) ? body.lenders : []);
+        })
+        .catch(() => {
+          setError("Lender search is unavailable.");
+          setLenders([]);
+        });
+    }, 250);
+    return () => window.clearTimeout(handle);
+  }, [query]);
+
+  const select = (lender: { id: string; label: string }) => {
+    setAnswer("currentLender", lender.label);
+    setAnswer("currentLendingInstitution", lender.id);
+    setFieldAnswer("currentLendingInstitution", lender.id, lender.label);
+    setQuery("");
+    setLenders([]);
+  };
+
+  return (
+    <DiscoveryScreen stepKey="currentLender">
+      <QuestionHeader
+        heading="Who is your current lender?"
+        helper="Search the lender directory and select the institution that holds this home loan."
+      />
+      <div className="mx-auto w-full max-w-md space-y-4">
+        <label className="relative block">
+          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search lender"
+            className="h-12 w-full rounded-2xl border border-white/[0.08] bg-white/[0.03] pl-11 pr-4 text-sm outline-none focus:border-primary/35"
+          />
+        </label>
+        {answers.currentLender && selectedId ? (
+          <p className="text-sm text-foreground">Selected: {answers.currentLender}</p>
+        ) : null}
+        {error ? <p className="text-sm text-muted-foreground">{error}</p> : null}
+        {lenders.length ? (
+          <div className="max-h-56 overflow-y-auto rounded-2xl border border-white/[0.06] bg-white/[0.02]">
+            {lenders.map((lender) => (
+              <button
+                key={lender.id}
+                type="button"
+                onClick={() => select(lender)}
+                className="block w-full border-b border-white/[0.04] px-4 py-3.5 text-left text-sm last:border-b-0 hover:bg-primary/[0.06]"
+              >
+                {lender.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <div className="flex justify-center">
+          <Button type="button" size="lg" className="h-12 px-10" disabled={!selectedId} onClick={goNext}>
+            {discoveryCopy.buttons.next}
+            <ArrowRight className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+    </DiscoveryScreen>
+  );
+}
+
+function RepaymentTrackStep() {
+  const { setAnswer, goNext, nudgeCompass } = useDiscovery();
+  const choose = (value: "yes" | "no" | "not_sure") => {
+    setAnswer("repaymentTrack", value);
+    setAnswer("delayedEmiCount", value === "yes" ? 0 : undefined);
+    nudgeCompass();
+    goNext({ repaymentTrack: value });
+  };
+  const options = [
+    { id: "yes" as const, label: "Yes, on time" },
+    { id: "no" as const, label: "No, some EMIs were delayed" },
+    { id: "not_sure" as const, label: "Not sure" },
+  ];
+  return (
+    <DiscoveryScreen stepKey="repaymentTrack">
+      <QuestionHeader
+        heading="Have you repaid this home loan on time?"
+        helper="This is about the home loan you want to transfer."
+      />
+      <div className="mx-auto grid w-full max-w-md gap-3">
+        {options.map((option) => (
+          <button
+            key={option.id}
+            type="button"
+            onClick={() => choose(option.id)}
+            className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-5 text-left text-lg font-medium hover:border-primary/30 hover:bg-primary/[0.06]"
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </DiscoveryScreen>
+  );
+}
+
+function DelayedEmiStep() {
+  const { answers, setAnswer, goNext } = useDiscovery();
+  const [count, setCount] = useState(String(answers.delayedEmiCount ?? ""));
+  const parsed = Number(count);
+  const valid = count.trim() !== "" && Number.isInteger(parsed) && parsed >= 0;
+  return (
+    <DiscoveryScreen stepKey="delayedEmiCount">
+      <QuestionHeader
+        heading="How many EMIs were delayed?"
+        helper="Count only delayed EMIs on the home loan being transferred."
+      />
+      <div className="mx-auto w-full max-w-md space-y-4">
+        <input
+          inputMode="numeric"
+          value={count}
+          onChange={(event) => setCount(event.target.value.replace(/\D/g, "").slice(0, 3))}
+          placeholder="Number of delayed EMIs"
+          className="h-12 w-full rounded-2xl border border-white/[0.08] bg-white/[0.03] px-4 text-sm outline-none focus:border-primary/35"
+        />
+        <div className="flex justify-center">
+          <Button
+            type="button"
+            size="lg"
+            className="h-12 px-10"
+            disabled={!valid}
+            onClick={() => {
+              setAnswer("delayedEmiCount", parsed);
+              goNext({ delayedEmiCount: parsed });
+            }}
+          >
+            {discoveryCopy.buttons.next}
+            <ArrowRight className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+    </DiscoveryScreen>
+  );
+}
+
 export function DiscoveryJourney() {
   const {
     step,
@@ -351,6 +514,9 @@ export function DiscoveryJourney() {
     productCode,
     journeyConfig,
     configUnavailable,
+    journeyConfigPhase,
+    beginFromWelcome,
+    retryJourneyConfig,
   } = useDiscovery();
   const reduceMotion = useReducedMotion();
   const [amountError, setAmountError] = useState<string | null>(null);
@@ -380,13 +546,24 @@ export function DiscoveryJourney() {
                 {productLabel}
               </p>
               <p className="mt-4 max-w-md text-base text-muted-foreground">{discoveryCopy.welcome.subtitle}</p>
-              {configUnavailable ? (
-                <p className="mt-10 text-sm text-muted-foreground">
-                  This journey is not available right now.
-                </p>
+              {journeyConfigPhase === "unavailable" || configUnavailable ? (
+                <div className="mt-10 space-y-3">
+                  <p className="text-sm text-muted-foreground">
+                    This journey is not available right now.
+                  </p>
+                  <Button type="button" size="lg" className="h-12 px-10" onClick={retryJourneyConfig}>
+                    Try again
+                  </Button>
+                </div>
               ) : (
-                <Button size="lg" className="mt-10 h-12 px-10" onClick={goNext}>
-                  {discoveryCopy.welcome.cta}
+                <Button
+                  type="button"
+                  size="lg"
+                  className="mt-10 h-12 px-10"
+                  onClick={beginFromWelcome}
+                  aria-busy={journeyConfigPhase === "loading"}
+                >
+                  {journeyConfigPhase === "loading" ? "Preparing your journey..." : discoveryCopy.welcome.cta}
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               )}
@@ -557,39 +734,24 @@ export function DiscoveryJourney() {
           </DiscoveryScreen>
         );
 
-      case "currentLender": {
-        const c = discoveryCopy.currentLender;
-        return (
-          <DiscoveryScreen stepKey="currentLender">
-            <QuestionHeader heading={c.heading} helper={c.helper} />
-            <div className="mx-auto w-full max-w-md space-y-4">
-              <input
-                value={answers.currentLender ?? ""}
-                onChange={(e) => setAnswer("currentLender", e.target.value)}
-                placeholder={c.placeholder}
-                className="h-12 w-full rounded-2xl border border-white/[0.08] bg-white/[0.03] px-4 text-sm outline-none focus:border-primary/35"
-              />
-              <div className="flex justify-center">
-                <Button
-                  size="lg"
-                  className="h-12 px-10"
-                  disabled={(answers.currentLender ?? "").trim().length < 2}
-                  onClick={goNext}
-                >
-                  {discoveryCopy.buttons.next}
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          </DiscoveryScreen>
-        );
-      }
+      case "currentLender":
+        return <CurrentLenderStep />;
+
+      case "repaymentTrack":
+        return <RepaymentTrackStep />;
+
+      case "delayedEmiCount":
+        return <DelayedEmiStep />;
 
       case "outstandingLoanAmount": {
         const c = discoveryCopy.outstandingLoanAmount;
+        const field = findJourneyField(journeyConfig, "outstandingLoanAmountLabel", "outstandingLoanAmount");
         return (
           <DiscoveryScreen stepKey="outstandingLoanAmount">
-            <QuestionHeader heading={c.heading} helper={c.helper} />
+            <QuestionHeader
+              heading={field?.label || "Outstanding Loan Amount"}
+              helper={field?.helpText || "Current outstanding on the loan being transferred."}
+            />
             <div className="mx-auto w-full max-w-lg">
               <PremiumSlider
                 value={answers.outstandingLoanAmount ?? c.default}
@@ -597,16 +759,20 @@ export function DiscoveryJourney() {
                 max={c.max}
                 minLabel={c.minLabel}
                 maxLabel={c.maxLabel}
-                onChange={(v) => setAnswer("outstandingLoanAmount", v)}
+                onChange={(v) => {
+                  const amount = Math.round(v);
+                  setAnswer("outstandingLoanAmount", amount);
+                  setAnswer("loanAmount", amount);
+                }}
               />
               <div className="mt-8 flex justify-center">
                 <Button
                   size="lg"
                   className="h-12 px-10"
                   onClick={() => {
-                    if (answers.outstandingLoanAmount == null) {
-                      setAnswer("outstandingLoanAmount", c.default);
-                    }
+                    const amount = Math.round(answers.outstandingLoanAmount ?? c.default);
+                    setAnswer("outstandingLoanAmount", amount);
+                    setAnswer("loanAmount", amount);
                     goNext();
                   }}
                 >
@@ -755,9 +921,23 @@ export function DiscoveryJourney() {
 
       case "annualTurnover": {
         const c = discoveryCopy.annualTurnover;
+        const turnoverField = findJourneyField(journeyConfig, "annualTurnoverLabel", "annualTurnover");
+        const balanceTransfer = productCode === "home-loan-balance-transfer";
         return (
           <DiscoveryScreen stepKey="annualTurnover">
-            <QuestionHeader heading={c.heading} helper={c.helper} />
+            <QuestionHeader
+              heading={
+                balanceTransfer
+                  ? turnoverField?.label || "What is your annual business turnover?"
+                  : c.heading
+              }
+              helper={
+                balanceTransfer
+                  ? turnoverField?.helpText ||
+                    "Annual business turnover. This is turnover, not profit, taxable income, or monthly business income."
+                  : c.helper
+              }
+            />
             <div className="mx-auto w-full max-w-lg">
               <PremiumSlider
                 value={answers.annualTurnover ?? c.default}
@@ -866,8 +1046,16 @@ export function DiscoveryJourney() {
         return (
           <DiscoveryScreen stepKey="monthlyIncome">
             <QuestionHeader
-              heading={incomeField?.label || c.heading}
-              helper={incomeField?.helpText || c.helper}
+              heading={
+                productCode === "home-loan-balance-transfer"
+                  ? incomeField?.label || "What is your monthly salary income?"
+                  : incomeField?.label || c.heading
+              }
+              helper={
+                productCode === "home-loan-balance-transfer"
+                  ? incomeField?.helpText || "Monthly salary income."
+                  : incomeField?.helpText || c.helper
+              }
             />
             <div className="mx-auto w-full max-w-lg">
               <PremiumSlider
@@ -939,11 +1127,19 @@ export function DiscoveryJourney() {
 
       case "existingEmi": {
         const c = discoveryCopy.existingEmi;
+        const obligations = findJourneyField(
+          journeyConfig,
+          "existingEmi",
+          "existingEmiLabel",
+          "assessment:incomeAndObligations.existingMonthlyObligations",
+        );
         const heading =
-          productCode === "home-loan-balance-transfer" ? "Current EMI" : c.heading;
+          productCode === "home-loan-balance-transfer"
+            ? obligations?.label || "Other monthly EMIs"
+            : c.heading;
         const helper =
           productCode === "home-loan-balance-transfer"
-            ? "Monthly EMI on the loan being transferred."
+            ? "Include other loans and card EMIs. Do not include the EMI of the home loan you want to transfer."
             : c.helper;
         return (
           <DiscoveryScreen stepKey="existingEmi">

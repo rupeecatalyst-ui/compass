@@ -61,6 +61,9 @@ export type DeclarableAnswerState = {
   companyName?: string;
   facilityType?: string;
   currentLender?: string;
+  currentLendingInstitution?: string;
+  repaymentTrack?: "yes" | "no" | "not_sure";
+  delayedEmiCount?: number;
   propertyType?: string;
   propertyUsage?: string;
   otpVerified?: boolean;
@@ -231,6 +234,9 @@ export function buildCompassAnswersPayload(
     facilityType: answers.facilityType,
     projectCost: answers.projectCost,
     currentLender: answers.currentLender,
+    currentLendingInstitution: answers.currentLendingInstitution,
+    repaymentTrack: answers.repaymentTrack,
+    delayedEmiCount: answers.delayedEmiCount,
     outstandingLoanAmount: answers.outstandingLoanAmount,
     approxCibilScore: answers.approxCibilScore,
     displayName: answers.displayName,
