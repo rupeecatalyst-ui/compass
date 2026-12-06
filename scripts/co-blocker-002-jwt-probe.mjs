@@ -1,15 +1,17 @@
 /**
  * CO-STAB-001 — JWT probe: verify configured JWT_SECRET works; insecure placeholders must fail.
  */
+import { resolveProductionBase, installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
 import { config } from "dotenv";
 import { PrismaClient } from "@prisma/client";
 import jwt from "jsonwebtoken";
 import { requireEnv, INSECURE_JWT_DENYLIST } from "./_lib/require-env.mjs";
 
+installProductionBoundary({ application: "catalyst-one" });
 config({ path: ".env.local" });
 config({ path: ".env" });
 
-const BASE = "https://catalyst-one-two.vercel.app";
+const BASE = resolveProductionBase(process.env.VERIFY_BASE_URL, { application: "catalyst-one" });
 const prisma = new PrismaClient();
 
 const user = await prisma.user.findUnique({ where: { email: "admin@rupeecatalyst.com" } });

@@ -13,8 +13,8 @@ Docs: `docs/co-wp-bat/CO-WP-BAT-003-REVIEW-BUILD.md`
 - Wealth Partner: https://wealth-partner-app.vercel.app  
 - Version: **0.9.0** · Sprint: **CO-WP-BAT-003**  
 - WP Deploy: `dpl_EirRqWLC95E7YUG5CwxKzaTDGV6t`  
-- Catalyst One API: https://catalyst-one-two.vercel.app  
-- C1 Deploy: `dpl_7E5H5JsfjnT3Ts6CJpNsKPd8nL2A`
+- Catalyst One production: https://catalyst-one.rupeecatalyst.com (Hostinger)
+- Historical C1 Vercel deployment id, not the production target: `dpl_7E5H5JsfjnT3Ts6CJpNsKPd8nL2A`
 
 ## Included
 

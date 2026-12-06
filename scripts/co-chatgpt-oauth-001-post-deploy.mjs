@@ -5,12 +5,14 @@
  * Requires CATALYST_BAT_URL, CATALYST_BAT_EMAIL, CATALYST_BAT_PASSWORD.
  * Optional: CHATGPT_INTEGRATION_API_KEY, CHATGPT_OAUTH_* for live OAuth/integration checks.
  */
+import { resolveConfiguredProductionBase, installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
 import { createHash } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import { signChatGptIntegrationAccessToken } from "../src/lib/chatgpt-integration/integration-access-token.ts";
 import { parseUserAiCapabilitiesJson } from "../src/lib/enterprise-ai-access/resolve.ts";
 
-const base = (process.env.CATALYST_BAT_URL || "").replace(/\/$/, "");
+installProductionBoundary({ application: "catalyst-one" });
+const base = resolveConfiguredProductionBase(process.env.CATALYST_BAT_URL, { application: "catalyst-one" });
 const email = process.env.CATALYST_BAT_EMAIL || "";
 const password = process.env.CATALYST_BAT_PASSWORD || "";
 const integrationKey = process.env.CHATGPT_INTEGRATION_API_KEY?.trim() || "";

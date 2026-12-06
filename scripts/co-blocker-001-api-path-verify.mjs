@@ -10,6 +10,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PrismaClient } from "@prisma/client";
 import jwt from "jsonwebtoken";
+import { installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
+
+installProductionBoundary({ application: "catalyst-one", allowLocal: true });
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 config({ path: path.join(__dirname, "..", ".env.local") });

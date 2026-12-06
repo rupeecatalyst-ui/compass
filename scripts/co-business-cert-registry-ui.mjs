@@ -6,15 +6,17 @@
  * Usage:
  *   VERIFY_ADMIN_EMAIL=... VERIFY_ADMIN_PASSWORD=... node scripts/co-business-cert-registry-ui.mjs
  *
- * Optional: VERIFY_BASE_URL=https://catalyst-one-two.vercel.app
+ * Optional: VERIFY_BASE_URL=https://catalyst-one.rupeecatalyst.com
  */
 
+import { resolveProductionBase, installProductionBoundary, guardBrowserPage } from "./_lib/authoritative-production-environment.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+installProductionBoundary({ application: "catalyst-one" });
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const BASE = process.env.VERIFY_BASE_URL || "https://catalyst-one-two.vercel.app";
+const BASE = resolveProductionBase(process.env.VERIFY_BASE_URL, { application: "catalyst-one" });
 const EMAIL = process.env.VERIFY_ADMIN_EMAIL || "admin@rupeecatalyst.com";
 const PASSWORD = process.env.VERIFY_ADMIN_PASSWORD;
 if (!PASSWORD) {
@@ -210,6 +212,7 @@ async function main() {
     defaultViewport: { width: 1440, height: 900 },
   });
   const page = await browser.newPage();
+  await guardBrowserPage(page, { application: "catalyst-one" });
 
   // Seed auth session (matches src/lib/api-client.ts + src/lib/auth.ts)
   await page.goto(`${BASE}/login`, { waitUntil: "domcontentloaded", timeout: 90000 });

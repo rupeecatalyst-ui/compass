@@ -1,3 +1,5 @@
+> **HISTORICAL — NOT CURRENT PRODUCTION.** This guide describes an early Vercel dry run. Catalyst One production is https://catalyst-one.rupeecatalyst.com on Hostinger. COMPASS production is https://www.rupeecatalyst.com. Do not use this guide as the production deployment procedure.
+
 # Catalyst One — Deployment guide (internal dry run)
 
 Release target: **v0.9.0-internal**

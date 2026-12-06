@@ -7,6 +7,7 @@
  * Usage: node scripts/co-verify-001-deal-routing-prod.mjs
  */
 
+import { resolveProductionBase, installProductionBoundary, guardBrowserPage } from "./_lib/authoritative-production-environment.mjs";
 import { requireEnv, INSECURE_JWT_DENYLIST } from "./_lib/require-env.mjs";
 
 
@@ -17,11 +18,12 @@ import { config } from "dotenv";
 import { PrismaClient } from "@prisma/client";
 import jwt from "jsonwebtoken";
 
+installProductionBoundary({ application: "catalyst-one" });
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 config({ path: path.join(__dirname, "..", ".env.local") });
 config({ path: path.join(__dirname, "..", ".env") });
 
-const BASE = process.env.VERIFY_BASE_URL || "https://catalyst-one-two.vercel.app";
+const BASE = resolveProductionBase(process.env.VERIFY_BASE_URL, { application: "catalyst-one" });
 const SHOT_DIR = path.join(
   __dirname,
   "..",
@@ -505,6 +507,7 @@ async function main() {
 
   try {
     const page = await browser.newPage();
+    await guardBrowserPage(page, { application: "catalyst-one" });
     page.setDefaultTimeout(60000);
     await injectSession(page, login.session);
 

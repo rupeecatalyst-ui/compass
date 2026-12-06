@@ -9,6 +9,7 @@
  * Uses the same document-intelligence extractors as Phase 005/006.
  * Does not generate a credit proposal.
  */
+import { authoritativeFetch, resolveProductionBase, installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { PrismaClient } from "@prisma/client";
@@ -25,6 +26,7 @@ import {
   CHANAKYA_DOCUMENT_VISION_PROVIDER_NOTE,
 } from "../src/constants/chanakya-document-intelligence/index.ts";
 
+installProductionBoundary({ application: "catalyst-one" });
 function loadEnvFile(rel) {
   const p = path.join(process.cwd(), rel);
   if (!fs.existsSync(p)) return;
@@ -276,42 +278,42 @@ async function loginBat() {
     return { ok: false, reason: "CATALYST_BAT_EMAIL / PASSWORD not configured" };
   }
 
-  const bases = [
-    process.env.CATALYST_BAT_URL,
-    "https://catalyst-one.rupeecatalyst.com",
-    "https://catalyst-one-two.vercel.app",
-  ]
-    .filter(Boolean)
-    .map((b) => String(b).replace(/\/$/, ""));
-  const unique = [...new Set(bases)];
-
-  const attempts = [];
-  for (const base of unique) {
-    try {
-      const loginRes = await fetch(`${base}/api/auth/login`, {
+  let base;
+  try {
+    base = resolveProductionBase(process.env.CATALYST_BAT_URL, {
+      application: "catalyst-one",
+    });
+  } catch (error) {
+    return {
+      ok: false,
+      reason: error instanceof Error ? error.message : "Production target rejected",
+    };
+  }
+  try {
+    const loginRes = await authoritativeFetch(
+      `${base}/api/auth/login`,
+      {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
-      });
-      const loginJson = await loginRes.json().catch(() => ({}));
-      const token =
-        loginJson.data?.accessToken ||
-        loginJson.data?.token ||
-        loginJson.accessToken;
-      if (loginRes.ok && loginJson.success && token) {
-        return { ok: true, base, token };
-      }
-      attempts.push(`${base} → HTTP ${loginRes.status}`);
-    } catch (e) {
-      attempts.push(
-        `${base} → ${e instanceof Error ? e.message.slice(0, 60) : "fetch error"}`,
-      );
+      },
+      { application: "catalyst-one" },
+    );
+    const loginJson = await loginRes.json().catch(() => ({}));
+    const token =
+      loginJson.data?.accessToken ||
+      loginJson.data?.token ||
+      loginJson.accessToken;
+    if (loginRes.ok && loginJson.success && token) {
+      return { ok: true, base, token };
     }
+    return { ok: false, reason: `Hostinger production login failed (HTTP ${loginRes.status})` };
+  } catch (error) {
+    return {
+      ok: false,
+      reason: error instanceof Error ? error.message : "Hostinger production login failed",
+    };
   }
-  return {
-    ok: false,
-    reason: `Login failed on all BAT bases (${attempts.join("; ")})`,
-  };
 }
 
 async function fetchLiveDocs() {

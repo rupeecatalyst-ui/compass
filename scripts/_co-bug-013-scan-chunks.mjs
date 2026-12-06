@@ -1,8 +1,10 @@
+import { resolveProductionBase, installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
 import fs from "fs";
 import path from "path";
 import os from "os";
 
-const base = "https://catalyst-one-two.vercel.app";
+installProductionBoundary({ application: "catalyst-one" });
+const base = resolveProductionBase(process.env.VERIFY_BASE_URL, { application: "catalyst-one" });
 const htmlRes = await fetch(`${base}/contacts`, {
   headers: { Cookie: "compass-access-token=probe-token" },
 });

@@ -1,3 +1,5 @@
+> **HISTORICAL — NOT CURRENT CATALYST ONE PRODUCTION.** The Catalyst One URL below is a retired Vercel deployment. Current Catalyst One production is https://catalyst-one.rupeecatalyst.com on Hostinger. The Wealth Partner URL in this report is a separate application and is unchanged by that correction.
+
 # BAT-005 — Latest Catalyst Connect & Catalyst One Deployment
 
 **Status:** DEPLOYED · Ready for Product Owner BAT  

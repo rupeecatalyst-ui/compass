@@ -3,20 +3,20 @@
  * Creates draft Opportunities only — does not migrate / truncate / delete masters.
  *
  * Env:
- *   CERT_BASE_URL (default https://catalyst-one-two.vercel.app)
+ *   CERT_BASE_URL (default https://catalyst-one.rupeecatalyst.com)
  *   SMOKE_PARTNER_EMAIL / WP_BAT_EMAIL (default wp-bat@rupeecatalyst.com)
  *   SMOKE_PARTNER_PASSWORD / WP_BAT_PASSWORD (required)
  */
+import { resolveProductionBase, installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
 
+installProductionBoundary({ application: "catalyst-one", additionalHosts: ["wealth-partner-app.vercel.app"] });
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BASE = (
-  process.env.CERT_BASE_URL ||
-  process.env.PARTNER_CERT_BASE_URL ||
-  "https://catalyst-one-two.vercel.app"
+  resolveProductionBase(process.env.CERT_BASE_URL || process.env.PARTNER_CERT_BASE_URL, { application: "catalyst-one" })
 ).replace(/\/$/, "");
 const EMAIL =
   process.env.SMOKE_PARTNER_EMAIL ||

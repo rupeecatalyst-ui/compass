@@ -1,3 +1,4 @@
+import { resolveProductionBase, installProductionBoundary, guardBrowserPage } from "./_lib/authoritative-production-environment.mjs";
 import { requireEnv } from "./_lib/require-env.mjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -6,10 +7,11 @@ import { config } from "dotenv";
 import { PrismaClient } from "@prisma/client";
 import jwt from "jsonwebtoken";
 
+installProductionBoundary({ application: "catalyst-one" });
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 config({ path: path.join(__dirname, "..", ".env.local") });
 
-const BASE = "https://catalyst-one-two.vercel.app";
+const BASE = resolveProductionBase(process.env.VERIFY_BASE_URL, { application: "catalyst-one" });
 const SHOT = path.join(__dirname, "..", "docs", "certification-screenshots", "co-blocker-002", "debug-dialog.png");
 const prisma = new PrismaClient();
 
@@ -58,6 +60,7 @@ const browser = await puppeteer.launch({
   defaultViewport: { width: 1440, height: 900 },
 });
 const page = await browser.newPage();
+await guardBrowserPage(page, { application: "catalyst-one" });
 
 await page.goto(`${BASE}/login`, { waitUntil: "domcontentloaded" });
 await page.evaluate((sessionData) => {

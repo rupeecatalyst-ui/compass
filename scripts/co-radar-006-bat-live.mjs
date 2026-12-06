@@ -1,13 +1,14 @@
 /**
- * CO-RADAR-006 — Live BAT evidence against deployed Vercel production.
+ * CO-RADAR-006 — Live BAT evidence against Hostinger production.
  * Login → Force EME recalculate → Read Radar certified snapshot.
  */
+import { resolveProductionBase, installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
 import { writeFileSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 
+installProductionBoundary({ application: "catalyst-one" });
 const BASE =
-  process.env.CO_RADAR_006_BASE_URL?.trim() ||
-  "https://catalyst-one-two.vercel.app";
+  resolveProductionBase(process.env.CO_RADAR_006_BASE_URL, { application: "catalyst-one" });
 const EMAIL = process.env.CO_BAT_ADMIN_EMAIL || "admin@compass.com";
 const PASSWORD = process.env.CO_BAT_ADMIN_PASSWORD || "Admin@123";
 

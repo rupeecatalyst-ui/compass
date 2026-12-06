@@ -7,6 +7,7 @@
  *
  * Does NOT commit, deploy, migrate, or mutate production.
  */
+import { resolveProductionBase, installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -29,6 +30,7 @@ import {
   assertNoCustomerContactPiiInAiContext,
 } from "../src/lib/chanakya-enterprise-read-context/redact-pii.ts";
 
+installProductionBoundary({ application: "catalyst-one" });
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPORT_DIR = path.join(ROOT, "docs/co-chanakya-credit-intelligence-011");
 const REPORT_PATH = path.join(
@@ -43,8 +45,7 @@ const TARGET = {
 };
 
 const PRODUCTION_READ_BASE =
-  process.env.CO_CHANAKYA_011_READ_BASE?.replace(/\/$/, "") ||
-  "https://catalyst-one.rupeecatalyst.com";
+  resolveProductionBase(process.env.CO_CHANAKYA_011_READ_BASE, { application: "catalyst-one" });
 
 let failed = 0;
 const reportLines = [];

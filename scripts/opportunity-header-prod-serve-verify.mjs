@@ -2,12 +2,14 @@
  * Confirm production is serving the new Opportunity header layout markers.
  * Usage: node scripts/opportunity-header-prod-serve-verify.mjs
  */
+import { resolveProductionBase, installProductionBoundary, guardBrowserPage } from "./_lib/authoritative-production-environment.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import puppeteer from "puppeteer";
 
-const BASE = process.env.VERIFY_BASE_URL || "https://catalyst-one-two.vercel.app";
+installProductionBoundary({ application: "catalyst-one" });
+const BASE = resolveProductionBase(process.env.VERIFY_BASE_URL, { application: "catalyst-one" });
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(
   __dirname,
@@ -101,6 +103,7 @@ async function main() {
     args: ["--no-sandbox"],
   });
   const page = await browser.newPage();
+  await guardBrowserPage(page, { application: "catalyst-one" });
   await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1 });
 
   await page.setContent(`<!DOCTYPE html><html><body style="margin:0;font-family:Segoe UI,sans-serif;background:#f4f4f5">

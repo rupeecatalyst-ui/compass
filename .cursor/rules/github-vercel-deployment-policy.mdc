@@ -1,5 +1,5 @@
 ---
-description: Catalyst One Development Policy — Implement → Validate → Vercel → Report; Git only at milestones
+description: Catalyst One development policy — implement, validate, certify on Hostinger; Git only at milestones
 alwaysApply: true
 ---
 
@@ -7,11 +7,26 @@ alwaysApply: true
 
 Status: **OFFICIAL** (permanent)
 
-Vercel is the continuous review platform.  
-GitHub is permanent source-control history.  
-These two workflows remain **independent**.
+GitHub is the permanent source-control history.
+Hostinger is the only production hosting platform for Catalyst One and COMPASS.
+Supabase is the production database.
 
-## Workflow (repeat Steps 1–4 for each approved implementation)
+Vercel is not used for Catalyst One or COMPASS production testing, deployment, certification, or diagnosis.
+The legacy Vercel project and `vercel.json` remain in the repository. They are not a production target.
+
+Wealth Partner application hosting is a separate product. Do not change it while correcting Catalyst One or COMPASS production targets.
+
+## Authoritative production
+
+| Application | URL |
+|-------------|-----|
+| Catalyst One | https://catalyst-one.rupeecatalyst.com |
+| COMPASS | https://www.rupeecatalyst.com |
+| COMPASS alias | https://rupeecatalyst.com |
+
+Gate 0 in `production-environment-gate-0.mdc` is mandatory before any production conclusion.
+
+## Workflow
 
 ### 1. IMPLEMENT
 Implement the requested feature or improvement.
@@ -19,12 +34,10 @@ Implement the requested feature or improvement.
 ### 2. VALIDATE
 Ensure the implementation is stable and follows all Enterprise Standards (build, TypeScript, critical lint, relevant smoke checks).
 
-### 3. DEPLOY TO VERCEL
-Deploy the latest implementation **immediately** for business review.
-
-- **No Git commit required**
-- **No Git push required**
-- Deploy from the local working tree unless the user directs otherwise
+### 3. PRODUCTION TARGET
+Do not deploy to Vercel.
+Do not deploy to Hostinger unless the user explicitly authorises that deployment.
+A production test uses the shared check in `scripts/_lib/authoritative-production-environment.mjs` and the approved hostname for the application under test.
 
 ### 4. REPORT
 Inform the user of:
@@ -32,7 +45,7 @@ Inform the user of:
 - What was changed
 - Which files were modified
 - Any architectural decisions
-- Vercel deployment status (+ latest URL)
+- The tested hostname, environment, hosting platform, and deployed release (or **unverified**)
 - Business & Functional Certification Report (see `business-functional-certification-report.mdc`)
 
 ### 5. ITERATE
@@ -52,8 +65,9 @@ Git history must contain **clean, meaningful milestones** — not every UI refin
 
 | Action | Default |
 |--------|---------|
-| Deploy to Vercel after every approved implementation | ✔ Yes |
-| Commit / push to GitHub automatically | ✘ Never |
+| Deploy Catalyst One or COMPASS to Vercel | Never |
+| Deploy to Hostinger | Only when explicitly authorised |
+| Commit / push to GitHub automatically | Never |
 
 ## Manual / infra disclosure
 

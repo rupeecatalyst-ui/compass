@@ -3,9 +3,11 @@
  * Usage: node scripts/_co-bug-013-browser-repro.mjs
  * Password: VERIFY_ADMIN_PASSWORD | SMOKE_PASSWORD | DEMO_AUTH_PASSWORD | argv[2]
  */
+import { resolveProductionBase, installProductionBoundary, guardBrowserPage } from "./_lib/authoritative-production-environment.mjs";
 import { chromium } from "playwright";
 
-const BASE = process.env.VERIFY_BASE_URL || "https://catalyst-one-two.vercel.app";
+installProductionBoundary({ application: "catalyst-one" });
+const BASE = resolveProductionBase(process.env.VERIFY_BASE_URL, { application: "catalyst-one" });
 const EMAIL = process.env.VERIFY_ADMIN_EMAIL || "admin@compass.com";
 const PASSWORD =
   process.env.VERIFY_ADMIN_PASSWORD ||
@@ -25,6 +27,7 @@ const failedApis = [];
 
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage();
+await guardBrowserPage(page, { application: "catalyst-one" });
 
 page.on("pageerror", (e) => {
   pageerrors.push({ message: e.message, stack: e.stack });

@@ -2,11 +2,13 @@
  * CO-WP-DEPLOY-001 — Post-deployment smoke (read-only where possible).
  * Does not mutate business data. Does not create cert fixtures.
  */
+import { resolveProductionBase, installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
 import { PrismaClient } from "@prisma/client";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+installProductionBoundary({ application: "catalyst-one", additionalHosts: ["wealth-partner-app.vercel.app"] });
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 function loadEnvFile(filePath) {
   if (!fs.existsSync(filePath)) return;
@@ -30,7 +32,7 @@ loadEnvFile(path.join(root, ".env"));
 loadEnvFile(path.join(root, ".env.local"));
 
 const WP = "https://wealth-partner-app.vercel.app";
-const GW = "https://catalyst-one-two.vercel.app";
+const GW = resolveProductionBase(process.env.VERIFY_BASE_URL, { application: "catalyst-one" });
 const CERT_PARTNER_IDS = [
   "cmsljyws50005weeka0js9u4t",
   "cmsljyzhu0009weekfeq2rsv9",

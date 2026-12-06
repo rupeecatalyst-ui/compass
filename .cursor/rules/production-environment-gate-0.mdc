@@ -1,0 +1,59 @@
+---
+description: Gate 0 — Hostinger-only production identity before any production conclusion
+alwaysApply: true
+---
+
+# Gate 0 — Production Environment Identity
+
+Status: **OFFICIAL** (permanent)
+
+Gate 0 is a mandatory prerequisite to the existing three-gate governance process. No production conclusion, certification, incident classification, or deployment claim begins until Gate 0 passes.
+
+## Authoritative infrastructure
+
+| Application | Production URL | Approved hostnames |
+|-------------|----------------|--------------------|
+| Catalyst One | https://catalyst-one.rupeecatalyst.com | `catalyst-one.rupeecatalyst.com` |
+| COMPASS | https://www.rupeecatalyst.com | `www.rupeecatalyst.com`, `rupeecatalyst.com` |
+
+Hosting platform: **Hostinger**.
+Database: **Supabase**.
+
+Vercel must not be used for Catalyst One or COMPASS production testing, deployment, certification, or diagnosis.
+Do not delete the legacy Vercel project, `vercel.json`, or historical deployment reports.
+
+## Gate 0 record
+
+Before any production conclusion, record:
+
+1. Effective hostname
+2. Hosting platform
+3. Environment name
+4. Deployment branch
+5. Applicable release
+6. Database target
+
+If any item is uncertain, stop. Fail closed. Do not continue to later gates.
+
+## Safeguard
+
+Shared check: `scripts/_lib/authoritative-production-environment.mjs`.
+
+The check validates the effective URL after resolution from the operating system, the terminal session, an environment file, a command-line argument, or a script default.
+
+- Production endpoints require HTTPS.
+- The hostname must be the approved hostname for the application under test.
+- An unapproved host, including any `vercel.app` host or a lookalike hostname, is rejected before authentication or any other network request.
+- A redirect to another host is not followed. The default client follows a same-host redirect. A caller that sets `redirect: "manual"` receives that response and no second request is sent. Certification scripts install this same boundary with `installProductionBoundary` before any request. Browser certification installs `guardBrowserPage` so a document navigation cannot leave the approved host.
+- An empty request URL is rejected and is not replaced with a host. An empty configuration passed to `resolveProductionBase` selects the single approved origin for that application. An empty configuration passed to `resolveConfiguredProductionBase` stays empty so the caller stops.
+- There is no automatic fallback to another deployment.
+- A failed Hostinger test remains a failed Hostinger test.
+- Local development (`localhost`, `127.0.0.1`) is accepted only when the caller explicitly allows a local target.
+
+A stale Windows or terminal environment variable pointing at Vercel is a rejected target. Restart existing terminal sessions, or correct the variable, before production certification.
+
+## Deployed release
+
+Record the commit the production host is actually serving, and the evidence for that commit.
+Do not substitute the local Git commit.
+If the deployed release cannot be established, report it as **unverified**.

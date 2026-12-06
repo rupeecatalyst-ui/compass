@@ -6,6 +6,9 @@
 import assert from "node:assert/strict";
 import { prisma } from "../server/lib/prisma";
 import { issueCampaignRecipientToken } from "../src/lib/product-journey/campaign-link";
+import { installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
+
+installProductionBoundary({ application: "compass", allowLocal: true });
 
 const databaseUrl = process.env.DATABASE_URL ?? "";
 const parsed = new URL(databaseUrl);

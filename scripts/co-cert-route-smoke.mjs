@@ -4,8 +4,9 @@
  * No secrets. Reports route + HTTP status + PASS/FAIL only.
  *
  * Usage: node scripts/co-cert-route-smoke.mjs
- * Optional: VERIFY_BASE_URL=https://catalyst-one-two.vercel.app
+ * Optional: VERIFY_BASE_URL=https://catalyst-one.rupeecatalyst.com
  */
+import { resolveProductionBase, installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
 
 import {
   exitCode,
@@ -14,7 +15,8 @@ import {
   printSection,
 } from "./_lib/cert-toolkit.mjs";
 
-const base = (process.env.VERIFY_BASE_URL || "https://catalyst-one-two.vercel.app").replace(
+installProductionBoundary({ application: "catalyst-one" });
+const base = (resolveProductionBase(process.env.VERIFY_BASE_URL, { application: "catalyst-one" })).replace(
   /\/$/,
   "",
 );

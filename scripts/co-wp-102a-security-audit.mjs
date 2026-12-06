@@ -2,10 +2,12 @@
  * CO-WP-102A — Live Zero-Trust / token penetration audit (read-only validation).
  * Does not mutate business registries beyond refresh-token create/delete via auth APIs.
  */
+import { resolveProductionBase, installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
 import jwt from "jsonwebtoken";
 import { PrismaClient } from "@prisma/client";
 
-const BASE = process.env.BAT_BASE_URL || "https://catalyst-one-two.vercel.app";
+installProductionBoundary({ application: "catalyst-one" });
+const BASE = resolveProductionBase(process.env.BAT_BASE_URL, { application: "catalyst-one" });
 const JWT_SECRET = process.env.JWT_SECRET;
 const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET;
 const PARTNER_AUD = "wealth_partner_app";

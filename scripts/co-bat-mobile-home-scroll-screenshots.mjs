@@ -6,6 +6,12 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import puppeteer from "puppeteer";
+import { installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
+
+installProductionBoundary({
+  application: "catalyst-one",
+  additionalHosts: ["wealth-partner-app.vercel.app"],
+});
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = path.join(root, "docs/bat-screenshots/mobile-home-scroll");

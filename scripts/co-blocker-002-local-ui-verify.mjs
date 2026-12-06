@@ -18,6 +18,9 @@ import { fileURLToPath } from "node:url";
 import { config } from "dotenv";
 import { PrismaClient } from "@prisma/client";
 import jwt from "jsonwebtoken";
+import { guardBrowserPage, installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
+
+installProductionBoundary({ application: "catalyst-one", allowLocal: true });
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 config({ path: path.join(__dirname, "..", ".env.local") });
@@ -180,6 +183,7 @@ async function main() {
     defaultViewport: { width: 1440, height: 900 },
   });
   const page = await browser.newPage();
+  await guardBrowserPage(page, { application: "catalyst-one", allowLocal: true });
 
   console.log(`CO-BLOCKER-002 local verify → ${BASE}`);
   await injectSession(page, session);

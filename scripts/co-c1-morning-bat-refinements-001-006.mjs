@@ -3,11 +3,13 @@
  * Uses CATALYST_BAT_* only. Never prints passwords, customer emails, or mobiles.
  * Does not commit, deploy, migrate, or apply reconciliation.
  */
+import { assertAuthoritativeTarget, ProductionEnvironmentError, installProductionBoundary, guardBrowserPage } from "./_lib/authoritative-production-environment.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { config } from "dotenv";
 
+installProductionBoundary({ application: "catalyst-one", allowLocal: true });
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 config({ path: path.join(root, ".env.local") });
 config({ path: path.join(root, ".env") });
@@ -51,10 +53,17 @@ async function probe(url) {
 }
 
 async function resolveBase() {
-  const fromEnv = (process.env.CATALYST_BAT_URL || "").replace(/\/$/, "");
-  const candidates = ["http://localhost:3001", "http://localhost:3000", fromEnv].filter(Boolean);
-  for (const base of candidates) {
+  for (const base of ["http://localhost:3001", "http://localhost:3000"]) {
     if (await probe(`${base}/login`)) return base;
+  }
+  const fromEnv = (process.env.CATALYST_BAT_URL || "").trim();
+  if (!fromEnv) return null;
+  try {
+    const approved = assertAuthoritativeTarget(fromEnv, { application: "catalyst-one" }).href;
+    if (await probe(`${approved}/login`)) return approved;
+  } catch (error) {
+    if (error instanceof ProductionEnvironmentError) return null;
+    throw error;
   }
   return null;
 }
@@ -146,6 +155,7 @@ async function main() {
     args: ["--window-size=1440,900", "--no-sandbox"],
   });
   const page = await browser.newPage();
+  await guardBrowserPage(page, { application: "catalyst-one", allowLocal: true });
   await page.setViewport({ width: 1440, height: 900 });
   page.setDefaultTimeout(45000);
 

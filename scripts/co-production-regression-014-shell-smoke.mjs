@@ -11,6 +11,7 @@
  *   CATALYST_BAT_URL — default https://catalyst-one.rupeecatalyst.com
  *   CERT_SHELL_SCREENSHOTS=1 — save PNG evidence under docs/co-production-regression-prevention-014/evidence/
  */
+import { resolveProductionBase, installProductionBoundary, guardBrowserPage } from "./_lib/authoritative-production-environment.mjs";
 
 import fs from "node:fs";
 import path from "node:path";
@@ -23,8 +24,9 @@ import {
 } from "./_lib/production-shell-metrics.mjs";
 import { CERT_ROOT, exitCode, padLabel, printSection } from "./_lib/cert-toolkit.mjs";
 
+installProductionBoundary({ application: "catalyst-one" });
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const base = (process.env.CATALYST_BAT_URL || "https://catalyst-one.rupeecatalyst.com").replace(
+const base = (resolveProductionBase(process.env.CATALYST_BAT_URL, { application: "catalyst-one" })).replace(
   /\/$/,
   "",
 );
@@ -215,6 +217,7 @@ async function main() {
 
   try {
     const page = await browser.newPage();
+    await guardBrowserPage(page, { application: "catalyst-one" });
     page.setDefaultTimeout(90000);
     const runtime = attachRuntimeListeners(page);
     await injectSession(page, login.session);

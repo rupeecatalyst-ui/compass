@@ -5,10 +5,12 @@
  * BEFORE baseline is recorded from PERF-004 production numbers when --baseline-only
  * is not used; AFTER measures against CERT_BASE_URL.
  */
+import { installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+installProductionBoundary({ application: "catalyst-one", allowLocal: true });
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 for (const f of [".env", ".env.local"]) {
   const p = path.join(root, f);
@@ -46,7 +48,7 @@ if (!PASSWORD) {
 }
 
 const BEFORE = {
-  source: "CO-WP-PERF-004 production (catalyst-one-two.vercel.app)",
+  source: "CO-WP-PERF-004 historical timings; not a live production target",
   loginColdMs: 8231,
   loginWarmMs: 6373,
   meColdMs: 8174,

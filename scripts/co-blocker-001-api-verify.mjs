@@ -3,7 +3,9 @@
  * Usage: node scripts/co-blocker-001-api-verify.mjs [password]
  */
 
-const BASE = process.env.VERIFY_BASE_URL || "https://catalyst-one-two.vercel.app";
+import { resolveProductionBase, installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
+installProductionBoundary({ application: "catalyst-one" });
+const BASE = resolveProductionBase(process.env.VERIFY_BASE_URL, { application: "catalyst-one" });
 const EMAIL = process.env.VERIFY_ADMIN_EMAIL || "admin@rupeecatalyst.com";
 const PASSWORD = process.argv[2] || process.env.VERIFY_ADMIN_PASSWORD;
 

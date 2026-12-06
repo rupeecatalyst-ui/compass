@@ -5,6 +5,7 @@
  *   node scripts/co-blocker-002-prod-verify.mjs
  */
 
+import { resolveProductionBase, installProductionBoundary, guardBrowserPage } from "./_lib/authoritative-production-environment.mjs";
 import { requireEnv, INSECURE_JWT_DENYLIST } from "./_lib/require-env.mjs";
 
 
@@ -16,11 +17,12 @@ import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 
+installProductionBoundary({ application: "catalyst-one" });
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 config({ path: path.join(__dirname, "..", ".env.local") });
 config({ path: path.join(__dirname, "..", ".env") });
 
-const BASE = "https://catalyst-one-two.vercel.app";
+const BASE = resolveProductionBase(process.env.VERIFY_BASE_URL, { application: "catalyst-one" });
 const SHOT_DIR = path.join(__dirname, "..", "docs", "certification-screenshots", "co-blocker-002");
 const prisma = new PrismaClient();
 
@@ -177,7 +179,7 @@ async function injectSession(page, session) {
     {
       name: "compass-access-token",
       value: session.accessToken,
-      domain: "catalyst-one-two.vercel.app",
+      domain: new URL(BASE).hostname,
       path: "/",
       secure: true,
       sameSite: "Lax",
@@ -185,7 +187,7 @@ async function injectSession(page, session) {
     {
       name: "compass-refresh-token",
       value: session.refreshToken,
-      domain: "catalyst-one-two.vercel.app",
+      domain: new URL(BASE).hostname,
       path: "/",
       secure: true,
       sameSite: "Lax",
@@ -443,6 +445,7 @@ async function main() {
     defaultViewport: { width: 1440, height: 900 },
   });
   const page = await browser.newPage();
+  await guardBrowserPage(page, { application: "catalyst-one" });
 
   let uiOk = false;
   if (password) {

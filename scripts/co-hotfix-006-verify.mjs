@@ -6,7 +6,9 @@
  * Usage: node scripts/co-hotfix-006-verify.mjs [baseUrl]
  */
 
-const BASE = process.argv[2] || process.env.VERIFY_BASE_URL || "https://catalyst-one-two.vercel.app";
+import { resolveProductionBase, installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
+installProductionBoundary({ application: "catalyst-one" });
+const BASE = process.argv[2] || resolveProductionBase(process.env.VERIFY_BASE_URL, { application: "catalyst-one" });
 const ADMIN_EMAIL = process.env.VERIFY_ADMIN_EMAIL || "admin@rupeecatalyst.com";
 const ADMIN_PASSWORD = process.env.VERIFY_ADMIN_PASSWORD;
 if (!ADMIN_PASSWORD) {

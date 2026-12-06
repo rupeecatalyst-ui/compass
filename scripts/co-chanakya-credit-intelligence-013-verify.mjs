@@ -5,11 +5,13 @@
  *   node --import tsx scripts/co-chanakya-credit-intelligence-013-verify.mjs
  *   node --env-file=compass/.env.local --import ./scripts/_bat-stub-server-only.mjs --import tsx scripts/co-chanakya-credit-intelligence-013-verify.mjs --avon
  */
+import { resolveProductionBase, installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ETD_INLINE_CONTENT_BYTES_MAX } from "../src/constants/enterprise-document-object-storage/index.ts";
 
+installProductionBoundary({ application: "catalyst-one" });
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const RUN_AVON = process.argv.includes("--avon");
 
@@ -231,8 +233,7 @@ Total Debits: ₹ 41,56,357.50
 if (RUN_AVON) {
   console.log("\n--- Avon OPP-2026-000060 banking inventory (read-only BAT) ---\n");
   const base =
-    process.env.CO_CHANAKYA_011_READ_BASE?.replace(/\/$/, "") ||
-    "https://catalyst-one.rupeecatalyst.com";
+    resolveProductionBase(process.env.CO_CHANAKYA_011_READ_BASE, { application: "catalyst-one" });
   const email = process.env.CATALYST_BAT_EMAIL || "";
   const password = process.env.CATALYST_BAT_PASSWORD || "";
   if (!email || !password) {

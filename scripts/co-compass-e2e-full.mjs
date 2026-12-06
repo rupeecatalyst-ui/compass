@@ -7,6 +7,9 @@ import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PrismaClient } from "@prisma/client";
+import { installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
+
+installProductionBoundary({ application: "catalyst-one", allowLocal: true });
 
 const required = [
   "CATALYST_ONE_API_URL",

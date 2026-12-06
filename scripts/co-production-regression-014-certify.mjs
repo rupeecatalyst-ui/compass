@@ -20,12 +20,14 @@
  *   CERT_SKIP_TSC=1        — skip tsc gate
  *   CERT_SHELL_SCREENSHOTS=1 — save smoke PNG evidence
  */
+import { resolveProductionBase, installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
 
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { CERT_ROOT, padLabel, printSection } from "./_lib/cert-toolkit.mjs";
 
+installProductionBoundary({ application: "catalyst-one" });
 function git(args) {
   const r = spawnSync("git", args, { cwd: CERT_ROOT, encoding: "utf8" });
   return (r.stdout || "").trim();
@@ -77,13 +79,19 @@ const sha = git(["rev-parse", "HEAD"]);
 const shortSha = git(["rev-parse", "--short", "HEAD"]);
 const message = git(["log", "-1", "--format=%s"]);
 const deploymentTarget =
-  process.env.CERT_DEPLOYMENT_TARGET || "https://catalyst-one.rupeecatalyst.com";
+  resolveProductionBase(process.env.CERT_DEPLOYMENT_TARGET, { application: "catalyst-one" });
 
 const report = {
   sprint: "CO-PRODUCTION-REGRESSION-PREVENTION-014",
   timestamp,
-  A_gitSha: sha,
+  A_localGitSha: sha,
+  A_deployedReleaseCommit: "unverified",
+  A_deployedReleaseEvidence:
+    "The local Git commit is not evidence of the commit Hostinger is serving.",
   B_branch: branch,
+  C_testedHostname: new URL(deploymentTarget).hostname,
+  C_environment: "production",
+  C_hostingPlatform: "Hostinger",
   C_deploymentTarget: deploymentTarget,
   D_buildResult: process.env.CERT_RUN_BUILD === "1" ? "NOT_RUN" : "SKIPPED — run npm run build separately",
   E_typescriptResult: "NOT_RUN",
@@ -109,7 +117,10 @@ const report = {
 
 printSection("CO-PRODUCTION-REGRESSION-014 — Production Certification");
 console.log(`${padLabel("Branch")}${branch}`);
-console.log(`${padLabel("Git SHA")}${sha}`);
+console.log(`${padLabel("Local Git SHA")}${sha}`);
+console.log(`${padLabel("Deployed release")}${"unverified"}`);
+console.log(`${padLabel("Tested hostname")}${new URL(deploymentTarget).hostname}`);
+console.log(`${padLabel("Hosting platform")}Hostinger`);
 console.log(`${padLabel("Deployment target")}${deploymentTarget}`);
 console.log(`${padLabel("Timestamp")}${timestamp}`);
 console.log("");
@@ -191,8 +202,12 @@ process.exit(allPass ? 0 : 1);
 
 function emitReport(r) {
   printSection("Deployment Certification Report (014)");
-  console.log(`${padLabel("A. Git SHA")}${r.A_gitSha}`);
+  console.log(`${padLabel("A. Local Git SHA")}${r.A_localGitSha}`);
+  console.log(`${padLabel("A. Deployed release")}${r.A_deployedReleaseCommit}`);
   console.log(`${padLabel("B. Branch")}${r.B_branch}`);
+  console.log(`${padLabel("C. Tested hostname")}${r.C_testedHostname}`);
+  console.log(`${padLabel("C. Environment")}${r.C_environment}`);
+  console.log(`${padLabel("C. Hosting platform")}${r.C_hostingPlatform}`);
   console.log(`${padLabel("C. Deployment target")}${r.C_deploymentTarget}`);
   console.log(`${padLabel("D. Build result")}${r.D_buildResult}`);
   console.log(`${padLabel("E. TypeScript result")}${r.E_typescriptResult}`);

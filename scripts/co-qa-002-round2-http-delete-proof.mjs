@@ -2,9 +2,11 @@
  * CO-QA-002 Round 2 — HTTP DELETE proof against production API for Mehernosh Axis Deal.
  * Calls DELETE, queries DB, restores.
  */
+import { resolveProductionBase, installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
 import { readFileSync, existsSync } from "node:fs";
 import { PrismaClient } from "@prisma/client";
 
+installProductionBoundary({ application: "catalyst-one" });
 function loadEnvFile(path) {
   if (!existsSync(path)) return;
   for (const line of readFileSync(path, "utf8").split(/\r?\n/)) {
@@ -26,10 +28,10 @@ function loadEnvFile(path) {
 loadEnvFile(".env");
 loadEnvFile(".env.local");
 
-const BASE =
-  process.env.CO_QA_BASE_URL ||
-  process.env.NEXT_PUBLIC_APP_URL ||
-  "https://catalyst-one-two.vercel.app";
+const BASE = resolveProductionBase(
+  process.env.CO_QA_BASE_URL || process.env.NEXT_PUBLIC_APP_URL,
+  { application: "catalyst-one" },
+);
 const DEAL_ID = "cms1qhjsy0005l304sxcmqo0g";
 const OPP_ID = "cms1q4k3h0003l3047et4d0qt";
 const p = new PrismaClient();

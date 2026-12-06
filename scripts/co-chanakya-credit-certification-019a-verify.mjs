@@ -7,6 +7,7 @@
  * Usage:
  *   node --env-file=.env.local --env-file=compass/.env.local --import ./scripts/_bat-stub-server-only.mjs --import tsx scripts/co-chanakya-credit-certification-019a-verify.mjs
  */
+import { authoritativeFetch, resolveProductionBase, installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -20,6 +21,7 @@ import {
 } from "../src/constants/enterprise-document-object-storage/index.ts";
 import { CHANAKYA_DOC_READ_MAX_BYTES } from "../src/constants/chanakya-document-intelligence/index.ts";
 
+installProductionBoundary({ application: "catalyst-one" });
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 function loadEnvFile(rel) {
@@ -137,30 +139,40 @@ async function loginBat() {
   const email = process.env.CATALYST_BAT_EMAIL || "";
   const password = process.env.CATALYST_BAT_PASSWORD || "";
   if (!email || !password) return { ok: false, reason: "BAT credentials missing" };
-  const bases = [
-    process.env.CO_CHANAKYA_011_READ_BASE,
-    process.env.CATALYST_BAT_URL,
-    "https://catalyst-one.rupeecatalyst.com",
-  ]
-    .filter(Boolean)
-    .map((b) => String(b).replace(/\/$/, ""));
-  for (const base of [...new Set(bases)]) {
-    try {
-      const loginRes = await fetch(`${base}/api/auth/login`, {
+  let base;
+  try {
+    base = resolveProductionBase(
+      process.env.CO_CHANAKYA_011_READ_BASE || process.env.CATALYST_BAT_URL,
+      { application: "catalyst-one" },
+    );
+  } catch (error) {
+    return {
+      ok: false,
+      reason: error instanceof Error ? error.message : "Production target rejected",
+    };
+  }
+  try {
+    const loginRes = await authoritativeFetch(
+      `${base}/api/auth/login`,
+      {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
-      });
-      const loginJson = await loginRes.json().catch(() => ({}));
-      const token = loginJson.data?.accessToken || loginJson.data?.token;
-      if (loginRes.ok && loginJson.success && token) {
-        return { ok: true, base, token };
-      }
-    } catch {
-      /* try next */
+      },
+      { application: "catalyst-one" },
+    );
+    const loginJson = await loginRes.json().catch(() => ({}));
+    const token = loginJson.data?.accessToken || loginJson.data?.token;
+    if (loginRes.ok && loginJson.success && token) {
+      return { ok: true, base, token };
     }
+    return { ok: false, reason: `Hostinger production login failed (HTTP ${loginRes.status})` };
+  } catch (error) {
+    return {
+      ok: false,
+      reason: error instanceof Error ? error.message : "Hostinger production login failed",
+    };
   }
-  return { ok: false, reason: "Login failed" };
 }
 
 console.log("\n=== CO-CHANAKYA-CREDIT-CERTIFICATION-019A ===\n");

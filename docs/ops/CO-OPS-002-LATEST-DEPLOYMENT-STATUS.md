@@ -1,3 +1,5 @@
+> **HISTORICAL — NOT CURRENT PRODUCTION.** This report records a retired Vercel deployment from 2026-07-23. Catalyst One production is https://catalyst-one.rupeecatalyst.com on Hostinger. COMPASS production is https://www.rupeecatalyst.com. Do not use the Vercel URLs below for testing, certification, deployment, or diagnosis.
+
 # CO-OPS-002 — Latest Deployment Status Report
 
 **Report ID:** CO-OPS-002  

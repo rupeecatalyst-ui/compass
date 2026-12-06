@@ -2,10 +2,12 @@
  * ESC production release — read-only DB counts + authenticated API smoke.
  * Does not print passwords. Uses CERT_ADMIN_* env or bootstrap email + password from argv[2].
  */
+import { resolveProductionBase, installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
 import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { PrismaClient } from "@prisma/client";
 
+installProductionBoundary({ application: "catalyst-one" });
 function loadEnv(path: string, override = false) {
   if (!existsSync(path)) return;
   for (const raw of readFileSync(path, "utf8").split(/\r?\n/)) {
@@ -29,7 +31,7 @@ loadEnv(resolve(".env"));
 loadEnv(resolve(".env.local"), true);
 process.env.DATABASE_URL = process.env.DIRECT_URL || process.env.DATABASE_URL;
 
-const base = process.env.PROD_URL || "https://catalyst-one-two.vercel.app";
+const base = resolveProductionBase(process.env.PROD_URL, { application: "catalyst-one" });
 const email =
   process.env.CERT_ADMIN_EMAIL || "admin@rupeecatalyst.com";
 const password =

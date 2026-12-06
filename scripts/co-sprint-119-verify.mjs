@@ -8,7 +8,9 @@
  */
 
 import { requireEnv, INSECURE_JWT_DENYLIST } from "./_lib/require-env.mjs";
+import { installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
 
+installProductionBoundary({ application: "catalyst-one", allowLocal: true });
 
 const BASE = process.argv[2] || process.env.VERIFY_BASE_URL || "http://localhost:3000";
 

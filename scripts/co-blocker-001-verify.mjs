@@ -5,12 +5,14 @@
  *   VERIFY_ADMIN_PASSWORD=<current-password> node scripts/co-blocker-001-verify.mjs
  */
 
+import { resolveProductionBase, installProductionBoundary, guardBrowserPage } from "./_lib/authoritative-production-environment.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+installProductionBoundary({ application: "catalyst-one" });
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const BASE = process.env.VERIFY_BASE_URL || "https://catalyst-one-two.vercel.app";
+const BASE = resolveProductionBase(process.env.VERIFY_BASE_URL, { application: "catalyst-one" });
 const EMAIL = process.env.VERIFY_ADMIN_EMAIL || "admin@rupeecatalyst.com";
 const PASSWORD = process.env.VERIFY_ADMIN_PASSWORD;
 
@@ -151,6 +153,7 @@ async function main() {
     defaultViewport: { width: 1440, height: 900 },
   });
   const page = await browser.newPage();
+  await guardBrowserPage(page, { application: "catalyst-one" });
 
   console.log(`CO-BLOCKER-001 verify → ${BASE}\n`);
   await login(page);

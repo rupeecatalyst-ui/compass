@@ -5,10 +5,12 @@
  *
  * Env: WP_BAT_PASSWORD / SMOKE_PARTNER_PASSWORD
  */
+import { resolveProductionBase, installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+installProductionBoundary({ application: "catalyst-one" });
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 for (const f of [".env", ".env.local"]) {
   const p = path.join(root, f);
@@ -31,7 +33,7 @@ for (const f of [".env", ".env.local"]) {
 }
 
 const BASE = (
-  process.env.CERT_BASE_URL || "https://catalyst-one-two.vercel.app"
+  resolveProductionBase(process.env.CERT_BASE_URL, { application: "catalyst-one" })
 ).replace(/\/$/, "");
 const EMAIL =
   process.env.SMOKE_PARTNER_EMAIL ||

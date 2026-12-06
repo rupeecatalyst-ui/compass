@@ -14,7 +14,7 @@ STOP and explain first if any of these must change:
 - Business Certification Admin account / password / role
 - Auth provider or auth configuration
 - Demo seed users
-- Vercel project, deployment target, or database configuration
+- Hostinger application, production hostname, or database configuration
 
 ## 2. Official Business Certification Admin (frozen)
 
@@ -32,16 +32,16 @@ Do automatically — do not wait to be asked:
 2. Build
 3. Fix build / TypeScript / lint errors
 4. Smoke test
-5. Deploy to Vercel (certification project / production target unless user directs otherwise)
-6. Verify deployed app
-7. Share latest deployment URL
+5. Gate 0 — record the effective hostname, hosting platform, environment, deployment branch, applicable release, and database target (`production-environment-gate-0.mdc`). Do not deploy to Vercel. Deploy to Hostinger only when explicitly authorised.
+6. Verify the approved Hostinger application
+7. Share the tested production URL
 8. Deliver Certification Report (below)
 
 **GitHub:** Do **not** commit or push after every implementation. Accumulate certified work and commit at end of day or a major milestone (see `github-vercel-deployment-policy.mdc`). Only commit/push when the user asks, or at an explicit end-of-day / milestone request.
 
 ## 4. Definition of Done
 
-Not complete until: implementation done, build passed, Vercel deployed, **E2E Business Scenario Pack executed on the live app** (or explicitly blocked pending ops with scenario steps listed), URL shared, Certification Report delivered.
+Not complete until: implementation done, build passed, Gate 0 passed, **E2E Business Scenario Pack executed on the approved Hostinger application** (or explicitly blocked pending ops with scenario steps listed), tested URL shared, Certification Report delivered. A Vercel result is not a production result.
 
 GitHub milestone commit is **not** required for per-implementation Done.
 
@@ -74,9 +74,23 @@ GitHub milestone commit is **not** required for per-implementation Done.
 - Commit Status: ⏸️ Pending end-of-day / milestone commit (or ✅ `<sha>` if a milestone was requested)
 - Working tree: clean / uncommitted certified work present
 
+### Production identity (Gate 0)
+- Tested hostname: <actual hostname>
+- Environment: <production / local>
+- Hosting platform: Hostinger
+- Deployment branch: <branch watched by that Hostinger app, or unverified>
+- Applicable release: <deployed commit, or unverified>
+- Deployed-release evidence: <how the running commit was established>
+- Database target: Supabase
+- Execution timestamp: <ISO timestamp>
+- Test results: <pass / fail>
+- Unresolved blockers: <list or None>
+
+Do not substitute the local Git commit for the deployed release. If the running commit cannot be established, write **unverified**.
+
 ### Deployment
-- Deployment Status: ✅ / ❌
-- Latest Vercel URL: <url>
+- Deployment Status: ✅ / ❌ / not authorised
+- Tested URL: <approved Hostinger URL>
 
 ### Authentication
 Authentication: ✅ Unchanged

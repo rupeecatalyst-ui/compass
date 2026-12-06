@@ -5,10 +5,12 @@
  *   node --import ./scripts/_bat-stub-server-only.mjs --import tsx scripts/co-chanakya-credit-intelligence-014-verify.mjs
  *   node --env-file=compass/.env.local --import ./scripts/_bat-stub-server-only.mjs --import tsx scripts/co-chanakya-credit-intelligence-014-verify.mjs --avon
  */
+import { resolveProductionBase, installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+installProductionBoundary({ application: "catalyst-one" });
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const RUN_AVON = process.argv.includes("--avon");
 
@@ -165,8 +167,7 @@ if (RUN_AVON) {
   console.log("\n--- Avon OPP-2026-000060 OCR-required inventory (read-only BAT) ---\n");
 
   const base =
-    process.env.CO_CHANAKYA_011_READ_BASE?.replace(/\/$/, "") ||
-    "https://catalyst-one.rupeecatalyst.com";
+    resolveProductionBase(process.env.CO_CHANAKYA_011_READ_BASE, { application: "catalyst-one" });
   const email = process.env.CATALYST_BAT_EMAIL || "";
   const password = process.env.CATALYST_BAT_PASSWORD || "";
 

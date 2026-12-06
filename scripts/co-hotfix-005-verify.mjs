@@ -4,10 +4,12 @@
  * Usage: node scripts/co-hotfix-005-verify.mjs [baseUrl]
  */
 
+import { resolveProductionBase, installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
 import { requireEnv, INSECURE_JWT_DENYLIST } from "./_lib/require-env.mjs";
 
 
-const BASE = process.argv[2] || process.env.VERIFY_BASE_URL || "https://catalyst-one-two.vercel.app";
+installProductionBoundary({ application: "catalyst-one" });
+const BASE = process.argv[2] || resolveProductionBase(process.env.VERIFY_BASE_URL, { application: "catalyst-one" });
 const ADMIN_EMAIL = process.env.VERIFY_ADMIN_EMAIL || "admin@rupeecatalyst.com";
 const ADMIN_PASSWORD = requireEnv("VERIFY_ADMIN_PASSWORD");
 

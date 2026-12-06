@@ -4,6 +4,7 @@
  * Usage:
  *   node --env-file=.env.local --env-file=compass/.env.local --import ./scripts/_bat-stub-server-only.mjs --import tsx scripts/co-chanakya-certification-018.mjs
  */
+import { resolveProductionBase, installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,6 +13,7 @@ import {
   isBankStatementDocument,
 } from "../src/lib/chanakya-document-intelligence/resolve-bank-document-state.ts";
 
+installProductionBoundary({ application: "catalyst-one" });
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const AVON_OPP_ID = "cmsipb7hu0003l304f7yrz7p8";
 const AVON_OPP_NO = "OPP-2026-000060";
@@ -220,9 +222,7 @@ for (const fixture of INTERNAL_REC_SEPARATION_FIXTURES) {
 }
 
 const base =
-  process.env.CO_CHANAKYA_011_READ_BASE?.replace(/\/$/, "") ||
-  process.env.CATALYST_BAT_URL?.replace(/\/$/, "") ||
-  "https://catalyst-one.rupeecatalyst.com";
+  resolveProductionBase(process.env.CO_CHANAKYA_011_READ_BASE || process.env.CATALYST_BAT_URL, { application: "catalyst-one" });
 report.environment = base;
 
 const email = process.env.CATALYST_BAT_EMAIL || "";

@@ -1,4 +1,6 @@
+import { resolveProductionBase, installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
 import { config } from "dotenv";
+installProductionBoundary({ application: "catalyst-one" });
 config({ path: ".env.local" });
 config({ path: ".env" });
 
@@ -16,7 +18,7 @@ if (!password) {
   process.exit(0);
 }
 
-const base = "https://catalyst-one-two.vercel.app";
+const base = resolveProductionBase(process.env.VERIFY_BASE_URL, { application: "catalyst-one" });
 const loginRes = await fetch(`${base}/api/auth/login`, {
   method: "POST",
   headers: { "content-type": "application/json" },

@@ -9,6 +9,9 @@ import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
+
+installProductionBoundary({ application: "catalyst-one", allowLocal: true });
 
 process.env.ENTERPRISE_PERSISTENCE_MODE =
   process.env.ENTERPRISE_PERSISTENCE_MODE || "prisma";

@@ -2,11 +2,13 @@
  * CO-SPRINT-118 — Capture auth experience screenshots via Puppeteer.
  * Usage: node scripts/co-sprint-118-auth-screenshots.mjs [baseUrl]
  */
+import { resolveProductionBase, installProductionBoundary, guardBrowserPage } from "./_lib/authoritative-production-environment.mjs";
+installProductionBoundary({ application: "catalyst-one" });
 const fs = require("fs");
 const path = require("path");
 const puppeteer = require("puppeteer");
 
-const base = (process.argv[2] || "https://catalyst-one-two.vercel.app").replace(/\/$/, "");
+const base = (resolveProductionBase(process.argv[2], { application: "catalyst-one" })).replace(/\/$/, "");
 const outDir = path.join(
   process.cwd(),
   "docs",
@@ -30,6 +32,7 @@ async function shot(page, name, url, viewport) {
     args: ["--no-sandbox", "--disable-setuid-sandbox"],
   });
   const page = await browser.newPage();
+  await guardBrowserPage(page, { application: "catalyst-one" });
 
   const desktop = { width: 1440, height: 900, deviceScaleFactor: 1 };
   const mobile = { width: 390, height: 844, deviceScaleFactor: 2 };

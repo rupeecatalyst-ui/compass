@@ -2,10 +2,12 @@
  * CO-PERF-001 — Measure-first performance profiling (API + DB + pool).
  * Does NOT optimise. Produces evidence for Response Time Certification.
  */
+import { resolveProductionBase, installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
 import { readFileSync, existsSync, writeFileSync } from "node:fs";
 import { performance } from "node:perf_hooks";
 import { PrismaClient } from "@prisma/client";
 
+installProductionBoundary({ application: "catalyst-one" });
 function loadEnvFile(path) {
   if (!existsSync(path)) return;
   for (const line of readFileSync(path, "utf8").split(/\r?\n/)) {
@@ -27,9 +29,9 @@ function loadEnvFile(path) {
 loadEnvFile(".env");
 loadEnvFile(".env.local");
 
-const BASE =
-  process.env.CO_PERF_BASE_URL ||
-  "https://catalyst-one-two.vercel.app";
+const BASE = resolveProductionBase(process.env.CO_PERF_BASE_URL, {
+  application: "catalyst-one",
+});
 
 const p = new PrismaClient({
   log: [{ emit: "event", level: "query" }],

@@ -3,6 +3,10 @@
  * CO-COMPASS-LOCAL-INTEGRATION-001 — safe non-production integration probe.
  * Requires: CATALYST_ONE_API_URL, COMPASS_GATEWAY_API_KEY, COMPASS_JOURNEY_SESSION_SECRET, DATABASE_URL
  */
+import { installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
+
+installProductionBoundary({ application: "catalyst-one", allowLocal: true });
+
 const required = [
   "CATALYST_ONE_API_URL",
   "COMPASS_GATEWAY_API_KEY",

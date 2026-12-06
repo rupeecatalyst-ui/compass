@@ -1,7 +1,9 @@
 /**
  * CO-CERT-004 — Production route smoke (HTTP codes only).
  */
-const base = process.env.VERIFY_BASE_URL || "https://catalyst-one-two.vercel.app";
+import { resolveProductionBase, installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
+installProductionBoundary({ application: "catalyst-one" });
+const base = resolveProductionBase(process.env.VERIFY_BASE_URL, { application: "catalyst-one" });
 const routes = [
   "/login",
   "/contacts",

@@ -13,7 +13,9 @@
  */
 
 import { requireEnv, INSECURE_JWT_DENYLIST } from "./_lib/require-env.mjs";
+import { installProductionBoundary } from "./_lib/authoritative-production-environment.mjs";
 
+installProductionBoundary({ application: "catalyst-one", allowLocal: true });
 
 const BASE = (process.argv[2] || process.env.SMOKE_BASE_URL || "http://localhost:3000").replace(/\/$/, "");
 const EMAIL = process.env.SMOKE_EMAIL || "admin@compass.com";

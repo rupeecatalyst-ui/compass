@@ -11,7 +11,8 @@ Docs: `docs/co-wp-bat/CO-WP-BAT-005-FEATURE-COMPLETION-DEPLOY.md`
 ## Live
 
 - WP: https://wealth-partner-app.vercel.app · **0.9.2** · `dpl_Yjs3xJwXhoBSAUTQzvUs2GHH3QMN`
-- C1: https://catalyst-one-two.vercel.app · `dpl_DkgpJvYj4us9ZERusSUiKPrjCU1e`
+- C1 production: https://catalyst-one.rupeecatalyst.com (Hostinger)
+- Historical C1 Vercel deployment id, not the production target: `dpl_DkgpJvYj4us9ZERusSUiKPrjCU1e`
 
 Latest deploy record: `docs/co-wp-bat/CO-WP-BAT-005-LATEST-DEPLOY.md`
 
