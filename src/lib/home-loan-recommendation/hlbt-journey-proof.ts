@@ -168,6 +168,9 @@ const homeUncapped = calculateAdvantageFromSchedule({
   requestedLoanAmount: "5000000",
 });
 assert.equal(homeCapped.status, "ready");
+assert.equal(homeCapped.requestedLoanAmount, "5000000");
+assert.equal(homeCapped.percentageBenefitAmount, "9000");
+assert.equal(homeUncapped.percentageBenefitAmount, "15000");
 assert.equal(balanceTransferCapped.percentageBenefitAmount, homeCapped.percentageBenefitAmount);
 assert.equal(balanceTransferCapped.totalAdvantageAmount, homeCapped.totalAdvantageAmount);
 assert.equal(balanceTransferCapped.requestedLoanAmount, homeCapped.requestedLoanAmount);

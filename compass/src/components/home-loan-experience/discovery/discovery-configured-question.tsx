@@ -9,6 +9,7 @@ import {
 } from "@/components/home-loan-experience/discovery/discovery-question-frame";
 import { discoveryCopy } from "@/config/home-loan-discovery";
 import { isGovernedMonetaryField } from "@/lib/governed-monetary-answer";
+import { unsupportedRequiredFieldDiagnostic } from "@/lib/published-field-diagnostic";
 import {
   resolveMonthlyIncomeBounds,
   resolveRequestedAmountBounds,
@@ -32,16 +33,6 @@ function required(field: CompassJourneyConfigField, answers: Record<string, stri
 }
 
 type CityHit = { id: string; city: string; state: string; label: string };
-
-const SUPPORTED_PUBLISHED_FIELD_TYPES = new Set([
-  "text",
-  "tel",
-  "email",
-  "currency",
-  "number",
-  "select",
-  "city",
-]);
 
 export function DiscoveryConfiguredQuestions({
   purpose,
@@ -137,20 +128,15 @@ export function DiscoveryConfiguredQuestions({
 
   if (!field) return null;
 
-  if (
-    field.required &&
-    !SUPPORTED_PUBLISHED_FIELD_TYPES.has(field.fieldType) &&
-    !(field.options && field.options.length > 0)
-  ) {
+  const unsupported = unsupportedRequiredFieldDiagnostic(field);
+  if (unsupported) {
     return (
       <DiscoveryQuestionFrame
         label={field.label}
         helpText={field.helpText}
-        message={`This required question uses “${field.fieldType}”, which cannot be captured on this journey.`}
+        message={unsupported.message}
       >
-        <p className="text-sm text-muted-foreground">
-          {field.fieldId} remains unanswered. The journey will not skip a required question.
-        </p>
+        <p className="text-sm text-muted-foreground">{unsupported.detail}</p>
       </DiscoveryQuestionFrame>
     );
   }

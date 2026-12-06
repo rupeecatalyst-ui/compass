@@ -42,6 +42,20 @@ export function resolveDiscoveryLaunchProduct(
   return page ? { status: "resolved", productCode: page, source: "page" } : { status: "missing" };
 }
 
+/**
+ * Clear the loaded journey definition only when the launch changes product.
+ * The clear must be a direct state update in the launch handler.
+ * It must not run inside a setState updater: React may replay that updater
+ * after the configuration response and erase the definition while the
+ * welcome phase is already ready.
+ */
+export function shouldClearJourneyDefinitionOnLaunch(
+  previousProductCode: string,
+  nextProductCode: string,
+): boolean {
+  return previousProductCode !== nextProductCode;
+}
+
 /** A second click for the same open journey must not start another launch. */
 export function shouldStartDiscoveryLaunch(input: {
   requestedProductCode: string;

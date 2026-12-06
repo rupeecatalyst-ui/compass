@@ -3,6 +3,7 @@ import {
   compassJourneyConfigQuery,
   isDiscoveryClickArgument,
   resolveDiscoveryLaunchProduct,
+  shouldClearJourneyDefinitionOnLaunch,
   shouldStartDiscoveryLaunch,
 } from "./launch-product-code";
 
@@ -116,5 +117,9 @@ assert.equal(
   }),
   true,
 );
+
+assert.equal(shouldClearJourneyDefinitionOnLaunch("", "home-loan"), true);
+assert.equal(shouldClearJourneyDefinitionOnLaunch("home-loan", "home-loan-balance-transfer"), true);
+assert.equal(shouldClearJourneyDefinitionOnLaunch("home-loan", "home-loan"), false);
 
 console.log("launch-product-code.proof: ok");

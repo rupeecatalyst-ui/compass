@@ -157,7 +157,8 @@ export function calculateAdvantageFromSchedule(input: {
     applies: true,
     currency: "INR",
     productCode,
-    requestedLoanAmount: amount,
+    // The percentage uses `amount` (tentative offer when supplied). The requested amount stays the customer's amount.
+    requestedLoanAmount: input.requestedLoanAmount?.trim() || amount,
     matchedRange: {
       rangeFromRupees: range.rangeFromRupees,
       rangeToRupees: range.noUpperLimit ? null : range.rangeToRupees,

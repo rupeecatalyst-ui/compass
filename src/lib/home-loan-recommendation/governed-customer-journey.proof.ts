@@ -238,6 +238,16 @@ assert.equal(
   }).percentageBenefitAmount,
   "9000",
 );
+assert.equal(
+  calculateAdvantageFromSchedule({
+    schedule,
+    productCode: "HOME_LOAN_BT",
+    requestedLoanAmount: "5000000",
+    calculationBaseAmount: "3000000",
+    calculationBaseKind: "tentative_offer",
+  }).requestedLoanAmount,
+  "5000000",
+);
 
 const service = readFileSync(
   new URL("../../../server/services/compass-customer-gateway/compass-journey.service.ts", import.meta.url),

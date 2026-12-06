@@ -35,6 +35,7 @@ import {
 import { clearDiscoveryLaunchUrl } from "@/discovery-template/launch-discovery";
 import {
   resolveDiscoveryLaunchProduct,
+  shouldClearJourneyDefinitionOnLaunch,
   shouldStartDiscoveryLaunch,
 } from "@/lib/launch-product-code";
 import {
@@ -316,6 +317,7 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
     ) {
       return;
     }
+    const clearDefinition = shouldClearJourneyDefinitionOnLaunch(currentLaunch.productCode, resolved);
     launchStateRef.current = { isOpen: true, productCode: resolved, phase: "loading" };
     const serial = ++configRequestSerial.current;
     const applyLoadedConfig = (config: CompassJourneyConfig) => {
@@ -339,26 +341,24 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
       setJourneyConfigPhase("unavailable");
       launchStateRef.current = { isOpen: true, productCode: resolved, phase: "unavailable" };
     };
-    setProductCode((previous) => {
-      if (previous !== resolved) {
-        setJourneyComplete(false);
-        setJourneySessionToken(null);
-        setOpportunityRef(null);
-        setIntelligence(null);
-        setLod(null);
-        setSubmissionResult(null);
-        const stored =
-          typeof window !== "undefined"
-            ? restoreDiscoveryAnswers(window.sessionStorage, resolved)
-            : null;
-        setAnswers(mergeStoredAnswers(stored));
-        setJourneyConfig(null);
-        setConfigUnavailable(false);
-        rememberedWelcome.current = false;
-        welcomeAdvanceInFlight.current = false;
-      }
-      return resolved;
-    });
+    if (clearDefinition) {
+      setJourneyComplete(false);
+      setJourneySessionToken(null);
+      setOpportunityRef(null);
+      setIntelligence(null);
+      setLod(null);
+      setSubmissionResult(null);
+      const stored =
+        typeof window !== "undefined"
+          ? restoreDiscoveryAnswers(window.sessionStorage, resolved)
+          : null;
+      setAnswers(mergeStoredAnswers(stored));
+      setJourneyConfig(null);
+      setConfigUnavailable(false);
+      rememberedWelcome.current = false;
+      welcomeAdvanceInFlight.current = false;
+    }
+    setProductCode(resolved);
     setJourneyConfigPhase("loading");
     rememberedWelcome.current = false;
     welcomeAdvanceInFlight.current = false;
@@ -379,7 +379,7 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
           if (resume.journeyVersion) {
             void fetchCompassJourneyConfig(resolved, resume.journeyVersion)
               .then(applyLoadedConfig)
-              .catch(applyUnavailableConfig);
+              .catch(() => undefined);
           }
           setAnswers((prev) => {
             const resumedPreferences = Object.prototype.hasOwnProperty.call(resume.answers ?? {}, "selectedLenderPreferences")
