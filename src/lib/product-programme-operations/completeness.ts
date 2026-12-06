@@ -1,3 +1,4 @@
+import { foundationCompletenessErrors } from "@/lib/lender-policy-evaluation/completeness";
 import type { ProgrammeFieldError, StructuredProgrammePayload } from "@/types/product-programme-operations";
 
 const PROPERTY_PRODUCT_CODES = new Set(["HOME_LOAN", "HOME_LOAN_BT", "LAP"]);
@@ -59,7 +60,8 @@ export function evaluateProgrammeCompleteness(
   }
 
   const productCode = (payload.productCode ?? "").toUpperCase().replaceAll("-", "_");
-  if (PROPERTY_PRODUCT_CODES.has(productCode)) {
+  const foundationOwnsProperty = productCode === "WORKING_CAPITAL_SECURED" || productCode === "EDUCATION_LOAN";
+  if (PROPERTY_PRODUCT_CODES.has(productCode) || productCode === "WORKING_CAPITAL_SECURED") {
     const usesNewPropertyModel =
       payload.propertyCategories.length > 0 || payload.constructionStatuses.length > 0;
     if (usesNewPropertyModel) {
@@ -80,13 +82,18 @@ export function evaluateProgrammeCompleteness(
         "Property eligibility is required for this product.",
       );
     }
-  } else if (payload.propertyTypes.some((id) => id !== "not_applicable")) {
+  } else if (!foundationOwnsProperty && payload.propertyTypes.some((id) => id !== "not_applicable")) {
     require(
       "propertyTypes",
       payload.propertyTypes.every((id) => id === "not_applicable") || payload.propertyTypes.length === 0,
       "Non-property products must record property type as Not applicable.",
     );
-  } else if (payload.propertyTypes.length === 0 && productCode && !PROPERTY_PRODUCT_CODES.has(productCode)) {
+  } else if (
+    !foundationOwnsProperty &&
+    payload.propertyTypes.length === 0 &&
+    productCode &&
+    !PROPERTY_PRODUCT_CODES.has(productCode)
+  ) {
     errors.push({
       field: "propertyTypes",
       message: "Non-property products must explicitly record property type as Not applicable.",
@@ -103,7 +110,9 @@ export function evaluateProgrammeCompleteness(
 
   // Ratios are lender methodology configuration, not universal publication fields.
   // Salaried programmes may specify FOIR; self-employed methodology is selected above.
-  // DBR is optional for both families until a product methodology requires it.
+  // DBR stays optional for Home Loan and HLBT. Foundation products add their own requirements below.
+
+  errors.push(...foundationCompletenessErrors(payload));
 
   return { complete: errors.length === 0, errors };
 }

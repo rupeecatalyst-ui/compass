@@ -14,6 +14,7 @@ export const ASSESSMENT_FACT_STATES = [
   "known",
   "explicitly_unknown",
   "missing",
+  "not_applicable",
   "unconfirmed",
   "conflicting",
   "unsupported",
@@ -64,6 +65,23 @@ export type AssessmentObligationScope = (typeof ASSESSMENT_OBLIGATION_SCOPES)[nu
 
 export const ASSESSMENT_PRODUCT_CODES = ["HOME_LOAN", "HOME_LOAN_BT"] as const;
 export type AssessmentProductCode = (typeof ASSESSMENT_PRODUCT_CODES)[number];
+
+/** Products whose policy evaluation is the lender-policy foundation. Home Loan scoring stays on its own engine. */
+export const FOUNDATION_POLICY_PRODUCT_CODES = [
+  "LAP",
+  "BUSINESS_LOAN_UNSECURED",
+  "PERSONAL_LOAN",
+  "EDUCATION_LOAN",
+  "WORKING_CAPITAL_SECURED",
+  "WORKING_CAPITAL_UNSECURED",
+] as const;
+export type FoundationPolicyProductCode = (typeof FOUNDATION_POLICY_PRODUCT_CODES)[number];
+
+export const ASSESSMENT_CAPTURE_PRODUCT_CODES = [
+  ...ASSESSMENT_PRODUCT_CODES,
+  ...FOUNDATION_POLICY_PRODUCT_CODES,
+] as const;
+export type AssessmentCaptureProductCode = (typeof ASSESSMENT_CAPTURE_PRODUCT_CODES)[number];
 
 export const ASSESSMENT_FORBIDDEN_TRANSACTION_TYPES = ["fresh", "bt_top_up", "with_topup"] as const;
 
@@ -138,7 +156,7 @@ export type OpportunityAssessmentIncomeSection = {
 };
 
 export type OpportunityAssessmentLoanSection = {
-  productCode: AssessmentFact<AssessmentProductCode>;
+  productCode: AssessmentFact<AssessmentCaptureProductCode>;
   transactionType: AssessmentFact<string>;
   requestedAmount: AssessmentFact<ExactDecimal>;
 };

@@ -9,7 +9,7 @@ import {
   ASSESSMENT_FORBIDDEN_TRANSACTION_TYPES,
   ASSESSMENT_INCOME_BASIS_SALARY,
   ASSESSMENT_OBLIGATION_SCOPES,
-  ASSESSMENT_PRODUCT_CODES,
+  ASSESSMENT_CAPTURE_PRODUCT_CODES,
   ASSESSMENT_PROPERTY_VALUE_DECLARATIONS,
   ASSESSMENT_SOURCE_CHANNELS,
   OPPORTUNITY_ASSESSMENT_FACTS_SCHEMA_VERSION,
@@ -75,8 +75,8 @@ function assessmentFactSchema<Value extends z.ZodTypeAny>(valueSchema: Value, fi
       conflictCandidates: z.array(conflictCandidateSchema).optional(),
     })
     .superRefine((fact, ctx) => {
-      if (fact.state === "missing" && fact.value != null) {
-        issue(ctx, ["value"], `${field} cannot have a value while state is missing.`);
+      if ((fact.state === "missing" || fact.state === "not_applicable") && fact.value != null) {
+        issue(ctx, ["value"], `${field} cannot have a value while state is ${fact.state}.`);
       }
       if (fact.state === "explicitly_unknown" && fact.value != null) {
         issue(ctx, ["value"], `${field} cannot carry a resolved value while explicitly unknown.`);
@@ -142,7 +142,7 @@ export const opportunityAssessmentFactsSchema = z
       requestedTenureMonths: intFact("incomeAndObligations.requestedTenureMonths"),
     }).strict(),
     loanRequirement: z.object({
-      productCode: assessmentFactSchema(z.enum(ASSESSMENT_PRODUCT_CODES), "loanRequirement.productCode"),
+      productCode: assessmentFactSchema(z.enum(ASSESSMENT_CAPTURE_PRODUCT_CODES), "loanRequirement.productCode"),
       transactionType: stringFact("loanRequirement.transactionType"),
       requestedAmount: moneyFact("loanRequirement.requestedAmount"),
     }).strict(),
