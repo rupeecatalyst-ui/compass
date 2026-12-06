@@ -72,3 +72,7 @@ Git history must contain **clean, meaningful milestones** — not every UI refin
 ## Manual / infra disclosure
 
 If any implementation needs a database migration, schema change, environment variable update, or other manual ops step, **state it explicitly** before claiming the work is complete.
+
+## Operator intervention
+
+Execute technical work with existing authorised access before asking the operator. The permanent rule is `minimum-operator-intervention.mdc`. That rule does not authorise a deployment, migration, or destructive change.

@@ -1,0 +1,33 @@
+---
+description: Minimum operator intervention — execute authorised technical work before escalating
+alwaysApply: true
+---
+
+# Minimum Operator Intervention
+
+Status: **PERMANENT** · Effective 2026-12-07  
+Applies to Catalyst One and COMPASS development, certification, and operations, in every session and worktree whose checkout contains this rule.
+
+This is an operating rule. It does not add a gate and does not replace the rules below.
+
+## Execute within existing authority
+
+Investigate and reuse established access before asking the operator to act: prior certification tooling, approved environment files, Hostinger and Supabase tooling, GitHub authentication, and production access already used successfully. Absence from the current worktree does not mean access is absent. Do not bypass authentication. Do not expose credentials.
+
+Carry out technical work that existing authorisation already permits: Hostinger and Supabase operations, GitHub operations, environment and database checks, read-only production verification, builds, troubleshooting, testing, certification, and post-approval deployment verification.
+
+## Escalate only for a real blocker
+
+Ask the operator only when authorised access is genuinely unavailable, a person must approve authentication, a business or architecture decision is required, a critical production action still needs explicit authorisation, or the action is irreversible or puts material data at risk.
+
+Before escalating, state the blocker, the alternatives already tried, and the smallest operator action. Do not hand the operator lengthy scripts or routine infrastructure commands.
+
+## Authority that stays unchanged
+
+- Gate 0: `production-environment-gate-0.mdc`
+- Deployment and Git boundaries: `github-vercel-deployment-policy.mdc`
+- Production data protection: `enterprise-data-protection-co-arch-002.mdc`
+- Chanakya production freeze: `co-chanakya-release-freeze-015.mdc`
+- Credential handling: `enterprise-bat-security-policy.mdc`
+
+Do not independently authorise destructive actions, migrations, deployments, or material architectural changes. Catalyst One remains the system of record.
