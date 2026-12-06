@@ -94,6 +94,10 @@ function factForConstraint(facts: FoundationCustomerFacts, constraintKey: string
     income: facts.monthlyIncome,
     propertyCategory: facts.propertyCategory,
     constructionStatus: facts.constructionStatus,
+    organisationClassification: facts.organisationClassification,
+    totalWorkExperienceMonths: facts.totalWorkExperienceMonths,
+    currentOrganisationExperienceMonths: facts.currentOrganisationExperienceMonths,
+    repaymentHistory: facts.repaymentHistory,
   };
   return map[constraintKey] ?? null;
 }

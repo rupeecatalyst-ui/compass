@@ -34,6 +34,10 @@ export const REGISTERED_POLICIES: readonly RegisteredPolicy[] = [
   { id: "transactionType", role: "conditional_eligibility", constraintKey: null },
   { id: "propertyCategory", role: "conditional_eligibility", constraintKey: "propertyCategory" },
   { id: "constructionStatus", role: "conditional_eligibility", constraintKey: "constructionStatus" },
+  { id: "organisationClassification", role: "conditional_eligibility", constraintKey: "organisationClassification" },
+  { id: "totalWorkExperienceMonths", role: "conditional_eligibility", constraintKey: "totalWorkExperienceMonths" },
+  { id: "currentOrganisationExperienceMonths", role: "conditional_eligibility", constraintKey: "currentOrganisationExperienceMonths" },
+  { id: "repaymentHistory", role: "conditional_eligibility", constraintKey: "repaymentHistory" },
   { id: "ltv", role: "financial_parameter", constraintKey: null },
   { id: "dbr", role: "financial_parameter", constraintKey: null },
   { id: "income", role: "financial_parameter", constraintKey: "income" },
@@ -66,11 +70,27 @@ export type PredicateConsumer =
   | { ok: true; constraintKey: string }
   | { ok: false; code: "UNKNOWN_POLICY_FIELD" | "UNKNOWN_POLICY_OPERATOR" | "NO_AUTHORITATIVE_CONSUMER" };
 
+const CALCULATOR_CONSTRAINT_ALIASES: Record<string, string> = {
+  organisationclassification: "organisationClassification",
+  organizationclassification: "organisationClassification",
+  totalworkexperience: "totalWorkExperienceMonths",
+  totalworkexperiencemonths: "totalWorkExperienceMonths",
+  currentorganisationexperience: "currentOrganisationExperienceMonths",
+  currentorganizationexperience: "currentOrganisationExperienceMonths",
+  currentorganisationexperiencemonths: "currentOrganisationExperienceMonths",
+  repaymenthistory: "repaymentHistory",
+};
+
+function calculatorConstraintKey(fieldId: string): string | null {
+  const leaf = (fieldId.split(":").pop()?.split(".").pop() ?? fieldId).replace(/[^a-z0-9]/gi, "").toLowerCase();
+  return CALCULATOR_CONSTRAINT_ALIASES[leaf] ?? null;
+}
+
 export function resolvePredicateConsumer(predicate: AdditionalFilterPredicate): PredicateConsumer {
   if (!(ADDITIONAL_FILTER_OPERATORS as readonly string[]).includes(predicate.operator)) {
     return { ok: false, code: "UNKNOWN_POLICY_OPERATOR" };
   }
-  const constraintKey = constraintKeyForField(predicate.fieldId);
+  const constraintKey = constraintKeyForField(predicate.fieldId) ?? calculatorConstraintKey(predicate.fieldId);
   if (!constraintKey) return { ok: false, code: "UNKNOWN_POLICY_FIELD" };
   if (!CONSUMED_CONSTRAINT_KEYS.has(constraintKey)) return { ok: false, code: "NO_AUTHORITATIVE_CONSUMER" };
   return { ok: true, constraintKey };
