@@ -25,6 +25,14 @@ export type FoundationCustomerFacts = {
   totalWorkExperienceMonths: GovernedFact<number>;
   currentOrganisationExperienceMonths: GovernedFact<number>;
   repaymentHistory: GovernedFact<string>;
+  natureOfBusiness: GovernedFact<string>;
+  businessVintageMonths: GovernedFact<number>;
+  annualTurnover: GovernedFact<string>;
+  propertyOccupancy: GovernedFact<string>;
+  existingMortgage: GovernedFact<string>;
+  outstandingPrincipal: GovernedFact<string>;
+  existingLender: GovernedFact<string>;
+  requestedAdditionalFunding: GovernedFact<string>;
 };
 
 export function knownFact<T>(value: T): GovernedFact<T> {
@@ -63,5 +71,13 @@ export function emptyFoundationFacts(): FoundationCustomerFacts {
     totalWorkExperienceMonths: missingFact(),
     currentOrganisationExperienceMonths: missingFact(),
     repaymentHistory: missingFact(),
+    natureOfBusiness: missingFact(),
+    businessVintageMonths: missingFact(),
+    annualTurnover: missingFact(),
+    propertyOccupancy: missingFact(),
+    existingMortgage: missingFact(),
+    outstandingPrincipal: missingFact(),
+    existingLender: missingFact(),
+    requestedAdditionalFunding: missingFact(),
   };
 }

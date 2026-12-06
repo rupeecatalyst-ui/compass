@@ -98,6 +98,14 @@ function factForConstraint(facts: FoundationCustomerFacts, constraintKey: string
     totalWorkExperienceMonths: facts.totalWorkExperienceMonths,
     currentOrganisationExperienceMonths: facts.currentOrganisationExperienceMonths,
     repaymentHistory: facts.repaymentHistory,
+    natureOfBusiness: facts.natureOfBusiness,
+    businessVintageMonths: facts.businessVintageMonths,
+    annualTurnover: facts.annualTurnover,
+    propertyOccupancy: facts.propertyOccupancy,
+    existingMortgage: facts.existingMortgage,
+    outstandingPrincipal: facts.outstandingPrincipal,
+    existingLender: facts.existingLender,
+    requestedAdditionalFunding: facts.requestedAdditionalFunding,
   };
   return map[constraintKey] ?? null;
 }
