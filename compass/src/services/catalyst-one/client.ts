@@ -24,18 +24,44 @@ function initials(name: string): string {
   return `${parts[0][0] ?? ""}${parts[1][0] ?? ""}`.toUpperCase();
 }
 
-function answersPayload(productCode: string, answers: DiscoveryAnswers) {
-  const allowed = new Set(
-    isCompassCatalogProduct(productCode) ? getPersistedDiscoveryAnswerKeys(productCode) : [],
-  );
+const SESSION_ANSWER_KEYS = [
+  "mobile",
+  "displayName",
+  "personalEmail",
+  "otpVerified",
+  "selectedLenderRef",
+  "selectedLenderName",
+  "selectedProgrammeRef",
+  "selectedLenderPreferences",
+] as const;
+
+function answersPayload(
+  productCode: string,
+  answers: DiscoveryAnswers,
+  publishedFieldIds?: readonly string[],
+) {
+  const allowed = new Set<string>();
+  if (publishedFieldIds && publishedFieldIds.length > 0) {
+    for (const fieldId of publishedFieldIds) allowed.add(fieldId);
+    for (const key of SESSION_ANSWER_KEYS) allowed.add(key);
+    return buildCompassAnswersPayload(answers, allowed);
+  }
+  if (isCompassCatalogProduct(productCode)) {
+    for (const key of getPersistedDiscoveryAnswerKeys(productCode)) allowed.add(key);
+  }
   allowed.add("displayName");
   allowed.add("personalEmail");
   for (const key of Object.keys(answers.fieldAnswers ?? {})) allowed.add(key);
   return buildCompassAnswersPayload(answers, allowed);
 }
 
-async function patchAnswers(token: string, productCode: string, answers: DiscoveryAnswers) {
-  const body = JSON.stringify({ answers: answersPayload(productCode, answers) });
+async function patchAnswers(
+  token: string,
+  productCode: string,
+  answers: DiscoveryAnswers,
+  publishedFieldIds?: readonly string[],
+) {
+  const body = JSON.stringify({ answers: answersPayload(productCode, answers, publishedFieldIds) });
   await enqueueJourneyAnswerSave(token, async () => {
     const response = await fetch("/api/journey/answers", {
       method: "PATCH",
@@ -56,8 +82,9 @@ export async function persistCompassAnswers(
   token: string,
   productCode: string,
   answers: DiscoveryAnswers,
+  publishedFieldIds?: readonly string[],
 ): Promise<void> {
-  await patchAnswers(token, productCode, answers);
+  await patchAnswers(token, productCode, answers, publishedFieldIds);
 }
 
 export async function fetchCompassResume(token: string): Promise<{

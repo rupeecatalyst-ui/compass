@@ -573,6 +573,8 @@ export async function resolveCompassAdvantageForOpportunity(input: {
   opportunityReference: string;
   compassProductCode: CompassProductCode;
   requestedLoanAmount?: number | string | null;
+  calculationBaseAmount?: number | string | null;
+  calculationBaseKind?: "tentative_offer" | "requested_amount";
   caseReceivedAt: Date;
   snapshot: unknown;
   persist: boolean;
@@ -602,7 +604,8 @@ export async function resolveCompassAdvantageForOpportunity(input: {
       ).pin;
 
     const reuse = Boolean(
-      existing &&
+      input.calculationBaseKind !== "tentative_offer" &&
+        existing &&
         shouldReuseCurrentAdvantageSnapshot({
           existingRequestedLoanAmount: existing.requestedLoanAmount,
           existingScheduleId: existing.scheduleId,
@@ -621,6 +624,11 @@ export async function resolveCompassAdvantageForOpportunity(input: {
       productCode,
       pin,
       requestedLoanAmount: amount,
+      calculationBaseAmount:
+        input.calculationBaseAmount == null || input.calculationBaseAmount === ""
+          ? null
+          : String(input.calculationBaseAmount),
+      calculationBaseKind: input.calculationBaseKind,
     });
     const calculatedAt = new Date();
     const dto = toCompassAdvantageDto(input.compassProductCode, result, {
@@ -747,7 +755,18 @@ async function calculateForPin(input: {
   productCode: string;
   pin: CompassAdvantagePin;
   requestedLoanAmount: string | null;
+  calculationBaseAmount?: string | null;
+  calculationBaseKind?: "tentative_offer" | "requested_amount";
 }): Promise<CompassAdvantageCalculationResult> {
+  if (input.calculationBaseKind === "tentative_offer" && !input.calculationBaseAmount) {
+    return calculateAdvantageFromSchedule({
+      schedule: null,
+      productCode: input.productCode,
+      requestedLoanAmount: input.requestedLoanAmount,
+      unavailableStatus: "required_inputs_unavailable",
+      unavailableReason: "tentative_offer_required",
+    });
+  }
   if (input.pin.noScheduleAtCreate || !input.pin.scheduleId) {
     return calculateWithProductPolicy({
       productCode: input.productCode,
@@ -768,6 +787,8 @@ async function calculateForPin(input: {
     schedule: { ...schedule, status: "published", advantageActive: true },
     productCode: input.productCode,
     requestedLoanAmount: input.requestedLoanAmount,
+    calculationBaseAmount: input.calculationBaseAmount,
+    calculationBaseKind: input.calculationBaseKind,
   });
 }
 

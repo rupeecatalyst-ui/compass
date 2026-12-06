@@ -81,6 +81,48 @@ export function mobileOtpProgression(
  * A product code only selects which definition to render.
  * When no published version is present, the caller keeps the legacy sequence.
  */
+/** Drop answers whose published visibility rule no longer matches. */
+export function clearInapplicablePublishedAnswers(
+  fields: readonly CompassJourneyConfigField[],
+  bag: Record<string, string>,
+): Record<string, string> {
+  const next = { ...bag };
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const field of fields) {
+      if (!field.visibleWhenField) continue;
+      const current = next[field.visibleWhenField] ?? "";
+      if ((field.visibleWhenValues ?? []).includes(current)) continue;
+      if ((next[field.fieldId] ?? "").trim()) {
+        delete next[field.fieldId];
+        changed = true;
+      }
+    }
+  }
+  return next;
+}
+
+/** A required published field whose stage is absent is still asked. It is not dropped. */
+export function ensurePublishedFieldsAreReached(
+  order: readonly string[],
+  config: CompassJourneyConfig | null | undefined,
+): string[] {
+  if (!config || config.dtoSource !== "published_product_journey") return [...order];
+  const present = new Set(order);
+  const missing = (config.fields ?? []).filter((field) => {
+    if (field.capture === false || !field.required) return false;
+    if (field.stageId && present.has(field.stageId)) return false;
+    if (present.has(field.fieldId) || present.has(`field:${field.fieldId}`)) return false;
+    return true;
+  });
+  if (missing.length === 0) return [...order];
+  const extras = missing.map((field) => `field:${field.fieldId}`);
+  const insertAt = order.findIndex((step) => step === "advantage" || step === "email" || step === "lenders");
+  if (insertAt < 0) return [...order, ...extras];
+  return [...order.slice(0, insertAt), ...extras, ...order.slice(insertAt)];
+}
+
 export function publicStageOrder(
   productCode: string,
   config: CompassJourneyConfig | null | undefined,

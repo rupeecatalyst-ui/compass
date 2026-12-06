@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@server/lib/prisma";
 import { runHomeLoanRecommendationEngine, type AssessableProgramme } from "@/lib/home-loan-recommendation/engine";
 import { isPublishedCommercialProgram } from "@/lib/enterprise-lender-registry/program-architecture";
+import { customerProgrammeInventoryFilter } from "@/lib/home-loan-recommendation/programme-gate";
 import { recommendationProgrammeIds } from "@/lib/enterprise-lender-registry/programme-versioning";
 import type { CompassProductCode } from "@/types/compass-customer-gateway";
 import type { EnterpriseLenderProgramRecord } from "@/types/enterprise-lender-registry";
@@ -127,7 +128,10 @@ export async function evaluateAndPersistCompassHomeLoanAssessment(input: {
   const now = new Date();
   const [programs, categoryRows, overrides, activeRule] = await Promise.all([
     prisma.enterpriseLenderProgram.findMany({
-      where: { organizationId: input.organizationId, isDeleted: false, enabled: true },
+      where: {
+        organizationId: input.organizationId,
+        ...customerProgrammeInventoryFilter(),
+      },
       include: { lender: { select: { displayName: true, label: true, code: true } } },
       take: 500,
     }),

@@ -33,12 +33,24 @@ function required(field: CompassJourneyConfigField, answers: Record<string, stri
 
 type CityHit = { id: string; city: string; state: string; label: string };
 
+const SUPPORTED_PUBLISHED_FIELD_TYPES = new Set([
+  "text",
+  "tel",
+  "email",
+  "currency",
+  "number",
+  "select",
+  "city",
+]);
+
 export function DiscoveryConfiguredQuestions({
   purpose,
   stageId,
+  fieldId,
 }: {
   purpose?: "recommendation" | "application";
   stageId?: string;
+  fieldId?: string;
 }) {
   const { journeyConfig, answers, setFieldAnswer, goNext, nudgeCompass } = useDiscovery();
   const [draft, setDraft] = useState("");
@@ -52,12 +64,13 @@ export function DiscoveryConfiguredQuestions({
     const all = [...(journeyConfig?.fields ?? [])].sort(
       (a, b) => (a.sequence ?? 0) - (b.sequence ?? 0),
     );
+    if (fieldId) return all.filter((item) => item.fieldId === fieldId);
     if (stageId) {
       const staged = all.filter((item) => item.stageId === stageId);
       if (staged.length) return staged;
     }
     return all.filter((item) => item.purpose === purpose);
-  }, [journeyConfig?.fields, purpose, stageId]);
+  }, [fieldId, journeyConfig?.fields, purpose, stageId]);
 
   const advancedEmptyStage = useRef<string | null>(null);
   const field =
@@ -123,6 +136,24 @@ export function DiscoveryConfiguredQuestions({
   }, [draft, field]);
 
   if (!field) return null;
+
+  if (
+    field.required &&
+    !SUPPORTED_PUBLISHED_FIELD_TYPES.has(field.fieldType) &&
+    !(field.options && field.options.length > 0)
+  ) {
+    return (
+      <DiscoveryQuestionFrame
+        label={field.label}
+        helpText={field.helpText}
+        message={`This required question uses “${field.fieldType}”, which cannot be captured on this journey.`}
+      >
+        <p className="text-sm text-muted-foreground">
+          {field.fieldId} remains unanswered. The journey will not skip a required question.
+        </p>
+      </DiscoveryQuestionFrame>
+    );
+  }
 
   const withinBounds = (value: string) => {
     if (field.min == null && field.max == null) return true;

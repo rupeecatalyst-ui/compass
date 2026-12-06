@@ -100,6 +100,9 @@ function hlbtCustomerHelp(
   if (fieldKey === "monthlyIncomeLabel" || fieldKey === "monthlyIncome") {
     return "Monthly salary income.";
   }
+  if (fieldKey === "existingMonthlyObligations") {
+    return "Other monthly EMIs. Do not include the EMI of the home loan you want to transfer. Enter 0 if there are none.";
+  }
   return helpText;
 }
 
@@ -108,7 +111,7 @@ function mapControlType(field: IdcFieldDef): CompassJourneyFieldType {
   if (field.control === "select" || field.control === "lender_search") return "select";
   if (field.inputMode === "tel") return "tel";
   if (field.control === "number") {
-    return /amount|income|emi|value|turnover|outstanding/i.test(field.key) ? "currency" : "number";
+    return /amount|income|emi|obligation|value|turnover|outstanding/i.test(field.key) ? "currency" : "number";
   }
   return "text";
 }
@@ -194,12 +197,6 @@ export async function buildCompassJourneyConfig(
   const fields: CompassJourneyFieldDef[] = [];
   for (const section of visibleSections) {
     for (const field of section.fields) {
-      if (
-        definition.enterpriseProductCode === "HOME_LOAN_BT" &&
-        (field.key === "ageYears" || field.key === "residency")
-      ) {
-        continue;
-      }
       if (captureRows.length > 0 && !IDENTITY_KEYS.has(field.key) && !captureRows.some((row) => journeyFieldMatchesIdcKey(row, field.key))) {
         continue;
       }
@@ -477,12 +474,6 @@ export async function buildIdcJourneyDraft(
   const fields: Array<CompassJourneyFieldDef & { sectionOrder: number }> = [];
   for (const section of sections) {
     for (const field of section.fields) {
-      if (
-        definition.enterpriseProductCode === "HOME_LOAN_BT" &&
-        (field.key === "ageYears" || field.key === "residency")
-      ) {
-        continue;
-      }
       const mapped = mapIdcField(
         field,
         partnerConfig.optionSets,
@@ -582,12 +573,6 @@ export function buildCompassJourneyConfigFromRows(
   const fields: CompassJourneyFieldDef[] = [];
   for (const section of visibleSections) {
     for (const field of section.fields) {
-      if (
-        definition.enterpriseProductCode === "HOME_LOAN_BT" &&
-        (field.key === "ageYears" || field.key === "residency")
-      ) {
-        continue;
-      }
       if (captureRows.length > 0 && !IDENTITY_KEYS.has(field.key) && !captureRows.some((row) => journeyFieldMatchesIdcKey(row, field.key))) {
         continue;
       }

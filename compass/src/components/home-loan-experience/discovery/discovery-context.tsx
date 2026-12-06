@@ -25,6 +25,8 @@ import {
 } from "@/lib/welcome-continuation";
 import type { CompassJourneyConfig } from "@/lib/journey-config";
 import {
+  clearInapplicablePublishedAnswers,
+  ensurePublishedFieldsAreReached,
   governedDiscoveryStepOrder,
   isMonthlyIncomeStepRequired,
   isVacantApplicationStage,
@@ -112,9 +114,12 @@ function resolveStepOrder(
   if (configUnavailable || config?.journeyUnavailable) return null;
   if (!config) return null;
   const staged = publicStageOrder(productCode, config);
-  if (staged) return staged;
+  if (staged) return ensurePublishedFieldsAreReached(staged, config);
   if (isCompassCatalogProduct(productCode)) {
-    return governedDiscoveryStepOrder(config, getDiscoveryStepOrder(productCode));
+    return ensurePublishedFieldsAreReached(
+      governedDiscoveryStepOrder(config, getDiscoveryStepOrder(productCode)),
+      config,
+    );
   }
   return null;
 }
@@ -458,31 +463,49 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
         persistDiscoveryAnswers(window.sessionStorage, productCode, next);
       }
       if (journeySessionToken) {
-        void persistCompassAnswers(journeySessionToken, productCode, next);
+        void persistCompassAnswers(
+          journeySessionToken,
+          productCode,
+          next,
+          journeyConfig?.dtoSource === "published_product_journey"
+            ? journeyConfig.fields.map((field) => field.fieldId)
+            : undefined,
+        );
       }
       return next;
     });
-  }, [productCode, journeySessionToken]);
+  }, [productCode, journeySessionToken, journeyConfig]);
 
   const setFieldAnswer = useCallback((fieldId: string, value: string, displayLabel?: string) => {
     setAnswers((prev) => {
       const fieldLabels = { ...prev.fieldLabels };
       if (!value.trim()) delete fieldLabels[fieldId];
       else if (displayLabel?.trim()) fieldLabels[fieldId] = displayLabel.trim();
+      const nextBag = clearInapplicablePublishedAnswers(journeyConfig?.fields ?? [], {
+        ...prev.fieldAnswers,
+        [fieldId]: value,
+      });
       const next = {
         ...prev,
-        fieldAnswers: { ...prev.fieldAnswers, [fieldId]: value },
+        fieldAnswers: nextBag,
         fieldLabels,
       };
       if (typeof window !== "undefined") {
         persistDiscoveryAnswers(window.sessionStorage, productCode, next);
       }
       if (journeySessionToken) {
-        void persistCompassAnswers(journeySessionToken, productCode, next);
+        void persistCompassAnswers(
+          journeySessionToken,
+          productCode,
+          next,
+          journeyConfig?.dtoSource === "published_product_journey"
+            ? journeyConfig.fields.map((field) => field.fieldId)
+            : undefined,
+        );
       }
       return next;
     });
-  }, [productCode, journeySessionToken]);
+  }, [productCode, journeySessionToken, journeyConfig]);
 
   const nudgeCompass = useCallback(() => {
     setCompassNudge((n) => n + 1);
@@ -499,11 +522,18 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
         persistDiscoveryAnswers(window.sessionStorage, productCode, next);
       }
       if (journeySessionToken) {
-        void persistCompassAnswers(journeySessionToken, productCode, next);
+        void persistCompassAnswers(
+          journeySessionToken,
+          productCode,
+          next,
+          journeyConfig?.dtoSource === "published_product_journey"
+            ? journeyConfig.fields.map((field) => field.fieldId)
+            : undefined,
+        );
       }
       return result.status;
     },
-    [productCode, journeySessionToken],
+    [productCode, journeySessionToken, journeyConfig],
   );
 
   const goNext = useCallback((arg?: Partial<DiscoveryAnswers> | { nativeEvent?: unknown }) => {

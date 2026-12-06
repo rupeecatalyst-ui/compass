@@ -15,7 +15,8 @@
  * It is not invented as a new question family.
  *
  * Explicitly NOT seeded (PO Home Loan principles):
- * DOB, residency, property category, property city, occupancy, co-applicant.
+ * DOB, property category, occupancy, co-applicant.
+ * Property city and residency use the existing Home Loan facts. Age uses the existing age row.
  */
 
 import type { ProductJourneyFieldRow } from "@/types/product-journey-definition";
@@ -110,13 +111,37 @@ const HL_CAPTURE: ProductJourneyFieldRow[] = [
   },
   {
     fieldId: "assessment:incomeAndObligations.existingMonthlyObligations",
-    label: "Existing Monthly Obligations",
+    label: "Existing monthly financial obligations",
     applicability: "all",
     capture: true,
     mandatoryForRecommendation: true,
     displayOrder: 50,
     captureStepId: "existingEmi",
-    seedReason: "Current COMPASS EMI capture. FOIR input; not automatically a Match % criterion.",
+    idcKeys: ["existingMonthlyObligations"],
+    seedReason:
+      "Existing obligations fact. A confirmed zero is an answer. The EMI of a home loan being transferred is not this amount.",
+  },
+  {
+    fieldId: "assessment:borrower.residency",
+    label: "Residency status",
+    applicability: "all",
+    capture: true,
+    mandatoryForRecommendation: true,
+    displayOrder: 54,
+    captureStepId: "residency",
+    idcKeys: ["residency"],
+    seedReason: "Existing Home Loan family residency fact. The same field is used for Home Loan and HLBT.",
+  },
+  {
+    fieldId: "propertyCity",
+    label: "Property city",
+    applicability: "all",
+    capture: true,
+    mandatoryForRecommendation: true,
+    displayOrder: 56,
+    captureStepId: "propertyCity",
+    idcKeys: ["propertyCity"],
+    seedReason: "Existing property city fact. Captured once and resolved through the City Master.",
   },
   {
     fieldId: "assessment:cibil.kind",
@@ -144,12 +169,12 @@ const HL_CAPTURE: ProductJourneyFieldRow[] = [
     fieldId: "assessment:borrower.journeyCity",
     label: "City",
     applicability: "all",
-    capture: true,
+    capture: false,
     mandatoryForRecommendation: false,
     displayOrder: 80,
-    captureStepId: "city",
+    captureStepId: null,
     idcKeys: ["city"],
-    seedReason: "Current COMPASS city capture. Not a Home Loan recommendation gate.",
+    seedReason: "Retired as a customer question. Property city is the single governed city fact.",
   },
   {
     fieldId: "assessment:property.constructionStatus",

@@ -159,6 +159,19 @@ export const ENTERPRISE_IDC_DETAIL_SECTIONS: IdcSectionDef[] = [
         visibleWhenValues: [...SELF_EMPLOYED_EMPLOYMENT_TYPE_CODES],
         visibleWhenProductFamilies: ["HOME_LOAN"],
       },
+      {
+        key: "existingMonthlyObligations",
+        label: "Existing monthly financial obligations",
+        control: "number",
+        placeholder: "₹ amount",
+        helpText:
+          "Monthly EMIs on your other loans and cards. Enter 0 if you have none. Do not leave this blank.",
+        required: false,
+        displayOrder: 55,
+        inputMode: "decimal",
+        visibleWhenProductFamilies: ["HOME_LOAN"],
+        validation: { min: 0 },
+      },
     ],
   },
   {

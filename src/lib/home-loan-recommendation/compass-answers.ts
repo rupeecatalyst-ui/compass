@@ -16,6 +16,22 @@ function num(value: unknown): number | null {
   return null;
 }
 
+/** Blank stays unknown. A confirmed zero remains zero. */
+function firstFiniteAmount(values: unknown[]): number | null {
+  for (const value of values) {
+    if (value == null || value === "") continue;
+    const amount = num(value);
+    if (amount != null) return amount;
+  }
+  return null;
+}
+
+function textAnswer(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  return text || null;
+}
+
 export function journeyKindFromProduct(
   productCode: string,
   answers: Record<string, unknown>,
@@ -35,24 +51,36 @@ export function customerInputFromCompassAnswers(
     : incomeType === "salaried"
       ? "salaried"
       : "unknown";
-  const outstanding = parseCertaintyAmount(answers.outstandingLoanAmount, answers.outstandingCertainty);
+  const outstanding = parseCertaintyAmount(
+    answers.outstandingLoanAmountLabel ?? answers.outstandingLoanAmount,
+    answers.outstandingCertainty,
+  );
   const topUp = parseCertaintyAmount(answers.topUpAmount, answers.topUpAmountCertainty);
-  const propertyValue = parseCertaintyAmount(answers.propertyValue, answers.propertyValueCertainty);
+  const propertyValue = parseCertaintyAmount(
+    answers.propertyValueLabel ?? answers.propertyValue,
+    answers.propertyValueCertainty,
+  );
   const roi = parseCertaintyPercent(answers.currentRoi, answers.currentRoiCertainty);
   const emi = parseCertaintyAmount(answers.currentEmi, answers.currentEmiCertainty);
   const remaining = parseCertaintyMonths(answers.remainingTenureMonths, answers.remainingTenureCertainty);
   const originalTenure = parseCertaintyMonths(answers.originalTenureMonths, answers.originalTenureCertainty);
   const sanctioned = parseCertaintyAmount(answers.originalSanctionedAmount, answers.originalSanctionedCertainty);
   const start = parseCertaintyDate(answers.loanStartDate, answers.loanStartDateCertainty);
-  const required =
-    productCode === "home-loan-balance-transfer" ? outstanding.valueRupees : num(answers.loanAmount);
+  const requested = num(answers.requestedAmountLabel ?? answers.loanAmount);
+  const required = productCode === "home-loan-balance-transfer" ? outstanding.valueRupees : requested;
+  const obligations = firstFiniteAmount([
+    answers.existingMonthlyObligations,
+    answers["assessment:incomeAndObligations.existingMonthlyObligations"],
+    answers.existingEmi,
+  ]);
+  const selfEmployed = employmentFamily === "self_employed";
   return {
     journeyKind: journeyKindFromProduct(productCode, answers),
     requiredAmountRupees: required,
     topUpAmountRupees: answers.topUpChoice === "with_topup" ? topUp.valueRupees : null,
     propertyValueRupees: propertyValue.valueRupees,
     propertyValueIsCustomerDeclared: propertyValue.certainty !== "not_known",
-    city: typeof answers.city === "string" ? answers.city : null,
+    city: textAnswer(answers.propertyCity) ?? textAnswer(answers.city),
     pincode: typeof answers.pincode === "string" ? answers.pincode : null,
     propertyType: typeof answers.propertyKind === "string" ? answers.propertyKind : typeof answers.propertyType === "string" ? answers.propertyType : null,
     occupancy: typeof answers.occupancy === "string" ? answers.occupancy : typeof answers.propertyUsage === "string" ? answers.propertyUsage : null,
@@ -60,15 +88,16 @@ export function customerInputFromCompassAnswers(
     loanPurpose: typeof answers.loanPurpose === "string" ? answers.loanPurpose : null,
     builderSource: typeof answers.builderSource === "string" ? answers.builderSource : null,
     dateOfBirth: typeof answers.dateOfBirth === "string" ? answers.dateOfBirth : null,
+    ageYears: firstFiniteAmount([answers.ageYears, answers["assessment:borrower.ageYears"]]),
     employmentFamily,
     constitution: typeof answers.constitution === "string" ? answers.constitution : null,
-    residency: typeof answers.residency === "string" ? answers.residency : null,
+    residency: textAnswer(answers.residency) ?? textAnswer(answers["assessment:borrower.residency"]),
     cibilBand: (answers.approxCibilScore as string | number | null) ?? null,
     monthlyIncomeRupees:
-      productCode === "home-loan-balance-transfer" && employmentFamily === "self_employed"
+      productCode === "home-loan-balance-transfer" && selfEmployed
         ? null
-        : num(answers.monthlyIncome),
-    existingMonthlyEmiRupees: num(answers.existingEmi),
+        : firstFiniteAmount([answers.monthlyIncomeLabel, answers.monthlyIncome]),
+    existingMonthlyEmiRupees: obligations,
     currentHomeLoanEmiRupees: emi.valueRupees,
     currentHomeLoanEmiCertainty: emi.certainty,
     currentOutstandingRupees: outstanding.valueRupees,

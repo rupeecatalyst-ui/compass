@@ -189,8 +189,13 @@ export function answersToSnapshotFields(
       borrowerFields.monthlyIncomeLabel = value;
       continue;
     }
-    if (key === "existingEmi") {
+    if (
+      key === "existingEmi" ||
+      key === "existingMonthlyObligations" ||
+      key === "assessment:incomeAndObligations.existingMonthlyObligations"
+    ) {
       borrowerFields.existingEmiLabel = value;
+      borrowerFields.existingMonthlyObligations = value;
       continue;
     }
     if (key === "annualTurnover" || key === "annualTurnoverLabel") {
@@ -210,7 +215,7 @@ export function answersToSnapshotFields(
       productFields.currentLendingInstitution = value;
       continue;
     }
-    if (key === "outstandingLoanAmount") {
+    if (key === "outstandingLoanAmount" || key === "outstandingLoanAmountLabel") {
       productFields.outstandingLoanAmount = value;
       productFields.outstandingLoanAmountLabel = value;
       continue;
@@ -220,6 +225,13 @@ export function answersToSnapshotFields(
       continue;
     }
     borrowerFields[key] = value;
+  }
+
+  if (requestedAmount == null) {
+    const outstanding = toIntegerRupees(
+      productFields.outstandingLoanAmountLabel || productFields.outstandingLoanAmount,
+    );
+    if (outstanding != null) requestedAmount = outstanding;
   }
 
   return { borrowerFields, productFields, requestedAmount, city };

@@ -100,6 +100,12 @@ import {
 } from "@/lib/product-journey/publication";
 import { ProductJourneyStoreError } from "@/lib/product-journey/store";
 import { computeCompassAdvantage } from "./compass-advantage.service";
+import { evaluateAndPersistCompassHomeLoanAssessment } from "./compass-hl-bt-assessment.service";
+import { projectHlBtEngineRecommendations } from "./compass-recommendations.service";
+import {
+  authoritativeAdvantageBase,
+  usesHomeLoanRecommendationEngine,
+} from "@/lib/home-loan-recommendation/customer-analysis";
 import { pinAdvantageOnOpportunity } from "@server/services/compass-advantage/compass-advantage-commercial.service";
 import { pinAlreadySet } from "@/lib/compass-advantage/pin";
 import {
@@ -1009,47 +1015,56 @@ export const compassJourneyService = {
       });
     }
 
-    const advantage = await computeCompassAdvantage({
-      organizationId,
-      opportunityId: row.id,
-      opportunityReference: row.opportunityNumber,
-      productCode: claims.productCode,
-      loanAmount: requestedAmount ?? undefined,
-      caseReceivedAt: row.createdAt,
-      snapshot: row.snapshot,
-      persist: true,
-    });
-    await persistCompassAdvantageCommitment({
-      organizationId,
-      opportunityId: row.id,
-      productCode: definition.enterpriseProductCode,
-      advantage,
-    });
-
+    let advantage: Awaited<ReturnType<typeof computeCompassAdvantage>> | null = null;
     let recommendations: CompassAnalysisDto["recommendations"];
     const published =
       pin == null
         ? null
         : await resolvePublishedJourney(organizationId, definition.enterpriseProductCode, pin);
-    const executor = resolvePublicRecommendationExecutor(
-      pin == null ? null : (published?.recommendationBinding ?? "unavailable"),
-    );
-    if (executor === "none") {
-      recommendations = {
-        status: "unavailable",
-        message: "Published programme guidance is not configured for this application.",
-        cards: [],
-        dtoSource: "enterprise_compass_recommendations",
-      };
-    } else {
+    if (usesHomeLoanRecommendationEngine(definition.enterpriseProductCode)) {
       try {
-        recommendations = await loadRegistryRecommendationCards({
+        const assessed = await evaluateAndPersistCompassHomeLoanAssessment({
           organizationId,
           opportunityId: row.id,
-          requestedAmount:
-            validatedRequestedAmountRupees(requestedAmount) ??
-            validatedRequestedAmountRupees(row.requestedAmount),
+          productCode: claims.productCode,
+          snapshot: row.snapshot,
+          journeySessionRef: row.id,
         });
+        recommendations = projectHlBtEngineRecommendations(assessed.result);
+        const selectedLenderRef =
+          typeof storedAnswers.selectedLenderRef === "string" ? storedAnswers.selectedLenderRef : null;
+        const base = authoritativeAdvantageBase({
+          result: assessed.result,
+          selectedLenderRef,
+        });
+        const selectedCard =
+          base.kind === "tentative_offer"
+            ? assessed.result.cards.find((card) => `lender:${card.lenderId}` === base.lenderRef)
+            : undefined;
+        const engineRequested =
+          selectedCard?.requiredAmountRupees ??
+          assessed.result.assisted?.requestedAmountRupees ??
+          requestedAmount;
+        if (base.kind === "tentative_offer") {
+          advantage = await computeCompassAdvantage({
+            organizationId,
+            opportunityId: row.id,
+            opportunityReference: row.opportunityNumber,
+            productCode: claims.productCode,
+            loanAmount: engineRequested ?? undefined,
+            calculationBaseAmount: base.amountRupees,
+            calculationBaseKind: "tentative_offer",
+            caseReceivedAt: row.createdAt,
+            snapshot: row.snapshot,
+            persist: true,
+          });
+          await persistCompassAdvantageCommitment({
+            organizationId,
+            opportunityId: row.id,
+            productCode: definition.enterpriseProductCode,
+            advantage,
+          });
+        }
       } catch {
         recommendations = {
           status: "unavailable",
@@ -1057,6 +1072,51 @@ export const compassJourneyService = {
           cards: [],
           dtoSource: "enterprise_compass_recommendations",
         };
+      }
+    } else {
+      advantage = await computeCompassAdvantage({
+        organizationId,
+        opportunityId: row.id,
+        opportunityReference: row.opportunityNumber,
+        productCode: claims.productCode,
+        loanAmount: requestedAmount ?? undefined,
+        caseReceivedAt: row.createdAt,
+        snapshot: row.snapshot,
+        persist: true,
+      });
+      await persistCompassAdvantageCommitment({
+        organizationId,
+        opportunityId: row.id,
+        productCode: definition.enterpriseProductCode,
+        advantage,
+      });
+      const executor = resolvePublicRecommendationExecutor(
+        pin == null ? null : (published?.recommendationBinding ?? "unavailable"),
+      );
+      if (executor === "none") {
+        recommendations = {
+          status: "unavailable",
+          message: "Published programme guidance is not configured for this application.",
+          cards: [],
+          dtoSource: "enterprise_compass_recommendations",
+        };
+      } else {
+        try {
+          recommendations = await loadRegistryRecommendationCards({
+            organizationId,
+            opportunityId: row.id,
+            requestedAmount:
+              validatedRequestedAmountRupees(requestedAmount) ??
+              validatedRequestedAmountRupees(row.requestedAmount),
+          });
+        } catch {
+          recommendations = {
+            status: "unavailable",
+            message: "Published lender programmes are temporarily unavailable.",
+            cards: [],
+            dtoSource: "enterprise_compass_recommendations",
+          };
+        }
       }
     }
 

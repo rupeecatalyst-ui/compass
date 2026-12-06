@@ -1193,6 +1193,9 @@ export function DiscoveryJourney() {
         return <DiscoveryConfirmationStep />;
 
       default:
+        if (step.startsWith("field:")) {
+          return <DiscoveryConfiguredQuestions fieldId={step.slice("field:".length)} />;
+        }
         if (stage) return <DiscoveryConfiguredQuestions stageId={stage.stageId} />;
         return null;
     }

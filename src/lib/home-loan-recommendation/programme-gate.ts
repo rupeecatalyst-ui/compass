@@ -20,6 +20,17 @@ export type ProgrammeGateResult = {
   reasons: string[];
 };
 
+/** Prisma LenderProgramLifecycleStatus. "published" is not a member of this enum. */
+export const CUSTOMER_PROGRAMME_LIFECYCLE_STATUS = "active" as const;
+
+export function customerProgrammeInventoryFilter() {
+  return {
+    isDeleted: false as const,
+    enabled: true as const,
+    lifecycleStatus: CUSTOMER_PROGRAMME_LIFECYCLE_STATUS,
+  };
+}
+
 export function isProgrammeAvailableForPublicRecommendation(
   program: ProgrammeGateInput,
   now = new Date(),

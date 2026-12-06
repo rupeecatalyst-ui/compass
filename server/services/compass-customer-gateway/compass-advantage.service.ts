@@ -11,6 +11,8 @@ export async function computeCompassAdvantage(input: {
   opportunityReference: string;
   productCode: CompassProductCode;
   loanAmount?: number;
+  calculationBaseAmount?: number;
+  calculationBaseKind?: "tentative_offer" | "requested_amount";
   caseReceivedAt: Date;
   snapshot: unknown;
   persist?: boolean;
@@ -21,6 +23,8 @@ export async function computeCompassAdvantage(input: {
     opportunityReference: input.opportunityReference,
     compassProductCode: input.productCode,
     requestedLoanAmount: input.loanAmount,
+    calculationBaseAmount: input.calculationBaseAmount,
+    calculationBaseKind: input.calculationBaseKind,
     caseReceivedAt: input.caseReceivedAt,
     snapshot: input.snapshot,
     persist: input.persist !== false,
