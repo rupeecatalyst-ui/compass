@@ -5,6 +5,7 @@ export {
   assessLap,
   projectLapRecommendations,
 } from "@/lib/lap-assessment/calculate";
+export type { LapAssessment, LapOutcome, LapScopeRefusal } from "@/lib/lap-assessment/calculate";
 export {
   LAP_SCORE_KEYS,
   LAP_UNRESOLVED_SCORE_CONVERSIONS,
