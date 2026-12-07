@@ -21,6 +21,7 @@ import {
   parseCompassDisplayName,
   parseCompassOptionalEmail,
   projectAuthenticatedSessionIdentity,
+  shouldPersistContactName,
 } from "@/lib/compass-customer-gateway/customer-identity";
 import { assertCompassCustomerRateLimit } from "./compass-customer-rate-limit";
 import { hasOtpVerificationProof } from "./compass-otp.service";
@@ -884,6 +885,17 @@ export const compassJourneyService = {
         }
       }
     }
+    const sessionAnswers = projectAuthenticatedSessionIdentity(
+      sanitizedAnswers,
+      {
+        mobile: row.primaryContactMobile,
+        displayName: row.primaryContactName,
+      },
+      config.fields,
+    );
+    for (const key of Object.keys(sanitizedAnswers)) delete sanitizedAnswers[key];
+    Object.assign(sanitizedAnswers, sessionAnswers);
+
     const mapped = answersToSnapshotFields(sanitizedAnswers);
     if (definition.enterpriseProductCode === "LAP") {
       const checked = validateLapAnswers(sanitizedAnswers, "partial");
@@ -959,9 +971,10 @@ export const compassJourneyService = {
     if (!personalEmail.ok) {
       throw new CompassJourneyError("INVALID_EMAIL", personalEmail.message, 400);
     }
-    if (row.primaryContactId && (displayName.ok || (personalEmail.ok && personalEmail.value))) {
+    const persistName = displayName.ok && shouldPersistContactName(row.primaryContactName, displayName.value);
+    if (row.primaryContactId && (persistName || (personalEmail.ok && personalEmail.value))) {
       await ecmContactRepository.update(row.primaryContactId, {
-        ...(displayName.ok ? { name: displayName.value } : {}),
+        ...(persistName ? { name: displayName.value } : {}),
         ...(personalEmail.ok && personalEmail.value ? { personalEmail: personalEmail.value } : {}),
         modifiedBy: "compass-customer-gateway",
       });
@@ -973,7 +986,7 @@ export const compassJourneyService = {
       cityLabel: mapped.city,
       primaryBorrowerKind: definition.borrowerKind,
       employmentTypeCode: mapped.borrowerFields.employmentTypeCode || row.employmentTypeCode,
-      ...(displayName.ok ? { primaryContactName: displayName.value } : {}),
+      ...(persistName ? { primaryContactName: displayName.value } : {}),
       ...(personalEmail.ok && personalEmail.value ? { primaryContactEmail: personalEmail.value } : {}),
       ...(companyId ? { companyId, companyName } : {}),
       updatedBy: "compass-customer-gateway",

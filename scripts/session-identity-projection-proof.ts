@@ -77,14 +77,20 @@ assert.equal(fromSession.mobile, "9876543210");
 assert.equal(fromSession.displayName, "Meera Iyer");
 assert.deepEqual(executeEducationLoanJourney({ answers: fromSession }).errors, []);
 
-const placeholder = projectAuthenticatedSessionIdentity(
-  { ...omitted, displayName: "Forged Customer", mobile: "1111111111" },
+const firstCapture = projectAuthenticatedSessionIdentity(
+  { ...omitted, displayName: "Meera Iyer", mobile: "1111111111" },
   { mobile: "9876543210", displayName: "COMPASS Prospect" },
   identityFields,
 );
-assert.equal(placeholder.mobile, "9876543210");
-assert.equal(placeholder.displayName, undefined);
-assert.ok(executeEducationLoanJourney({ answers: placeholder }).errors.includes("MISSING_REQUIRED"));
+assert.equal(firstCapture.mobile, "9876543210");
+assert.equal(firstCapture.displayName, "Meera Iyer");
+const stillMissing = projectAuthenticatedSessionIdentity(
+  { ...omitted },
+  { mobile: "9876543210", displayName: "COMPASS Prospect" },
+  identityFields,
+);
+assert.equal(stillMissing.displayName, undefined);
+assert.ok(executeEducationLoanJourney({ answers: stillMissing }).errors.includes("MISSING_REQUIRED"));
 
 const noMobile = projectAuthenticatedSessionIdentity(
   { ...captured },

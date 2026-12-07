@@ -71,9 +71,13 @@ export function projectAuthenticatedSessionIdentity<T extends Record<string, Ses
     else delete next.mobile;
   }
   if (identity.has("displayName")) {
-    const name = parseCompassDisplayName(typeof session.displayName === "string" ? session.displayName : "");
-    if (name.ok) next.displayName = name.value;
-    else delete next.displayName;
+    const sessionName = parseCompassDisplayName(typeof session.displayName === "string" ? session.displayName : "");
+    if (sessionName.ok) next.displayName = sessionName.value;
+    else {
+      const captured = parseCompassDisplayName(typeof next.displayName === "string" ? next.displayName : "");
+      if (captured.ok) next.displayName = captured.value;
+      else delete next.displayName;
+    }
   }
   return next as T;
 }
