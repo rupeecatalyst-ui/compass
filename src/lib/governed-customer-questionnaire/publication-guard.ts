@@ -42,6 +42,7 @@ const RENDERABLE_FIELD_TYPES = new Set<JourneyFieldType>([
   "currency",
   "single_select",
   "location",
+  "repeatable_group",
 ]);
 
 export function assertGovernedQuestionnairePublication(

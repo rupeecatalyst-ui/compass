@@ -35,6 +35,7 @@ export const JOURNEY_FIELD_TYPES = [
   "consent",
   "informational",
   "calculated",
+  "repeatable_group",
 ] as const;
 
 export type JourneyFieldType = (typeof JOURNEY_FIELD_TYPES)[number];
@@ -97,6 +98,8 @@ export type JourneyFieldDraft = {
   includeOnReview?: boolean;
   min?: number;
   max?: number;
+  /** Child questions for a repeatable group. No business count cap is implied. */
+  children?: JourneyFieldDraft[];
 };
 
 export type MobileCaptureMode = "required" | "optional" | "off";

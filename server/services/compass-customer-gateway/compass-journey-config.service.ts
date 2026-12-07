@@ -55,6 +55,7 @@ import {
   projectPersonalLoanJourneyConfig,
 } from "@/lib/governed-customer-questionnaire/personal-loan-project";
 import { projectLapJourneyConfig } from "@/lib/governed-customer-questionnaire/lap-project";
+import { projectUnsecuredBusinessLoanJourneyConfig } from "@/lib/governed-customer-questionnaire/unsecured-business-loan-project";
 
 const IDENTITY_KEYS = new Set(["mobile", "mobilePrimary", "displayName"]);
 
@@ -328,6 +329,18 @@ export async function buildCompassJourneyConfig(
         enterpriseProductCode: definition.enterpriseProductCode,
         productLabel: definition.productLabel,
         transactionType,
+        isSecured: definition.isSecured,
+        borrowerKind: definition.borrowerKind,
+        otpVerification: compassOtpEnabled() ? "on" : "off",
+        otpEnabled: compassOtpEnabled(),
+      });
+    }
+    if (localUnpublishedJourneysEnabled() && definition.enterpriseProductCode === "BUSINESS_LOAN_UNSECURED") {
+      return projectUnsecuredBusinessLoanJourneyConfig({
+        compassProductCode: productCode,
+        enterpriseProductCode: definition.enterpriseProductCode,
+        productLabel: definition.productLabel,
+        transactionType: "fresh",
         isSecured: definition.isSecured,
         borrowerKind: definition.borrowerKind,
         otpVerification: compassOtpEnabled() ? "on" : "off",

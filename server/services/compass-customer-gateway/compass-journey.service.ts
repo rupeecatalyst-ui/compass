@@ -105,6 +105,8 @@ import { executePersonalLoanJourney } from "@/lib/governed-customer-questionnair
 import { validatePersonalLoanAnswers } from "@/lib/governed-customer-questionnaire/personal-loan-answers";
 import { executeLapJourney } from "@/lib/governed-customer-questionnaire/lap-execute";
 import { validateLapAnswers } from "@/lib/governed-customer-questionnaire/lap-answers";
+import { executeUnsecuredBusinessLoanJourney } from "@/lib/governed-customer-questionnaire/unsecured-business-loan-execute";
+import { validateUnsecuredBusinessLoanAnswers } from "@/lib/governed-customer-questionnaire/unsecured-business-loan-answers";
 import {
   authoritativeAdvantageBase,
   usesHomeLoanRecommendationEngine,
@@ -856,6 +858,12 @@ export const compassJourneyService = {
         throw new CompassJourneyError(checked.errors[0] ?? "INVALID_ANSWER", "Those answers cannot be saved together.", 400);
       }
     }
+    if (definition.enterpriseProductCode === "BUSINESS_LOAN_UNSECURED") {
+      const checked = validateUnsecuredBusinessLoanAnswers(sanitizedAnswers, "partial");
+      if (!checked.ok) {
+        throw new CompassJourneyError(checked.errors[0] ?? "INVALID_ANSWER", "Those answers cannot be saved together.", 400);
+      }
+    }
     const mapped = answersToSnapshotFields(sanitizedAnswers);
     if (definition.enterpriseProductCode === "LAP") {
       const checked = validateLapAnswers(sanitizedAnswers, "partial");
@@ -1062,6 +1070,13 @@ export const compassJourneyService = {
           "Those answers cannot be assessed together.",
           400,
         );
+      }
+      recommendations = governed.recommendations;
+      advantage = null;
+    } else if (definition.enterpriseProductCode === "BUSINESS_LOAN_UNSECURED") {
+      const governed = executeUnsecuredBusinessLoanJourney({ answers: readinessAnswers });
+      if (governed.errors.length > 0) {
+        throw new CompassJourneyError(governed.errors[0] ?? "INVALID_ANSWER", "Those answers cannot be assessed together.", 400);
       }
       recommendations = governed.recommendations;
       advantage = null;

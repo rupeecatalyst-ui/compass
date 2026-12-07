@@ -11,6 +11,7 @@ const SUPPORTED_PUBLISHED_FIELD_TYPES = new Set([
   "number",
   "select",
   "city",
+  "repeatable",
 ]);
 
 export function unsupportedRequiredFieldDiagnostic(field: {

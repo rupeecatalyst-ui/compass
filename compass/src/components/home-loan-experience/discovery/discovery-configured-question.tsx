@@ -42,10 +42,126 @@ function presentedOptions(
   if (field.fieldId !== "repaymentHistory") return options;
   const emi = Number((bag.existingMonthlyEmi ?? "").replace(/,/g, ""));
   const mortgaged = bag.existingMortgage === "yes";
-  if (mortgaged || (Number.isFinite(emi) && emi > 0)) {
+  const existingBusinessLoans = bag.hasExistingBusinessLoans === "yes" || bag.hasExistingFacilities === "yes";
+  if (mortgaged || existingBusinessLoans || (Number.isFinite(emi) && emi > 0)) {
     return options.filter((option) => option.value !== "no_existing_loans");
   }
   return options;
+}
+
+type RepeatableLoan = { id: string; lenderId: string; lenderLabel: string; originalAmount: string };
+
+function RepeatableLoansQuestion({
+  label,
+  helpText,
+  value,
+  onCommit,
+}: {
+  label: string;
+  helpText?: string;
+  value: string;
+  onCommit: (next: string) => void;
+}) {
+  const initial = useMemo<RepeatableLoan[]>(() => {
+    try {
+      const parsed = JSON.parse(value) as RepeatableLoan[];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }, [value]);
+  const [rows, setRows] = useState<RepeatableLoan[]>(initial);
+  const [query, setQuery] = useState("");
+  const [lenders, setLenders] = useState<Array<{ id: string; label: string }>>([]);
+  const [activeId, setActiveId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (query.trim().length < 2) {
+      setLenders([]);
+      return;
+    }
+    const handle = window.setTimeout(() => {
+      void fetch(`/api/journey/lenders?q=${encodeURIComponent(query.trim())}`)
+        .then((response) => (response.ok ? response.json() : { lenders: [] }))
+        .then((body: { lenders?: Array<{ id: string; label: string }> }) =>
+          setLenders(Array.isArray(body.lenders) ? body.lenders : []),
+        )
+        .catch(() => setLenders([]));
+    }, 250);
+    return () => window.clearTimeout(handle);
+  }, [query]);
+
+  function commit(next: RepeatableLoan[]) {
+    setRows(next);
+    onCommit(JSON.stringify(next));
+  }
+
+  return (
+    <DiscoveryQuestionFrame
+      label={label}
+      helpText={helpText}
+      action={{
+        label: "Continue",
+        disabled: rows.length === 0 || rows.some((row) => !row.lenderId || !row.originalAmount.trim()),
+        onClick: () => onCommit(JSON.stringify(rows)),
+      }}
+    >
+      <div className="space-y-3">
+        {rows.map((row) => (
+          <div key={row.id} className="space-y-2 rounded-2xl border border-white/[0.08] p-4">
+            <input
+              value={activeId === row.id ? query : row.lenderLabel}
+              onChange={(event) => {
+                setActiveId(row.id);
+                setQuery(event.target.value);
+              }}
+              placeholder="Search lender"
+              className={cn(GOVERNED_CONTROL, "px-4")}
+              aria-label="Who is your existing lender?"
+            />
+            {activeId === row.id
+              ? lenders.map((lender) => (
+                  <button
+                    key={lender.id}
+                    type="button"
+                    className="w-full rounded-2xl border border-white/[0.08] p-3 text-left text-sm"
+                    onClick={() => {
+                      commit(rows.map((item) => item.id === row.id ? { ...item, lenderId: lender.id, lenderLabel: lender.label } : item));
+                      setQuery("");
+                      setActiveId(null);
+                    }}
+                  >
+                    {lender.label}
+                  </button>
+                ))
+              : null}
+            <input
+              value={row.originalAmount}
+              onChange={(event) =>
+                commit(rows.map((item) => item.id === row.id ? { ...item, originalAmount: event.target.value } : item))
+              }
+              inputMode="numeric"
+              placeholder="Original loan amount"
+              className={cn(GOVERNED_CONTROL, "px-4")}
+              aria-label="What is your loan amount?"
+            />
+            <button type="button" className="text-sm text-white/70" onClick={() => commit(rows.filter((item) => item.id !== row.id))}>
+              Remove
+            </button>
+          </div>
+        ))}
+        <button
+          type="button"
+          className="w-full rounded-2xl border border-white/[0.08] p-4 text-sm font-medium"
+          onClick={() =>
+            commit([...rows, { id: `loan-${rows.length + 1}-${Date.now()}`, lenderId: "", lenderLabel: "", originalAmount: "" }])
+          }
+        >
+          Add Another Loan
+        </button>
+      </div>
+    </DiscoveryQuestionFrame>
+  );
 }
 
 function required(field: CompassJourneyConfigField, answers: Record<string, string>): boolean {
@@ -279,6 +395,18 @@ export function DiscoveryConfiguredQuestions({
   const visibleChoices = searchableChoices && optionQuery.trim()
     ? choices.filter((option) => option.label.toLowerCase().includes(optionQuery.trim().toLowerCase()))
     : choices;
+
+  if (field.fieldType === "repeatable") {
+    return (
+      <RepeatableLoansQuestion
+        key={field.fieldId}
+        label={questionLabel}
+        helpText={field.helpText}
+        value={bag[field.fieldId] ?? ""}
+        onCommit={(next) => save(next)}
+      />
+    );
+  }
 
   if (
     journeyConfig?.dtoSource === "local_unpublished_journey" &&
