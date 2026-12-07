@@ -2,7 +2,7 @@ import type { CompassJourneyConfig, CompassJourneyConfigField } from "@/lib/jour
 import { isGovernedMonetaryField } from "@/lib/governed-monetary-answer";
 
 /** Published stages rendered by the configured-question screen. */
-const CONFIGURED_STAGE_IDS = new Set(["application", "recommendation", "questions"]);
+const CONFIGURED_STAGE_IDS = new Set(["application", "recommendation", "questions", "companyName"]);
 
 function visible(field: CompassJourneyConfigField, answers: Record<string, string>): boolean {
   if (!field.visibleWhenField) return true;

@@ -126,10 +126,11 @@ const PRODUCTS = [
     code: "business-loan",
     name: "Meera Iyer",
     email: "meera.iyer.browser@example.com",
-    submit: "company",
+    submit: "confirmation",
+    duplicate: true,
     cards: true,
     funding: { "How much funding do you require?": "5000000" },
-    absent: ["Who is your existing lender?", "Please specify the nature of your business", "Your COMPASS Advantage"],
+    absent: ["Who is your existing lender?", "Please specify the nature of your business", "Company Name", "Your COMPASS Advantage"],
   },
   {
     code: "education-loan",
@@ -152,7 +153,8 @@ const PRODUCTS = [
     code: "working-capital",
     name: "Kiran Desai",
     email: "kiran.desai.browser@example.com",
-    submit: "company",
+    submit: "confirmation",
+    companyName: "Harbour Components",
     cards: false,
     message: WC_CLOSED,
     funding: { "How much funding do you require?": "5000000" },
@@ -169,7 +171,8 @@ const PRODUCTS = [
     code: "working-capital",
     name: "Kiran Desai",
     email: "kiran.desai.executive@example.com",
-    submit: "company",
+    submit: "confirmation",
+    companyName: "Harbour Components",
     cards: false,
     assisted: WC_EXECUTIVE,
     answers: { "How many years have you been in business?": text("1") },
@@ -377,6 +380,27 @@ async function finishApplication(page, product, seen) {
   await page.locator('input[type="email"]').fill(product.email);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await waitForChange(page, "Where should we send this?");
+  const afterEmail = await heading(page);
+  if (product.companyName) {
+    if (afterEmail !== "Company Name") {
+      throw new Error(`Expected Company Name after email, saw ${afterEmail}`);
+    }
+    seen.push("Company Name");
+    await assertLayout(page, "company-name");
+    const box = page.getByRole("textbox", { name: "Company Name" });
+    await box.fill("A");
+    if (await page.getByRole("button", { name: "Continue", exact: true }).isEnabled()) {
+      throw new Error("A one-character business name left Continue enabled.");
+    }
+    if (product.companyName.trim() === product.name.trim()) {
+      throw new Error("The certification company name copies the customer name.");
+    }
+    await box.fill(product.companyName);
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await waitForChange(page, "Company Name");
+  } else if (afterEmail === "Company Name") {
+    throw new Error(`${product.code} asked for a business name.`);
+  }
   if ((await heading(page)) !== "Review your application") {
     throw new Error(`Expected review, saw ${await heading(page)}`);
   }

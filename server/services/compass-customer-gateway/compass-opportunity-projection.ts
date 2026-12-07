@@ -227,6 +227,10 @@ export function answersToSnapshotFields(
     borrowerFields[key] = value;
   }
 
+  if (!borrowerFields.constitution && borrowerFields.businessConstitution) {
+    borrowerFields.constitution = borrowerFields.businessConstitution;
+  }
+
   if (requestedAmount == null) {
     const outstanding = toIntegerRupees(
       productFields.outstandingLoanAmountLabel || productFields.outstandingLoanAmount,

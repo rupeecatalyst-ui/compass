@@ -313,6 +313,10 @@ export function DiscoveryConfiguredQuestions({
   }
 
   const withinBounds = (value: string) => {
+    if (field.fieldId === "companyName") {
+      const name = value.trim().replace(/\s+/g, " ");
+      return name.length >= 2 && name.length <= 160;
+    }
     if (field.min == null && field.max == null) return true;
     const numeric = Number(value.replace(/,/g, ""));
     if (!Number.isInteger(numeric)) return false;
@@ -342,9 +346,11 @@ export function DiscoveryConfiguredQuestions({
   };
 
   const rangeMessage =
-    field.min != null || field.max != null
-      ? `Enter a whole number${field.min != null ? ` from ${field.min}` : ""}${field.max != null ? ` up to ${field.max}` : ""}.`
-      : null;
+    field.fieldId === "companyName"
+      ? null
+      : field.min != null || field.max != null
+        ? `Enter a whole number${field.min != null ? ` from ${field.min}` : ""}${field.max != null ? ` up to ${field.max}` : ""}.`
+        : null;
   const draftInvalid = Boolean(draft.trim()) && !withinBounds(draft.trim());
   const currency = field.fieldType === "currency";
   const numeric = currency || field.fieldType === "number";

@@ -11,6 +11,17 @@ import {
 
 const draft = workingCapitalJourneyDraft();
 assert.equal(assertGovernedQuestionnairePublication(draft, WORKING_CAPITAL_BINDINGS).ok, true);
+const companyField = draft.fields.find((field) => field.fieldId === "companyName");
+const emailStage = draft.stages.find((stage) => stage.stageId === "email");
+const companyStage = draft.stages.find((stage) => stage.stageId === "companyName");
+const reviewStage = draft.stages.find((stage) => stage.stageId === "review");
+assert.equal(companyField?.label, "Company Name");
+assert.equal(companyField?.helpText, "Registered / trading name.");
+assert.equal(companyField?.stageId, "companyName");
+assert.equal(companyField?.required, true);
+assert.ok(emailStage && companyStage && reviewStage);
+assert.ok(emailStage.sequence < companyStage.sequence && companyStage.sequence < reviewStage.sequence);
+assert.equal(draft.fields.filter((field) => field.stageId === "questions" && field.fieldId === "companyName").length, 0);
 assert.equal(draft.fields.some((field) => field.fieldId === "renewalMonth"), false);
 assert.deepEqual(WORKING_CAPITAL_PURPOSE_FACILITIES.stock, ["cash_credit", "overdraft"]);
 assert.equal(lowerComparableRate({ existingRoi: null, offeredRoi: "12" }), "unverified");

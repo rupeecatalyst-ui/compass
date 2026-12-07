@@ -62,6 +62,7 @@ export const WORKING_CAPITAL_BINDINGS: Record<string, string> = {
   collateralChoice: "captured_not_consumed",
   collateralProperties: "captured_not_consumed",
   bankingConduct: "captured_not_consumed",
+  companyName: "captured_not_consumed",
 };
 
 function oneOf(fieldId: string, values: string[]): JourneyCondition {
@@ -99,7 +100,19 @@ export function workingCapitalJourneyDraft(reference = new Date()): JourneyDraft
     sourceReference: "local-unpublished-working-capital",
     mobileCapture: "required",
     otpVerification: "on",
-    stages: personal.stages,
+    stages: personal.stages.flatMap((stage) =>
+      stage.stageId === "email"
+        ? [
+            stage,
+            {
+              stageId: "companyName",
+              kind: "questions" as const,
+              label: "Business Name",
+              sequence: stage.sequence + 5,
+            },
+          ]
+        : [stage],
+    ),
     fields: [
       copied(personal, "mobile", { sequence: 10 }),
       copied(personal, "displayName", { sequence: 20 }),
@@ -299,6 +312,16 @@ export function workingCapitalJourneyDraft(reference = new Date()): JourneyDraft
           ...("exclusive" in option && option.exclusive ? { exclusive: true } : {}),
           ...("facilityTypes" in option ? { applicableFacilityTypes: [...option.facilityTypes] } : {}),
         })),
+      },
+      {
+        fieldId: "companyName",
+        stageId: "companyName",
+        label: "Company Name",
+        helpText: "Registered / trading name.",
+        fieldType: "short_text",
+        required: true,
+        sequence: 200,
+        purpose: "application",
       },
     ],
   };

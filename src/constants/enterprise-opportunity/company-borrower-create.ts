@@ -73,3 +73,37 @@ export function compassSubmitMissingCompany(input: {
 }): boolean {
   return input.primaryBorrowerKind === "company" && !input.companyId?.trim();
 }
+
+/**
+ * Public COMPASS submit.
+ * COMPANY_REQUIRED stays the company-borrower rule.
+ * Unsecured Business Loan is the one public exception: the contact-linked
+ * Opportunity may stay pending company identification for later processing.
+ * Working Capital and every other company product still require a real company.
+ */
+export function compassPublicSubmitRequiresCompanyName(input: {
+  enterpriseProductCode?: string | null;
+  primaryBorrowerKind?: string | null;
+  companyId?: string | null;
+}): boolean {
+  if (!compassSubmitMissingCompany(input)) return false;
+  return input.enterpriseProductCode !== "BUSINESS_LOAN_UNSECURED";
+}
+
+export function compassCompanyIdentificationRemainsPending(input: {
+  enterpriseProductCode?: string | null;
+  primaryBorrowerKind?: string | null;
+  companyId?: string | null;
+}): boolean {
+  return (
+    input.enterpriseProductCode === "BUSINESS_LOAN_UNSECURED" &&
+    compassSubmitMissingCompany(input)
+  );
+}
+
+/** Enterprise Initial Data Collection companyName length. A shorter value is not a company. */
+export function acceptableEnterpriseCompanyName(raw: string | null | undefined): string | null {
+  const name = (raw ?? "").trim().replace(/\s+/g, " ");
+  if (name.length < 2 || name.length > 160) return null;
+  return name;
+}

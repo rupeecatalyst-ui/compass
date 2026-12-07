@@ -85,7 +85,9 @@ import {
 } from "@/constants/compass-customer-gateway/snapshot-answers";
 import {
   COMPASS_WEBSITE_SOURCE_CODE,
-  compassSubmitMissingCompany,
+  acceptableEnterpriseCompanyName,
+  compassCompanyIdentificationRemainsPending,
+  compassPublicSubmitRequiresCompanyName,
 } from "@/constants/enterprise-opportunity/company-borrower-create";
 import { CompassJourneyError } from "./compass-journey-errors";
 import { ecmCompanyRepository } from "@server/repositories/ecm/company.repository";
@@ -347,7 +349,7 @@ async function resolveRelatedCompany(input: {
   constitution?: string;
   annualTurnover?: string;
 }) {
-  const displayName = formatCompanyDisplayName(input.companyName);
+  const displayName = acceptableEnterpriseCompanyName(input.companyName);
   if (!displayName) return null;
   const nameKey = normalizeCompanyNameKey(displayName);
   let company = await ecmCompanyRepository.findEnabledByNameKey(input.organizationId, nameKey);
@@ -907,7 +909,7 @@ export const compassJourneyService = {
     let companyId: string | undefined;
     let companyName: string | undefined;
     if (definition.hasBusinessFields) {
-      const resolvedName = mapped.borrowerFields.companyName?.trim();
+      const resolvedName = acceptableEnterpriseCompanyName(mapped.borrowerFields.companyName);
       if (resolvedName) {
         try {
           const company = await resolveRelatedCompany({
@@ -989,6 +991,9 @@ export const compassJourneyService = {
       ...(persistName ? { primaryContactName: displayName.value } : {}),
       ...(personalEmail.ok && personalEmail.value ? { primaryContactEmail: personalEmail.value } : {}),
       ...(companyId ? { companyId, companyName } : {}),
+      ...(mapped.borrowerFields.constitution
+        ? { borrowerLegalConstitution: mapped.borrowerFields.constitution }
+        : {}),
       updatedBy: "compass-customer-gateway",
     });
 
@@ -1424,18 +1429,6 @@ export const compassJourneyService = {
     const claims = verifyCompassJourneyToken(token);
     const { organizationId, row } = await verifySessionClaims(claims);
     const definition = getCompassProductDefinition(claims.productCode);
-    if (
-      compassSubmitMissingCompany({
-        primaryBorrowerKind: definition.borrowerKind,
-        companyId: row.companyId,
-      })
-    ) {
-      throw new CompassJourneyError(
-        "COMPANY_REQUIRED",
-        "Please provide your business name before submitting.",
-        400,
-      );
-    }
 
     if (SUBMITTED_STATUSES.has(row.lifecycleStatus)) {
       const lod = await this.getLod(token);
@@ -1493,6 +1486,45 @@ export const compassJourneyService = {
       ),
     );
 
+    let linkedCompanyId = row.companyId;
+    let linkedCompanyName = row.companyName;
+    if (
+      compassPublicSubmitRequiresCompanyName({
+        enterpriseProductCode: definition.enterpriseProductCode,
+        primaryBorrowerKind: definition.borrowerKind,
+        companyId: linkedCompanyId,
+      })
+    ) {
+      const companyName = acceptableEnterpriseCompanyName(mapped.borrowerFields.companyName);
+      const company = companyName
+        ? await resolveRelatedCompany({
+            organizationId,
+            contactId: row.primaryContactId,
+            companyName,
+            constitution: mapped.borrowerFields.constitution,
+            annualTurnover:
+              mapped.borrowerFields.annualTurnoverLabel || mapped.borrowerFields.annualTurnover,
+          })
+        : null;
+      if (company?.id) {
+        linkedCompanyId = company.id;
+        linkedCompanyName = company.companyName || companyName;
+      }
+    }
+    if (
+      compassPublicSubmitRequiresCompanyName({
+        enterpriseProductCode: definition.enterpriseProductCode,
+        primaryBorrowerKind: definition.borrowerKind,
+        companyId: linkedCompanyId,
+      })
+    ) {
+      throw new CompassJourneyError(
+        "COMPANY_REQUIRED",
+        "Please provide your business name before submitting.",
+        400,
+      );
+    }
+
     const previousLifecycle = row.lifecycleStatus;
     const alreadyHandedOff = snapshotHasOperationalHandoff(row.snapshot);
     const acceptedAt = new Date().toISOString();
@@ -1503,6 +1535,11 @@ export const compassJourneyService = {
       compassConsentVersion: "compass-consent-v1",
       compassConsentAt: acceptedAt,
       ...(alreadyHandedOff ? {} : { [COMPASS_OPERATIONAL_HANDOFF_SNAPSHOT_KEY]: new Date().toISOString() }),
+      compassPendingCompanyResolution: compassCompanyIdentificationRemainsPending({
+        enterpriseProductCode: definition.enterpriseProductCode,
+        primaryBorrowerKind: definition.borrowerKind,
+        companyId: linkedCompanyId,
+      }),
     };
 
     const updated = await enterpriseOpportunityRepository.updateOpportunity(organizationId, row.id, {
@@ -1510,6 +1547,12 @@ export const compassJourneyService = {
       requirementStage: "requirement_captured",
       requestedAmount: mapped.requestedAmount ?? undefined,
       cityLabel: mapped.city ?? undefined,
+      ...(linkedCompanyId && linkedCompanyId !== row.companyId
+        ? { companyId: linkedCompanyId, companyName: linkedCompanyName }
+        : {}),
+      ...(mapped.borrowerFields.constitution
+        ? { borrowerLegalConstitution: mapped.borrowerFields.constitution }
+        : {}),
       snapshot: nextSnapshot,
       updatedBy: "compass-customer-gateway",
     });
