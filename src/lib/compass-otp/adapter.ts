@@ -57,3 +57,14 @@ export function verifyHashedOtp(input: { otp: string; salt: string; hash: string
 export function compassOtpUiEnabled(): boolean {
   return readCompassOtpConfig().deliveryEnabled;
 }
+
+/**
+ * In-process certification transport. It never enables production delivery,
+ * never accepts a fixed bypass code, and is ignored when NODE_ENV is production
+ * or when the real OTP provider flag is on.
+ */
+export function isolatedOtpTestTransportEnabled(): boolean {
+  if (process.env.NODE_ENV === "production") return false;
+  if (process.env.COMPASS_OTP_ENABLED === "true") return false;
+  return process.env.COMPASS_OTP_TEST_TRANSPORT === "isolated";
+}

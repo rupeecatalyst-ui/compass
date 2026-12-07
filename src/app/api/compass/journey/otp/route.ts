@@ -18,11 +18,12 @@ export async function POST(request: NextRequest) {
       const result = verifyCompassCustomerOtp({ mobile: body.mobile || "", otp: body.otp || "" });
       return compassGatewaySuccess({
         verified: result.verified,
+        otpVerificationToken: result.otpVerificationToken ?? null,
         error: result.verified ? null : "That code was not accepted.",
       });
     }
-    requestCompassCustomerOtp(body.mobile || "");
-    return compassGatewaySuccess({ sent: false });
+    const requested = requestCompassCustomerOtp(body.mobile || "");
+    return compassGatewaySuccess({ sent: requested.sent });
   } catch (error) {
     const failure = toCompassGatewayFailure(
       error,
