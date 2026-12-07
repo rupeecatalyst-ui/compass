@@ -25,7 +25,6 @@ function approved(input: {
   existing: RoiCategoryConfigurationRow[];
 }): RoiCategoryConfigurationRow {
   const planned = planRoiCategoryConfigurationDraft({ ...input, existing: input.existing });
-  assert.equal(planned.ok, true);
   if (!planned.ok) throw new Error(planned.reason);
   return {
     ...planned.row,
@@ -47,11 +46,9 @@ const secured = approved({
   existing: [],
 });
 let rows = activateRoiCategoryConfiguration({ rows: [secured], rowId: secured.id, checkerUserId: "checker" });
-assert.equal(rows.ok, true);
 if (!rows.ok) throw new Error(rows.reason);
 
 const first = resolveEffectiveRoiCategoryConfiguration(rows.rows, "WORKING_CAPITAL_SECURED", "secured");
-assert.equal(first.status, "effective");
 if (first.status !== "effective") throw new Error(first.status);
 assert.equal(shownCategory(categorisePublishedInterestRate("8.00", first)), "A");
 assert.equal(shownCategory(categorisePublishedInterestRate("8.01", first)), "B");
@@ -68,12 +65,10 @@ const revised = approved({
   existing: rows.rows,
 });
 rows = activateRoiCategoryConfiguration({ rows: [...rows.rows, revised], rowId: revised.id, checkerUserId: "checker" });
-assert.equal(rows.ok, true);
 if (!rows.ok) throw new Error(rows.reason);
 const second = resolveEffectiveRoiCategoryConfiguration(rows.rows, "WORKING_CAPITAL_SECURED", "secured");
-assert.equal(second.status, "effective");
-assert.equal(second.status === "effective" ? second.versionNumber : 0, 2);
 if (second.status !== "effective") throw new Error(second.status);
+assert.equal(second.versionNumber, 2);
 assert.equal(shownCategory(categorisePublishedInterestRate("8.00", second)), "B");
 
 const unsecured = approved({
@@ -85,7 +80,6 @@ const unsecured = approved({
   existing: rows.rows,
 });
 const withUnsecured = activateRoiCategoryConfiguration({ rows: [...rows.rows, unsecured], rowId: unsecured.id, checkerUserId: "checker" });
-assert.equal(withUnsecured.ok, true);
 if (!withUnsecured.ok) throw new Error(withUnsecured.reason);
 const unsecuredResolution = resolveEffectiveRoiCategoryConfiguration(withUnsecured.rows, "WORKING_CAPITAL_UNSECURED", "unsecured");
 assert.equal(shownCategory(categorisePublishedInterestRate("10", unsecuredResolution)), "A");
@@ -109,7 +103,6 @@ const educationUnsecured = approved({
 });
 const educationRows = [educationSecured, educationUnsecured].flatMap((row) => {
   const activated = activateRoiCategoryConfiguration({ rows: [row], rowId: row.id, checkerUserId: "checker" });
-  assert.equal(activated.ok, true);
   if (!activated.ok) throw new Error(activated.reason);
   return activated.rows;
 });
