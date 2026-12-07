@@ -58,6 +58,7 @@ import { projectLapJourneyConfig } from "@/lib/governed-customer-questionnaire/l
 import { projectUnsecuredBusinessLoanJourneyConfig } from "@/lib/governed-customer-questionnaire/unsecured-business-loan-project";
 import { projectLocalJourneyConfig } from "@/lib/governed-customer-questionnaire/local-journey-project";
 import { educationLoanJourneyDraft } from "@/lib/governed-customer-questionnaire/education-loan-draft";
+import { workingCapitalJourneyDraft } from "@/lib/governed-customer-questionnaire/working-capital-draft";
 
 const IDENTITY_KEYS = new Set(["mobile", "mobilePrimary", "displayName"]);
 
@@ -347,6 +348,18 @@ export async function buildCompassJourneyConfig(
         otpVerification: compassOtpEnabled() ? "on" : "off",
         otpEnabled: compassOtpEnabled(),
         configVersion: "local-unpublished-education-loan",
+      });
+    }
+    if (localUnpublishedJourneysEnabled() && (definition.enterpriseProductCode === "WORKING_CAPITAL_SECURED" || definition.enterpriseProductCode === "WORKING_CAPITAL_UNSECURED")) {
+      return projectLocalJourneyConfig(workingCapitalJourneyDraft(), {
+        compassProductCode: productCode,
+        enterpriseProductCode: definition.enterpriseProductCode,
+        productLabel: definition.productLabel,
+        isSecured: definition.isSecured,
+        borrowerKind: definition.borrowerKind,
+        otpVerification: compassOtpEnabled() ? "on" : "off",
+        otpEnabled: compassOtpEnabled(),
+        configVersion: "local-unpublished-working-capital",
       });
     }
     if (localUnpublishedJourneysEnabled() && definition.enterpriseProductCode === "BUSINESS_LOAN_UNSECURED") {

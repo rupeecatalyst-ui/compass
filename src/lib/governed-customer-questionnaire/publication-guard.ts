@@ -41,6 +41,8 @@ const RENDERABLE_FIELD_TYPES = new Set<JourneyFieldType>([
   "number",
   "currency",
   "single_select",
+  "multi_select",
+  "yes_no",
   "location",
   "repeatable_group",
 ]);

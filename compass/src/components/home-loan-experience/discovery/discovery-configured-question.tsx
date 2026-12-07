@@ -49,28 +49,36 @@ function presentedOptions(
   return options;
 }
 
-type RepeatableLoan = { id: string; lenderId: string; lenderLabel: string; originalAmount: string };
+type RepeatableRow = { id: string; lenderLabel?: string } & Record<string, string>;
 
 function RepeatableLoansQuestion({
   label,
   helpText,
   value,
+  children,
   onCommit,
 }: {
   label: string;
   helpText?: string;
   value: string;
+  children?: Array<{ fieldId: string; label: string; fieldType: string; options?: { value: string; label: string }[] }>;
   onCommit: (next: string) => void;
 }) {
-  const initial = useMemo<RepeatableLoan[]>(() => {
+  const fields = children?.length
+    ? children
+    : [
+        { fieldId: "lenderId", label: "Who is your existing lender?", fieldType: "searchable_master" },
+        { fieldId: "originalAmount", label: "What is your loan amount?", fieldType: "currency" },
+      ];
+  const initial = useMemo<RepeatableRow[]>(() => {
     try {
-      const parsed = JSON.parse(value) as RepeatableLoan[];
+      const parsed = JSON.parse(value) as RepeatableRow[];
       return Array.isArray(parsed) ? parsed : [];
     } catch {
       return [];
     }
   }, [value]);
-  const [rows, setRows] = useState<RepeatableLoan[]>(initial);
+  const [rows, setRows] = useState<RepeatableRow[]>(initial);
   const [query, setQuery] = useState("");
   const [lenders, setLenders] = useState<Array<{ id: string; label: string }>>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -91,60 +99,72 @@ function RepeatableLoansQuestion({
     return () => window.clearTimeout(handle);
   }, [query]);
 
-  function commit(next: RepeatableLoan[]) {
+  function commit(next: RepeatableRow[]) {
     setRows(next);
     onCommit(JSON.stringify(next));
   }
+  const complete = rows.length > 0 && rows.every((row) => fields.every((child) => (row[child.fieldId] ?? "").trim().length > 0));
 
   return (
     <DiscoveryQuestionFrame
       label={label}
       helpText={helpText}
-      action={{
-        label: "Continue",
-        disabled: rows.length === 0 || rows.some((row) => !row.lenderId || !row.originalAmount.trim()),
-        onClick: () => onCommit(JSON.stringify(rows)),
-      }}
+      action={{ label: "Continue", disabled: !complete, onClick: () => onCommit(JSON.stringify(rows)) }}
     >
       <div className="space-y-3">
         {rows.map((row) => (
           <div key={row.id} className="space-y-2 rounded-2xl border border-white/[0.08] p-4">
-            <input
-              value={activeId === row.id ? query : row.lenderLabel}
-              onChange={(event) => {
-                setActiveId(row.id);
-                setQuery(event.target.value);
-              }}
-              placeholder="Search lender"
-              className={cn(GOVERNED_CONTROL, "px-4")}
-              aria-label="Who is your existing lender?"
-            />
-            {activeId === row.id
-              ? lenders.map((lender) => (
-                  <button
-                    key={lender.id}
-                    type="button"
-                    className="w-full rounded-2xl border border-white/[0.08] p-3 text-left text-sm"
-                    onClick={() => {
-                      commit(rows.map((item) => item.id === row.id ? { ...item, lenderId: lender.id, lenderLabel: lender.label } : item));
-                      setQuery("");
-                      setActiveId(null);
-                    }}
-                  >
-                    {lender.label}
-                  </button>
-                ))
-              : null}
-            <input
-              value={row.originalAmount}
-              onChange={(event) =>
-                commit(rows.map((item) => item.id === row.id ? { ...item, originalAmount: event.target.value } : item))
-              }
-              inputMode="numeric"
-              placeholder="Original loan amount"
-              className={cn(GOVERNED_CONTROL, "px-4")}
-              aria-label="What is your loan amount?"
-            />
+            {fields.map((child) => child.fieldType === "searchable_master" ? (
+              <div key={child.fieldId}>
+                <input
+                  value={activeId === `${row.id}:${child.fieldId}` ? query : row.lenderLabel ?? row[child.fieldId] ?? ""}
+                  onChange={(event) => {
+                    setActiveId(`${row.id}:${child.fieldId}`);
+                    setQuery(event.target.value);
+                  }}
+                  placeholder="Search lender"
+                  className={cn(GOVERNED_CONTROL, "px-4")}
+                  aria-label={child.label}
+                />
+                {activeId === `${row.id}:${child.fieldId}`
+                  ? lenders.map((lender) => (
+                      <button
+                        key={lender.id}
+                        type="button"
+                        className="w-full rounded-2xl border border-white/[0.08] p-3 text-left text-sm"
+                        onClick={() => {
+                          commit(rows.map((item) => item.id === row.id ? { ...item, [child.fieldId]: lender.id, lenderLabel: lender.label } : item));
+                          setQuery("");
+                          setActiveId(null);
+                        }}
+                      >
+                        {lender.label}
+                      </button>
+                    ))
+                  : null}
+              </div>
+            ) : child.options?.length ? (
+              <select
+                key={child.fieldId}
+                aria-label={child.label}
+                className={cn(GOVERNED_CONTROL, "px-4")}
+                value={row[child.fieldId] ?? ""}
+                onChange={(event) => commit(rows.map((item) => item.id === row.id ? { ...item, [child.fieldId]: event.target.value } : item))}
+              >
+                <option value="">{child.label}</option>
+                {child.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            ) : (
+              <input
+                key={child.fieldId}
+                value={row[child.fieldId] ?? ""}
+                onChange={(event) => commit(rows.map((item) => item.id === row.id ? { ...item, [child.fieldId]: event.target.value } : item))}
+                inputMode={child.fieldType === "currency" || child.fieldType === "number" ? "numeric" : "text"}
+                placeholder={child.label}
+                className={cn(GOVERNED_CONTROL, "px-4")}
+                aria-label={child.label}
+              />
+            ))}
             <button type="button" className="text-sm text-white/70" onClick={() => commit(rows.filter((item) => item.id !== row.id))}>
               Remove
             </button>
@@ -153,11 +173,9 @@ function RepeatableLoansQuestion({
         <button
           type="button"
           className="w-full rounded-2xl border border-white/[0.08] p-4 text-sm font-medium"
-          onClick={() =>
-            commit([...rows, { id: `loan-${rows.length + 1}-${Date.now()}`, lenderId: "", lenderLabel: "", originalAmount: "" }])
-          }
+          onClick={() => commit([...rows, { id: `entry-${rows.length + 1}-${Date.now()}`, ...Object.fromEntries(fields.map((child) => [child.fieldId, ""])) }])}
         >
-          Add Another Loan
+          Add Another
         </button>
       </div>
     </DiscoveryQuestionFrame>
@@ -403,6 +421,7 @@ export function DiscoveryConfiguredQuestions({
         label={questionLabel}
         helpText={field.helpText}
         value={bag[field.fieldId] ?? ""}
+        children={field.children}
         onCommit={(next) => save(next)}
       />
     );
