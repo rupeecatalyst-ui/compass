@@ -257,9 +257,12 @@ export function buildCompassAnswersPayload(
   for (const [key, value] of Object.entries(raw)) {
     if (!allowedKeys.has(key) || value == null) continue;
     if (typeof value === "string" && !value.trim()) continue;
+    // Visual slider defaults are numbers. A typed field answer is a string and
+    // must be kept even when its id matches a legacy slider key.
     if (
+      typeof value === "number" &&
       isDeclarableNumericKey(key) &&
-      !isAuthoritativeNumeric(key, value as number, answers.collectedFacts)
+      !isAuthoritativeNumeric(key, value, answers.collectedFacts)
     ) {
       continue;
     }

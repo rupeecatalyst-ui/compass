@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, Check, LoaderCircle } from "lucide-react";
 import { useDiscovery } from "@/components/home-loan-experience/discovery/discovery-context";
@@ -149,6 +149,12 @@ export function DiscoveryLendersStep() {
   } = useDiscovery();
   const reduceMotion = useReducedMotion();
   const c = discoveryCopy.lenders;
+  const assessmentStarted = useRef(false);
+  useEffect(() => {
+    if (assessmentStarted.current || intelligence) return;
+    assessmentStarted.current = true;
+    void loadIntelligence();
+  }, [intelligence, loadIntelligence]);
   const lenders = useMemo(() => intelligence?.lenders ?? [], [intelligence?.lenders]);
   const [preferenceNotice, setPreferenceNotice] = useState<string | null>(null);
   const preferences = lenderPreferencesFromAnswers(answers);

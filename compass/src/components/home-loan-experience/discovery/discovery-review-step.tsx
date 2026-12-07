@@ -23,9 +23,12 @@ export function DiscoveryReviewStep() {
     lod,
     opportunityRef,
     journeyConfig,
+    goNext,
     submitting,
     submissionError,
     submitApplication,
+    rememberApplicationConsent,
+    nextConfiguredStep,
   } = useDiscovery();
   const reduceMotion = useReducedMotion();
   const c = discoveryCopy.review;
@@ -36,12 +39,19 @@ export function DiscoveryReviewStep() {
   const canSubmit = consentPrivacy && consentLender && consentDeclarations && !submitting;
   const declarationRows = buildReviewDeclarationRows(answers, journeyConfig?.fields ?? []);
 
+  const consent = {
+    consentAccepted: consentPrivacy,
+    lenderShareAccepted: consentLender,
+    declarationsAccepted: consentDeclarations,
+  };
+  const documentsRemain = nextConfiguredStep("review") === "documents";
   const onSubmit = () => {
-    void submitApplication({
-      consentAccepted: consentPrivacy,
-      lenderShareAccepted: consentLender,
-      declarationsAccepted: consentDeclarations,
-    });
+    if (documentsRemain) {
+      rememberApplicationConsent(consent);
+      goNext();
+      return;
+    }
+    void submitApplication(consent);
   };
 
   return (
@@ -194,7 +204,7 @@ export function DiscoveryReviewStep() {
             </>
           ) : (
             <>
-              {c.submitCta}
+              {documentsRemain ? "Continue" : c.submitCta}
               <ArrowRight className="h-4 w-4" />
             </>
           )}

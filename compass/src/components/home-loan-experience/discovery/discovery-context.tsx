@@ -213,6 +213,17 @@ type DiscoveryContextValue = {
     declarationsAccepted: boolean;
     lenderShareAccepted: boolean;
   }) => Promise<void>;
+  applicationConsent: {
+    consentAccepted: boolean;
+    declarationsAccepted: boolean;
+    lenderShareAccepted: boolean;
+  } | null;
+  rememberApplicationConsent: (input: {
+    consentAccepted: boolean;
+    declarationsAccepted: boolean;
+    lenderShareAccepted: boolean;
+  }) => void;
+  nextConfiguredStep: (current: string) => string | null;
   requestTalkToExpert: () => Promise<DiscoveryIntelligenceResult["expertSla"]>;
   activateSarathi: () => void;
 };
@@ -288,6 +299,11 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
   const [submitting, setSubmitting] = useState(false);
   const [submissionResult, setSubmissionResult] = useState<CompassSubmitResponse | null>(null);
   const [submissionError, setSubmissionError] = useState<string | null>(null);
+  const [applicationConsent, setApplicationConsent] = useState<{
+    consentAccepted: boolean;
+    declarationsAccepted: boolean;
+    lenderShareAccepted: boolean;
+  } | null>(null);
 
   const launchDiscovery = useCallback((nextProductCode?: unknown) => {
     if (typeof window !== "undefined") {
@@ -349,6 +365,7 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
       setIntelligence(null);
       setLod(null);
       setSubmissionResult(null);
+      setApplicationConsent(null);
       const stored =
         typeof window !== "undefined"
           ? restoreDiscoveryAnswers(window.sessionStorage, resolved)
@@ -530,6 +547,28 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
     },
     [productCode, journeySessionToken, journeyConfig],
   );
+
+  const rememberApplicationConsent = useCallback((input: {
+    consentAccepted: boolean;
+    declarationsAccepted: boolean;
+    lenderShareAccepted: boolean;
+  }) => {
+    setApplicationConsent(input);
+  }, []);
+
+  const nextConfiguredStep = useCallback((current: string) => {
+    const order = resolveStepOrder(productCode, journeyConfig, configUnavailable);
+    if (!order) return null;
+    const idx = order.indexOf(current);
+    for (let i = idx + 1; i < order.length; i += 1) {
+      const candidate = order[i];
+      if (shouldSkipAnsweredStage(candidate, answers, mobileVerified)) continue;
+      if (isVacantApplicationStage(candidate, journeyConfig)) continue;
+      if (shouldBypassEmptyConfiguredStage(candidate, journeyConfig, answers.fieldAnswers)) continue;
+      return candidate;
+    }
+    return null;
+  }, [answers, configUnavailable, journeyConfig, mobileVerified, productCode]);
 
   const goNext = useCallback((arg?: Partial<DiscoveryAnswers> | { nativeEvent?: unknown }) => {
     const isClickEvent =
@@ -890,6 +929,9 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
       loadLod,
       uploadDocumentFiles,
       submitApplication,
+      applicationConsent,
+      rememberApplicationConsent,
+      nextConfiguredStep,
       requestTalkToExpert,
       activateSarathi,
     }),
@@ -938,6 +980,9 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
       loadLod,
       uploadDocumentFiles,
       submitApplication,
+      applicationConsent,
+      rememberApplicationConsent,
+      nextConfiguredStep,
       requestTalkToExpert,
       activateSarathi,
     ],

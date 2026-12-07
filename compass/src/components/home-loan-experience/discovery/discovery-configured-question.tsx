@@ -106,7 +106,6 @@ function RepeatableLoansQuestion({
 
   function commit(next: RepeatableRow[]) {
     setRows(next);
-    onCommit(JSON.stringify(next));
   }
   const childShown = (child: NonNullable<typeof repeatableFields>[number], row: RepeatableRow) =>
     !child.visibleWhen || governedConditionMatches(child.visibleWhen, row);
@@ -212,6 +211,7 @@ export function DiscoveryConfiguredQuestions({
 }) {
   const { journeyConfig, answers, setFieldAnswer, goNext, nudgeCompass } = useDiscovery();
   const [draft, setDraft] = useState("");
+  const [multiDraft, setMultiDraft] = useState<string[] | null>(null);
   const [optionQuery, setOptionQuery] = useState("");
   const [cities, setCities] = useState<CityHit[]>([]);
   const [lenders, setLenders] = useState<Array<{ id: string; label: string }>>([]);
@@ -258,6 +258,7 @@ export function DiscoveryConfiguredQuestions({
 
   useEffect(() => {
     setDraft("");
+    setMultiDraft(null);
     setOptionQuery("");
     setCities([]);
   }, [field?.fieldId]);
@@ -424,8 +425,10 @@ export function DiscoveryConfiguredQuestions({
     : choices;
 
   if (field.selection === "multiple" && choices.length) {
-    const selected = new Set((bag[field.fieldId] ?? "").split(",").map((item) => item.trim()).filter(Boolean));
-    const write = (next: Set<string>) => setFieldAnswer(field.fieldId, [...next].join(","));
+    const selected = new Set(
+      (multiDraft ?? (bag[field.fieldId] ?? "").split(",").map((item) => item.trim()).filter(Boolean)),
+    );
+    const write = (next: Set<string>) => setMultiDraft([...next]);
     return (
       <DiscoveryQuestionFrame
         label={questionLabel}

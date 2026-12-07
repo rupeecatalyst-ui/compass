@@ -28,6 +28,11 @@ export function DiscoveryDocumentsStep() {
     loadLod,
     uploadDocumentFiles,
     goNext,
+    applicationConsent,
+    submissionResult,
+    submissionError,
+    submitting,
+    submitApplication,
   } = useDiscovery();
   const reduceMotion = useReducedMotion();
   const folderInputRef = useRef<HTMLInputElement>(null);
@@ -80,6 +85,10 @@ export function DiscoveryDocumentsStep() {
 
       {lodError ? (
         <p className="mt-8 text-center text-sm text-destructive">{lodError}</p>
+      ) : null}
+
+      {submissionError ? (
+        <p className="mt-8 text-center text-sm text-destructive">{submissionError}</p>
       ) : null}
 
       {lod ? (
@@ -192,8 +201,19 @@ export function DiscoveryDocumentsStep() {
       ) : null}
 
       <div className="mt-10 flex justify-center">
-        <Button size="lg" className="h-12 px-10" disabled={lodLoading || uploadLoading} onClick={goNext}>
-          {c.continueCta}
+        <Button
+          size="lg"
+          className="h-12 px-10"
+          disabled={lodLoading || uploadLoading || submitting}
+          onClick={() => {
+            if (applicationConsent && !submissionResult) {
+              void submitApplication(applicationConsent);
+              return;
+            }
+            goNext();
+          }}
+        >
+          {applicationConsent && !submissionResult ? "Submit application" : c.continueCta}
           <ArrowRight className="h-4 w-4" />
         </Button>
       </div>

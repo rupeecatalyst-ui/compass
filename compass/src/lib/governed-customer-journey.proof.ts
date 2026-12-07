@@ -92,4 +92,18 @@ const publishedPayload = buildCompassAnswersPayload(
 assert.equal(publishedPayload.propertyCity, "city-master-mumbai");
 assert.equal("city" in publishedPayload, false);
 
+const typedTurnover = buildCompassAnswersPayload(
+  {
+    annualTurnover: 2_00_00_000,
+    fieldAnswers: { annualTurnover: "12000000" },
+  },
+  new Set(["annualTurnover"]),
+);
+assert.equal(typedTurnover.annualTurnover, "12000000");
+const visualTurnover = buildCompassAnswersPayload(
+  { annualTurnover: 2_00_00_000 },
+  new Set(["annualTurnover"]),
+);
+assert.equal("annualTurnover" in visualTurnover, false);
+
 console.log("compass governed-customer-journey.proof: ok");
