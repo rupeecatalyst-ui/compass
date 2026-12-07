@@ -54,6 +54,7 @@ import {
   localUnpublishedJourneysEnabled,
   projectPersonalLoanJourneyConfig,
 } from "@/lib/governed-customer-questionnaire/personal-loan-project";
+import { projectLapJourneyConfig } from "@/lib/governed-customer-questionnaire/lap-project";
 
 const IDENTITY_KEYS = new Set(["mobile", "mobilePrimary", "displayName"]);
 
@@ -310,6 +311,19 @@ export async function buildCompassJourneyConfig(
     if (localUnpublishedJourneysEnabled() && definition.enterpriseProductCode === "PERSONAL_LOAN") {
       const transactionType = definition.transactionType === "balance_transfer" ? "balance_transfer" : "fresh";
       return projectPersonalLoanJourneyConfig({
+        compassProductCode: productCode,
+        enterpriseProductCode: definition.enterpriseProductCode,
+        productLabel: definition.productLabel,
+        transactionType,
+        isSecured: definition.isSecured,
+        borrowerKind: definition.borrowerKind,
+        otpVerification: compassOtpEnabled() ? "on" : "off",
+        otpEnabled: compassOtpEnabled(),
+      });
+    }
+    if (localUnpublishedJourneysEnabled() && definition.enterpriseProductCode === "LAP") {
+      const transactionType = definition.transactionType === "balance_transfer" ? "balance_transfer" : "fresh";
+      return projectLapJourneyConfig({
         compassProductCode: productCode,
         enterpriseProductCode: definition.enterpriseProductCode,
         productLabel: definition.productLabel,

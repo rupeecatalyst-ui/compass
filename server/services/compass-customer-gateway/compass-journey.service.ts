@@ -103,6 +103,8 @@ import { computeCompassAdvantage } from "./compass-advantage.service";
 import { evaluateAndPersistCompassHomeLoanAssessment } from "./compass-hl-bt-assessment.service";
 import { executePersonalLoanJourney } from "@/lib/governed-customer-questionnaire/personal-loan-execute";
 import { validatePersonalLoanAnswers } from "@/lib/governed-customer-questionnaire/personal-loan-answers";
+import { executeLapJourney } from "@/lib/governed-customer-questionnaire/lap-execute";
+import { validateLapAnswers } from "@/lib/governed-customer-questionnaire/lap-answers";
 import {
   authoritativeAdvantageBase,
   usesHomeLoanRecommendationEngine,
@@ -845,7 +847,17 @@ export const compassJourneyService = {
         throw new CompassJourneyError(checked.errors[0] ?? "INVALID_ANSWER", "Those answers cannot be saved together.", 400);
       }
     }
+    if (definition.enterpriseProductCode === "LAP") {
+      const checked = validateLapAnswers(sanitizedAnswers, "partial");
+      if (!checked.ok) {
+        throw new CompassJourneyError(checked.errors[0] ?? "INVALID_ANSWER", "Those answers cannot be saved together.", 400);
+      }
+    }
     const mapped = answersToSnapshotFields(sanitizedAnswers);
+    if (definition.enterpriseProductCode === "LAP") {
+      const checked = validateLapAnswers(sanitizedAnswers, "partial");
+      if (checked.ok && checked.transaction) mapped.productFields.transactionType = checked.transaction;
+    }
     mapped.productFields.lendingType = definition.isSecured ? "secured" : "unsecured";
     mapped.productFields.transactionType = definition.transactionType;
 
@@ -1030,6 +1042,17 @@ export const compassJourneyService = {
         : await resolvePublishedJourney(organizationId, definition.enterpriseProductCode, pin);
     if (definition.enterpriseProductCode === "PERSONAL_LOAN") {
       const governed = executePersonalLoanJourney({ answers: readinessAnswers });
+      if (governed.errors.length > 0) {
+        throw new CompassJourneyError(
+          governed.errors[0] ?? "INVALID_ANSWER",
+          "Those answers cannot be assessed together.",
+          400,
+        );
+      }
+      recommendations = governed.recommendations;
+      advantage = null;
+    } else if (definition.enterpriseProductCode === "LAP") {
+      const governed = executeLapJourney({ answers: readinessAnswers });
       if (governed.errors.length > 0) {
         throw new CompassJourneyError(
           governed.errors[0] ?? "INVALID_ANSWER",

@@ -1,0 +1,78 @@
+import type { StructuredProgrammePayload } from "@/types/product-programme-operations";
+
+function programme(patch: Partial<StructuredProgrammePayload>): StructuredProgrammePayload {
+  return {
+    lenderId: "lender-lap",
+    productCode: "LAP",
+    code: "LAP-LOCAL",
+    label: "Loan Against Property",
+    applicantTypes: [],
+    employmentTypes: ["self-employed-professional", "self-employed-business"],
+    employmentFamily: "self_employed",
+    legalConstitutions: ["individual", "proprietorship", "partnership", "llp", "private_limited", "public_limited", "other_approved"],
+    residencyEligibility: [],
+    customerSegments: [],
+    propertyTypes: ["residential"],
+    propertyCategories: ["residential"],
+    constructionStatuses: [],
+    transactionTypes: [],
+    geographyStates: [],
+    geographyCities: [],
+    minCibil: 700,
+    maxCibil: null,
+    minAge: null,
+    maxAge: null,
+    incomeAssessmentMethods: ["turnover"],
+    minTenureMonths: 12,
+    maxTenureMonths: 180,
+    minLoanAmountExact: "2500000.00",
+    maxLoanAmountExact: "50000000.00",
+    minIncomeExact: null,
+    maxIncomeExact: null,
+    processingFeeAmountExact: null,
+    minRoiExact: "8.50",
+    maxRoiExact: null,
+    processingFeePctExact: null,
+    minLtvExact: null,
+    maxLtvExact: "50.00",
+    minFoirExact: null,
+    maxFoirExact: null,
+    minDbrExact: null,
+    maxDbrExact: null,
+    spreadExact: null,
+    rateType: "floating",
+    benchmarkCode: "repo",
+    processingFeeLabel: null,
+    concessions: [],
+    deviationCategories: [],
+    policyVersionId: "local-lap-policy",
+    creditRiskPolicyRef: null,
+    requiredDocumentTypeIds: [],
+    requiredDocuments: [],
+    averageTatDays: null,
+    effectiveFrom: "2026-01-01",
+    reviewAt: "2027-01-01",
+    effectiveUntil: null,
+    notes: "Local unpublished fixture. Not a production lending policy.",
+    remarks: null,
+    additionalEligibilityFilters: null,
+    ...patch,
+  };
+}
+
+/** Controlled local programmes. They are not production policies and are not published. */
+export function lapLocalProgrammes(): Array<{ lenderName: string; programme: StructuredProgrammePayload }> {
+  return [
+    { lenderName: "Axis Bank", programme: programme({ lenderId: "axis-bank", code: "LAP-AXIS", minRoiExact: "8.50", minCibil: 700, propertyCategories: ["residential"] }) },
+    {
+      lenderName: "HDFC Bank",
+      programme: programme({
+        lenderId: "hdfc-bank",
+        code: "LAP-HDFC",
+        minRoiExact: "10.50",
+        minCibil: 730,
+        propertyCategories: ["residential", "commercial"],
+      }),
+    },
+  ];
+}
