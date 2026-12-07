@@ -46,7 +46,7 @@ const NATURE_LABELS: Record<string, string> = {
   other: "Other (specify)",
 };
 
-const masterIds = new Set(ECM_NATURE_OF_BUSINESS_OPTIONS.map((option) => option.id));
+const masterIds = new Set<string>(ECM_NATURE_OF_BUSINESS_OPTIONS.map((option) => option.id));
 export const LAP_NATURE_OPTIONS = Object.entries(NATURE_LABELS).map(([value, label]) => {
   if (!masterIds.has(value)) throw new Error(`NATURE_MASTER_MISSING:${value}`);
   return { value, label };

@@ -12,6 +12,8 @@ import type { PublicCibilAnswer } from "@/lib/governed-customer-questionnaire/ci
 import { lapJourneyDraft } from "@/lib/governed-customer-questionnaire/lap-draft";
 import type { AnswerBag } from "@/lib/governed-customer-questionnaire/personal-loan-answers";
 
+export type { AnswerBag };
+
 export type LapTransaction = "fresh" | "balance_transfer" | "balance_transfer_top_up";
 
 export type LapAnswerResult =

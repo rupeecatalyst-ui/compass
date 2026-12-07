@@ -67,7 +67,8 @@ function applyBand(assessment: PersonalLoanAssessment, band: PublicCibilAnswer, 
   const supported = next.financial.incomeSupportedFunding;
   const requested = next.funding.requestedAmount;
   const cap = next.funding.programmeMaximum;
-  const offer = supported && requested && cap ? minKnownMoney([requested, supported, cap]) : null;
+  if (!supported || !requested || !cap) return next;
+  const offer = minKnownMoney([requested, supported, cap]);
   if (!offer) return next;
   next.outcome = "fully_assessed_eligible";
   next.funding.tentativeEligibleOffer = offer;
