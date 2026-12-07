@@ -48,14 +48,15 @@ assert.ok(occupancyField);
 occupancyField.visibleWhen = { op: "equals", fieldId: "propertyType", value: "commercial" };
 assert.equal(validateJourneyDraft(governed).ok, true);
 
-const previousNodeEnv = process.env.NODE_ENV;
-const previousFixtures = process.env.GOVERNED_LOCAL_JOURNEY_FIXTURES;
-process.env.NODE_ENV = "production";
-process.env.GOVERNED_LOCAL_JOURNEY_FIXTURES = "0";
+const env = process.env as { NODE_ENV?: string; GOVERNED_LOCAL_JOURNEY_FIXTURES?: string };
+const previousNodeEnv = env.NODE_ENV;
+const previousFixtures = env.GOVERNED_LOCAL_JOURNEY_FIXTURES;
+env.NODE_ENV = "production";
+env.GOVERNED_LOCAL_JOURNEY_FIXTURES = "0";
 assert.equal(localUnpublishedJourneysEnabled(), false);
-process.env.NODE_ENV = previousNodeEnv;
-if (previousFixtures == null) delete process.env.GOVERNED_LOCAL_JOURNEY_FIXTURES;
-else process.env.GOVERNED_LOCAL_JOURNEY_FIXTURES = previousFixtures;
+env.NODE_ENV = previousNodeEnv;
+if (previousFixtures == null) delete env.GOVERNED_LOCAL_JOURNEY_FIXTURES;
+else env.GOVERNED_LOCAL_JOURNEY_FIXTURES = previousFixtures;
 
 const draft = {
   id: "opp-1",

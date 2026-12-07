@@ -55,17 +55,17 @@ function RepeatableLoansQuestion({
   label,
   helpText,
   value,
-  children,
+  repeatableFields,
   onCommit,
 }: {
   label: string;
   helpText?: string;
   value: string;
-  children?: Array<{ fieldId: string; label: string; fieldType: string; options?: { value: string; label: string }[] }>;
+  repeatableFields?: Array<{ fieldId: string; label: string; fieldType: string; options?: { value: string; label: string }[] }>;
   onCommit: (next: string) => void;
 }) {
-  const fields = children?.length
-    ? children
+  const fields = repeatableFields?.length
+    ? repeatableFields
     : [
         { fieldId: "lenderId", label: "Who is your existing lender?", fieldType: "searchable_master" },
         { fieldId: "originalAmount", label: "What is your loan amount?", fieldType: "currency" },
@@ -421,7 +421,7 @@ export function DiscoveryConfiguredQuestions({
         label={questionLabel}
         helpText={field.helpText}
         value={bag[field.fieldId] ?? ""}
-        children={field.children}
+        repeatableFields={field.children}
         onCommit={(next) => save(next)}
       />
     );

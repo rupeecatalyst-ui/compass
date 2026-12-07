@@ -6,10 +6,17 @@ import {
   applicableFacilities,
   evaluateWorkingCapitalPreliminaryGate,
 } from "@/lib/governed-customer-questionnaire/working-capital-policy";
+import type { AnswerBag } from "@/lib/governed-customer-questionnaire/personal-loan-answers";
+
+function text(answers: AnswerBag, key: string): string {
+  const value = answers[key];
+  return value == null ? "" : String(value);
+}
 
 const ASSESSED_PRODUCTS = new Set(["WORKING_CAPITAL_SECURED", "WORKING_CAPITAL_UNSECURED"]);
 
-export function validateWorkingCapitalFacilities(raw: string): { ok: true; count: number } | { ok: false; errors: string[] } {
+export function validateWorkingCapitalFacilities(raw: string | number | boolean): { ok: true; count: number } | { ok: false; errors: string[] } {
+  if (typeof raw !== "string") return { ok: false, errors: ["FACILITY_INVALID"] };
   let rows: Array<Record<string, string>>;
   try {
     const parsed = JSON.parse(raw) as Array<Record<string, string>>;
@@ -28,7 +35,7 @@ export function validateWorkingCapitalFacilities(raw: string): { ok: true; count
 }
 
 export function executeWorkingCapitalJourney(input: {
-  answers: Record<string, string>;
+  answers: AnswerBag;
   programmes?: Array<{ programmeId: string; productCode: string }>;
   vintageYears?: string;
   historicalTurnoverYears?: number;
@@ -42,17 +49,17 @@ export function executeWorkingCapitalJourney(input: {
   scoringWeights: typeof WORKING_CAPITAL_SCORING_WEIGHTS | null;
   recommendations: CompassRecommendationsDto;
 } {
-  const purposes = (input.answers.fundingPurpose ?? "").split(",").map((item) => item.trim()).filter(Boolean);
+  const purposes = text(input.answers, "fundingPurpose").split(",").map((item) => item.trim()).filter(Boolean);
   const applicable = applicableFacilities(purposes);
   const assessed = [...new Set((input.programmes ?? []).map((programme) => programme.productCode).filter((code) => ASSESSED_PRODUCTS.has(code)))];
-  if (input.answers.hasExistingFacilities === "yes") {
-    const facilities = validateWorkingCapitalFacilities(input.answers.existingFacilities ?? "");
+  if (text(input.answers, "hasExistingFacilities") === "yes") {
+    const facilities = validateWorkingCapitalFacilities(text(input.answers, "existingFacilities"));
     if (!facilities.ok) {
       return closed(facilities.errors, "invalid", applicable, assessed);
     }
   }
   const gate = evaluateWorkingCapitalPreliminaryGate({
-    vintageYears: input.vintageYears ?? input.answers.businessVintageYears,
+    vintageYears: input.vintageYears ?? text(input.answers, "businessVintageYears"),
     historicalTurnoverYears: input.historicalTurnoverYears,
   });
   if (gate.status === "missing") {

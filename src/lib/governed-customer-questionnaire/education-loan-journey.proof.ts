@@ -43,7 +43,7 @@ const salaried = {
   cibilBand: "band_750_plus",
   repaymentHistory: "all_on_time",
 };
-const base = unsecuredBusinessLoanLocalProgrammes()[0];
+const base = unsecuredBusinessLoanLocalProgrammes()[0]?.programme;
 if (!base) throw new Error("missing fixture");
 const securedProgramme = { ...base, productCode: "EDUCATION_LOAN", code: "EDU-SEC", propertyTypes: ["residential"], propertyCategories: ["residential"], maxLtvExact: "50.00" };
 const unsecuredProgramme = { ...base, productCode: "EDUCATION_LOAN", code: "EDU-UNSEC", propertyTypes: ["not_applicable"], propertyCategories: [], maxLtvExact: null };
