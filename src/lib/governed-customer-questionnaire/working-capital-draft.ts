@@ -1,6 +1,7 @@
 import type { JourneyDraft, JourneyFieldDraft } from "@/lib/product-journey/publication";
 import { lapJourneyDraft } from "@/lib/governed-customer-questionnaire/lap-draft";
 import { personalLoanJourneyDraft } from "@/lib/governed-customer-questionnaire/personal-loan-draft";
+import { WORKING_CAPITAL_PUBLIC_DISCOVERY } from "@/lib/governed-customer-questionnaire/working-capital-policy";
 
 const FACILITY_OPTIONS = [
   { value: "cash_credit", label: "Cash Credit (CC)" },
@@ -143,11 +144,13 @@ export function workingCapitalJourneyDraft(): JourneyDraft {
         fieldId: "fundingRequirement",
         stageId: "questions",
         label: "How much funding do you require?",
-        helpText: "The public funding range is pending business approval. Additional funding is captured as the additional amount only.",
+        helpText: "Additional funding is captured as the additional amount only.",
         fieldType: "currency",
         required: true,
         sequence: 110,
         purpose: "recommendation",
+        min: Number(WORKING_CAPITAL_PUBLIC_DISCOVERY.min),
+        max: Number(WORKING_CAPITAL_PUBLIC_DISCOVERY.max),
       },
       {
         fieldId: "fundingPurpose",

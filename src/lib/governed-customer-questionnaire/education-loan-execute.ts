@@ -1,6 +1,9 @@
 import type { CompassRecommendationsDto } from "@/types/compass-customer-gateway";
 import type { StructuredProgrammePayload } from "@/types/product-programme-operations";
 import { securityPosture } from "@/lib/lender-policy-evaluation/products";
+import { compareMoney } from "@/lib/lender-policy-evaluation/funding";
+import { resolveEffectiveRoiCategoryConfiguration, type RoiCategoryConfigurationRow, type RoiCategoryResolution } from "@/lib/lender-category-gate/roi-category-configuration";
+import { EDUCATION_LOAN_PUBLIC_DISCOVERY } from "@/lib/governed-customer-questionnaire/education-loan-draft";
 import {
   EDUCATION_LOAN_PENDING,
   EDUCATION_LOAN_SCORING_WEIGHTS,
@@ -44,6 +47,12 @@ export function validateEducationLoanAnswers(
     errors.push("UNSECURED_PROFILE_CONTRADICTS_PROPERTY");
   }
   if (text(answers, "courseType") || text(answers, "fieldOfStudy")) errors.push("COURSE_OPTIONS_PENDING");
+  const funding = text(answers, "fundingRequirement");
+  if (funding) {
+    const below = compareMoney(funding, EDUCATION_LOAN_PUBLIC_DISCOVERY.min);
+    const above = compareMoney(funding, EDUCATION_LOAN_PUBLIC_DISCOVERY.max);
+    if (below == null || above == null || below < 0 || above > 0) errors.push("OUTSIDE_PUBLIC_DISCOVERY_RANGE");
+  }
   if (mode === "complete") {
     for (const field of educationLoanJourneyDraft().fields) {
       if (!field.required || !visible(answers, field.fieldId)) continue;
@@ -66,11 +75,13 @@ export function educationProfilesConsidered(
 export function executeEducationLoanJourney(input: {
   answers: AnswerBag;
   programmes?: StructuredProgrammePayload[];
+  roiCategoryRows?: readonly RoiCategoryConfigurationRow[];
 }): {
   errors: string[];
   pending: string[];
   consideredProgrammeIds: string[];
   scoringWeights: typeof EDUCATION_LOAN_SCORING_WEIGHTS | null;
+  roiCategoryConfiguration: RoiCategoryResolution;
   recommendations: CompassRecommendationsDto;
 } {
   const checked = validateEducationLoanAnswers(input.answers, "complete");
@@ -80,6 +91,7 @@ export function executeEducationLoanJourney(input: {
       pending: PENDING,
       consideredProgrammeIds: [],
       scoringWeights: null,
+      roiCategoryConfiguration: { status: "missing" },
       recommendations: {
         status: "unavailable",
         message: checked.errors[0] ?? "INVALID_ANSWER",
@@ -90,11 +102,14 @@ export function executeEducationLoanJourney(input: {
     };
   }
   const considered = educationProfilesConsidered(text(input.answers, "collateralChoice"), input.programmes ?? []);
+  const profile = text(input.answers, "collateralChoice") === "yes" ? "secured" : "unsecured";
+  const resolution = resolveEffectiveRoiCategoryConfiguration(input.roiCategoryRows ?? [], "EDUCATION_LOAN", profile);
   return {
     errors: [],
     pending: PENDING,
     consideredProgrammeIds: considered,
     scoringWeights: EDUCATION_LOAN_SCORING_WEIGHTS,
+    roiCategoryConfiguration: resolution,
     recommendations: {
       status: "pending",
       message: "Education Loan recommendations stay closed until the pending business configuration is published.",

@@ -22,7 +22,8 @@ assert.deepEqual(
   ],
 );
 assert.deepEqual(draft.fields.find((field) => field.fieldId === "courseType")?.options, []);
-assert.equal(draft.fields.find((field) => field.fieldId === "fundingRequirement")?.min, undefined);
+assert.equal(draft.fields.find((field) => field.fieldId === "fundingRequirement")?.min, 100000);
+assert.equal(draft.fields.find((field) => field.fieldId === "fundingRequirement")?.max, 30000000);
 assert.equal(EDUCATION_LOAN_SCORING_WEIGHTS.secured.roi + EDUCATION_LOAN_SCORING_WEIGHTS.secured.ltv + EDUCATION_LOAN_SCORING_WEIGHTS.secured.financialAssessment + EDUCATION_LOAN_SCORING_WEIGHTS.secured.cibil + EDUCATION_LOAN_SCORING_WEIGHTS.secured.repaymentHistory, 100);
 
 const salaried = {
@@ -53,6 +54,10 @@ assert.deepEqual(result.pending, [...EDUCATION_LOAN_PENDING]);
 assert.deepEqual(result.consideredProgrammeIds, ["EDU-UNSEC"]);
 assert.equal(result.recommendations.cards.length, 0);
 assert.equal(result.recommendations.assistedOffer, null);
+assert.equal(result.roiCategoryConfiguration.status, "missing");
+const belowRange = executeEducationLoanJourney({ answers: { ...salaried, fundingRequirement: "99999" } });
+assert.ok(belowRange.errors.includes("OUTSIDE_PUBLIC_DISCOVERY_RANGE"));
+assert.equal(belowRange.recommendations.assistedOffer, null);
 
 const cross = executeEducationLoanJourney({ answers: { ...salaried, collateralChoice: "yes", propertyType: "residential", propertyOccupancy: "self_occupied", propertyCity: "Mumbai", propertyMarketValue: "5000000", existingMortgage: "no" }, programmes: [securedProgramme, unsecuredProgramme] });
 assert.deepEqual(cross.consideredProgrammeIds, ["EDU-SEC"]);

@@ -2,12 +2,11 @@ import type { JourneyCondition, JourneyDraft, JourneyFieldDraft } from "@/lib/pr
 import { lapJourneyDraft } from "@/lib/governed-customer-questionnaire/lap-draft";
 import { personalLoanJourneyDraft } from "@/lib/governed-customer-questionnaire/personal-loan-draft";
 
+export const EDUCATION_LOAN_PUBLIC_DISCOVERY = { min: "100000.00", max: "30000000.00" } as const;
+
 export const EDUCATION_LOAN_PENDING = [
-  "FUNDING_RANGE_PENDING",
   "COURSE_OPTIONS_PENDING",
   "QUESTION_SEQUENCE_PENDING",
-  "ROI_CATEGORY_PENDING",
-  "ADVANTAGE_PENDING",
   "SCORE_CONVERSION_PENDING",
 ] as const;
 
@@ -156,11 +155,12 @@ export function educationLoanJourneyDraft(): JourneyDraft {
         fieldId: "fundingRequirement",
         stageId: "questions",
         label: "How much funding do you require?",
-        helpText: "The public funding range is pending business approval.",
         fieldType: "currency",
         required: true,
         sequence: 190,
         purpose: "recommendation",
+        min: Number(EDUCATION_LOAN_PUBLIC_DISCOVERY.min),
+        max: Number(EDUCATION_LOAN_PUBLIC_DISCOVERY.max),
       },
       {
         fieldId: "collateralChoice",

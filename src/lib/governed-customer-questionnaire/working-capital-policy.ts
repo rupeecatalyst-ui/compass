@@ -18,13 +18,12 @@ export const WORKING_CAPITAL_PURPOSE_FACILITIES = {
 export const WORKING_CAPITAL_EXECUTIVE_MESSAGE =
   "Based on your current business profile, our executive shall get in touch with you to explore other suitable funding products and opportunities.";
 
+export const WORKING_CAPITAL_PUBLIC_DISCOVERY = { min: "2500000.00", max: "1000000000.00" } as const;
+
 export const WORKING_CAPITAL_PENDING = [
-  "FUNDING_RANGE_PENDING",
   "FINANCIAL_QUESTIONS_PENDING",
   "COLLATERAL_OPTIONS_PENDING",
   "CONDUCT_OPTIONS_PENDING",
-  "ROI_CATEGORY_PENDING",
-  "ADVANTAGE_PENDING",
   "BUREAU_SCORING_PENDING",
   "SCORE_CONVERSION_PENDING",
 ] as const;

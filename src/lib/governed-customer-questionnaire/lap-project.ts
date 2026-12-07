@@ -84,7 +84,7 @@ export function projectLapJourneyConfig(input: {
       label: stage.label,
       sequence: stage.sequence,
     })),
-    advantageEnabled: false,
+    advantageEnabled: draft.advantageEnabled,
     consentVersion: draft.consentVersion,
     confirmation: draft.confirmation,
     requestedAmountMax: Number.isInteger(maximum) ? maximum : null,

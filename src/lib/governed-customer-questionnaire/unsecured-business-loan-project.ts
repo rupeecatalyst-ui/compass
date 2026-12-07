@@ -77,7 +77,7 @@ export function projectUnsecuredBusinessLoanJourneyConfig(input: {
     stages: stages.map((stage) => stage.stageId),
     journeyVersion: 1,
     journeyStages: stages.map((stage) => ({ stageId: stage.stageId, kind: stage.kind, label: stage.label, sequence: stage.sequence })),
-    advantageEnabled: false,
+    advantageEnabled: draft.advantageEnabled,
     consentVersion: draft.consentVersion,
     confirmation: draft.confirmation,
     requestedAmountMax: Number.isInteger(maximum) ? maximum : null,

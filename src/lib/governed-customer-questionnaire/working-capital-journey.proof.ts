@@ -51,7 +51,14 @@ assert.deepEqual(ready.assessedProductCodes, ["WORKING_CAPITAL_SECURED", "WORKIN
 assert.equal(ready.renewalAffectsScore, false);
 assert.ok(ready.applicableFacilityTypes.includes("cash_credit"));
 assert.ok(ready.applicableFacilityTypes.includes("term_loan"));
-assert.ok(ready.pending.includes("FUNDING_RANGE_PENDING"));
+assert.equal(ready.pending.includes("FUNDING_RANGE_PENDING"), false);
+const outside = executeWorkingCapitalJourney({
+  answers: { hasExistingFacilities: "no", fundingPurpose: "stock", fundingRequirement: "100000" },
+  vintageYears: "8",
+  historicalTurnoverYears: 2,
+});
+assert.ok(outside.errors.includes("OUTSIDE_PUBLIC_DISCOVERY_RANGE"));
+assert.equal(outside.recommendations.assistedOffer, null);
 assert.ok(ready.pending.includes("SCORE_CONVERSION_PENDING"));
 
 console.log("WORKING_CAPITAL_JOURNEY: PASS");

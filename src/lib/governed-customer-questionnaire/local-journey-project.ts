@@ -78,10 +78,10 @@ export function projectLocalJourneyConfig(draft: JourneyDraft, input: {
     stages: stages.map((stage) => stage.stageId),
     journeyVersion: 1,
     journeyStages: stages.map((stage) => ({ stageId: stage.stageId, kind: stage.kind, label: stage.label, sequence: stage.sequence })),
-    advantageEnabled: false,
+    advantageEnabled: draft.advantageEnabled,
     consentVersion: draft.consentVersion,
     confirmation: draft.confirmation,
-    requestedAmountMax: null,
+    requestedAmountMax: draft.fields.find((field) => field.fieldId === "fundingRequirement")?.max ?? null,
     requestedAmountMaxLabel: null,
     dtoSource: "local_unpublished_journey",
   };

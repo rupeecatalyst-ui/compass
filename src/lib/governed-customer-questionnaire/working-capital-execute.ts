@@ -1,7 +1,9 @@
 import type { CompassRecommendationsDto } from "@/types/compass-customer-gateway";
+import { compareMoney } from "@/lib/lender-policy-evaluation/funding";
 import {
   WORKING_CAPITAL_EXECUTIVE_MESSAGE,
   WORKING_CAPITAL_PENDING,
+  WORKING_CAPITAL_PUBLIC_DISCOVERY,
   WORKING_CAPITAL_SCORING_WEIGHTS,
   applicableFacilities,
   evaluateWorkingCapitalPreliminaryGate,
@@ -52,6 +54,14 @@ export function executeWorkingCapitalJourney(input: {
   const purposes = text(input.answers, "fundingPurpose").split(",").map((item) => item.trim()).filter(Boolean);
   const applicable = applicableFacilities(purposes);
   const assessed = [...new Set((input.programmes ?? []).map((programme) => programme.productCode).filter((code) => ASSESSED_PRODUCTS.has(code)))];
+  const funding = text(input.answers, "fundingRequirement");
+  if (funding) {
+    const below = compareMoney(funding, WORKING_CAPITAL_PUBLIC_DISCOVERY.min);
+    const above = compareMoney(funding, WORKING_CAPITAL_PUBLIC_DISCOVERY.max);
+    if (below == null || above == null || below < 0 || above > 0) {
+      return closed(["OUTSIDE_PUBLIC_DISCOVERY_RANGE"], "invalid", applicable, assessed);
+    }
+  }
   if (text(input.answers, "hasExistingFacilities") === "yes") {
     const facilities = validateWorkingCapitalFacilities(text(input.answers, "existingFacilities"));
     if (!facilities.ok) {

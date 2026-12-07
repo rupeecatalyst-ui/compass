@@ -175,7 +175,7 @@ function RepeatableLoansQuestion({
           className="w-full rounded-2xl border border-white/[0.08] p-4 text-sm font-medium"
           onClick={() => commit([...rows, { id: `entry-${rows.length + 1}-${Date.now()}`, ...Object.fromEntries(fields.map((child) => [child.fieldId, ""])) }])}
         >
-          Add Another
+          {fields.some((child) => child.fieldId === "originalAmount") ? "Add Another Loan" : "Add Another"}
         </button>
       </div>
     </DiscoveryQuestionFrame>
