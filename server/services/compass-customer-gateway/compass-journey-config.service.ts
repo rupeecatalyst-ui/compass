@@ -50,6 +50,10 @@ import {
   type JourneyCondition,
   type JourneyDraft,
 } from "@/lib/product-journey/publication";
+import {
+  localUnpublishedJourneysEnabled,
+  projectPersonalLoanJourneyConfig,
+} from "@/lib/governed-customer-questionnaire/personal-loan-project";
 
 const IDENTITY_KEYS = new Set(["mobile", "mobilePrimary", "displayName"]);
 
@@ -303,6 +307,19 @@ export async function buildCompassJourneyConfig(
     };
   }
   if (!published) {
+    if (localUnpublishedJourneysEnabled() && definition.enterpriseProductCode === "PERSONAL_LOAN") {
+      const transactionType = definition.transactionType === "balance_transfer" ? "balance_transfer" : "fresh";
+      return projectPersonalLoanJourneyConfig({
+        compassProductCode: productCode,
+        enterpriseProductCode: definition.enterpriseProductCode,
+        productLabel: definition.productLabel,
+        transactionType,
+        isSecured: definition.isSecured,
+        borrowerKind: definition.borrowerKind,
+        otpVerification: compassOtpEnabled() ? "on" : "off",
+        otpEnabled: compassOtpEnabled(),
+      });
+    }
     return {
       ...base,
       configVersion: partnerConfig.version || ENTERPRISE_IDC_VERSION,

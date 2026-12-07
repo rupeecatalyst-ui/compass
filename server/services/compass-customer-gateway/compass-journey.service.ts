@@ -101,7 +101,8 @@ import {
 import { ProductJourneyStoreError } from "@/lib/product-journey/store";
 import { computeCompassAdvantage } from "./compass-advantage.service";
 import { evaluateAndPersistCompassHomeLoanAssessment } from "./compass-hl-bt-assessment.service";
-import { projectHlBtEngineRecommendations } from "./compass-recommendations.service";
+import { executePersonalLoanJourney } from "@/lib/governed-customer-questionnaire/personal-loan-execute";
+import { validatePersonalLoanAnswers } from "@/lib/governed-customer-questionnaire/personal-loan-answers";
 import {
   authoritativeAdvantageBase,
   usesHomeLoanRecommendationEngine,
@@ -696,7 +697,7 @@ export const compassJourneyService = {
             : {}),
           compassMobileVerified: otpOn,
           compassProductCode: definition.enterpriseProductCode,
-          ...(journeyConfig.journeyVersion
+          ...(journeyConfig.dtoSource === "published_product_journey" && journeyConfig.journeyVersion
             ? { compassJourneyVersion: journeyConfig.journeyVersion }
             : {}),
           compassLendingType: definition.isSecured ? "secured" : "unsecured",
@@ -837,6 +838,12 @@ export const compassJourneyService = {
         );
       }
       sanitizedAnswers[HOME_LOAN_PROPERTY_CITY_FIELD_ID] = city.id;
+    }
+    if (definition.enterpriseProductCode === "PERSONAL_LOAN") {
+      const checked = validatePersonalLoanAnswers(sanitizedAnswers, "partial");
+      if (!checked.ok) {
+        throw new CompassJourneyError(checked.errors[0] ?? "INVALID_ANSWER", "Those answers cannot be saved together.", 400);
+      }
     }
     const mapped = answersToSnapshotFields(sanitizedAnswers);
     mapped.productFields.lendingType = definition.isSecured ? "secured" : "unsecured";
@@ -1021,7 +1028,18 @@ export const compassJourneyService = {
       pin == null
         ? null
         : await resolvePublishedJourney(organizationId, definition.enterpriseProductCode, pin);
-    if (usesHomeLoanRecommendationEngine(definition.enterpriseProductCode)) {
+    if (definition.enterpriseProductCode === "PERSONAL_LOAN") {
+      const governed = executePersonalLoanJourney({ answers: readinessAnswers });
+      if (governed.errors.length > 0) {
+        throw new CompassJourneyError(
+          governed.errors[0] ?? "INVALID_ANSWER",
+          "Those answers cannot be assessed together.",
+          400,
+        );
+      }
+      recommendations = governed.recommendations;
+      advantage = null;
+    } else if (usesHomeLoanRecommendationEngine(definition.enterpriseProductCode)) {
       try {
         const assessed = await evaluateAndPersistCompassHomeLoanAssessment({
           organizationId,

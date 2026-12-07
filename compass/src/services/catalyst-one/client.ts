@@ -207,6 +207,7 @@ export async function fetchDiscoveryIntelligence(input: {
         reasons: string[];
         benefits: string[];
         tentativeOfferLabel?: string | null;
+        offerCaption?: string | null;
         requestedAmountLabel?: string | null;
         shortfallLabel?: string | null;
         tenureLabel?: string | null;
@@ -237,6 +238,7 @@ export async function fetchDiscoveryIntelligence(input: {
       reasons: card.reasons,
       benefits: card.benefits,
       tentativeOffer: card.tentativeOfferLabel ?? null,
+      offerCaption: card.offerCaption ?? null,
       requestedAmount: card.requestedAmountLabel ?? null,
       shortfall: card.shortfallLabel ?? null,
       tenure: card.tenureLabel ?? null,

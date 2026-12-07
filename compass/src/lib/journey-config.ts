@@ -81,7 +81,15 @@ export function mobileOtpProgression(
  * A product code only selects which definition to render.
  * When no published version is present, the caller keeps the legacy sequence.
  */
-/** Drop answers whose published visibility rule no longer matches. */
+/** Published and local unpublished journeys persist only their configured field ids. */
+export function governedJourneyFieldIds(
+  config: CompassJourneyConfig | null | undefined,
+): string[] | undefined {
+  if (config?.dtoSource !== "published_product_journey" && config?.dtoSource !== "local_unpublished_journey") {
+    return undefined;
+  }
+  return config.fields.map((field) => field.fieldId);
+}
 export function clearInapplicablePublishedAnswers(
   fields: readonly CompassJourneyConfigField[],
   bag: Record<string, string>,
@@ -108,7 +116,12 @@ export function ensurePublishedFieldsAreReached(
   order: readonly string[],
   config: CompassJourneyConfig | null | undefined,
 ): string[] {
-  if (!config || config.dtoSource !== "published_product_journey") return [...order];
+  if (
+    !config ||
+    (config.dtoSource !== "published_product_journey" && config.dtoSource !== "local_unpublished_journey")
+  ) {
+    return [...order];
+  }
   const present = new Set(order);
   const missing = (config.fields ?? []).filter((field) => {
     if (field.capture === false || !field.required) return false;
@@ -128,6 +141,9 @@ export function publicStageOrder(
   config: CompassJourneyConfig | null | undefined,
 ): string[] | null {
   if (!config?.journeyVersion) return null;
+  if (config.dtoSource !== "published_product_journey" && config.dtoSource !== "local_unpublished_journey") {
+    return null;
+  }
   const stages = (config.stages ?? []).filter((stageId) => {
     if (stageId === "otp" && config.otpVerification !== "on") return false;
     if (stageId === "mobile" && config.mobileCapture === "off") return false;

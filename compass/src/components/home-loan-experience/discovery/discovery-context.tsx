@@ -28,6 +28,7 @@ import {
   clearInapplicablePublishedAnswers,
   ensurePublishedFieldsAreReached,
   governedDiscoveryStepOrder,
+  governedJourneyFieldIds,
   isMonthlyIncomeStepRequired,
   isVacantApplicationStage,
   publicStageOrder,
@@ -467,9 +468,7 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
           journeySessionToken,
           productCode,
           next,
-          journeyConfig?.dtoSource === "published_product_journey"
-            ? journeyConfig.fields.map((field) => field.fieldId)
-            : undefined,
+          governedJourneyFieldIds(journeyConfig),
         );
       }
       return next;
@@ -498,9 +497,7 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
           journeySessionToken,
           productCode,
           next,
-          journeyConfig?.dtoSource === "published_product_journey"
-            ? journeyConfig.fields.map((field) => field.fieldId)
-            : undefined,
+          governedJourneyFieldIds(journeyConfig),
         );
       }
       return next;
@@ -526,9 +523,7 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
           journeySessionToken,
           productCode,
           next,
-          journeyConfig?.dtoSource === "published_product_journey"
-            ? journeyConfig.fields.map((field) => field.fieldId)
-            : undefined,
+          governedJourneyFieldIds(journeyConfig),
         );
       }
       return result.status;

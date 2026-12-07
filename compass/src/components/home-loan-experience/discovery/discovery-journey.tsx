@@ -89,6 +89,10 @@ function MobileStep() {
   const [error, setError] = useState<string | null>(null);
   const reduceMotion = useReducedMotion();
   const c = discoveryCopy.mobile;
+  const governedMobile =
+    journeyConfig?.dtoSource === "local_unpublished_journey"
+      ? journeyConfig.fields.find((field) => field.fieldId === "mobile")?.label
+      : undefined;
   const otpProgression = mobileOtpProgression(journeyConfig);
 
   const canSend = answers.mobile.length >= 10;
@@ -123,7 +127,7 @@ function MobileStep() {
 
   return (
     <DiscoveryScreen stepKey="mobile">
-      <QuestionHeader heading={c.heading} helper={c.helper} />
+      <QuestionHeader heading={governedMobile || c.heading} helper={c.helper} />
       <div className="mx-auto w-full max-w-md space-y-4">
         <AnimatePresence mode="wait">
           {phase === "form" ? (

@@ -1,0 +1,78 @@
+import type { StructuredProgrammePayload } from "@/types/product-programme-operations";
+
+function programme(patch: Partial<StructuredProgrammePayload>): StructuredProgrammePayload {
+  return {
+    lenderId: "lender-pl",
+    productCode: "PERSONAL_LOAN",
+    code: "PL-LOCAL",
+    label: "Personal Loan",
+    applicantTypes: [],
+    employmentTypes: ["salaried"],
+    employmentFamily: "salaried",
+    legalConstitutions: [],
+    residencyEligibility: [],
+    customerSegments: [],
+    propertyTypes: ["not_applicable"],
+    propertyCategories: [],
+    constructionStatuses: [],
+    transactionTypes: [],
+    geographyStates: [],
+    geographyCities: [],
+    minCibil: 700,
+    maxCibil: null,
+    minAge: 21,
+    maxAge: 60,
+    incomeAssessmentMethods: ["salary"],
+    minTenureMonths: 12,
+    maxTenureMonths: 60,
+    minLoanAmountExact: "100000.00",
+    maxLoanAmountExact: "2000000.00",
+    minIncomeExact: "25000.00",
+    maxIncomeExact: null,
+    processingFeeAmountExact: null,
+    minRoiExact: "12.00",
+    maxRoiExact: null,
+    processingFeePctExact: null,
+    minLtvExact: null,
+    maxLtvExact: null,
+    minFoirExact: null,
+    maxFoirExact: null,
+    minDbrExact: null,
+    maxDbrExact: "50.00",
+    spreadExact: null,
+    rateType: "floating",
+    benchmarkCode: "repo",
+    processingFeeLabel: null,
+    concessions: [],
+    deviationCategories: [],
+    policyVersionId: "local-personal-loan-policy",
+    creditRiskPolicyRef: null,
+    requiredDocumentTypeIds: [],
+    requiredDocuments: [],
+    averageTatDays: null,
+    effectiveFrom: "2026-01-01",
+    reviewAt: "2027-01-01",
+    effectiveUntil: null,
+    notes: "Local unpublished fixture. Not a production lending policy.",
+    remarks: null,
+    additionalEligibilityFilters: null,
+    ...patch,
+  };
+}
+
+/** Controlled local programmes. They are not production policies and are not published. */
+export function personalLoanLocalProgrammes(): Array<{ lenderName: string; programme: StructuredProgrammePayload }> {
+  return [
+    programme({ lenderId: "axis-bank", code: "PL-AXIS", label: "Axis Personal Loan", minRoiExact: "12.00", minCibil: 700 }),
+    programme({
+      lenderId: "hdfc-bank",
+      code: "PL-HDFC",
+      label: "HDFC Personal Loan",
+      minRoiExact: "14.00",
+      minCibil: 730,
+    }),
+  ].map((item, index) => ({
+    lenderName: index === 0 ? "Axis Bank" : "HDFC Bank",
+    programme: item,
+  }));
+}

@@ -23,6 +23,31 @@ function visible(field: CompassJourneyConfigField, answers: Record<string, strin
   return (field.visibleWhenValues ?? []).includes(current);
 }
 
+function presentedLabel(
+  field: CompassJourneyConfigField,
+  answers: { fieldLabels?: Record<string, string> },
+): string {
+  if (field.fieldId === "outstandingLoanAmount") {
+    const lender = answers.fieldLabels?.currentLendingInstitution?.trim();
+    if (lender) return `What is your outstanding loan amount with ${lender}?`;
+  }
+  return field.label;
+}
+
+function presentedOptions(
+  field: CompassJourneyConfigField,
+  bag: Record<string, string>,
+): CompassJourneyConfigField["options"] {
+  const options = field.options ?? [];
+  if (field.fieldId !== "repaymentHistory") return options;
+  const emi = Number((bag.existingMonthlyEmi ?? "").replace(/,/g, ""));
+  const mortgaged = bag.existingMortgage === "yes";
+  if (mortgaged || (Number.isFinite(emi) && emi > 0)) {
+    return options.filter((option) => option.value !== "no_existing_loans");
+  }
+  return options;
+}
+
 function required(field: CompassJourneyConfigField, answers: Record<string, string>): boolean {
   if (!visible(field, answers)) return false;
   if (field.notRequiredWhenFilled?.some((key) => (answers[key] ?? "").trim())) return false;
@@ -45,6 +70,7 @@ export function DiscoveryConfiguredQuestions({
 }) {
   const { journeyConfig, answers, setFieldAnswer, goNext, nudgeCompass } = useDiscovery();
   const [draft, setDraft] = useState("");
+  const [optionQuery, setOptionQuery] = useState("");
   const [cities, setCities] = useState<CityHit[]>([]);
   const [lenders, setLenders] = useState<Array<{ id: string; label: string }>>([]);
   const [skipped, setSkipped] = useState<string[]>([]);
@@ -89,6 +115,7 @@ export function DiscoveryConfiguredQuestions({
 
   useEffect(() => {
     setDraft("");
+    setOptionQuery("");
     setCities([]);
   }, [field?.fieldId]);
 
@@ -246,9 +273,43 @@ export function DiscoveryConfiguredQuestions({
     );
   }
 
+  const questionLabel = presentedLabel(field, answers);
+  const choices = presentedOptions(field, bag) ?? [];
+  const searchableChoices = choices.length >= 10;
+  const visibleChoices = searchableChoices && optionQuery.trim()
+    ? choices.filter((option) => option.label.toLowerCase().includes(optionQuery.trim().toLowerCase()))
+    : choices;
+
+  if (
+    journeyConfig?.dtoSource === "local_unpublished_journey" &&
+    field.fieldType === "currency" &&
+    field.min != null &&
+    field.max != null
+  ) {
+    return (
+      <GovernedMonetaryQuestion
+        key={field.fieldId}
+        fieldId={field.fieldId}
+        label={questionLabel}
+        helpText={field.helpText}
+        min={field.min}
+        max={field.max}
+        required={required(field, bag)}
+        onCommit={(exact) => save(exact)}
+        onSkip={() => {
+          const nextSkipped = [...skipped, field.fieldId];
+          setSkipped(nextSkipped);
+          if (!fields.some((item) => item.fieldId !== field.fieldId && required(item, bag) && !(bag[item.fieldId] ?? "").trim())) {
+            goNext();
+          }
+        }}
+      />
+    );
+  }
+
   return (
     <DiscoveryQuestionFrame
-      label={field.label}
+      label={questionLabel}
       helpText={field.helpText}
       message={draftInvalid ? rangeMessage : rangeMessage && !field.options?.length && field.fieldType !== "city" ? rangeMessage : null}
       action={
@@ -281,9 +342,18 @@ export function DiscoveryConfiguredQuestions({
             </button>
           ))}
         </div>
-      ) : field.options?.length ? (
+      ) : choices.length ? (
         <div className="grid gap-3">
-          {field.options.map((option) => (
+          {searchableChoices ? (
+            <input
+              value={optionQuery}
+              onChange={(event) => setOptionQuery(event.target.value)}
+              placeholder="Search options"
+              className={cn(GOVERNED_CONTROL, "px-4")}
+              aria-label={`Search ${questionLabel}`}
+            />
+          ) : null}
+          {visibleChoices.map((option) => (
             <button
               key={option.value}
               type="button"

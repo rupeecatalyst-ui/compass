@@ -75,7 +75,7 @@ export type CompassJourneyConfigDto = {
   requestedAmountMax: number | null;
   /** Customer-facing “up to” copy from Product Library. Null when no ceiling is approved. */
   requestedAmountMaxLabel: string | null;
-  dtoSource: "enterprise_initial_data_collection" | "published_product_journey";
+  dtoSource: "enterprise_initial_data_collection" | "published_product_journey" | "local_unpublished_journey";
 };
 
 export type CompassJourneyStartRequest = {
@@ -157,6 +157,8 @@ export type CompassRecommendationCardDto = {
   foirLabel?: string | null;
   compassAdvantageLabel?: string | null;
   whyThisRecommendation?: string | null;
+  /** Customer-facing label for the amount. Absent on Home Loan cards, which keep "Eligible offer". */
+  offerCaption?: string | null;
   matchState?: string | null;
   programmeId?: string | null;
   programmeVersion?: number | null;

@@ -80,6 +80,7 @@ export type LenderRecommendationResult = {
   matchScore: number | null;
   programmeRef: string | null;
   tentativeOffer?: string | null;
+  offerCaption?: string | null;
   requestedAmount?: string | null;
   shortfall?: string | null;
   tenure?: string | null;

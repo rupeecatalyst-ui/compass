@@ -38,6 +38,7 @@ function LenderRow({
 }) {
   const selected = preference != null;
   const offer = publishedCommercialLabel(lender.tentativeOffer);
+  const offerLabel = lender.offerCaption?.trim() || "Eligible offer";
   const requested = publishedCommercialLabel(lender.requestedAmount);
   const roi = publishedCommercialLabel(lender.interestRate);
   const emi = publishedCommercialLabel(lender.estimatedEmi);
@@ -78,7 +79,7 @@ function LenderRow({
         </button>
       </div>
       <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2.5 sm:grid-cols-3">
-        <Field label="Eligible offer" value={offer} />
+        <Field label={offerLabel} value={offer} />
         <Field label="Requested amount" value={requested} />
         <Field label="ROI" value={roi} emphasize />
         <Field label={emiLabel} value={emi} />
@@ -108,14 +109,17 @@ function Field({ label, value, emphasize = false }: { label: string; value: stri
 }
 
 function TalkToExpertPanel() {
-  const { requestTalkToExpert, intelligence } = useDiscovery();
+  const { requestTalkToExpert, intelligence, productCode } = useDiscovery();
   const [busy, setBusy] = useState(false);
   const sla = intelligence?.expertSla;
 
   return (
     <div className="rounded-2xl border border-primary/25 bg-primary/[0.06] p-5 text-left">
       <p className="text-sm font-medium text-foreground">
-        {sla?.borrowerCopy || "Our Home Loan Specialist will contact you within one working hour."}
+        {sla?.borrowerCopy ||
+          (productCode === "home-loan" || productCode === "home-loan-balance-transfer"
+            ? "Our Home Loan Specialist will contact you within one working hour."
+            : "A Rupee Catalyst specialist will contact you.")}
       </p>
       <Button
         size="lg"
@@ -145,12 +149,11 @@ export function DiscoveryLendersStep() {
   } = useDiscovery();
   const reduceMotion = useReducedMotion();
   const c = discoveryCopy.lenders;
-  const isHlBt = productCode === "home-loan" || productCode === "home-loan-balance-transfer";
   const lenders = useMemo(() => intelligence?.lenders ?? [], [intelligence?.lenders]);
   const [preferenceNotice, setPreferenceNotice] = useState<string | null>(null);
   const preferences = lenderPreferencesFromAnswers(answers);
   const assisted = intelligence?.assistedOffer ?? null;
-  const showAssisted = isHlBt && Boolean(assisted) && lenders.length === 0;
+  const showAssisted = Boolean(assisted) && lenders.length === 0;
   const unavailable =
     !intelligenceLoading &&
     !showAssisted &&
