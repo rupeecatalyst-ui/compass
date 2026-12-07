@@ -1,13 +1,16 @@
+import { randomUUID } from "node:crypto";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@server/lib/prisma";
 import {
   ROI_CATEGORY_CONFIGURATION_PROFILES,
+  createRoiCategoryDraftRow,
+  transitionRoiCategoryConfiguration,
   type RoiCategoryConfigurationRow,
   type RoiCategorySecurityProfile,
+  type RoiCategoryTransitionAction,
 } from "@/lib/lender-category-gate/roi-category-configuration";
 import {
   readStoredRoiCategory,
-  saveRoiCategoryDraft,
-  transitionStoredRoiCategory,
   type RoiCategoryConfigurationStore,
 } from "@/lib/lender-category-gate/roi-category-store";
 
@@ -55,45 +58,80 @@ export function createPrismaRoiCategoryConfigurationStore(): RoiCategoryConfigur
       return rows.map(toDomain);
     },
     async save(organizationId, rows) {
-      await prisma.$transaction(async (tx) => {
-        for (const row of rows) {
-          await tx.roiCategoryConfiguration.upsert({
-            where: { id: row.id },
-            create: {
-              id: row.id,
-              organizationId,
-              productCode: row.productCode,
-              securityProfile: row.securityProfile,
-              categoryAAtMost: row.categoryAAtMost,
-              categoryBAtMost: row.categoryBAtMost,
-              lineageId: row.lineageId,
-              versionNumber: row.versionNumber,
-              previousVersionId: row.previousVersionId,
-              lifecycleStatus: row.lifecycleStatus,
-              labelledUnapproved: row.labelledUnapproved,
-              simulationOnly: row.simulationOnly,
-              makerUserId: row.makerUserId,
-              checkerUserId: row.checkerUserId,
-              approvedAt: row.lifecycleStatus === "approved" || row.lifecycleStatus === "active" ? new Date() : null,
-              activatedAt: row.lifecycleStatus === "active" ? new Date() : null,
-              isDeleted: row.isDeleted === true,
-              auditJson: [],
-            },
-            update: {
-              lifecycleStatus: row.lifecycleStatus,
-              categoryAAtMost: row.categoryAAtMost,
-              categoryBAtMost: row.categoryBAtMost,
-              labelledUnapproved: row.labelledUnapproved,
-              simulationOnly: row.simulationOnly,
-              checkerUserId: row.checkerUserId,
-              isDeleted: row.isDeleted === true,
-              activatedAt: row.lifecycleStatus === "active" ? new Date() : undefined,
-            },
-          });
-        }
-      });
+      await writeRoiCategoryRows(prisma, organizationId, rows, "save");
     },
   };
+}
+
+function appendAudit(existing: unknown, event: string, lifecycleStatus: string) {
+  const prior = Array.isArray(existing) ? [...existing] : [];
+  prior.push({ event, lifecycleStatus, at: new Date().toISOString() });
+  return prior;
+}
+
+type RoiWriter = Prisma.TransactionClient | typeof prisma;
+
+async function writeRoiCategoryRows(tx: RoiWriter, organizationId: string, rows: RoiCategoryConfigurationRow[], event: string) {
+  const ordered = [...rows].sort(
+    (left, right) => Number(left.lifecycleStatus === "active") - Number(right.lifecycleStatus === "active"),
+  );
+  for (const row of ordered) {
+    const existing = await tx.roiCategoryConfiguration.findUnique({ where: { id: row.id } });
+    if (
+      existing &&
+      existing.lifecycleStatus === row.lifecycleStatus &&
+      existing.categoryAAtMost === row.categoryAAtMost &&
+      existing.categoryBAtMost === row.categoryBAtMost &&
+      existing.checkerUserId === row.checkerUserId &&
+      existing.labelledUnapproved === row.labelledUnapproved &&
+      existing.simulationOnly === row.simulationOnly &&
+      existing.isDeleted === (row.isDeleted === true)
+    ) {
+      continue;
+    }
+    const auditJson = appendAudit(existing?.auditJson, event, row.lifecycleStatus) as Prisma.InputJsonValue;
+    const data = {
+      lifecycleStatus: row.lifecycleStatus,
+      categoryAAtMost: row.categoryAAtMost,
+      categoryBAtMost: row.categoryBAtMost,
+      labelledUnapproved: row.labelledUnapproved,
+      simulationOnly: row.simulationOnly,
+      checkerUserId: row.checkerUserId,
+      isDeleted: row.isDeleted === true,
+      auditJson,
+      approvedAt: row.lifecycleStatus === "approved" || row.lifecycleStatus === "active" ? existing?.approvedAt ?? new Date() : existing?.approvedAt ?? null,
+      activatedAt: row.lifecycleStatus === "active" ? existing?.activatedAt ?? new Date() : existing?.activatedAt ?? null,
+    };
+    await tx.roiCategoryConfiguration.upsert({
+      where: { id: row.id },
+      create: {
+        id: row.id,
+        organizationId,
+        productCode: row.productCode,
+        securityProfile: row.securityProfile,
+        lineageId: row.lineageId,
+        versionNumber: row.versionNumber,
+        previousVersionId: row.previousVersionId,
+        makerUserId: row.makerUserId,
+        ...data,
+      },
+      update: data,
+    });
+  }
+}
+
+async function lockedRoiCategoryMutation<T>(
+  organizationId: string,
+  run: (rows: RoiCategoryConfigurationRow[], tx: Prisma.TransactionClient) => Promise<T>,
+): Promise<T> {
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${organizationId}), hashtext('roi-category-configuration'))`;
+    const stored = await tx.roiCategoryConfiguration.findMany({
+      where: { organizationId, isDeleted: false },
+      orderBy: { versionNumber: "asc" },
+    });
+    return run(stored.map(toDomain), tx);
+  });
 }
 
 export async function listRoiCategoryAdministration(organizationId: string) {
@@ -135,16 +173,32 @@ export async function saveRoiCategoryAdministrationDraft(input: {
   categoryAAtMost: string;
   categoryBAtMost: string;
 }) {
-  return saveRoiCategoryDraft(createPrismaRoiCategoryConfigurationStore(), input);
+  return lockedRoiCategoryMutation(input.organizationId, async (existing, tx) => {
+    const drafted = createRoiCategoryDraftRow({ ...input, id: randomUUID(), existing });
+    if (!drafted.ok) return drafted;
+    const rows = [...existing, drafted.row];
+    await writeRoiCategoryRows(tx, input.organizationId, rows, "create_draft");
+    return { ok: true as const, row: drafted.row, rows };
+  });
 }
 
 export async function transitionRoiCategoryAdministration(input: {
   organizationId: string;
   rowId: string;
-  action: "submit_review" | "approve" | "reject" | "activate";
+  action: RoiCategoryTransitionAction;
   actorUserId: string;
 }) {
-  return transitionStoredRoiCategory(createPrismaRoiCategoryConfigurationStore(), input);
+  return lockedRoiCategoryMutation(input.organizationId, async (existing, tx) => {
+    const transitioned = transitionRoiCategoryConfiguration({
+      rows: existing,
+      rowId: input.rowId,
+      action: input.action,
+      actorUserId: input.actorUserId,
+    });
+    if (!transitioned.ok) return transitioned;
+    await writeRoiCategoryRows(tx, input.organizationId, transitioned.rows, input.action);
+    return transitioned;
+  });
 }
 
 export async function readRoiCategoryForProduct(

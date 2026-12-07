@@ -6,26 +6,26 @@ This list is the remaining business configuration required to remove a pending s
 
 ## Education Loan
 
-The unpublished draft in `education-loan-draft.ts` already asks mobile, name, age, residence city, accommodation, employment type, then either salaried income fields or self-employed business fields, then study location, empty course and field-of-study selects, funding amount, collateral choice, and secured property fields copied from LAP. Recommendations stay closed while any pending code below remains.
+The unpublished draft in `education-loan-draft.ts` uses the Founder-approved sequence, course options, and field-of-study options. Recommendations stay closed while score conversion remains pending.
 
 | Pending code | Current implementation | Configuration required to remove it |
 |---|---|---|
-| `COURSE_OPTIONS_PENDING` | `courseType` is an optional single select with an empty option list. Any captured answer is rejected. | The exact approved course-type values and labels. |
-| Field of study | `fieldOfStudy` is an optional single select with an empty option list. Help text states that the options are pending. | The exact approved field-of-study values and labels. |
-| `QUESTION_SEQUENCE_PENDING` | A local draft sequence exists and is not published. The execute path keeps this code on every successful validation. | Founder approval of the exact question order, including which questions are conditional for salaried, self-employed, secured, and unsecured profiles. |
+| Course options | Founder-approved on 7 December 2026. Seven options, including Other Course. | Implemented. |
+| Field of study | Founder-approved on 7 December 2026. Ten options. Other — Specify asks for the text. | Implemented. |
+| Question sequence | Founder-approved on 7 December 2026. Salaried reuses Personal Loan questions. Self-employed reuses LAP business questions. Secured collateral reuses LAP property questions. | Implemented. |
 | `SCORE_CONVERSION_PENDING` | Approved weights are recorded. No conversion curve is implemented and no Match Percentage is produced. | The mathematical conversion for each weighted component, including missing-data treatment. |
 
 Approved and unchanged: public discovery INR 1,00,000 to 3,00,00,000, one Education Loan product, Advantage disabled, secured weights 20/20/20/15/25 and unsecured weights 20/40/15/25.
 
 ## Working Capital
 
-The unpublished draft asks identity, business constitution, nature, vintage, business city, existing-facility yes/no, a repeatable facility group, funding objective, funding amount, and funding purpose. Recommendations stay closed except for the approved executive follow-up message when vintage is one year or less, or only one historical turnover year is available.
+The unpublished draft asks the approved financial, collateral, and banking-conduct questions in addition to the earlier facility, objective, and purpose questions. Recommendations stay closed except for the approved executive follow-up message when vintage is one year or less. An unanswered turnover question stays incomplete.
 
 | Pending code | Current implementation | Configuration required to remove it |
 |---|---|---|
-| `FINANCIAL_QUESTIONS_PENDING` | Business vintage is asked. Historical turnover year count is an execute input and is not a journey question. The gate returns missing when either value is absent. | The exact financial questions and the fact that supplies historical turnover years. |
-| `COLLATERAL_OPTIONS_PENDING` | No collateral-choice question is on the Working Capital draft. Facility types are captured only for existing facilities. | The exact collateral choices for a new Working Capital request, separately for secured and unsecured profiles. |
-| `CONDUCT_OPTIONS_PENDING` | No banking-conduct question is on the draft. | The exact conduct options and how each option is stored. |
+| Financial questions | Founder-approved on 7 December 2026. Vintage stays the existing question. Two historical turnover years and the projected year use labels derived from the applicable financial year. Net profit is Amount or Not Known. An unanswered turnover is incomplete, not the executive gate. | Implemented. |
+| Collateral | Founder-approved on 7 December 2026. Yes assesses secured, No assesses unsecured, and Open to both assesses both profiles. Properties reuse the LAP property structure as a repeatable group and are not counted twice. | Implemented. |
+| Banking conduct | Founder-approved on 7 December 2026. Multi-select. All accounts have been regular and Not Sure are each exclusive. Facility-specific options appear only for the facilities the customer has. | Implemented. |
 | `BUREAU_SCORING_PENDING` | No bureau question is on the draft. A universal individual CIBIL gate is not implemented. | The approved bureau fact, its source, and its missing-data treatment. |
 | `SCORE_CONVERSION_PENDING` | Approved weights are recorded. No conversion curve is implemented. | The mathematical conversion for each weighted component. |
 
@@ -39,13 +39,7 @@ The table `roi_category_configurations` is prepared in `prisma/migrations/202612
 
 ## Decisions still required
 
-1. Exact Education Loan course options.
-2. Exact Education Loan field-of-study options.
-3. Exact Education Loan question sequence.
-4. Education Loan score-conversion contract for each weighted component.
-5. Exact Working Capital financial questions, including historical turnover years.
-6. Exact Working Capital collateral choices.
-7. Exact Working Capital banking-conduct options.
-8. Working Capital bureau fact and missing-data treatment.
-9. Working Capital score-conversion contract for each weighted component.
-10. The approved ROI threshold pair for each of the four configurable profiles, to be entered after the configuration table is approved for migration.
+1. Education Loan score-conversion contract for each weighted component.
+2. Working Capital bureau fact and missing-data treatment.
+3. Working Capital score-conversion contract for each weighted component.
+4. The approved ROI threshold pair for each of the four configurable profiles, to be entered after the configuration table is approved for migration.

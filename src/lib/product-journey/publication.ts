@@ -90,7 +90,7 @@ export type JourneyFieldDraft = {
   fieldType: JourneyFieldType;
   required: boolean;
   sequence: number;
-  options?: { value: string; label: string }[];
+  options?: { value: string; label: string; exclusive?: boolean; applicableFacilityTypes?: string[] }[];
   purpose: "" | "identity" | "recommendation" | "application" | "document" | "enrichment";
   visibleWhen?: JourneyCondition;
   requiredWhen?: JourneyCondition;

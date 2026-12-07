@@ -4,10 +4,29 @@ import { personalLoanJourneyDraft } from "@/lib/governed-customer-questionnaire/
 
 export const EDUCATION_LOAN_PUBLIC_DISCOVERY = { min: "100000.00", max: "30000000.00" } as const;
 
-export const EDUCATION_LOAN_PENDING = [
-  "COURSE_OPTIONS_PENDING",
-  "QUESTION_SEQUENCE_PENDING",
-  "SCORE_CONVERSION_PENDING",
+export const EDUCATION_LOAN_PENDING = ["SCORE_CONVERSION_PENDING"] as const;
+
+export const EDUCATION_COURSE_OPTIONS = [
+  { value: "undergraduate", label: "Undergraduate / Bachelor's Degree" },
+  { value: "postgraduate", label: "Postgraduate / Master's Degree" },
+  { value: "mba", label: "MBA / Management Programme" },
+  { value: "doctorate", label: "Doctorate / PhD" },
+  { value: "diploma", label: "Diploma / Certification" },
+  { value: "professional", label: "Professional / Vocational Course" },
+  { value: "other_course", label: "Other Course" },
+] as const;
+
+export const EDUCATION_FIELD_OPTIONS = [
+  { value: "engineering", label: "Engineering / Technology" },
+  { value: "medicine", label: "Medicine / Healthcare" },
+  { value: "management", label: "Management / Business" },
+  { value: "finance", label: "Finance / Commerce" },
+  { value: "science", label: "Science / Research" },
+  { value: "arts", label: "Arts / Humanities" },
+  { value: "law", label: "Law" },
+  { value: "computer_science", label: "Computer Science / IT" },
+  { value: "aviation", label: "Aviation" },
+  { value: "other", label: "Other — Specify" },
 ] as const;
 
 export const EDUCATION_LOAN_BINDINGS: Record<string, string> = {
@@ -29,6 +48,7 @@ export const EDUCATION_LOAN_BINDINGS: Record<string, string> = {
   studyLocation: "captured_not_consumed",
   courseType: "captured_not_consumed",
   fieldOfStudy: "captured_not_consumed",
+  fieldOfStudyOther: "captured_not_consumed",
   fundingRequirement: "requestedAmount",
   collateralChoice: "captured_not_consumed",
   propertyType: "propertyCategory",
@@ -51,8 +71,8 @@ export const EDUCATION_LOAN_SCORING_WEIGHTS = {
 } as const;
 
 const COLLATERAL_OPTIONS = [
-  { value: "yes", label: "Yes, I would like to offer a property as collateral" },
-  { value: "no", label: "No, I would prefer an unsecured education loan" },
+  { value: "yes", label: "Yes, I would like to offer a property as collateral." },
+  { value: "no", label: "No, I would prefer an unsecured education loan." },
 ];
 
 function oneOf(fieldId: string, values: string[]): JourneyCondition {
@@ -119,37 +139,46 @@ export function educationLoanJourneyDraft(): JourneyDraft {
       {
         fieldId: "studyLocation",
         stageId: "questions",
-        label: "Will you study in India or overseas?",
+        label: "Where would you like to pursue your education?",
         fieldType: "single_select",
         required: true,
         sequence: 160,
         purpose: "recommendation",
         options: [
-          { value: "india", label: "Education in India" },
-          { value: "overseas", label: "Education overseas" },
+          { value: "india", label: "India" },
+          { value: "overseas", label: "Overseas" },
         ],
       },
       {
         fieldId: "courseType",
         stageId: "questions",
-        label: "What type of course is this?",
-        helpText: "Course options are pending business approval.",
+        label: "What type of course would you like to pursue?",
         fieldType: "single_select",
-        required: false,
+        required: true,
         sequence: 170,
         purpose: "recommendation",
-        options: [],
+        options: EDUCATION_COURSE_OPTIONS.map((option) => ({ value: option.value, label: option.label })),
       },
       {
         fieldId: "fieldOfStudy",
         stageId: "questions",
-        label: "What is the field of study?",
-        helpText: "Field-of-study options are pending business approval.",
+        label: "What is your field of study?",
         fieldType: "single_select",
-        required: false,
+        required: true,
         sequence: 180,
         purpose: "recommendation",
-        options: [],
+        options: EDUCATION_FIELD_OPTIONS.map((option) => ({ value: option.value, label: option.label })),
+      },
+      {
+        fieldId: "fieldOfStudyOther",
+        stageId: "questions",
+        label: "Other — Specify",
+        fieldType: "short_text",
+        required: true,
+        sequence: 185,
+        purpose: "recommendation",
+        visibleWhen: oneOf("fieldOfStudy", ["other"]),
+        requiredWhen: oneOf("fieldOfStudy", ["other"]),
       },
       {
         fieldId: "fundingRequirement",

@@ -1,7 +1,12 @@
-import type { JourneyDraft, JourneyFieldDraft } from "@/lib/product-journey/publication";
+import type { JourneyCondition, JourneyDraft, JourneyFieldDraft } from "@/lib/product-journey/publication";
 import { lapJourneyDraft } from "@/lib/governed-customer-questionnaire/lap-draft";
 import { personalLoanJourneyDraft } from "@/lib/governed-customer-questionnaire/personal-loan-draft";
-import { WORKING_CAPITAL_PUBLIC_DISCOVERY } from "@/lib/governed-customer-questionnaire/working-capital-policy";
+import {
+  WORKING_CAPITAL_COLLATERAL_OPTIONS,
+  WORKING_CAPITAL_CONDUCT_OPTIONS,
+  WORKING_CAPITAL_PUBLIC_DISCOVERY,
+  workingCapitalTurnoverQuestionLabels,
+} from "@/lib/governed-customer-questionnaire/working-capital-policy";
 
 const FACILITY_OPTIONS = [
   { value: "cash_credit", label: "Cash Credit (CC)" },
@@ -42,6 +47,11 @@ export const WORKING_CAPITAL_BINDINGS: Record<string, string> = {
   natureOfBusiness: "natureOfBusiness",
   natureOfBusinessOther: "captured_not_consumed",
   businessVintageYears: "businessVintageMonths",
+  turnoverTwoYearsPrior: "captured_not_consumed",
+  turnoverLastCompletedYear: "captured_not_consumed",
+  projectedTurnover: "captured_not_consumed",
+  netProfitStatus: "captured_not_consumed",
+  netProfitAmount: "captured_not_consumed",
   businessCity: "geographyCity",
   hasExistingFacilities: "captured_not_consumed",
   existingFacilities: "captured_not_consumed",
@@ -49,7 +59,15 @@ export const WORKING_CAPITAL_BINDINGS: Record<string, string> = {
   fundingRequirement: "requestedAmount",
   fundingPurpose: "captured_not_consumed",
   fundingPurposeOther: "captured_not_consumed",
+  collateralChoice: "captured_not_consumed",
+  collateralProperties: "captured_not_consumed",
+  bankingConduct: "captured_not_consumed",
 };
+
+function oneOf(fieldId: string, values: string[]): JourneyCondition {
+  if (values.length === 1) return { op: "equals", fieldId, value: values[0] };
+  return { op: "or", conditions: values.map((value) => ({ op: "equals", fieldId, value })) };
+}
 
 function copied(source: JourneyDraft, fieldId: string, patch: Partial<JourneyFieldDraft>): JourneyFieldDraft {
   const found = source.fields.find((field) => field.fieldId === fieldId);
@@ -57,10 +75,15 @@ function copied(source: JourneyDraft, fieldId: string, patch: Partial<JourneyFie
   return { ...found, ...patch, options: patch.options ?? found.options };
 }
 
-export function workingCapitalJourneyDraft(): JourneyDraft {
+export function workingCapitalJourneyDraft(reference = new Date()): JourneyDraft {
   const personal = personalLoanJourneyDraft();
   const lap = lapJourneyDraft();
+  const turnoverLabels = workingCapitalTurnoverQuestionLabels(reference);
   const existing = { op: "equals" as const, fieldId: "hasExistingFacilities", value: "yes" };
+  const collateralOffered = oneOf("collateralChoice", ["yes", "either"]);
+  const amountKnown = oneOf("netProfitStatus", ["amount"]);
+  const propertyChild = (fieldId: string, sequence: number, patch: Partial<JourneyFieldDraft> = {}): JourneyFieldDraft =>
+    copied(lap, fieldId, { sequence, visibleWhen: undefined, requiredWhen: undefined, required: true, ...patch });
   return {
     productCode: "WORKING_CAPITAL_SECURED",
     productLabel: "Working Capital",
@@ -84,6 +107,57 @@ export function workingCapitalJourneyDraft(): JourneyDraft {
       copied(lap, "natureOfBusiness", { sequence: 40 }),
       copied(lap, "natureOfBusinessOther", { sequence: 50 }),
       copied(lap, "businessVintageYears", { sequence: 60 }),
+      {
+        fieldId: "turnoverTwoYearsPrior",
+        stageId: "questions",
+        label: turnoverLabels.prior,
+        fieldType: "currency",
+        required: true,
+        sequence: 62,
+        purpose: "recommendation",
+      },
+      {
+        fieldId: "turnoverLastCompletedYear",
+        stageId: "questions",
+        label: turnoverLabels.lastCompleted,
+        fieldType: "currency",
+        required: true,
+        sequence: 64,
+        purpose: "recommendation",
+      },
+      {
+        fieldId: "projectedTurnover",
+        stageId: "questions",
+        label: turnoverLabels.projected,
+        fieldType: "currency",
+        required: true,
+        sequence: 66,
+        purpose: "recommendation",
+      },
+      {
+        fieldId: "netProfitStatus",
+        stageId: "questions",
+        label: "What was your net profit in the last completed financial year?",
+        fieldType: "single_select",
+        required: true,
+        sequence: 68,
+        purpose: "recommendation",
+        options: [
+          { value: "amount", label: "Amount" },
+          { value: "not_known", label: "Not Known" },
+        ],
+      },
+      {
+        fieldId: "netProfitAmount",
+        stageId: "questions",
+        label: "Amount",
+        fieldType: "currency",
+        required: true,
+        sequence: 69,
+        purpose: "recommendation",
+        visibleWhen: amountKnown,
+        requiredWhen: amountKnown,
+      },
       copied(lap, "propertyCity", {
         fieldId: "businessCity",
         label: "Where is your business located?",
@@ -172,6 +246,59 @@ export function workingCapitalJourneyDraft(): JourneyDraft {
         purpose: "recommendation",
         visibleWhen: { op: "contains", fieldId: "fundingPurpose", value: "other" },
         requiredWhen: { op: "contains", fieldId: "fundingPurpose", value: "other" },
+      },
+      {
+        fieldId: "collateralChoice",
+        stageId: "questions",
+        label: "Would you like to offer any property as collateral for your working capital facility?",
+        fieldType: "single_select",
+        required: true,
+        sequence: 140,
+        purpose: "recommendation",
+        options: WORKING_CAPITAL_COLLATERAL_OPTIONS.map((option) => ({ value: option.value, label: option.label })),
+      },
+      {
+        fieldId: "collateralProperties",
+        stageId: "questions",
+        label: "Tell us about the property you can offer",
+        fieldType: "repeatable_group",
+        required: true,
+        sequence: 150,
+        purpose: "recommendation",
+        visibleWhen: collateralOffered,
+        requiredWhen: collateralOffered,
+        children: [
+          propertyChild("propertyType", 1),
+          propertyChild("propertyOccupancy", 2),
+          propertyChild("propertyCity", 3),
+          propertyChild("propertyMarketValue", 4),
+          propertyChild("existingMortgage", 5),
+          propertyChild("currentLendingInstitution", 6, {
+            visibleWhen: oneOf("existingMortgage", ["yes"]),
+            requiredWhen: oneOf("existingMortgage", ["yes"]),
+            required: true,
+          }),
+          propertyChild("outstandingLoanAmount", 7, {
+            visibleWhen: oneOf("existingMortgage", ["yes"]),
+            requiredWhen: oneOf("existingMortgage", ["yes"]),
+            required: true,
+          }),
+        ],
+      },
+      {
+        fieldId: "bankingConduct",
+        stageId: "questions",
+        label: "How has your existing banking conduct been during the last 12 months?",
+        fieldType: "multi_select",
+        required: true,
+        sequence: 160,
+        purpose: "recommendation",
+        options: WORKING_CAPITAL_CONDUCT_OPTIONS.map((option) => ({
+          value: option.value,
+          label: option.label,
+          ...("exclusive" in option && option.exclusive ? { exclusive: true } : {}),
+          ...("facilityTypes" in option ? { applicableFacilityTypes: [...option.facilityTypes] } : {}),
+        })),
       },
     ],
   };

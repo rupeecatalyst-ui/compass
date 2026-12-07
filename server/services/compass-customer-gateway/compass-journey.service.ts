@@ -109,6 +109,7 @@ import { executeUnsecuredBusinessLoanJourney } from "@/lib/governed-customer-que
 import { validateUnsecuredBusinessLoanAnswers } from "@/lib/governed-customer-questionnaire/unsecured-business-loan-answers";
 import { executeEducationLoanJourney, validateEducationLoanAnswers } from "@/lib/governed-customer-questionnaire/education-loan-execute";
 import { executeWorkingCapitalJourney, validateWorkingCapitalFacilities } from "@/lib/governed-customer-questionnaire/working-capital-execute";
+import { evaluateWorkingCapitalPreliminaryGate } from "@/lib/governed-customer-questionnaire/working-capital-policy";
 import { roiCategoryAuthorityStatement } from "@/lib/lender-category-gate/roi-category-configuration";
 import { loadRoiCategoryRows } from "@server/services/roi-category-configuration/roi-category-configuration.service";
 import {
@@ -1033,6 +1034,20 @@ export const compassJourneyService = {
       ...snapshotAnswers,
     };
     const readiness = recommendationReadiness(config.fields as PublicQuestionField[], readinessAnswers);
+    if (
+      definition.enterpriseProductCode === "WORKING_CAPITAL_SECURED" ||
+      definition.enterpriseProductCode === "WORKING_CAPITAL_UNSECURED"
+    ) {
+      const vintage = readinessAnswers.businessVintageYears;
+      const preliminary = evaluateWorkingCapitalPreliminaryGate({
+        vintageYears: vintage == null ? undefined : String(vintage),
+        historicalTurnover: [
+          readinessAnswers.turnoverTwoYearsPrior == null ? undefined : String(readinessAnswers.turnoverTwoYearsPrior),
+          readinessAnswers.turnoverLastCompletedYear == null ? undefined : String(readinessAnswers.turnoverLastCompletedYear),
+        ],
+      });
+      if (preliminary.status === "executive_follow_up") readiness.ready = true;
+    }
     const cityAnswer = readinessAnswers[HOME_LOAN_PROPERTY_CITY_FIELD_ID];
     if (
       config.fields.some((field) => field.fieldId === HOME_LOAN_PROPERTY_CITY_FIELD_ID && field.required) &&

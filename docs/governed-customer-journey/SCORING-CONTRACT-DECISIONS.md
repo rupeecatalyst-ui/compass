@@ -59,7 +59,7 @@ Weights are recorded and are not a conversion curve. Secured: ROI 20, collateral
 | Component | Input fact | Lender policy | Required conversion | Missing data | Contribution |
 |---|---|---|---|---|---|
 | ROI | Funded-facility interest rate | Published programme rate when present | Not governed. Categorisation uses only an approved configuration. | Pending, and a missing configuration does not categorise | 20 |
-| Collateral | Not captured. Collateral options are pending. | Published collateral restriction when present | Not governed | Pending | 20 secured only |
+| Collateral | Founder-approved property choice and repeatable LAP property structure. | Published collateral restriction when present | Not governed | Pending | 20 secured only |
 | Financial assessment | Business vintage is captured. Historical turnover years are not a journey question. | Published financial restriction when present | Not governed | Pending | 20 secured, 40 unsecured |
 | Bureau | Not captured. No universal individual CIBIL gate is applied. | Published bureau rule when present | Not governed | Pending | 15 |
 | Conduct | Not captured | Published conduct rule when present | Not governed | Pending | 25 |

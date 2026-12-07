@@ -21,12 +21,38 @@ export type PublicQuestionField = {
   journeyRole?: PublicFieldPurpose | null;
   visibleWhenField?: string;
   visibleWhenValues?: string[];
+  visibleWhen?: PublicFieldCondition;
   requiredWhenField?: string;
   requiredWhenValues?: string[];
+  requiredWhen?: PublicFieldCondition;
   notRequiredWhenFilled?: string[];
 };
 
 export type PublicAnswerValue = string | number | boolean | null | undefined;
+
+export type PublicFieldCondition = {
+  op: "equals" | "contains" | "and" | "or";
+  fieldId?: string;
+  value?: string;
+  conditions?: PublicFieldCondition[];
+};
+
+function conditionMatches(
+  condition: PublicFieldCondition | undefined,
+  answers: Record<string, PublicAnswerValue>,
+): boolean {
+  if (!condition) return true;
+  if (condition.op === "equals") return answerText(answers[condition.fieldId ?? ""]) === String(condition.value ?? "");
+  if (condition.op === "contains") {
+    return answerText(answers[condition.fieldId ?? ""])
+      .split(",")
+      .map((part) => part.trim())
+      .includes(String(condition.value ?? ""));
+  }
+  if (condition.op === "and") return (condition.conditions ?? []).every((child) => conditionMatches(child, answers));
+  if (condition.op === "or") return (condition.conditions ?? []).some((child) => conditionMatches(child, answers));
+  return false;
+}
 
 /** Compatibility only. A published field must carry an explicit journeyRole. */
 export const LEGACY_JOURNEY_ROLE_FALLBACK = {
@@ -146,6 +172,7 @@ export function isPublicFieldVisible(
   field: PublicQuestionField,
   answers: Record<string, PublicAnswerValue>,
 ): boolean {
+  if (field.visibleWhen) return conditionMatches(field.visibleWhen, answers);
   if (!field.visibleWhenField) return true;
   const current = answerText(answers[field.visibleWhenField]);
   if (!current) return false;
@@ -158,6 +185,7 @@ export function isPublicFieldRequired(
 ): boolean {
   if (!isPublicFieldVisible(field, answers)) return false;
   if (field.notRequiredWhenFilled?.some((key) => answerText(answers[key]))) return false;
+  if (field.requiredWhen) return conditionMatches(field.requiredWhen, answers);
   if (field.requiredWhenField) {
     const current = answerText(answers[field.requiredWhenField]);
     return (field.requiredWhenValues ?? []).includes(current);

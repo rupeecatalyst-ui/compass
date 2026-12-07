@@ -7,6 +7,7 @@ import {
   WORKING_CAPITAL_SCORING_WEIGHTS,
   applicableFacilities,
   evaluateWorkingCapitalPreliminaryGate,
+  validateWorkingCapitalConduct,
 } from "@/lib/governed-customer-questionnaire/working-capital-policy";
 import type { AnswerBag } from "@/lib/governed-customer-questionnaire/personal-loan-answers";
 import {
@@ -46,11 +47,57 @@ function roiProfile(productCode: string | undefined): RoiCategorySecurityProfile
   return productCode === "WORKING_CAPITAL_UNSECURED" ? "unsecured" : "secured";
 }
 
+function selectedValues(raw: string): string[] {
+  return raw.split(",").map((item) => item.trim()).filter(Boolean);
+}
+
+function facilityTypes(raw: string): string[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as Array<{ facilityType?: string }>;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map((row) => row.facilityType ?? "").filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+export function validateWorkingCapitalProperties(raw: string): { ok: true; count: number } | { ok: false; errors: string[] } {
+  let rows: Array<Record<string, string>>;
+  try {
+    const parsed = JSON.parse(raw) as Array<Record<string, string>>;
+    if (!Array.isArray(parsed) || parsed.length === 0) return { ok: false, errors: ["COLLATERAL_REQUIRED"] };
+    rows = parsed;
+  } catch {
+    return { ok: false, errors: ["COLLATERAL_INVALID"] };
+  }
+  const ids = new Set<string>();
+  const fingerprints = new Set<string>();
+  for (const row of rows) {
+    if (!row.id || ids.has(row.id)) return { ok: false, errors: ["DUPLICATE_COLLATERAL"] };
+    ids.add(row.id);
+    const fingerprint = [row.propertyType, row.propertyCity, row.propertyMarketValue].join("|");
+    if (fingerprints.has(fingerprint)) return { ok: false, errors: ["DUPLICATE_COLLATERAL"] };
+    fingerprints.add(fingerprint);
+  }
+  return { ok: true, count: rows.length };
+}
+
+function assessedProductCodes(choice: string, programmes: Array<{ productCode: string }>): string[] {
+  const wanted = choice === "yes"
+    ? ["WORKING_CAPITAL_SECURED"]
+    : choice === "no"
+      ? ["WORKING_CAPITAL_UNSECURED"]
+      : choice === "either"
+        ? ["WORKING_CAPITAL_SECURED", "WORKING_CAPITAL_UNSECURED"]
+        : [];
+  return [...new Set(programmes.map((programme) => programme.productCode).filter((code) => wanted.includes(code)))];
+}
+
 export function executeWorkingCapitalJourney(input: {
   answers: AnswerBag;
   programmes?: Array<{ programmeId: string; productCode: string }>;
   vintageYears?: string;
-  historicalTurnoverYears?: number;
   productCode?: string;
   roiCategoryRows?: readonly RoiCategoryConfigurationRow[];
 }): {
@@ -64,9 +111,9 @@ export function executeWorkingCapitalJourney(input: {
   roiCategoryConfiguration: RoiCategoryResolution;
   recommendations: CompassRecommendationsDto;
 } {
-  const purposes = text(input.answers, "fundingPurpose").split(",").map((item) => item.trim()).filter(Boolean);
+  const purposes = selectedValues(text(input.answers, "fundingPurpose"));
   const applicable = applicableFacilities(purposes);
-  const assessed = [...new Set((input.programmes ?? []).map((programme) => programme.productCode).filter((code) => ASSESSED_PRODUCTS.has(code)))];
+  const assessed = assessedProductCodes(text(input.answers, "collateralChoice"), (input.programmes ?? []).filter((programme) => ASSESSED_PRODUCTS.has(programme.productCode)));
   const roiCategoryConfiguration = resolveEffectiveRoiCategoryConfiguration(
     input.roiCategoryRows ?? [],
     input.productCode === "WORKING_CAPITAL_UNSECURED" ? "WORKING_CAPITAL_UNSECURED" : "WORKING_CAPITAL_SECURED",
@@ -88,14 +135,17 @@ export function executeWorkingCapitalJourney(input: {
   }
   const gate = evaluateWorkingCapitalPreliminaryGate({
     vintageYears: input.vintageYears ?? text(input.answers, "businessVintageYears"),
-    historicalTurnoverYears: input.historicalTurnoverYears,
+    historicalTurnover: [
+      text(input.answers, "turnoverTwoYearsPrior") || undefined,
+      text(input.answers, "turnoverLastCompletedYear") || undefined,
+    ],
   });
   if (gate.status === "missing") {
     return {
-      ...closed(["FINANCIAL_QUESTIONS_PENDING"], "missing", applicable, assessed, roiCategoryConfiguration),
+      ...closed([], "missing", applicable, assessed, roiCategoryConfiguration),
       recommendations: {
         status: "pending",
-        message: "Working Capital recommendations stay closed until the financial questionnaire is published.",
+        message: "Working Capital answers are incomplete.",
         cards: [],
         assistedOffer: null,
         dtoSource: "enterprise_compass_recommendations",
@@ -130,6 +180,20 @@ export function executeWorkingCapitalJourney(input: {
       },
     };
   }
+  const choice = text(input.answers, "collateralChoice");
+  if (!choice) return closed([], "missing", applicable, assessed, roiCategoryConfiguration);
+  if (choice === "yes" || choice === "either") {
+    const properties = validateWorkingCapitalProperties(text(input.answers, "collateralProperties"));
+    if (!properties.ok) return closed(properties.errors, "invalid", applicable, assessed, roiCategoryConfiguration);
+  }
+  const conduct = validateWorkingCapitalConduct(
+    selectedValues(text(input.answers, "bankingConduct")),
+    text(input.answers, "hasExistingFacilities") === "yes" ? facilityTypes(text(input.answers, "existingFacilities")) : [],
+  );
+  if (!conduct.ok) return closed(conduct.errors, "invalid", applicable, assessed, roiCategoryConfiguration);
+  if (text(input.answers, "netProfitStatus") === "amount" && !text(input.answers, "netProfitAmount")) {
+    return closed([], "missing", applicable, assessed, roiCategoryConfiguration);
+  }
   return closed([], "continue", applicable, assessed, roiCategoryConfiguration);
 }
 
@@ -151,7 +215,7 @@ function closed(
     roiCategoryConfiguration,
     recommendations: {
       status: "pending" as const,
-      message: "Working Capital recommendations stay closed until the pending business configuration is published.",
+      message: "Working Capital recommendations stay closed until the bureau assessment and score-conversion contracts are approved.",
       cards: [],
       assistedOffer: null,
       dtoSource: "enterprise_compass_recommendations" as const,

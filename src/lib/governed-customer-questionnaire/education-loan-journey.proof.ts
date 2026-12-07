@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { assertGovernedQuestionnairePublication } from "@/lib/governed-customer-questionnaire/publication-guard";
 import {
   EDUCATION_LOAN_BINDINGS,
-  EDUCATION_LOAN_PENDING,
   EDUCATION_LOAN_SCORING_WEIGHTS,
   educationLoanJourneyDraft,
 } from "@/lib/governed-customer-questionnaire/education-loan-draft";
@@ -17,11 +16,58 @@ assert.equal(draft.fields.filter((field) => field.fieldId === "productCode").len
 assert.deepEqual(
   draft.fields.find((field) => field.fieldId === "collateralChoice")?.options?.map((option) => option.label),
   [
-    "Yes, I would like to offer a property as collateral",
-    "No, I would prefer an unsecured education loan",
+    "Yes, I would like to offer a property as collateral.",
+    "No, I would prefer an unsecured education loan.",
   ],
 );
-assert.deepEqual(draft.fields.find((field) => field.fieldId === "courseType")?.options, []);
+assert.deepEqual(
+  draft.fields.find((field) => field.fieldId === "courseType")?.options?.map((option) => option.label),
+  [
+    "Undergraduate / Bachelor's Degree",
+    "Postgraduate / Master's Degree",
+    "MBA / Management Programme",
+    "Doctorate / PhD",
+    "Diploma / Certification",
+    "Professional / Vocational Course",
+    "Other Course",
+  ],
+);
+assert.equal(draft.fields.find((field) => field.fieldId === "fieldOfStudy")?.options?.some((option) => option.label === "Other — Specify"), true);
+assert.deepEqual(draft.fields.map((field) => field.fieldId), [
+  "mobile",
+  "displayName",
+  "ageYears",
+  "residenceCity",
+  "residenceAccommodation",
+  "employmentType",
+  "organisationType",
+  "totalWorkExperienceYears",
+  "currentOrganisationExperienceYears",
+  "netMonthlySalary",
+  "businessConstitution",
+  "natureOfBusiness",
+  "natureOfBusinessOther",
+  "businessVintageYears",
+  "annualTurnover",
+  "studyLocation",
+  "courseType",
+  "fieldOfStudy",
+  "fieldOfStudyOther",
+  "fundingRequirement",
+  "collateralChoice",
+  "propertyType",
+  "propertyOccupancy",
+  "propertyCity",
+  "propertyMarketValue",
+  "existingMortgage",
+  "currentLendingInstitution",
+  "outstandingLoanAmount",
+  "existingMonthlyEmi",
+  "cibilBand",
+  "repaymentHistory",
+  "delayedEmiCount",
+]);
+assert.equal(draft.fields.some((field) => /funding intent|funding objective/i.test(field.label)), false);
 assert.equal(draft.fields.find((field) => field.fieldId === "fundingRequirement")?.min, 100000);
 assert.equal(draft.fields.find((field) => field.fieldId === "fundingRequirement")?.max, 30000000);
 assert.equal(EDUCATION_LOAN_SCORING_WEIGHTS.secured.roi + EDUCATION_LOAN_SCORING_WEIGHTS.secured.ltv + EDUCATION_LOAN_SCORING_WEIGHTS.secured.financialAssessment + EDUCATION_LOAN_SCORING_WEIGHTS.secured.cibil + EDUCATION_LOAN_SCORING_WEIGHTS.secured.repaymentHistory, 100);
@@ -38,6 +84,8 @@ const salaried = {
   currentOrganisationExperienceYears: "2",
   netMonthlySalary: "80000",
   studyLocation: "india",
+  courseType: "undergraduate",
+  fieldOfStudy: "engineering",
   fundingRequirement: "1200000",
   collateralChoice: "no",
   existingMonthlyEmi: "0",
@@ -50,7 +98,9 @@ const securedProgramme = { ...base, productCode: "EDUCATION_LOAN", code: "EDU-SE
 const unsecuredProgramme = { ...base, productCode: "EDUCATION_LOAN", code: "EDU-UNSEC", propertyTypes: ["not_applicable"], propertyCategories: [], maxLtvExact: null };
 const result = executeEducationLoanJourney({ answers: salaried, programmes: [securedProgramme, unsecuredProgramme] });
 assert.deepEqual(result.errors, []);
-assert.deepEqual(result.pending, [...EDUCATION_LOAN_PENDING]);
+assert.deepEqual(result.pending, ["SCORE_CONVERSION_PENDING"]);
+assert.equal(result.pending.includes("COURSE_OPTIONS_PENDING"), false);
+assert.equal(result.pending.includes("QUESTION_SEQUENCE_PENDING"), false);
 assert.deepEqual(result.consideredProgrammeIds, ["EDU-UNSEC"]);
 assert.equal(result.recommendations.cards.length, 0);
 assert.equal(result.recommendations.assistedOffer, null);

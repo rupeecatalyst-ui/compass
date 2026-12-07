@@ -11,6 +11,8 @@ import { discoveryCopy } from "@/config/home-loan-discovery";
 import { isGovernedMonetaryField } from "@/lib/governed-monetary-answer";
 import { unsupportedRequiredFieldDiagnostic } from "@/lib/published-field-diagnostic";
 import {
+  governedConditionMatches,
+  governedFieldVisible,
   resolveMonthlyIncomeBounds,
   resolveRequestedAmountBounds,
   type CompassJourneyConfigField,
@@ -18,9 +20,7 @@ import {
 import { cn } from "@/lib/utils";
 
 function visible(field: CompassJourneyConfigField, answers: Record<string, string>): boolean {
-  if (!field.visibleWhenField) return true;
-  const current = answers[field.visibleWhenField] ?? "";
-  return (field.visibleWhenValues ?? []).includes(current);
+  return governedFieldVisible(field, answers);
 }
 
 function presentedLabel(
@@ -38,7 +38,12 @@ function presentedOptions(
   field: CompassJourneyConfigField,
   bag: Record<string, string>,
 ): CompassJourneyConfigField["options"] {
-  const options = field.options ?? [];
+  const options = (field.options ?? []).filter((option) => {
+    if (!option.applicableFacilityTypes?.length) return true;
+    if ((bag.hasExistingFacilities ?? "") !== "yes") return false;
+    const facilities = bag.existingFacilities ?? "";
+    return option.applicableFacilityTypes.some((type) => facilities.includes(`"${type}"`));
+  });
   if (field.fieldId !== "repaymentHistory") return options;
   const emi = Number((bag.existingMonthlyEmi ?? "").replace(/,/g, ""));
   const mortgaged = bag.existingMortgage === "yes";
@@ -61,7 +66,7 @@ function RepeatableLoansQuestion({
   label: string;
   helpText?: string;
   value: string;
-  repeatableFields?: Array<{ fieldId: string; label: string; fieldType: string; options?: { value: string; label: string }[] }>;
+  repeatableFields?: CompassJourneyConfigField["children"];
   onCommit: (next: string) => void;
 }) {
   const fields = repeatableFields?.length
@@ -103,7 +108,9 @@ function RepeatableLoansQuestion({
     setRows(next);
     onCommit(JSON.stringify(next));
   }
-  const complete = rows.length > 0 && rows.every((row) => fields.every((child) => (row[child.fieldId] ?? "").trim().length > 0));
+  const childShown = (child: NonNullable<typeof repeatableFields>[number], row: RepeatableRow) =>
+    !child.visibleWhen || governedConditionMatches(child.visibleWhen, row);
+  const complete = rows.length > 0 && rows.every((row) => fields.every((child) => !childShown(child, row) || (row[child.fieldId] ?? "").trim().length > 0));
 
   return (
     <DiscoveryQuestionFrame
@@ -114,7 +121,7 @@ function RepeatableLoansQuestion({
       <div className="space-y-3">
         {rows.map((row) => (
           <div key={row.id} className="space-y-2 rounded-2xl border border-white/[0.08] p-4">
-            {fields.map((child) => child.fieldType === "searchable_master" ? (
+            {fields.filter((child) => childShown(child, row)).map((child) => child.fieldType === "searchable_master" ? (
               <div key={child.fieldId}>
                 <input
                   value={activeId === `${row.id}:${child.fieldId}` ? query : row.lenderLabel ?? row[child.fieldId] ?? ""}
@@ -185,6 +192,7 @@ function RepeatableLoansQuestion({
 function required(field: CompassJourneyConfigField, answers: Record<string, string>): boolean {
   if (!visible(field, answers)) return false;
   if (field.notRequiredWhenFilled?.some((key) => (answers[key] ?? "").trim())) return false;
+  if (field.requiredWhen) return governedConditionMatches(field.requiredWhen, answers);
   if (field.requiredWhenField) {
     return (field.requiredWhenValues ?? []).includes(answers[field.requiredWhenField] ?? "");
   }
@@ -231,6 +239,7 @@ export function DiscoveryConfiguredQuestions({
       return (
         required(item, bag) ||
         Boolean(item.visibleWhenField) ||
+        Boolean(item.visibleWhen) ||
         (monetaryControl && isGovernedMonetaryField(item.fieldId))
       );
     }) ?? null;
@@ -315,8 +324,8 @@ export function DiscoveryConfiguredQuestions({
     if (!withinBounds(value)) return;
     const nextBag = { ...bag, [field.fieldId]: value };
     for (const item of fields) {
-      if (item.visibleWhenField !== field.fieldId) continue;
-      if ((item.visibleWhenValues ?? []).includes(value)) continue;
+      if (item.fieldId === field.fieldId || visible(item, nextBag)) continue;
+      if (!(nextBag[item.fieldId] ?? "").trim()) continue;
       nextBag[item.fieldId] = "";
       setFieldAnswer(item.fieldId, "");
     }
@@ -326,7 +335,7 @@ export function DiscoveryConfiguredQuestions({
     nudgeCompass();
     const remaining = fields.some((item) => {
       if (!visible(item, nextBag) || (nextBag[item.fieldId] ?? "").trim()) return false;
-      return required(item, nextBag) || Boolean(item.visibleWhenField);
+      return required(item, nextBag) || Boolean(item.visibleWhenField) || Boolean(item.visibleWhen);
     });
     if (!remaining) goNext();
   };
@@ -413,6 +422,52 @@ export function DiscoveryConfiguredQuestions({
   const visibleChoices = searchableChoices && optionQuery.trim()
     ? choices.filter((option) => option.label.toLowerCase().includes(optionQuery.trim().toLowerCase()))
     : choices;
+
+  if (field.selection === "multiple" && choices.length) {
+    const selected = new Set((bag[field.fieldId] ?? "").split(",").map((item) => item.trim()).filter(Boolean));
+    const write = (next: Set<string>) => setFieldAnswer(field.fieldId, [...next].join(","));
+    return (
+      <DiscoveryQuestionFrame
+        label={questionLabel}
+        helpText={field.helpText}
+        action={{
+          label: "Continue",
+          disabled: required(field, bag) && selected.size === 0,
+          onClick: () => save([...selected].join(",")),
+        }}
+      >
+        <div className="grid gap-3">
+          {choices.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={selected.has(option.value)}
+              onClick={() => {
+                if (option.exclusive) {
+                  write(new Set([option.value]));
+                  return;
+                }
+                const next = new Set(selected);
+                for (const choice of choices) {
+                  if (choice.exclusive) next.delete(choice.value);
+                }
+                if (next.has(option.value)) next.delete(option.value);
+                else next.add(option.value);
+                write(next);
+              }}
+              className={cn(
+                "w-full rounded-2xl border p-4 text-left text-sm font-medium",
+                "border-white/[0.08] bg-white/[0.02] hover:border-primary/30",
+                selected.has(option.value) && "border-primary/35 bg-primary/[0.08]",
+              )}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </DiscoveryQuestionFrame>
+    );
+  }
 
   if (field.fieldType === "repeatable") {
     return (

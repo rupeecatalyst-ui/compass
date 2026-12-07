@@ -5,14 +5,50 @@
 
 import { presentCustomerJourneyStages } from "@/lib/customer-journey-order";
 
+export type GovernedCondition = {
+  op: string;
+  fieldId?: string;
+  value?: string | number | boolean;
+  conditions?: GovernedCondition[];
+};
+
+export function governedConditionMatches(condition: GovernedCondition | undefined, answers: Record<string, string>): boolean {
+  if (!condition) return true;
+  if (condition.op === "and") return (condition.conditions ?? []).every((child) => governedConditionMatches(child, answers));
+  if (condition.op === "or") return (condition.conditions ?? []).some((child) => governedConditionMatches(child, answers));
+  const current = answers[condition.fieldId ?? ""] ?? "";
+  if (condition.op === "equals") return current === String(condition.value ?? "");
+  if (condition.op === "contains") return current.includes(String(condition.value ?? ""));
+  return true;
+}
+
+export function governedFieldVisible(
+  field: { visibleWhen?: GovernedCondition; visibleWhenField?: string; visibleWhenValues?: string[] },
+  answers: Record<string, string>,
+): boolean {
+  if (field.visibleWhen) return governedConditionMatches(field.visibleWhen, answers);
+  if (!field.visibleWhenField) return true;
+  return (field.visibleWhenValues ?? []).includes(answers[field.visibleWhenField] ?? "");
+}
+
 export type CompassJourneyConfigField = {
   fieldId: string;
   label: string;
   helpText?: string;
   fieldType: string;
   required: boolean;
-  options?: { value: string; label: string }[];
-  children?: Array<{ fieldId: string; label: string; fieldType: string; options?: { value: string; label: string }[] }>;
+  options?: { value: string; label: string; exclusive?: boolean; applicableFacilityTypes?: string[] }[];
+  selection?: "single" | "multiple";
+  visibleWhen?: GovernedCondition;
+  requiredWhen?: GovernedCondition;
+  children?: Array<{
+    fieldId: string;
+    label: string;
+    fieldType: string;
+    options?: { value: string; label: string }[];
+    visibleWhen?: GovernedCondition;
+    requiredWhen?: GovernedCondition;
+  }>;
   min?: number;
   max?: number;
   visibleWhenField?: string;
@@ -100,9 +136,7 @@ export function clearInapplicablePublishedAnswers(
   while (changed) {
     changed = false;
     for (const field of fields) {
-      if (!field.visibleWhenField) continue;
-      const current = next[field.visibleWhenField] ?? "";
-      if ((field.visibleWhenValues ?? []).includes(current)) continue;
+      if (governedFieldVisible(field, next)) continue;
       if ((next[field.fieldId] ?? "").trim()) {
         delete next[field.fieldId];
         changed = true;

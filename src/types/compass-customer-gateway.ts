@@ -23,8 +23,18 @@ export type CompassJourneyFieldDef = {
   helpText?: string;
   fieldType: CompassJourneyFieldType;
   required: boolean;
-  options?: { value: string; label: string }[];
-  children?: Array<{ fieldId: string; label: string; fieldType: CompassJourneyFieldType; options?: { value: string; label: string }[] }>;
+  options?: { value: string; label: string; exclusive?: boolean; applicableFacilityTypes?: string[] }[];
+  selection?: "single" | "multiple";
+  visibleWhen?: { op: string; fieldId?: string; value?: string | number | boolean; conditions?: unknown[] };
+  requiredWhen?: { op: string; fieldId?: string; value?: string | number | boolean; conditions?: unknown[] };
+  children?: Array<{
+    fieldId: string;
+    label: string;
+    fieldType: CompassJourneyFieldType;
+    options?: { value: string; label: string }[];
+    visibleWhen?: { op: string; fieldId?: string; value?: string | number | boolean; conditions?: unknown[] };
+    requiredWhen?: { op: string; fieldId?: string; value?: string | number | boolean; conditions?: unknown[] };
+  }>;
   min?: number;
   max?: number;
   sequence: number;

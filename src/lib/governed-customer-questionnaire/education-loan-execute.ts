@@ -3,9 +3,11 @@ import type { StructuredProgrammePayload } from "@/types/product-programme-opera
 import { securityPosture } from "@/lib/lender-policy-evaluation/products";
 import { compareMoney } from "@/lib/lender-policy-evaluation/funding";
 import { resolveEffectiveRoiCategoryConfiguration, type RoiCategoryConfigurationRow, type RoiCategoryResolution } from "@/lib/lender-category-gate/roi-category-configuration";
-import { EDUCATION_LOAN_PUBLIC_DISCOVERY } from "@/lib/governed-customer-questionnaire/education-loan-draft";
 import {
+  EDUCATION_COURSE_OPTIONS,
+  EDUCATION_FIELD_OPTIONS,
   EDUCATION_LOAN_PENDING,
+  EDUCATION_LOAN_PUBLIC_DISCOVERY,
   EDUCATION_LOAN_SCORING_WEIGHTS,
   educationLoanJourneyDraft,
 } from "@/lib/governed-customer-questionnaire/education-loan-draft";
@@ -46,7 +48,11 @@ export function validateEducationLoanAnswers(
   if (text(answers, "collateralChoice") === "no" && (text(answers, "propertyType") || text(answers, "propertyMarketValue"))) {
     errors.push("UNSECURED_PROFILE_CONTRADICTS_PROPERTY");
   }
-  if (text(answers, "courseType") || text(answers, "fieldOfStudy")) errors.push("COURSE_OPTIONS_PENDING");
+  const course = text(answers, "courseType");
+  if (course && !EDUCATION_COURSE_OPTIONS.some((option) => option.value === course)) errors.push("INVALID_COURSE_OPTION");
+  const fieldOfStudy = text(answers, "fieldOfStudy");
+  if (fieldOfStudy && !EDUCATION_FIELD_OPTIONS.some((option) => option.value === fieldOfStudy)) errors.push("INVALID_FIELD_OF_STUDY");
+  if (fieldOfStudy === "other" && !text(answers, "fieldOfStudyOther")) errors.push("FIELD_OF_STUDY_OTHER_REQUIRED");
   const funding = text(answers, "fundingRequirement");
   if (funding) {
     const below = compareMoney(funding, EDUCATION_LOAN_PUBLIC_DISCOVERY.min);
@@ -112,7 +118,7 @@ export function executeEducationLoanJourney(input: {
     roiCategoryConfiguration: resolution,
     recommendations: {
       status: "pending",
-      message: "Education Loan recommendations stay closed until the pending business configuration is published.",
+        message: "Education Loan recommendations stay closed until the score-conversion contract is approved.",
       cards: [],
       assistedOffer: null,
       dtoSource: "enterprise_compass_recommendations",
