@@ -216,6 +216,7 @@ export type CompassAnalysisDto = {
   requestedAmount: number | null;
   requestedAmountMax: number | null;
   missingPublicFieldKeys?: string[];
+  roiCategoryStatement?: string | null;
   expertSla?: {
     deadlineIso: string;
     expectedContactAtIso: string;

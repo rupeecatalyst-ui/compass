@@ -9,6 +9,12 @@ import {
   evaluateWorkingCapitalPreliminaryGate,
 } from "@/lib/governed-customer-questionnaire/working-capital-policy";
 import type { AnswerBag } from "@/lib/governed-customer-questionnaire/personal-loan-answers";
+import {
+  resolveEffectiveRoiCategoryConfiguration,
+  type RoiCategoryConfigurationRow,
+  type RoiCategoryResolution,
+  type RoiCategorySecurityProfile,
+} from "@/lib/lender-category-gate/roi-category-configuration";
 
 function text(answers: AnswerBag, key: string): string {
   const value = answers[key];
@@ -36,11 +42,17 @@ export function validateWorkingCapitalFacilities(raw: string | number | boolean)
   return { ok: true, count: rows.length };
 }
 
+function roiProfile(productCode: string | undefined): RoiCategorySecurityProfile {
+  return productCode === "WORKING_CAPITAL_UNSECURED" ? "unsecured" : "secured";
+}
+
 export function executeWorkingCapitalJourney(input: {
   answers: AnswerBag;
   programmes?: Array<{ programmeId: string; productCode: string }>;
   vintageYears?: string;
   historicalTurnoverYears?: number;
+  productCode?: string;
+  roiCategoryRows?: readonly RoiCategoryConfigurationRow[];
 }): {
   errors: string[];
   pending: string[];
@@ -49,23 +61,29 @@ export function executeWorkingCapitalJourney(input: {
   assessedProductCodes: string[];
   renewalAffectsScore: false;
   scoringWeights: typeof WORKING_CAPITAL_SCORING_WEIGHTS | null;
+  roiCategoryConfiguration: RoiCategoryResolution;
   recommendations: CompassRecommendationsDto;
 } {
   const purposes = text(input.answers, "fundingPurpose").split(",").map((item) => item.trim()).filter(Boolean);
   const applicable = applicableFacilities(purposes);
   const assessed = [...new Set((input.programmes ?? []).map((programme) => programme.productCode).filter((code) => ASSESSED_PRODUCTS.has(code)))];
+  const roiCategoryConfiguration = resolveEffectiveRoiCategoryConfiguration(
+    input.roiCategoryRows ?? [],
+    input.productCode === "WORKING_CAPITAL_UNSECURED" ? "WORKING_CAPITAL_UNSECURED" : "WORKING_CAPITAL_SECURED",
+    roiProfile(input.productCode),
+  );
   const funding = text(input.answers, "fundingRequirement");
   if (funding) {
     const below = compareMoney(funding, WORKING_CAPITAL_PUBLIC_DISCOVERY.min);
     const above = compareMoney(funding, WORKING_CAPITAL_PUBLIC_DISCOVERY.max);
     if (below == null || above == null || below < 0 || above > 0) {
-      return closed(["OUTSIDE_PUBLIC_DISCOVERY_RANGE"], "invalid", applicable, assessed);
+      return closed(["OUTSIDE_PUBLIC_DISCOVERY_RANGE"], "invalid", applicable, assessed, roiCategoryConfiguration);
     }
   }
   if (text(input.answers, "hasExistingFacilities") === "yes") {
     const facilities = validateWorkingCapitalFacilities(text(input.answers, "existingFacilities"));
     if (!facilities.ok) {
-      return closed(facilities.errors, "invalid", applicable, assessed);
+      return closed(facilities.errors, "invalid", applicable, assessed, roiCategoryConfiguration);
     }
   }
   const gate = evaluateWorkingCapitalPreliminaryGate({
@@ -74,7 +92,7 @@ export function executeWorkingCapitalJourney(input: {
   });
   if (gate.status === "missing") {
     return {
-      ...closed(["FINANCIAL_QUESTIONS_PENDING"], "missing", applicable, assessed),
+      ...closed(["FINANCIAL_QUESTIONS_PENDING"], "missing", applicable, assessed, roiCategoryConfiguration),
       recommendations: {
         status: "pending",
         message: "Working Capital recommendations stay closed until the financial questionnaire is published.",
@@ -93,6 +111,7 @@ export function executeWorkingCapitalJourney(input: {
       assessedProductCodes: assessed,
       renewalAffectsScore: false,
       scoringWeights: null,
+      roiCategoryConfiguration,
       recommendations: {
         status: "pending",
         message: WORKING_CAPITAL_EXECUTIVE_MESSAGE,
@@ -111,10 +130,16 @@ export function executeWorkingCapitalJourney(input: {
       },
     };
   }
-  return closed([], "continue", applicable, assessed);
+  return closed([], "continue", applicable, assessed, roiCategoryConfiguration);
 }
 
-function closed(errors: string[], gate: string, applicable: string[], assessed: string[]) {
+function closed(
+  errors: string[],
+  gate: string,
+  applicable: string[],
+  assessed: string[],
+  roiCategoryConfiguration: RoiCategoryResolution,
+) {
   return {
     errors,
     pending: [...WORKING_CAPITAL_PENDING],
@@ -123,6 +148,7 @@ function closed(errors: string[], gate: string, applicable: string[], assessed: 
     assessedProductCodes: assessed,
     renewalAffectsScore: false as const,
     scoringWeights: gate === "continue" ? WORKING_CAPITAL_SCORING_WEIGHTS : null,
+    roiCategoryConfiguration,
     recommendations: {
       status: "pending" as const,
       message: "Working Capital recommendations stay closed until the pending business configuration is published.",

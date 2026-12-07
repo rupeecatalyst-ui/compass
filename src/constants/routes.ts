@@ -217,6 +217,7 @@ export const ROUTES = {
   /** CO-MDM-001 — Product Programs desk */
   ADMIN_PRODUCT_PROGRAMS: "/admin/product-programs",
   ADMIN_HOME_LOAN_RECOMMENDATION_MASTERS: "/admin/home-loan-recommendation-masters",
+  ADMIN_ROI_CATEGORY_CONFIGURATION: "/admin/roi-category-configuration",
   /** CO-MDM-001 — Document Type Master */
   ADMIN_DOCUMENT_TYPES: "/admin/document-types",
   ADMIN_ACCOUNTING_GST_RATES: "/admin/accounting/gst-rates",
@@ -396,6 +397,7 @@ export const PROTECTED_ROUTES = [
   ROUTES.ADMIN_ENTERPRISE_MDM,
   ROUTES.ADMIN_PRODUCT_PROGRAMS,
   ROUTES.ADMIN_HOME_LOAN_RECOMMENDATION_MASTERS,
+  ROUTES.ADMIN_ROI_CATEGORY_CONFIGURATION,
   ROUTES.ADMIN_DOCUMENT_TYPES,
   ROUTES.ADMIN_ACCOUNTING_GST_RATES,
   ROUTES.ADMIN_ENTERPRISE_ASSETS,

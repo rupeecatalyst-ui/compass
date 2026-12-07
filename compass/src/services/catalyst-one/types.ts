@@ -100,6 +100,7 @@ export type DiscoveryIntelligenceResult = {
   lenders: LenderRecommendationResult[];
   recommendationsStatus: "ready" | "pending" | "unavailable";
   recommendationsMessage: string;
+  roiCategoryStatement?: string | null;
   needsCoApplicant?: boolean;
   assistedOffer?: {
     headline: string;

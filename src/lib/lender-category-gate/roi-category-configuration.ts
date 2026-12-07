@@ -102,6 +102,83 @@ export function planRoiCategoryConfigurationDraft(input: {
   };
 }
 
+export type RoiCategoryTransitionAction = "submit_review" | "approve" | "reject" | "activate";
+
+export function createRoiCategoryDraftRow(input: {
+  id: string;
+  makerUserId: string;
+  productCode: string;
+  securityProfile: string;
+  categoryAAtMost: string;
+  categoryBAtMost: string;
+  existing: RoiCategoryConfigurationRow[];
+}): { ok: true; row: RoiCategoryConfigurationRow } | { ok: false; reason: string } {
+  const planned = planRoiCategoryConfigurationDraft(input);
+  if (!planned.ok) return planned;
+  return {
+    ok: true,
+    row: {
+      ...planned.row,
+      id: input.id,
+      makerUserId: input.makerUserId,
+      labelledUnapproved: true,
+      simulationOnly: true,
+    },
+  };
+}
+
+export function transitionRoiCategoryConfiguration(input: {
+  rows: RoiCategoryConfigurationRow[];
+  rowId: string;
+  action: RoiCategoryTransitionAction;
+  actorUserId: string;
+}): { ok: true; rows: RoiCategoryConfigurationRow[] } | { ok: false; reason: string } {
+  const row = input.rows.find((item) => item.id === input.rowId && item.isDeleted !== true);
+  if (!row) return { ok: false, reason: "ROI_CATEGORY_VERSION_MISSING" };
+  if (input.action === "submit_review" && row.lifecycleStatus !== "draft") {
+    return { ok: false, reason: "ROI_CATEGORY_TRANSITION_INVALID" };
+  }
+  if ((input.action === "approve" || input.action === "reject") && row.lifecycleStatus !== "checker_review") {
+    return { ok: false, reason: "ROI_CATEGORY_TRANSITION_INVALID" };
+  }
+  if ((input.action === "approve" || input.action === "activate") && row.makerUserId === input.actorUserId) {
+    return { ok: false, reason: "ROI_CATEGORY_MAKER_CHECKER" };
+  }
+  if (input.action === "activate") {
+    return activateRoiCategoryConfiguration({
+      rows: input.rows,
+      rowId: input.rowId,
+      checkerUserId: input.actorUserId,
+    });
+  }
+  return {
+    ok: true,
+    rows: input.rows.map((item) => {
+      if (item.id !== row.id) return item;
+      if (input.action === "submit_review") return { ...item, lifecycleStatus: "checker_review" };
+      if (input.action === "reject") {
+        return { ...item, lifecycleStatus: "rejected", checkerUserId: input.actorUserId };
+      }
+      return {
+        ...item,
+        lifecycleStatus: "approved",
+        checkerUserId: input.actorUserId,
+        labelledUnapproved: false,
+        simulationOnly: false,
+      };
+    }),
+  };
+}
+
+export function roiCategoryAuthorityStatement(resolution: RoiCategoryResolution): string {
+  if (resolution.status === "effective") {
+    return `ROI category configuration version ${resolution.versionNumber} is in effect.`;
+  }
+  if (resolution.status === "unapproved") return "ROI category configuration is not approved.";
+  if (resolution.status === "invalid") return "ROI category configuration is invalid.";
+  return "ROI category configuration is not published.";
+}
+
 export function activateRoiCategoryConfiguration(input: {
   rows: RoiCategoryConfigurationRow[];
   rowId: string;

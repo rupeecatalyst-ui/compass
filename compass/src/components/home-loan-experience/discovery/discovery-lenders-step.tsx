@@ -192,6 +192,9 @@ export function DiscoveryLendersStep() {
                 intelligence?.recommendationsMessage ||
                 "We are preparing your lender guidance. A Rupee Catalyst advisor will share suitable options shortly."}
             </p>
+            {intelligence?.roiCategoryStatement ? (
+              <p className="text-sm text-foreground">{intelligence.roiCategoryStatement}</p>
+            ) : null}
             {intelligenceError ? (
               <Button size="lg" className="h-12 w-full" onClick={() => void loadIntelligence()}>
                 Try again

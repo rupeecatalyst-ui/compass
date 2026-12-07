@@ -109,6 +109,8 @@ import { executeUnsecuredBusinessLoanJourney } from "@/lib/governed-customer-que
 import { validateUnsecuredBusinessLoanAnswers } from "@/lib/governed-customer-questionnaire/unsecured-business-loan-answers";
 import { executeEducationLoanJourney, validateEducationLoanAnswers } from "@/lib/governed-customer-questionnaire/education-loan-execute";
 import { executeWorkingCapitalJourney, validateWorkingCapitalFacilities } from "@/lib/governed-customer-questionnaire/working-capital-execute";
+import { roiCategoryAuthorityStatement } from "@/lib/lender-category-gate/roi-category-configuration";
+import { loadRoiCategoryRows } from "@server/services/roi-category-configuration/roi-category-configuration.service";
 import {
   authoritativeAdvantageBase,
   usesHomeLoanRecommendationEngine,
@@ -1063,6 +1065,8 @@ export const compassJourneyService = {
 
     let advantage: Awaited<ReturnType<typeof computeCompassAdvantage>> | null = null;
     let recommendations: CompassAnalysisDto["recommendations"];
+    let roiCategoryStatement: string | null = null;
+    const roiCategoryRows = await loadRoiCategoryRows(organizationId);
     const published =
       pin == null
         ? null
@@ -1097,14 +1101,20 @@ export const compassJourneyService = {
       recommendations = governed.recommendations;
       advantage = null;
     } else if (definition.enterpriseProductCode === "EDUCATION_LOAN") {
-      const governed = executeEducationLoanJourney({ answers: readinessAnswers });
+      const governed = executeEducationLoanJourney({ answers: readinessAnswers, roiCategoryRows });
+      roiCategoryStatement = roiCategoryAuthorityStatement(governed.roiCategoryConfiguration);
       if (governed.errors.length > 0) {
         throw new CompassJourneyError(governed.errors[0] ?? "INVALID_ANSWER", "Those answers cannot be assessed together.", 400);
       }
       recommendations = governed.recommendations;
       advantage = null;
     } else if (definition.enterpriseProductCode === "WORKING_CAPITAL_SECURED" || definition.enterpriseProductCode === "WORKING_CAPITAL_UNSECURED") {
-      const governed = executeWorkingCapitalJourney({ answers: readinessAnswers });
+      const governed = executeWorkingCapitalJourney({
+        answers: readinessAnswers,
+        roiCategoryRows,
+        productCode: definition.enterpriseProductCode,
+      });
+      roiCategoryStatement = roiCategoryAuthorityStatement(governed.roiCategoryConfiguration);
       if (governed.errors.length > 0 && governed.gate === "invalid") {
         throw new CompassJourneyError(governed.errors[0] ?? "INVALID_ANSWER", "Those answers cannot be assessed together.", 400);
       }
@@ -1216,6 +1226,7 @@ export const compassJourneyService = {
       requestedAmount,
       requestedAmountMax,
       missingPublicFieldKeys: [],
+      roiCategoryStatement,
       dtoSource: "enterprise_compass_analysis" as const,
     });
     if (recommendations.status === "ready") {

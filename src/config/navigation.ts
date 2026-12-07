@@ -163,6 +163,7 @@ export const administrationChildren: NavSubItem[] = [
   { title: "Lookup Masters", href: ROUTES.ADMIN_REFERENCE_MASTERS },
   { title: "Product Programs", href: ROUTES.ADMIN_PRODUCT_PROGRAMS },
   { title: "Product Journey & Recommendation Master", href: ROUTES.ADMIN_HOME_LOAN_RECOMMENDATION_MASTERS },
+  { title: "ROI Category Configuration", href: ROUTES.ADMIN_ROI_CATEGORY_CONFIGURATION },
   { title: "Document Types", href: ROUTES.ADMIN_DOCUMENT_TYPES },
   { title: "Product Library", href: ROUTES.ADMIN_PRODUCT_LIBRARY },
   { title: "Enterprise Asset Library", href: ROUTES.ADMIN_ENTERPRISE_ASSETS },

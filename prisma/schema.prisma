@@ -351,6 +351,8 @@ model Organization {
   enterpriseProductLenderPriorities        EnterpriseProductLenderPriority[]
   /// Product Journey & Recommendation Master — product-generic capture/mandatory config
   productJourneyDefinitions                ProductJourneyDefinition[]
+  /// ROI category thresholds for configurable product security profiles.
+  roiCategoryConfigurations                RoiCategoryConfiguration[]
   /// CO-C1-HL-BT-POLICY-001 — recommendation masters (no live lender policies seeded)
   hlRecommendationLenderCategories         HlRecommendationLenderCategoryAssignment[]
   hlProductRecommendationRuleSets          HlProductRecommendationRuleSet[]
@@ -5753,6 +5755,37 @@ model ProductJourneyDefinition {
   @@unique([organizationId, lineageId, versionNumber], map: "pjd_org_lineage_version_key")
   @@index([organizationId, productCode, lifecycleStatus], map: "pjd_org_product_status_idx")
   @@map("product_journey_definitions")
+}
+
+/// Product and security-profile ROI category thresholds.
+/// Additive. No backfill and no default thresholds.
+model RoiCategoryConfiguration {
+  id                 String    @id @default(cuid())
+  organizationId     String    @map("organization_id")
+  productCode        String    @map("product_code")
+  securityProfile    String    @map("security_profile")
+  categoryAAtMost    String    @map("category_a_at_most")
+  categoryBAtMost    String    @map("category_b_at_most")
+  lineageId          String    @map("lineage_id")
+  versionNumber      Int       @default(1) @map("version_number")
+  previousVersionId  String?   @map("previous_version_id")
+  lifecycleStatus    String    @default("draft") @map("lifecycle_status")
+  labelledUnapproved Boolean   @default(true) @map("labelled_unapproved")
+  simulationOnly     Boolean   @default(true) @map("simulation_only")
+  makerUserId        String    @map("maker_user_id")
+  checkerUserId      String?   @map("checker_user_id")
+  approvedAt         DateTime? @map("approved_at")
+  activatedAt        DateTime? @map("activated_at")
+  isDeleted          Boolean   @default(false) @map("is_deleted")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+  auditJson          Json      @default("[]") @map("audit_json")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, lineageId, versionNumber], map: "roi_cat_org_lineage_version_key")
+  @@index([organizationId, productCode, securityProfile, lifecycleStatus], map: "roi_cat_org_profile_status_idx")
+  @@map("roi_category_configurations")
 }
 
 model HlProductRecommendationRuleSet {

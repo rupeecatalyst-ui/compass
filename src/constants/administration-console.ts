@@ -336,6 +336,14 @@ export const ADMINISTRATION_CATEGORIES: AdministrationCategory[] = [
         keywords: ["home loan", "balance transfer", "recommendation", "cibil", "ltv", "foir"],
       },
       {
+        id: "roi-category-configuration",
+        title: "ROI Category Configuration",
+        description:
+          "Publish Working Capital and Education Loan category thresholds. Missing configuration does not apply a default.",
+        href: ROUTES.ADMIN_ROI_CATEGORY_CONFIGURATION,
+        keywords: ["roi", "category", "working capital", "education loan"],
+      },
+      {
         id: "document-types",
         title: "Document Types",
         description: "Document Type Master for Document Center.",

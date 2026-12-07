@@ -189,6 +189,7 @@ export async function fetchDiscoveryIntelligence(input: {
 
   const analysis = (await response.json()) as {
     advantage: DiscoveryIntelligenceResult["advantage"];
+    roiCategoryStatement?: string | null;
     recommendations: {
       status: DiscoveryIntelligenceResult["recommendationsStatus"];
       message: string;
@@ -254,6 +255,7 @@ export async function fetchDiscoveryIntelligence(input: {
     lenders,
     recommendationsStatus: analysis.recommendations.status,
     recommendationsMessage: analysis.recommendations.message,
+    roiCategoryStatement: analysis.roiCategoryStatement ?? null,
     needsCoApplicant: Boolean(
       analysis.recommendations.needsCoApplicantPrompt ?? analysis.recommendations.needsCoApplicant,
     ),
