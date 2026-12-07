@@ -20,6 +20,7 @@ import {
   isCompassPlaceholderName,
   parseCompassDisplayName,
   parseCompassOptionalEmail,
+  projectAuthenticatedSessionIdentity,
 } from "@/lib/compass-customer-gateway/customer-identity";
 import { assertCompassCustomerRateLimit } from "./compass-customer-rate-limit";
 import { hasOtpVerificationProof } from "./compass-otp.service";
@@ -1029,10 +1030,17 @@ export const compassJourneyService = {
         ? ((row.snapshot as { compassAnswers?: Record<string, string | number | boolean | null> })
             .compassAnswers ?? {})
         : {};
-    const readinessAnswers = {
-      ...storedAnswers,
-      ...snapshotAnswers,
-    };
+    const readinessAnswers = projectAuthenticatedSessionIdentity(
+      {
+        ...storedAnswers,
+        ...snapshotAnswers,
+      },
+      {
+        mobile: row.primaryContactMobile,
+        displayName: row.primaryContactName,
+      },
+      config.fields,
+    );
     const readiness = recommendationReadiness(config.fields as PublicQuestionField[], readinessAnswers);
     if (
       definition.enterpriseProductCode === "WORKING_CAPITAL_SECURED" ||

@@ -45,6 +45,39 @@ export function isCompassPlaceholderName(name: string | null | undefined): boole
   return (name ?? "").trim().toLowerCase() === COMPASS_PLACEHOLDER_CONTACT_NAME.toLowerCase();
 }
 
+type SessionAnswerValue = string | number | boolean | null | undefined;
+
+/**
+ * Assessment reads one answer bag. Mobile and name already captured on the
+ * authenticated Opportunity stay the identity authority for fields the active
+ * journey marks as identity. Client values do not replace them. Missing
+ * session identity is left missing.
+ * Journeys with no identity fields, including Home Loan and Home Loan BT
+ * recommendation inputs, are returned unchanged.
+ */
+export function projectAuthenticatedSessionIdentity<T extends Record<string, SessionAnswerValue>>(
+  answers: T,
+  session: { mobile?: string | null; displayName?: string | null },
+  fields: ReadonlyArray<{ fieldId: string; purpose?: string | null }>,
+): T {
+  const identity = new Set(
+    fields.filter((field) => field.purpose === "identity").map((field) => field.fieldId),
+  );
+  if (!identity.has("mobile") && !identity.has("displayName")) return answers;
+  const next: Record<string, SessionAnswerValue> = { ...answers };
+  if (identity.has("mobile")) {
+    const mobile = parseCompassMobile(typeof session.mobile === "string" ? session.mobile : "");
+    if (mobile.ok) next.mobile = mobile.value;
+    else delete next.mobile;
+  }
+  if (identity.has("displayName")) {
+    const name = parseCompassDisplayName(typeof session.displayName === "string" ? session.displayName : "");
+    if (name.ok) next.displayName = name.value;
+    else delete next.displayName;
+  }
+  return next as T;
+}
+
 export function parseCompassDisplayName(
   raw: unknown,
 ): { ok: true; value: string } | { ok: false; message: string } {
