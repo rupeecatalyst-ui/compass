@@ -118,7 +118,10 @@ import {
 import { selectReusableDraft } from "@/lib/compass-customer-gateway/draft-reuse";
 import { projectCompassLod } from "./compass-lod.service";
 import { listCompassGatewayPublishedLenderOptions } from "./compass-lender-options";
-import { projectRegistryProgrammeRecommendations } from "./compass-recommendations.service";
+import {
+  projectHlBtEngineRecommendations,
+  projectRegistryProgrammeRecommendations,
+} from "./compass-recommendations.service";
 import { validatedRequestedAmountRupees } from "@/lib/compass-customer-gateway/public-programme-commercials";
 import {
   attachPublicSelectionIdentities,
