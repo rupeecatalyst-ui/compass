@@ -29,6 +29,8 @@ export const GOVERNED_ASSESSMENT_BINDINGS = [
   "outstandingPrincipal",
   "requestedAdditionalFunding",
   "transactionType",
+  "residenceClassification",
+  "delayedEmiCount",
   "captured_not_consumed",
 ] as const;
 

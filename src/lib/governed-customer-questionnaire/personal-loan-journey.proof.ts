@@ -136,6 +136,8 @@ if (facts.ok) {
   assert.equal(facts.facts.cibilScore.state, "missing");
   assert.equal(facts.captured.residenceAccommodation, "rented");
   assert.equal(facts.facts.residency.state, "missing");
+  assert.equal(facts.facts.residenceClassification.value, "rented");
+  assert.equal(facts.facts.delayedEmiCount.state, "not_applicable");
 }
 
 const overlap = executePersonalLoanJourney({
@@ -217,8 +219,35 @@ const outside = executePersonalLoanJourney({
   answers: { ...base, fundingRequirement: "50000" },
   programmes: personalLoanLocalProgrammes(),
 });
-assert.ok(outside.assessments.every((row) => row.outcome === "outside_public_discovery_range"));
-assert.equal(outside.recommendations.assistedOffer?.headline, "Assisted offer");
+assert.ok(outside.errors.includes("OUTSIDE_PUBLIC_DISCOVERY_RANGE"));
+assert.equal(outside.assessments.length, 0);
+assert.equal(outside.recommendations.assistedOffer, null);
+assert.equal(outside.recommendations.cards.length, 0);
+
+const restricted = structuredClone(personalLoanLocalProgrammes()[0]!);
+restricted.programme.additionalEligibilityFilters = {
+  version: 1,
+  root: {
+    kind: "group",
+    id: "residence",
+    combinator: "AND",
+    children: [
+      { kind: "predicate", id: "home", fieldId: "residenceClassification", operator: "EQUALS", value: "self_owned" },
+      { kind: "predicate", id: "delay", fieldId: "delayedEmiCount", operator: "LESS_THAN_OR_EQUAL", value: 1 },
+    ],
+  },
+};
+const residenceFail = executePersonalLoanJourney({
+  answers: { ...base, repaymentHistory: "occasional", delayedEmiCount: "2" },
+  programmes: [restricted],
+});
+assert.equal(residenceFail.errors.length, 0);
+assert.ok(residenceFail.assessments[0]?.policies.some((row) => row.reason === "residenceClassification" && row.verdict === "fail"));
+assert.ok(residenceFail.assessments[0]?.policies.some((row) => row.reason === "delayedEmiCount" && row.verdict === "fail"));
+assert.notEqual(residenceFail.recommendations.cards[0]?.offerCaption, "Eligible recommendation");
+
+const unrestricted = executePersonalLoanJourney({ answers: base, programmes: personalLoanLocalProgrammes() });
+assert.equal(unrestricted.assessments[0]?.policies.some((row) => row.id.startsWith("filter:")), false);
 
 const none = executePersonalLoanJourney({ answers: base, programmes: [] });
 assert.equal(none.recommendations.cards.length, 0);

@@ -106,8 +106,17 @@ function factForConstraint(facts: FoundationCustomerFacts, constraintKey: string
     outstandingPrincipal: facts.outstandingPrincipal,
     existingLender: facts.existingLender,
     requestedAdditionalFunding: facts.requestedAdditionalFunding,
+    residenceClassification: facts.residenceClassification,
+    delayedEmiCount: facts.delayedEmiCount,
   };
   return map[constraintKey] ?? null;
+}
+
+/** Comparison value for a delayed-EMI band. The stored fact remains the option id. */
+function delayedEmiComparisonValue(optionId: string): number | null {
+  if (optionId === "1" || optionId === "2" || optionId === "3") return Number(optionId);
+  if (optionId === "more_than_3") return 4;
+  return null;
 }
 
 function evaluatePredicate(predicate: AdditionalFilterPredicate, facts: FoundationCustomerFacts): PolicyEvaluation {
@@ -120,9 +129,13 @@ function evaluatePredicate(predicate: AdditionalFilterPredicate, facts: Foundati
     return policy(`filter:${predicate.fieldId}`, "explicitly_unknown", consumer.constraintKey);
   }
   if (fact.state === "not_applicable") return policy(`filter:${predicate.fieldId}`, "not_applicable", consumer.constraintKey);
+  const comparisonValue =
+    consumer.constraintKey === "delayedEmiCount" && typeof fact.value === "string"
+      ? delayedEmiComparisonValue(fact.value) ?? fact.value
+      : fact.value;
   const evaluated = evaluateAdditionalEligibilityFilters({
     filters: { version: 1, root: { kind: "group", id: "one", combinator: "AND", children: [predicate] } },
-    facts: { [predicate.fieldId]: fact.value, [consumer.constraintKey]: fact.value },
+    facts: { [predicate.fieldId]: comparisonValue, [consumer.constraintKey]: comparisonValue },
   });
   if (evaluated.result === "CONFIGURATION_INVALID") {
     return policy(`filter:${predicate.fieldId}`, "invalid", "CONFIGURATION_INVALID");

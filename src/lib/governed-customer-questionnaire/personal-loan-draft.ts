@@ -13,12 +13,12 @@ export const PERSONAL_LOAN_BINDINGS: Record<string, string> = {
   currentOrganisationExperienceYears: "currentOrganisationExperienceMonths",
   netMonthlySalary: "monthlyIncome",
   residenceCity: "geographyCity",
-  residenceAccommodation: "captured_not_consumed",
+  residenceAccommodation: "residenceClassification",
   fundingRequirement: "requestedAmount",
   existingMonthlyEmi: "existingMonthlyObligations",
   cibilBand: "cibilScore",
   repaymentHistory: "repaymentHistory",
-  delayedEmiCount: "captured_not_consumed",
+  delayedEmiCount: "delayedEmiCount",
 };
 
 const ORGANISATION_OPTIONS = [

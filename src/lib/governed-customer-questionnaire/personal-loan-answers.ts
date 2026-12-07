@@ -7,6 +7,8 @@ import {
   notApplicableFact,
   type FoundationCustomerFacts,
 } from "@/lib/lender-policy-evaluation/facts";
+import { compareMoney } from "@/lib/lender-policy-evaluation/funding";
+import { PERSONAL_LOAN_PUBLIC_DISCOVERY } from "@/lib/personal-loan-assessment";
 import type { PublicCibilAnswer } from "@/lib/governed-customer-questionnaire/cibil-band";
 import {
   PERSONAL_LOAN_PUBLIC_EMPLOYMENT_HIDDEN,
@@ -117,6 +119,9 @@ export function validatePersonalLoanAnswers(bag: AnswerBag, mode: "partial" | "c
   const fundingRaw = text(bag, "fundingRequirement");
   const funding = fundingRaw ? exactRupees(fundingRaw) : null;
   if (fundingRaw && (funding == null || funding === "0.00")) errors.push("AMOUNT_INVALID:fundingRequirement");
+  if (funding && outsideDiscovery(funding, PERSONAL_LOAN_PUBLIC_DISCOVERY.min, PERSONAL_LOAN_PUBLIC_DISCOVERY.max)) {
+    errors.push("OUTSIDE_PUBLIC_DISCOVERY_RANGE");
+  }
 
   if (mode === "complete") {
     for (const field of draft.fields) {
@@ -158,10 +163,21 @@ export function validatePersonalLoanAnswers(bag: AnswerBag, mode: "partial" | "c
   if (firstTimeBorrower) facts.repaymentHistory = notApplicableFact();
   else if (repayment) facts.repaymentHistory = knownFact(repayment);
 
+  const residence = text(bag, "residenceAccommodation");
+  if (residence) facts.residenceClassification = knownFact(residence);
+  if (!personalLoanFieldVisible("delayedEmiCount", bag)) facts.delayedEmiCount = notApplicableFact();
+  else if (text(bag, "delayedEmiCount")) facts.delayedEmiCount = knownFact(text(bag, "delayedEmiCount"));
+
   const captured: Record<string, string> = {};
-  if (text(bag, "residenceAccommodation")) captured.residenceAccommodation = text(bag, "residenceAccommodation");
-  if (personalLoanFieldVisible("delayedEmiCount", bag) && text(bag, "delayedEmiCount")) {
-    captured.delayedEmiCount = text(bag, "delayedEmiCount");
+  if (residence) captured.residenceAccommodation = residence;
+  if (facts.delayedEmiCount.state === "known" && facts.delayedEmiCount.value) {
+    captured.delayedEmiCount = facts.delayedEmiCount.value;
   }
   return { ok: true, facts, firstTimeBorrower, cibilBand, captured };
+}
+
+function outsideDiscovery(amount: string, minimum: string, maximum: string): boolean {
+  const low = compareMoney(amount, minimum);
+  const high = compareMoney(amount, maximum);
+  return low == null || high == null || low < 0 || high > 0;
 }

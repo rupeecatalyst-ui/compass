@@ -24,7 +24,7 @@ export const LAP_BINDINGS: Record<string, string> = {
   additionalFunding: "requestedAdditionalFunding",
   cibilBand: "cibilScore",
   repaymentHistory: "repaymentHistory",
-  delayedEmiCount: "captured_not_consumed",
+  delayedEmiCount: "delayedEmiCount",
 };
 
 const NATURE_LABELS: Record<string, string> = {

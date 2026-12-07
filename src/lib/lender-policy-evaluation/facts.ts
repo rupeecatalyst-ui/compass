@@ -33,6 +33,10 @@ export type FoundationCustomerFacts = {
   outstandingPrincipal: GovernedFact<string>;
   existingLender: GovernedFact<string>;
   requestedAdditionalFunding: GovernedFact<string>;
+  /** Accommodation type. Distinct from residency (resident / NRI). */
+  residenceClassification: GovernedFact<string>;
+  /** Public delayed-EMI option id. Not an invented exact count. */
+  delayedEmiCount: GovernedFact<string>;
 };
 
 export function knownFact<T>(value: T): GovernedFact<T> {
@@ -79,5 +83,7 @@ export function emptyFoundationFacts(): FoundationCustomerFacts {
     outstandingPrincipal: missingFact(),
     existingLender: missingFact(),
     requestedAdditionalFunding: missingFact(),
+    residenceClassification: missingFact(),
+    delayedEmiCount: missingFact(),
   };
 }

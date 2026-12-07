@@ -7,6 +7,8 @@ import {
   notApplicableFact,
   type FoundationCustomerFacts,
 } from "@/lib/lender-policy-evaluation/facts";
+import { compareMoney } from "@/lib/lender-policy-evaluation/funding";
+import { LAP_PUBLIC_DISCOVERY } from "@/lib/lap-assessment";
 import { addMoney } from "@/lib/published-programme-funding/exact";
 import type { PublicCibilAnswer } from "@/lib/governed-customer-questionnaire/cibil-band";
 import { lapJourneyDraft } from "@/lib/governed-customer-questionnaire/lap-draft";
@@ -196,8 +198,21 @@ export function validateLapAnswers(bag: AnswerBag, mode: "partial" | "complete")
   if (firstTimeBorrower) facts.repaymentHistory = notApplicableFact();
   else if (repayment) facts.repaymentHistory = knownFact(repayment);
 
+  if (!lapFieldVisible("delayedEmiCount", bag)) facts.delayedEmiCount = notApplicableFact();
+  else if (text(bag, "delayedEmiCount")) facts.delayedEmiCount = knownFact(text(bag, "delayedEmiCount"));
+
+  if (requested) {
+    const low = compareMoney(requested, LAP_PUBLIC_DISCOVERY.min);
+    const high = compareMoney(requested, LAP_PUBLIC_DISCOVERY.max);
+    if (low == null || high == null || low < 0 || high > 0) {
+      return { ok: false, errors: ["OUTSIDE_PUBLIC_DISCOVERY_RANGE"] };
+    }
+  }
+
   const captured: Record<string, string> = {};
   if (nature === "other" && text(bag, "natureOfBusinessOther")) captured.natureOfBusinessOther = text(bag, "natureOfBusinessOther");
-  if (lapFieldVisible("delayedEmiCount", bag) && text(bag, "delayedEmiCount")) captured.delayedEmiCount = text(bag, "delayedEmiCount");
+  if (facts.delayedEmiCount.state === "known" && facts.delayedEmiCount.value) {
+    captured.delayedEmiCount = facts.delayedEmiCount.value;
+  }
   return { ok: true, facts, firstTimeBorrower, cibilBand, transaction, captured };
 }

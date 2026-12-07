@@ -46,6 +46,8 @@ export const REGISTERED_POLICIES: readonly RegisteredPolicy[] = [
   { id: "outstandingPrincipal", role: "financial_parameter", constraintKey: "outstandingPrincipal" },
   { id: "existingLender", role: "conditional_eligibility", constraintKey: "existingLender" },
   { id: "requestedAdditionalFunding", role: "financial_parameter", constraintKey: "requestedAdditionalFunding" },
+  { id: "residenceClassification", role: "conditional_eligibility", constraintKey: "residenceClassification" },
+  { id: "delayedEmiCount", role: "conditional_eligibility", constraintKey: "delayedEmiCount" },
   { id: "ltv", role: "financial_parameter", constraintKey: null },
   { id: "dbr", role: "financial_parameter", constraintKey: null },
   { id: "income", role: "financial_parameter", constraintKey: "income" },
@@ -99,6 +101,11 @@ const CALCULATOR_CONSTRAINT_ALIASES: Record<string, string> = {
   outstandingamount: "outstandingPrincipal",
   existinglender: "existingLender",
   requestedadditionalfunding: "requestedAdditionalFunding",
+  residenceclassification: "residenceClassification",
+  residenceaccommodation: "residenceClassification",
+  residencetype: "residenceClassification",
+  delayedemicount: "delayedEmiCount",
+  delayedemi: "delayedEmiCount",
 };
 
 function calculatorConstraintKey(fieldId: string): string | null {
