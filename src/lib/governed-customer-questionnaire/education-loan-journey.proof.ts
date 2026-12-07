@@ -1,0 +1,65 @@
+import assert from "node:assert/strict";
+import { assertGovernedQuestionnairePublication } from "@/lib/governed-customer-questionnaire/publication-guard";
+import {
+  EDUCATION_LOAN_BINDINGS,
+  EDUCATION_LOAN_PENDING,
+  EDUCATION_LOAN_SCORING_WEIGHTS,
+  educationLoanJourneyDraft,
+} from "@/lib/governed-customer-questionnaire/education-loan-draft";
+import { executeEducationLoanJourney } from "@/lib/governed-customer-questionnaire/education-loan-execute";
+import { unsecuredBusinessLoanLocalProgrammes } from "@/lib/governed-customer-questionnaire/unsecured-business-loan-fixtures";
+
+const draft = educationLoanJourneyDraft();
+assert.equal(assertGovernedQuestionnairePublication(draft, EDUCATION_LOAN_BINDINGS).ok, true);
+assert.equal(draft.productCode, "EDUCATION_LOAN");
+assert.equal(draft.advantageEnabled, false);
+assert.equal(draft.fields.filter((field) => field.fieldId === "productCode").length, 0);
+assert.deepEqual(
+  draft.fields.find((field) => field.fieldId === "collateralChoice")?.options?.map((option) => option.label),
+  [
+    "Yes, I would like to offer a property as collateral",
+    "No, I would prefer an unsecured education loan",
+  ],
+);
+assert.deepEqual(draft.fields.find((field) => field.fieldId === "courseType")?.options, []);
+assert.equal(draft.fields.find((field) => field.fieldId === "fundingRequirement")?.min, undefined);
+assert.equal(EDUCATION_LOAN_SCORING_WEIGHTS.secured.roi + EDUCATION_LOAN_SCORING_WEIGHTS.secured.ltv + EDUCATION_LOAN_SCORING_WEIGHTS.secured.financialAssessment + EDUCATION_LOAN_SCORING_WEIGHTS.secured.cibil + EDUCATION_LOAN_SCORING_WEIGHTS.secured.repaymentHistory, 100);
+
+const salaried = {
+  mobile: "9876543210",
+  displayName: "Meera Iyer",
+  ageYears: "24",
+  residenceCity: "Mumbai",
+  residenceAccommodation: "rented",
+  employmentType: "salaried",
+  organisationType: "private_limited",
+  totalWorkExperienceYears: "3",
+  currentOrganisationExperienceYears: "2",
+  netMonthlySalary: "80000",
+  studyLocation: "india",
+  fundingRequirement: "1200000",
+  collateralChoice: "no",
+  existingMonthlyEmi: "0",
+  cibilBand: "band_750_plus",
+  repaymentHistory: "all_on_time",
+};
+const base = unsecuredBusinessLoanLocalProgrammes()[0];
+if (!base) throw new Error("missing fixture");
+const securedProgramme = { ...base, productCode: "EDUCATION_LOAN", code: "EDU-SEC", propertyTypes: ["residential"], propertyCategories: ["residential"], maxLtvExact: "50.00" };
+const unsecuredProgramme = { ...base, productCode: "EDUCATION_LOAN", code: "EDU-UNSEC", propertyTypes: ["not_applicable"], propertyCategories: [], maxLtvExact: null };
+const result = executeEducationLoanJourney({ answers: salaried, programmes: [securedProgramme, unsecuredProgramme] });
+assert.deepEqual(result.errors, []);
+assert.deepEqual(result.pending, [...EDUCATION_LOAN_PENDING]);
+assert.deepEqual(result.consideredProgrammeIds, ["EDU-UNSEC"]);
+assert.equal(result.recommendations.cards.length, 0);
+assert.equal(result.recommendations.assistedOffer, null);
+
+const cross = executeEducationLoanJourney({ answers: { ...salaried, collateralChoice: "yes", propertyType: "residential", propertyOccupancy: "self_occupied", propertyCity: "Mumbai", propertyMarketValue: "5000000", existingMortgage: "no" }, programmes: [securedProgramme, unsecuredProgramme] });
+assert.deepEqual(cross.consideredProgrammeIds, ["EDU-SEC"]);
+assert.equal(cross.recommendations.cards.length, 0);
+
+const income = executeEducationLoanJourney({ answers: { ...salaried, employmentType: "self_employed", netMonthlySalary: "80000" } });
+assert.ok(income.errors.includes("SELF_EMPLOYED_INCOME_NOT_AUTHORISED"));
+assert.equal(income.recommendations.assistedOffer, null);
+
+console.log("EDUCATION_LOAN_JOURNEY: PASS");

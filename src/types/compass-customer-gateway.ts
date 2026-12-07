@@ -24,7 +24,7 @@ export type CompassJourneyFieldDef = {
   fieldType: CompassJourneyFieldType;
   required: boolean;
   options?: { value: string; label: string }[];
-  children?: Array<{ fieldId: string; label: string; fieldType: CompassJourneyFieldType }>;
+  children?: Array<{ fieldId: string; label: string; fieldType: CompassJourneyFieldType; options?: { value: string; label: string }[] }>;
   min?: number;
   max?: number;
   sequence: number;

@@ -56,6 +56,8 @@ import {
 } from "@/lib/governed-customer-questionnaire/personal-loan-project";
 import { projectLapJourneyConfig } from "@/lib/governed-customer-questionnaire/lap-project";
 import { projectUnsecuredBusinessLoanJourneyConfig } from "@/lib/governed-customer-questionnaire/unsecured-business-loan-project";
+import { projectLocalJourneyConfig } from "@/lib/governed-customer-questionnaire/local-journey-project";
+import { educationLoanJourneyDraft } from "@/lib/governed-customer-questionnaire/education-loan-draft";
 
 const IDENTITY_KEYS = new Set(["mobile", "mobilePrimary", "displayName"]);
 
@@ -333,6 +335,18 @@ export async function buildCompassJourneyConfig(
         borrowerKind: definition.borrowerKind,
         otpVerification: compassOtpEnabled() ? "on" : "off",
         otpEnabled: compassOtpEnabled(),
+      });
+    }
+    if (localUnpublishedJourneysEnabled() && definition.enterpriseProductCode === "EDUCATION_LOAN") {
+      return projectLocalJourneyConfig(educationLoanJourneyDraft(), {
+        compassProductCode: productCode,
+        enterpriseProductCode: definition.enterpriseProductCode,
+        productLabel: definition.productLabel,
+        isSecured: definition.isSecured,
+        borrowerKind: definition.borrowerKind,
+        otpVerification: compassOtpEnabled() ? "on" : "off",
+        otpEnabled: compassOtpEnabled(),
+        configVersion: "local-unpublished-education-loan",
       });
     }
     if (localUnpublishedJourneysEnabled() && definition.enterpriseProductCode === "BUSINESS_LOAN_UNSECURED") {

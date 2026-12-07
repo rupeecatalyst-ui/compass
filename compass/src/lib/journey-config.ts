@@ -12,7 +12,7 @@ export type CompassJourneyConfigField = {
   fieldType: string;
   required: boolean;
   options?: { value: string; label: string }[];
-  children?: Array<{ fieldId: string; label: string; fieldType: string }>;
+  children?: Array<{ fieldId: string; label: string; fieldType: string; options?: { value: string; label: string }[] }>;
   min?: number;
   max?: number;
   visibleWhenField?: string;

@@ -7,6 +7,7 @@ export type CompassProductCode =
   | "business-loan"
   | "loan-against-property"
   | "working-capital"
+  | "education-loan"
   | "construction-finance"
   | "project-finance";
 

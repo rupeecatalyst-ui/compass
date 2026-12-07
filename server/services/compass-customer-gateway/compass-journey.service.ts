@@ -107,6 +107,7 @@ import { executeLapJourney } from "@/lib/governed-customer-questionnaire/lap-exe
 import { validateLapAnswers } from "@/lib/governed-customer-questionnaire/lap-answers";
 import { executeUnsecuredBusinessLoanJourney } from "@/lib/governed-customer-questionnaire/unsecured-business-loan-execute";
 import { validateUnsecuredBusinessLoanAnswers } from "@/lib/governed-customer-questionnaire/unsecured-business-loan-answers";
+import { executeEducationLoanJourney, validateEducationLoanAnswers } from "@/lib/governed-customer-questionnaire/education-loan-execute";
 import {
   authoritativeAdvantageBase,
   usesHomeLoanRecommendationEngine,
@@ -864,6 +865,12 @@ export const compassJourneyService = {
         throw new CompassJourneyError(checked.errors[0] ?? "INVALID_ANSWER", "Those answers cannot be saved together.", 400);
       }
     }
+    if (definition.enterpriseProductCode === "EDUCATION_LOAN") {
+      const checked = validateEducationLoanAnswers(sanitizedAnswers, "partial");
+      if (!checked.ok) {
+        throw new CompassJourneyError(checked.errors[0] ?? "INVALID_ANSWER", "Those answers cannot be saved together.", 400);
+      }
+    }
     const mapped = answersToSnapshotFields(sanitizedAnswers);
     if (definition.enterpriseProductCode === "LAP") {
       const checked = validateLapAnswers(sanitizedAnswers, "partial");
@@ -1075,6 +1082,13 @@ export const compassJourneyService = {
       advantage = null;
     } else if (definition.enterpriseProductCode === "BUSINESS_LOAN_UNSECURED") {
       const governed = executeUnsecuredBusinessLoanJourney({ answers: readinessAnswers });
+      if (governed.errors.length > 0) {
+        throw new CompassJourneyError(governed.errors[0] ?? "INVALID_ANSWER", "Those answers cannot be assessed together.", 400);
+      }
+      recommendations = governed.recommendations;
+      advantage = null;
+    } else if (definition.enterpriseProductCode === "EDUCATION_LOAN") {
+      const governed = executeEducationLoanJourney({ answers: readinessAnswers });
       if (governed.errors.length > 0) {
         throw new CompassJourneyError(governed.errors[0] ?? "INVALID_ANSWER", "Those answers cannot be assessed together.", 400);
       }
