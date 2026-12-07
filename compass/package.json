@@ -3,11 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --port 3001",
-    "prebuild": "node scripts/build-pwa.mjs",
-    "build": "next build",
-    "start": "next start --port 3001",
-    "lint": "next lint",
+    "dev": "node ./node_modules/next/dist/bin/next dev --port 3001",
+    "prebuild": "node scripts/assert-local-next.mjs && node scripts/build-pwa.mjs",
+    "build": "node ./node_modules/next/dist/bin/next build",
+    "start": "node ./node_modules/next/dist/bin/next start --port 3001",
+    "lint": "node ./node_modules/next/dist/bin/next lint",
     "verify:pwa": "node scripts/co-compass-pwa-verify.mjs"
   },
   "dependencies": {
