@@ -159,11 +159,14 @@ export function DiscoveryLendersStep() {
   const [preferenceNotice, setPreferenceNotice] = useState<string | null>(null);
   const preferences = lenderPreferencesFromAnswers(answers);
   const assisted = intelligence?.assistedOffer ?? null;
-  const showAssisted = Boolean(assisted) && lenders.length === 0;
+  const technicalFailure =
+    intelligence?.assessmentOutcome === "technical_failure" ||
+    intelligence?.recommendationsStatus === "unavailable";
+  const showAssisted = !technicalFailure && Boolean(assisted) && lenders.length === 0;
   const unavailable =
     !intelligenceLoading &&
     !showAssisted &&
-    (intelligence?.recommendationsStatus === "unavailable" ||
+    (technicalFailure ||
       intelligence?.recommendationsStatus === "pending" ||
       lenders.length === 0);
 
@@ -194,14 +197,17 @@ export function DiscoveryLendersStep() {
         ) : unavailable ? (
           <div className="space-y-4 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-6 text-center">
             <p className="text-sm text-muted-foreground">
-              {intelligenceError ||
-                intelligence?.recommendationsMessage ||
-                "We are preparing your lender guidance. A Rupee Catalyst advisor will share suitable options shortly."}
+              {technicalFailure
+                ? intelligenceError ||
+                  "We could not complete analysis right now. Your details are saved — please try again shortly."
+                : intelligenceError ||
+                  intelligence?.recommendationsMessage ||
+                  "We are preparing your lender guidance. A Rupee Catalyst advisor will share suitable options shortly."}
             </p>
             {intelligence?.roiCategoryStatement ? (
               <p className="text-sm text-foreground">{intelligence.roiCategoryStatement}</p>
             ) : null}
-            {intelligenceError ? (
+            {technicalFailure || intelligenceError ? (
               <Button size="lg" className="h-12 w-full" onClick={() => void loadIntelligence()}>
                 Try again
               </Button>
@@ -241,7 +247,7 @@ export function DiscoveryLendersStep() {
         ) : null}
       </div>
 
-      {lenders.length > 0 || unavailable || showAssisted ? (
+      {(lenders.length > 0 || unavailable || showAssisted) && !technicalFailure ? (
         <div className="mt-8 flex justify-center">
           <Button
             size="lg"

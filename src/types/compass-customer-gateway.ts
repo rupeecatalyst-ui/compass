@@ -219,8 +219,16 @@ export type CompassLodDto = {
   dtoSource: "enterprise_compass_lod";
 };
 
+export type CompassAssessmentOutcome =
+  | "lender_recommendations"
+  | "assisted_offer"
+  | "technical_failure"
+  | "not_ready";
+
 export type CompassAnalysisDto = {
   recommendations: CompassRecommendationsDto;
+  /** Present on every analysis. HTTP 200 does not imply a successful financial assessment. */
+  assessmentOutcome: CompassAssessmentOutcome;
   advantage: CompassAdvantageDto | null;
   sarathiMessages: string[];
   requestedAmount: number | null;

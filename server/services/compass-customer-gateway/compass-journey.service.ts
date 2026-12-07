@@ -83,6 +83,7 @@ import {
   publishedJourneyAnswerAuthority,
   sanitizeCompassJourneyAnswers,
 } from "@/constants/compass-customer-gateway/snapshot-answers";
+import { compassAssessmentOutcome } from "@/lib/compass-customer-gateway/assessment-outcome";
 import {
   COMPASS_WEBSITE_SOURCE_CODE,
   acceptableEnterpriseCompanyName,
@@ -1101,6 +1102,11 @@ export const compassJourneyService = {
         requestedAmountMax,
         missingPublicFieldKeys: readiness.missingPublicFieldKeys,
         dtoSource: "enterprise_compass_analysis" as const,
+        assessmentOutcome: compassAssessmentOutcome({
+          status: "pending",
+          cards: [],
+          assistedOffer: null,
+        }),
       });
     }
 
@@ -1186,24 +1192,28 @@ export const compassJourneyService = {
           assessed.result.assisted?.requestedAmountRupees ??
           requestedAmount;
         if (base.kind === "tentative_offer") {
-          advantage = await computeCompassAdvantage({
-            organizationId,
-            opportunityId: row.id,
-            opportunityReference: row.opportunityNumber,
-            productCode: claims.productCode,
-            loanAmount: engineRequested ?? undefined,
-            calculationBaseAmount: base.amountRupees,
-            calculationBaseKind: "tentative_offer",
-            caseReceivedAt: row.createdAt,
-            snapshot: row.snapshot,
-            persist: true,
-          });
-          await persistCompassAdvantageCommitment({
-            organizationId,
-            opportunityId: row.id,
-            productCode: definition.enterpriseProductCode,
-            advantage,
-          });
+          try {
+            advantage = await computeCompassAdvantage({
+              organizationId,
+              opportunityId: row.id,
+              opportunityReference: row.opportunityNumber,
+              productCode: claims.productCode,
+              loanAmount: engineRequested ?? undefined,
+              calculationBaseAmount: base.amountRupees,
+              calculationBaseKind: "tentative_offer",
+              caseReceivedAt: row.createdAt,
+              snapshot: row.snapshot,
+              persist: true,
+            });
+            await persistCompassAdvantageCommitment({
+              organizationId,
+              opportunityId: row.id,
+              productCode: definition.enterpriseProductCode,
+              advantage,
+            });
+          } catch {
+            advantage = null;
+          }
         }
       } catch {
         recommendations = {
@@ -1212,6 +1222,7 @@ export const compassJourneyService = {
           cards: [],
           dtoSource: "enterprise_compass_recommendations",
         };
+        advantage = null;
       }
     } else {
       advantage = await computeCompassAdvantage({
@@ -1262,6 +1273,7 @@ export const compassJourneyService = {
 
     const sanitized = sanitizePublicPayload({
       recommendations,
+      assessmentOutcome: compassAssessmentOutcome(recommendations),
       advantage,
       sarathiMessages: [],
       requestedAmount,

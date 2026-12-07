@@ -7,7 +7,12 @@ import {
   isCompassCatalogProduct,
   readProductCodeFromPathname,
 } from "@/config/compass-lending-products";
-import { isDeclarableNumericKey } from "@/lib/declarable-journey-answers";
+import { authoritativeRequestedAmountRupees, isDeclarableNumericKey } from "@/lib/declarable-journey-answers";
+import {
+  assessmentOutcomeFromExistingFields,
+  publishedAdvantageIsDisplayable,
+  shouldSkipUnavailableAdvantageStage,
+} from "@/lib/advantage-navigation";
 import {
   lenderPreferencesFromAnswers,
   parseLenderPreferences,
@@ -615,6 +620,24 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
         if (isVacantApplicationStage(candidate, journeyConfig)) continue;
         if (shouldBypassEmptyConfiguredStage(candidate, journeyConfig, answers.fieldAnswers)) continue;
         if (
+          candidate === "advantage" &&
+          shouldSkipUnavailableAdvantageStage({
+            assessmentOutcome:
+              intelligence?.assessmentOutcome ??
+              assessmentOutcomeFromExistingFields({
+                recommendationsStatus: intelligence?.recommendationsStatus,
+                lenderCount: intelligence?.lenders.length ?? 0,
+                assistedOffer: Boolean(intelligence?.assistedOffer),
+              }),
+            advantageDisplayable: publishedAdvantageIsDisplayable(
+              intelligence?.advantage,
+              authoritativeRequestedAmountRupees(answers),
+            ),
+          })
+        ) {
+          continue;
+        }
+        if (
           candidate === "monthlyIncome" &&
           !isMonthlyIncomeStepRequired(journeyConfig, {
             ...answers,
@@ -629,7 +652,7 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
       }
       return current;
     });
-  }, [configUnavailable, productCode, journeyConfig, answers, mobileVerified]);
+  }, [configUnavailable, productCode, journeyConfig, answers, mobileVerified, intelligence]);
 
   const beginFromWelcome = useCallback(() => {
     const decision = decideWelcomeContinuation({

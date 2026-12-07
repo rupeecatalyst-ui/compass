@@ -188,6 +188,7 @@ export async function fetchDiscoveryIntelligence(input: {
   }
 
   const analysis = (await response.json()) as {
+    assessmentOutcome?: DiscoveryIntelligenceResult["assessmentOutcome"];
     advantage: DiscoveryIntelligenceResult["advantage"];
     roiCategoryStatement?: string | null;
     recommendations: {
@@ -251,6 +252,7 @@ export async function fetchDiscoveryIntelligence(input: {
 
   return {
     product: input.product,
+    assessmentOutcome: analysis.assessmentOutcome ?? null,
     advantage: analysis.advantage,
     lenders,
     recommendationsStatus: analysis.recommendations.status,

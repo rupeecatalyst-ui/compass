@@ -98,6 +98,7 @@ export type DiscoveryIntelligenceResult = {
   product: string;
   advantage: CompassAdvantageResult | null;
   lenders: LenderRecommendationResult[];
+  assessmentOutcome?: "lender_recommendations" | "assisted_offer" | "technical_failure" | "not_ready" | null;
   recommendationsStatus: "ready" | "pending" | "unavailable";
   recommendationsMessage: string;
   roiCategoryStatement?: string | null;

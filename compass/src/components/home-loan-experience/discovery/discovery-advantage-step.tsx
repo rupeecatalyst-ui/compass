@@ -9,8 +9,12 @@ import { useDiscovery } from "@/components/home-loan-experience/discovery/discov
 import { discoveryCopy } from "@/config/home-loan-discovery";
 import { Button } from "@/components/ui/button";
 import { smoothEase } from "@/lib/animations";
-import { compassAdvantageIsDisplayable } from "@/services/catalyst-one/types";
 import { authoritativeRequestedAmountRupees } from "@/lib/declarable-journey-answers";
+import {
+  advantageScreen,
+  assessmentOutcomeFromExistingFields,
+  publishedAdvantageIsDisplayable,
+} from "@/lib/advantage-navigation";
 import { LENDER_MATCH_LOADING_MESSAGES, lenderMatchAction } from "@/lib/lender-match-request";
 
 function formatInrWhole(value: string | number | null | undefined): string | null {
@@ -42,14 +46,19 @@ export function DiscoveryAdvantageStep() {
   const requestedFromAnswersAmount = authoritativeRequestedAmountRupees(answers);
   const requestedFromCalculation = formatInrWhole(advantage?.requestedLoanAmount);
   const requestedFromAnswers = formatInrWhole(requestedFromAnswersAmount);
-  const requestedLoanAmount = advantage?.requestedLoanAmount;
-  const calculationMatchesCurrentAmount =
-    requestedFromAnswersAmount != null &&
-    requestedLoanAmount != null &&
-    requestedLoanAmount !== "" &&
-    Math.round(Number(requestedLoanAmount)) === requestedFromAnswersAmount;
-  const displayable =
-    compassAdvantageIsDisplayable(advantage) && calculationMatchesCurrentAmount;
+  const displayable = publishedAdvantageIsDisplayable(advantage, requestedFromAnswersAmount);
+  const assessmentOutcome =
+    intelligence?.assessmentOutcome ??
+    assessmentOutcomeFromExistingFields({
+      recommendationsStatus: intelligence?.recommendationsStatus,
+      lenderCount: intelligence?.lenders.length ?? 0,
+      assistedOffer: Boolean(intelligence?.assistedOffer),
+    });
+  const navigation = advantageScreen({
+    assessmentOutcome,
+    advantageDisplayable: displayable,
+  });
+  const calculationMatchesCurrentAmount = displayable;
   const analysisInFlight = persistencePending || intelligenceLoading;
   const [messageIndex, setMessageIndex] = useState(0);
   const opened = useRef(false);
@@ -84,8 +93,17 @@ export function DiscoveryAdvantageStep() {
   ]);
 
   useEffect(() => {
-    if (intelligence && !intelligenceError) completeJourney();
-  }, [completeJourney, intelligence, intelligenceError]);
+    if (!intelligence || intelligenceError) return;
+    if (navigation === "retry" || navigation === "not_ready" || navigation === "wait") return;
+    completeJourney();
+  }, [completeJourney, intelligence, intelligenceError, navigation]);
+
+  useEffect(() => {
+    if (navigation !== "lender_recommendations" && navigation !== "assisted_offer") return;
+    if (!mounted.current || opened.current) return;
+    opened.current = true;
+    goNext();
+  }, [goNext, navigation]);
 
   useEffect(() => {
     if (!intelligenceLoading || intelligenceWaitExceeded || reduceMotion) return;
@@ -150,9 +168,12 @@ export function DiscoveryAdvantageStep() {
               {LENDER_MATCH_LOADING_MESSAGES[messageIndex]}
             </p>
           </div>
-        ) : intelligenceError ? (
-          <p className="mt-8 max-w-md text-sm text-muted-foreground">{intelligenceError}</p>
-        ) : displayable && advantage ? (
+        ) : intelligenceError || navigation === "retry" ? (
+          <p className="mt-8 max-w-md text-sm text-muted-foreground">
+            {intelligenceError ||
+              "We could not complete analysis right now. Your details are saved — please try again shortly."}
+          </p>
+        ) : displayable && advantage && navigation === "show_advantage" ? (
           <motion.div
             initial={reduceMotion ? false : { opacity: 0, y: 20, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -175,23 +196,27 @@ export function DiscoveryAdvantageStep() {
               {c.eligibilityNote}
             </p>
           </motion.div>
-        ) : intelligence ? (
+        ) : navigation === "not_ready" ? (
           <p className="mt-8 max-w-md text-sm leading-relaxed text-muted-foreground">
-            COMPASS Advantage is not available for this request yet.
+            {intelligence?.recommendationsMessage || "A few details are still needed before we can prepare guidance."}
           </p>
-        ) : (
+        ) : navigation === "lender_recommendations" || navigation === "assisted_offer" ? (
+          <p className="mt-8 max-w-md text-sm text-muted-foreground" aria-live="polite">
+            Preparing the next step from your assessment.
+          </p>
+        ) : intelligence ? null : (
           <p className="mt-6 text-sm text-muted-foreground">
             Your COMPASS Advantage is ready to calculate from the details you have shared.
           </p>
         )}
 
-        {displayable || (intelligenceError && !analysisInFlight) ? (
+        {navigation === "show_advantage" || navigation === "retry" || (intelligenceError && !analysisInFlight) ? (
           <Button
             size="lg"
             className="mt-10 h-12 w-full max-w-md sm:w-auto sm:px-10"
-            onClick={onBestLenderMatch}
+            onClick={navigation === "retry" || intelligenceError ? () => void loadIntelligence() : onBestLenderMatch}
           >
-            {intelligenceError ? "Try again" : c.showMatches}
+            {navigation === "retry" || intelligenceError ? "Try again" : c.showMatches}
             <ArrowRight className="h-4 w-4" />
           </Button>
         ) : null}
