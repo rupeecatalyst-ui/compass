@@ -21,7 +21,7 @@ import {
   type LenderPreference,
 } from "@/lib/lender-preferences";
 import { persistDiscoveryAnswers, persistJourneyToken, restoreDiscoveryAnswers, restoreJourneyToken } from "@/lib/discovery-session";
-import { shouldBypassEmptyConfiguredStage } from "@/lib/configured-stage-questions";
+import { notReadyOpenFieldIds, shouldBypassEmptyConfiguredStage } from "@/lib/configured-stage-questions";
 import { ANALYSIS_CUSTOMER_WAIT_MS } from "@/lib/lender-match-request";
 import {
   decideWelcomeContinuation,
@@ -290,6 +290,20 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
   const [otpRequired, setOtpRequired] = useState(false);
   const [mobileVerified, setMobileVerified] = useState(false);
   const [intelligence, setIntelligence] = useState<DiscoveryIntelligenceResult | null>(null);
+  const openAssessmentFields = useMemo(
+    () =>
+      notReadyOpenFieldIds({
+        assessmentOutcome:
+          intelligence?.assessmentOutcome ??
+          assessmentOutcomeFromExistingFields({
+            recommendationsStatus: intelligence?.recommendationsStatus,
+            lenderCount: intelligence?.lenders.length ?? 0,
+            assistedOffer: Boolean(intelligence?.assistedOffer),
+          }),
+        missingPublicFieldKeys: intelligence?.missingPublicFieldKeys,
+      }),
+    [intelligence],
+  );
   const [intelligenceLoading, setIntelligenceLoading] = useState(false);
   const [intelligenceError, setIntelligenceError] = useState<string | null>(null);
   const [persistencePending, setPersistencePending] = useState(false);
@@ -569,11 +583,11 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
       const candidate = order[i];
       if (shouldSkipAnsweredStage(candidate, answers, mobileVerified)) continue;
       if (isVacantApplicationStage(candidate, journeyConfig)) continue;
-      if (shouldBypassEmptyConfiguredStage(candidate, journeyConfig, answers.fieldAnswers)) continue;
+      if (shouldBypassEmptyConfiguredStage(candidate, journeyConfig, answers.fieldAnswers, openAssessmentFields)) continue;
       return candidate;
     }
     return null;
-  }, [answers, configUnavailable, journeyConfig, mobileVerified, productCode]);
+  }, [answers, configUnavailable, journeyConfig, mobileVerified, openAssessmentFields, productCode]);
 
   const goNext = useCallback((arg?: Partial<DiscoveryAnswers> | { nativeEvent?: unknown }) => {
     const isClickEvent =
@@ -592,7 +606,7 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
         const candidate = order[i];
         if (shouldSkipAnsweredStage(candidate, merged, mobileVerified)) continue;
         if (isVacantApplicationStage(candidate, journeyConfig)) continue;
-        if (shouldBypassEmptyConfiguredStage(candidate, journeyConfig, merged.fieldAnswers)) continue;
+        if (shouldBypassEmptyConfiguredStage(candidate, journeyConfig, merged.fieldAnswers, openAssessmentFields)) continue;
         if (
           candidate === "monthlyIncome" &&
           !isMonthlyIncomeStepRequired(journeyConfig, {
@@ -607,7 +621,7 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
       return current;
     });
     nudgeCompass();
-  }, [configUnavailable, nudgeCompass, productCode, journeyConfig, answers, mobileVerified]);
+  }, [configUnavailable, nudgeCompass, productCode, journeyConfig, answers, mobileVerified, openAssessmentFields]);
 
   const goBack = useCallback(() => {
     setStep((current) => {
@@ -618,7 +632,7 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
         const candidate = order[i];
         if (shouldSkipAnsweredStage(candidate, answers, mobileVerified)) continue;
         if (isVacantApplicationStage(candidate, journeyConfig)) continue;
-        if (shouldBypassEmptyConfiguredStage(candidate, journeyConfig, answers.fieldAnswers)) continue;
+        if (shouldBypassEmptyConfiguredStage(candidate, journeyConfig, answers.fieldAnswers, openAssessmentFields)) continue;
         if (
           candidate === "advantage" &&
           shouldSkipUnavailableAdvantageStage({
@@ -652,7 +666,7 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
       }
       return current;
     });
-  }, [configUnavailable, productCode, journeyConfig, answers, mobileVerified, intelligence]);
+  }, [configUnavailable, productCode, journeyConfig, answers, mobileVerified, intelligence, openAssessmentFields]);
 
   const beginFromWelcome = useCallback(() => {
     const decision = decideWelcomeContinuation({

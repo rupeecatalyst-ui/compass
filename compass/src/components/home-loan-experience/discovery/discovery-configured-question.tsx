@@ -8,6 +8,8 @@ import {
   GOVERNED_CONTROL,
 } from "@/components/home-loan-experience/discovery/discovery-question-frame";
 import { discoveryCopy } from "@/config/home-loan-discovery";
+import { notReadyOpenFieldIds, storedAnswerHidesQuestion } from "@/lib/configured-stage-questions";
+import { assessmentOutcomeFromExistingFields } from "@/lib/advantage-navigation";
 import { isGovernedMonetaryField } from "@/lib/governed-monetary-answer";
 import { unsupportedRequiredFieldDiagnostic } from "@/lib/published-field-diagnostic";
 import {
@@ -209,13 +211,27 @@ export function DiscoveryConfiguredQuestions({
   stageId?: string;
   fieldId?: string;
 }) {
-  const { journeyConfig, answers, setFieldAnswer, goNext, nudgeCompass } = useDiscovery();
+  const { journeyConfig, answers, setFieldAnswer, goNext, nudgeCompass, intelligence } = useDiscovery();
   const [draft, setDraft] = useState("");
   const [multiDraft, setMultiDraft] = useState<string[] | null>(null);
   const [optionQuery, setOptionQuery] = useState("");
   const [cities, setCities] = useState<CityHit[]>([]);
   const [lenders, setLenders] = useState<Array<{ id: string; label: string }>>([]);
   const [skipped, setSkipped] = useState<string[]>([]);
+  const [reviewedOpenFields, setReviewedOpenFields] = useState<string[]>([]);
+  const openFieldIds = useMemo(() => {
+    const outcome =
+      intelligence?.assessmentOutcome ??
+      assessmentOutcomeFromExistingFields({
+        recommendationsStatus: intelligence?.recommendationsStatus,
+        lenderCount: intelligence?.lenders.length ?? 0,
+        assistedOffer: Boolean(intelligence?.assistedOffer),
+      });
+    return notReadyOpenFieldIds({
+      assessmentOutcome: outcome,
+      missingPublicFieldKeys: intelligence?.missingPublicFieldKeys,
+    });
+  }, [intelligence]);
   const bag = answers.fieldAnswers ?? {};
   const monetaryControl = (journeyConfig?.journeyVersion ?? 0) >= 2;
 
@@ -232,17 +248,24 @@ export function DiscoveryConfiguredQuestions({
   }, [fieldId, journeyConfig?.fields, purpose, stageId]);
 
   const advancedEmptyStage = useRef<string | null>(null);
-  const field =
-    fields.find((item) => {
-      if (!visible(item, bag) || (bag[item.fieldId] ?? "").trim()) return false;
-      if (skipped.includes(item.fieldId)) return false;
-      return (
-        required(item, bag) ||
-        Boolean(item.visibleWhenField) ||
-        Boolean(item.visibleWhen) ||
-        (monetaryControl && isGovernedMonetaryField(item.fieldId))
-      );
-    }) ?? null;
+  const questionStillOpen = (
+    item: CompassJourneyConfigField,
+    bagAnswers: Record<string, string>,
+    reviewed: readonly string[],
+  ) => {
+    if (!visible(item, bagAnswers) || skipped.includes(item.fieldId)) return false;
+    if (storedAnswerHidesQuestion(item.fieldId, bagAnswers, openFieldIds) || reviewed.includes(item.fieldId)) {
+      return false;
+    }
+    return (
+      openFieldIds.has(item.fieldId) ||
+      required(item, bagAnswers) ||
+      Boolean(item.visibleWhenField) ||
+      Boolean(item.visibleWhen) ||
+      (monetaryControl && isGovernedMonetaryField(item.fieldId))
+    );
+  };
+  const field = fields.find((item) => questionStillOpen(item, bag, reviewedOpenFields)) ?? null;
 
   useLayoutEffect(() => {
     if (field) return;
@@ -254,6 +277,7 @@ export function DiscoveryConfiguredQuestions({
 
   useEffect(() => {
     setSkipped([]);
+    setReviewedOpenFields([]);
   }, [purpose, stageId]);
 
   useEffect(() => {
@@ -335,13 +359,14 @@ export function DiscoveryConfiguredQuestions({
       setFieldAnswer(item.fieldId, "");
     }
     setFieldAnswer(field.fieldId, value, displayLabel);
+    const reviewedNext = reviewedOpenFields.includes(field.fieldId)
+      ? reviewedOpenFields
+      : [...reviewedOpenFields, field.fieldId];
+    setReviewedOpenFields(reviewedNext);
     setDraft("");
     setCities([]);
     nudgeCompass();
-    const remaining = fields.some((item) => {
-      if (!visible(item, nextBag) || (nextBag[item.fieldId] ?? "").trim()) return false;
-      return required(item, nextBag) || Boolean(item.visibleWhenField) || Boolean(item.visibleWhen);
-    });
+    const remaining = fields.some((item) => questionStillOpen(item, nextBag, reviewedNext));
     if (!remaining) goNext();
   };
 

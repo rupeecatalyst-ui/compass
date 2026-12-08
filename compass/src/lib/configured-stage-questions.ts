@@ -19,6 +19,25 @@ function required(field: CompassJourneyConfigField, answers: Record<string, stri
   return field.required;
 }
 
+/** Server-declared gaps stay open only for an incomplete assessment. */
+export function notReadyOpenFieldIds(input: {
+  assessmentOutcome?: string | null;
+  missingPublicFieldKeys?: readonly string[] | null;
+}): ReadonlySet<string> {
+  if (input.assessmentOutcome !== "not_ready") return new Set();
+  return new Set((input.missingPublicFieldKeys ?? []).map((id) => id.trim()).filter(Boolean));
+}
+
+/** A stored answer hides a question unless this assessment still requires that field. */
+export function storedAnswerHidesQuestion(
+  fieldId: string,
+  answers: Record<string, string>,
+  openFieldIds?: ReadonlySet<string>,
+): boolean {
+  if (openFieldIds?.has(fieldId)) return false;
+  return Boolean((answers[fieldId] ?? "").trim());
+}
+
 function fieldsForConfiguredStage(
   stageId: string,
   config: CompassJourneyConfig | null | undefined,
@@ -34,12 +53,14 @@ export function configuredStageHasRemainingQuestion(
   stageId: string,
   config: CompassJourneyConfig | null | undefined,
   fieldAnswers: Record<string, string> | undefined,
+  openFieldIds?: ReadonlySet<string>,
 ): boolean {
   const bag = fieldAnswers ?? {};
   const monetary = (config?.journeyVersion ?? 0) >= 2;
   return fieldsForConfiguredStage(stageId, config).some((item) => {
-    if (!visible(item, bag) || (bag[item.fieldId] ?? "").trim()) return false;
+    if (!visible(item, bag) || storedAnswerHidesQuestion(item.fieldId, bag, openFieldIds)) return false;
     return (
+      openFieldIds?.has(item.fieldId) ||
       required(item, bag) ||
       Boolean(item.visibleWhenField) ||
       (monetary && isGovernedMonetaryField(item.fieldId))
@@ -52,7 +73,8 @@ export function shouldBypassEmptyConfiguredStage(
   stageId: string,
   config: CompassJourneyConfig | null | undefined,
   fieldAnswers: Record<string, string> | undefined,
+  openFieldIds?: ReadonlySet<string>,
 ): boolean {
   if (!CONFIGURED_STAGE_IDS.has(stageId)) return false;
-  return !configuredStageHasRemainingQuestion(stageId, config, fieldAnswers);
+  return !configuredStageHasRemainingQuestion(stageId, config, fieldAnswers, openFieldIds);
 }

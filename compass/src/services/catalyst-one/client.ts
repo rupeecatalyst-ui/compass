@@ -189,6 +189,7 @@ export async function fetchDiscoveryIntelligence(input: {
 
   const analysis = (await response.json()) as {
     assessmentOutcome?: DiscoveryIntelligenceResult["assessmentOutcome"];
+    missingPublicFieldKeys?: string[];
     advantage: DiscoveryIntelligenceResult["advantage"];
     roiCategoryStatement?: string | null;
     recommendations: {
@@ -253,6 +254,9 @@ export async function fetchDiscoveryIntelligence(input: {
   return {
     product: input.product,
     assessmentOutcome: analysis.assessmentOutcome ?? null,
+    missingPublicFieldKeys: Array.isArray(analysis.missingPublicFieldKeys)
+      ? analysis.missingPublicFieldKeys.filter((id) => typeof id === "string" && id.trim())
+      : [],
     advantage: analysis.advantage,
     lenders,
     recommendationsStatus: analysis.recommendations.status,

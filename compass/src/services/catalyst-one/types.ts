@@ -99,6 +99,7 @@ export type DiscoveryIntelligenceResult = {
   advantage: CompassAdvantageResult | null;
   lenders: LenderRecommendationResult[];
   assessmentOutcome?: "lender_recommendations" | "assisted_offer" | "technical_failure" | "not_ready" | null;
+  missingPublicFieldKeys?: string[];
   recommendationsStatus: "ready" | "pending" | "unavailable";
   recommendationsMessage: string;
   roiCategoryStatement?: string | null;
