@@ -1,4 +1,5 @@
 import { isPublishedCommercialProgram } from "@/lib/enterprise-lender-registry/program-architecture";
+import { recommendationProductCodesEquivalent } from "@/lib/product-recommendation/product-code";
 
 export type ProgrammeGateInput = {
   isDeleted?: boolean | null;
@@ -29,6 +30,14 @@ export function customerProgrammeInventoryFilter() {
     enabled: true as const,
     lifecycleStatus: CUSTOMER_PROGRAMME_LIFECYCLE_STATUS,
   };
+}
+
+/** Customer journey inventory is limited to the product being assessed. Ranking is unchanged. */
+export function programmeMatchesCustomerProduct(
+  programmeProductCode: string | null | undefined,
+  customerProductCode: string,
+): boolean {
+  return recommendationProductCodesEquivalent(programmeProductCode, customerProductCode);
 }
 
 export function isProgrammeAvailableForPublicRecommendation(

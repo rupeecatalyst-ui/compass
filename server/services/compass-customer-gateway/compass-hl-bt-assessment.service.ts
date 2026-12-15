@@ -2,7 +2,10 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@server/lib/prisma";
 import { runHomeLoanRecommendationEngine, type AssessableProgramme } from "@/lib/home-loan-recommendation/engine";
 import { isPublishedCommercialProgram } from "@/lib/enterprise-lender-registry/program-architecture";
-import { customerProgrammeInventoryFilter } from "@/lib/home-loan-recommendation/programme-gate";
+import {
+  customerProgrammeInventoryFilter,
+  programmeMatchesCustomerProduct,
+} from "@/lib/home-loan-recommendation/programme-gate";
 import { recommendationProgrammeIds } from "@/lib/enterprise-lender-registry/programme-versioning";
 import type { CompassProductCode } from "@/types/compass-customer-gateway";
 import type { EnterpriseLenderProgramRecord } from "@/types/enterprise-lender-registry";
@@ -163,12 +166,14 @@ export async function evaluateAndPersistCompassHomeLoanAssessment(input: {
     overrides.flatMap((row) => [row.lenderId, row.programmeId].filter(Boolean) as string[]),
   );
 
-  const mapped = programs.map((row) => {
-    const program = mapProgram(row);
-    program.lenderCategory = categoryByLender.get(row.lenderId) ?? null;
-    program.suspendedByOverride = suspended.has(row.id) || suspended.has(row.lenderId);
-    return program;
-  });
+  const mapped = programs
+    .map((row) => {
+      const program = mapProgram(row);
+      program.lenderCategory = categoryByLender.get(row.lenderId) ?? null;
+      program.suspendedByOverride = suspended.has(row.id) || suspended.has(row.lenderId);
+      return program;
+    })
+    .filter((program) => programmeMatchesCustomerProduct(program.productCode, input.productCode));
   const allowed = recommendationProgrammeIds(mapped);
   const assessed = mapped.filter((program) => allowed.has(program.id));
 

@@ -18,6 +18,7 @@ import type { AssessableProgramme } from "./engine";
 import {
   customerProgrammeInventoryFilter,
   isProgrammeAvailableForPublicRecommendation,
+  programmeMatchesCustomerProduct,
 } from "./programme-gate";
 
 const visible = resolveVisibleIdcSections(ENTERPRISE_IDC_DETAIL_SECTIONS, {
@@ -120,6 +121,10 @@ assert.deepEqual(customerProgrammeInventoryFilter(), {
   lifecycleStatus: "active",
 });
 assert.notEqual(customerProgrammeInventoryFilter().lifecycleStatus, "published");
+assert.equal(programmeMatchesCustomerProduct("HOME_LOAN", "home-loan"), true);
+assert.equal(programmeMatchesCustomerProduct("HOME_LOAN_BT", "home-loan"), false);
+assert.equal(programmeMatchesCustomerProduct("HOME_LOAN_BT", "home-loan-balance-transfer"), true);
+assert.equal(programmeMatchesCustomerProduct("HOME_LOAN", "home-loan-balance-transfer"), false);
 
 const schedule = {
   productCode: "HOME_LOAN_BT",
