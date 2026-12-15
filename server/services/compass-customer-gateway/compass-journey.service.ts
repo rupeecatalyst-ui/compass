@@ -888,14 +888,16 @@ export const compassJourneyService = {
         }
       }
     }
-    const sessionAnswers = projectAuthenticatedSessionIdentity(
-      sanitizedAnswers,
-      {
-        mobile: row.primaryContactMobile,
-        displayName: row.primaryContactName,
-      },
-      config.fields,
-    );
+    const sessionAnswers = {
+      ...projectAuthenticatedSessionIdentity(
+        sanitizedAnswers,
+        {
+          mobile: row.primaryContactMobile,
+          displayName: row.primaryContactName,
+        },
+        config.fields,
+      ),
+    };
     for (const key of Object.keys(sanitizedAnswers)) delete sanitizedAnswers[key];
     Object.assign(sanitizedAnswers, sessionAnswers);
 
