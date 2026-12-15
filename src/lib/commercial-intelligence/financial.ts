@@ -104,11 +104,36 @@ export function minimumRequiredCapacity(input: {
   return financialMarksForRatio(ratio, input.security);
 }
 
+export type IncomeKind = "salaried" | "assessed_business";
+
+/**
+ * Negative income is not one outcome.
+ * A negative salaried figure is not a valid salary.
+ * Negative assessed business income is compared with the lender minimum and is not turned into a ratio.
+ */
+export function negativeIncomeAgainstPolicy(input: {
+  actual: string | null;
+  kind: IncomeKind;
+  lenderMinimum: string | null;
+}): CommercialMark {
+  if (!input.actual) return { status: "pending", reason: "ACTUAL_METRIC_UNAVAILABLE" };
+  const actual = moneyPaise(input.actual);
+  if (actual == null) return { status: "invalid", reason: "FINANCIAL_METRIC_UNREADABLE" };
+  if (actual >= 0n) return { status: "not_applicable" };
+  if (input.kind === "salaried") return { status: "invalid", reason: "NEGATIVE_SALARIED_INCOME" };
+  if (!input.lenderMinimum) return { status: "pending", reason: "UNDEFINED_FINANCIAL_RATIO" };
+  const required = moneyPaise(input.lenderMinimum);
+  if (required == null) return { status: "invalid", reason: "FINANCIAL_METRIC_UNREADABLE" };
+  if (required < 0n) return { status: "invalid", reason: "NEGATIVE_FINANCIAL_METRIC" };
+  return { status: "fails_mandatory", reason: "INCOME_BELOW_LENDER_MINIMUM" };
+}
+
 export function dbrCapacity(input: {
   netIncome: string | null;
   existingObligations: string | null;
   permittedDbr: string | null;
   security: FinancialSecurity;
+  incomeKind?: IncomeKind;
 }): CommercialMark {
   if (!input.permittedDbr) return { status: "pending", reason: "DBR_LIMIT_UNAVAILABLE" };
   if (!input.netIncome || !input.existingObligations) return { status: "pending", reason: "INCOME_OR_OBLIGATIONS_UNAVAILABLE" };
@@ -116,14 +141,41 @@ export function dbrCapacity(input: {
   const obligations = moneyPaise(input.existingObligations);
   const permitted = percentMillionths(input.permittedDbr);
   if (income == null || obligations == null || permitted == null) return { status: "invalid", reason: "FINANCIAL_METRIC_UNREADABLE" };
-  if (income < 0n) return { status: "invalid", reason: "NEGATIVE_INCOME" };
-  if (obligations < 0n || permitted < 0n) return { status: "invalid", reason: "NEGATIVE_FINANCIAL_METRIC" };
+  if (obligations < 0n || permitted < 0n) return { status: "invalid", reason: "NEGATIVE_DBR" };
+  if (income < 0n) {
+    const classified = negativeIncomeAgainstPolicy({
+      actual: input.netIncome,
+      kind: input.incomeKind ?? "salaried",
+      lenderMinimum: null,
+    });
+    if (classified.status === "invalid") return classified;
+    return { status: "pending", reason: "UNDEFINED_FINANCIAL_RATIO" };
+  }
   if (income === 0n || permitted === 0n) return { status: "pending", reason: "UNDEFINED_FINANCIAL_RATIO" };
   if (obligations === 0n) return financialMarksForRatio(parseExactPercent("150", "highest")!, input.security);
   const actualDbr = (obligations * 100n * 1_000_000n) / income;
   const ratio = capacityRatioPercent(permitted, actualDbr);
   if (!ratio) return { status: "pending", reason: "UNDEFINED_FINANCIAL_RATIO" };
   return financialMarksForRatio(ratio, input.security);
+}
+
+/** Negative turnover is invalid. A configured minimum is a ratio only when turnover is zero or positive. */
+export function minimumTurnoverCapacity(input: {
+  actual: string | null;
+  required: string | null;
+  security: FinancialSecurity;
+}): CommercialMark {
+  if (!input.required) return { status: "not_applicable" };
+  if (!input.actual) return { status: "pending", reason: "TURNOVER_UNAVAILABLE" };
+  const actual = moneyPaise(input.actual);
+  if (actual == null) return { status: "invalid", reason: "FINANCIAL_METRIC_UNREADABLE" };
+  if (actual < 0n) return { status: "invalid", reason: "NEGATIVE_TURNOVER" };
+  return minimumRequiredCapacity({
+    actual: input.actual,
+    required: input.required,
+    security: input.security,
+    kind: "money",
+  });
 }
 
 export function zeroProfitAgainstMinimum(input: {
@@ -149,4 +201,41 @@ export function zeroProfitAgainstMinimum(input: {
 
 export function ratioText(value: bigint): string {
   return formatMarkMillionths(value);
+}
+
+export type NamedFinancialCriterion =
+  | { id: "minimum_turnover"; actual: string | null; required: string | null; security: FinancialSecurity }
+  | { id: "minimum_profitability"; actual: string | null; required: string | null; security: FinancialSecurity }
+  | { id: "minimum_income"; actual: string | null; required: string | null; security: FinancialSecurity; kind: IncomeKind }
+  | { id: "maximum_dbr"; netIncome: string | null; existingObligations: string | null; permittedDbr: string | null; security: FinancialSecurity; incomeKind?: IncomeKind }
+  | { id: "maximum_permitted"; actual: string | null; permitted: string | null; security: FinancialSecurity; kind: "money" | "percent" }
+  | { id: "non_ratio" };
+
+/** Non-ratio criteria are eligibility checks. They do not receive an artificial capacity ratio. */
+export function evaluateNamedFinancialCriterion(criterion: NamedFinancialCriterion): CommercialMark {
+  if (criterion.id === "minimum_turnover") return minimumTurnoverCapacity(criterion);
+  if (criterion.id === "minimum_profitability") {
+    return zeroProfitAgainstMinimum({
+      actualProfit: criterion.actual,
+      requiredMinimum: criterion.required,
+      security: criterion.security,
+    });
+  }
+  if (criterion.id === "minimum_income") {
+    const negative = negativeIncomeAgainstPolicy({
+      actual: criterion.actual,
+      kind: criterion.kind,
+      lenderMinimum: criterion.required,
+    });
+    if (negative.status !== "not_applicable") return negative;
+    return minimumRequiredCapacity({
+      actual: criterion.actual,
+      required: criterion.required,
+      security: criterion.security,
+      kind: "money",
+    });
+  }
+  if (criterion.id === "maximum_dbr") return dbrCapacity(criterion);
+  if (criterion.id === "maximum_permitted") return maximumPermittedCapacity(criterion);
+  return { status: "not_applicable" };
 }

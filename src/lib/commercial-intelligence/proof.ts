@@ -22,6 +22,8 @@ import {
   financialMarksForRatio,
   maximumPermittedCapacity,
   minimumRequiredCapacity,
+  minimumTurnoverCapacity,
+  negativeIncomeAgainstPolicy,
   weakestFinancialMark,
   zeroProfitAgainstMinimum,
 } from "@/lib/commercial-intelligence/financial";
@@ -41,6 +43,32 @@ assert.equal(categoryFromMinimumRoi("9.500001", { categoryAAtMost: "9.50", categ
 assert.equal(categoryFromMinimumRoi("11.50", { categoryAAtMost: "9.50", categoryBAtMost: "11.50" }), "B");
 assert.equal(categoryFromMinimumRoi("11.500001", { categoryAAtMost: "9.50", categoryBAtMost: "11.50" }), "C");
 assert.equal(categoryFromMinimumRoi(null, { categoryAAtMost: "13", categoryBAtMost: "18" }), null);
+
+const ROI_PROFILES = [
+  ["personal-loan", "13", "18"],
+  ["lap", "9", "11"],
+  ["unsecured-business-loan", "15", "20"],
+  ["education-secured", "9.50", "11.50"],
+  ["education-unsecured", "10.50", "13"],
+  ["working-capital-secured", "9", "11"],
+  ["working-capital-unsecured", "12", "16"],
+] as const;
+for (const [profile, categoryA, categoryB] of ROI_PROFILES) {
+  const limits = { categoryAAtMost: categoryA, categoryBAtMost: categoryB };
+  assert.equal(categoryFromMinimumRoi(categoryA, limits), "A", profile);
+  assert.equal(categoryFromMinimumRoi(nextAbove(categoryA), limits), "B", profile);
+  assert.equal(categoryFromMinimumRoi(categoryB, limits), "B", profile);
+  assert.equal(categoryFromMinimumRoi(nextAbove(categoryB), limits), "C", profile);
+}
+
+function nextAbove(value: string): string {
+  const [whole, fraction = ""] = value.split(".");
+  const digits = (fraction + "000000").slice(0, 6);
+  const bumped = (BigInt(whole) * 1_000_000n) + BigInt(digits) + 1n;
+  const nextWhole = bumped / 1_000_000n;
+  const nextFraction = (bumped % 1_000_000n).toString().padStart(6, "0").replace(/0+$/, "");
+  return nextFraction ? `${nextWhole}.${nextFraction}` : String(nextWhole);
+}
 
 function ratio(value: string, security: "secured" | "unsecured") {
   return financialMarksForRatio(parseExactPercent(value, "ratio")!, security);
@@ -113,12 +141,24 @@ const undefinedRatio = maximumPermittedCapacity({ actual: "10.00", permitted: "0
 assert.equal(undefinedRatio.status, "pending");
 const negativeDbr = dbrCapacity({ netIncome: "100000.00", existingObligations: "-1.00", permittedDbr: "50.00", security: "unsecured" });
 assert.equal(negativeDbr.status, "invalid");
+if (negativeDbr.status === "invalid") assert.equal(negativeDbr.reason, "NEGATIVE_DBR");
 const zeroEmi = dbrCapacity({ netIncome: "100000.00", existingObligations: "0.00", permittedDbr: "50.00", security: "unsecured" });
 assert.equal(zeroEmi.status === "scored" ? zeroEmi.marks : "", "40.000000");
 const zeroIncome = dbrCapacity({ netIncome: "0.00", existingObligations: "0.00", permittedDbr: "50.00", security: "unsecured" });
 assert.equal(zeroIncome.status, "pending");
-const negativeIncome = dbrCapacity({ netIncome: "-1.00", existingObligations: "0.00", permittedDbr: "50.00", security: "unsecured" });
-assert.equal(negativeIncome.status, "invalid");
+const negativeSalary = dbrCapacity({ netIncome: "-1.00", existingObligations: "0.00", permittedDbr: "50.00", security: "unsecured", incomeKind: "salaried" });
+assert.equal(negativeSalary.status, "invalid");
+if (negativeSalary.status === "invalid") assert.equal(negativeSalary.reason, "NEGATIVE_SALARIED_INCOME");
+const negativeBusinessIncome = dbrCapacity({ netIncome: "-1.00", existingObligations: "0.00", permittedDbr: "50.00", security: "unsecured", incomeKind: "assessed_business" });
+assert.equal(negativeBusinessIncome.status, "pending");
+if (negativeBusinessIncome.status === "pending") assert.equal(negativeBusinessIncome.reason, "UNDEFINED_FINANCIAL_RATIO");
+const negativeBusinessPolicy = negativeIncomeAgainstPolicy({ actual: "-1.00", kind: "assessed_business", lenderMinimum: "1.00" });
+assert.equal(negativeBusinessPolicy.status, "fails_mandatory");
+const negativeTurnover = minimumTurnoverCapacity({ actual: "-1.00", required: "1000000.00", security: "unsecured" });
+assert.equal(negativeTurnover.status, "invalid");
+if (negativeTurnover.status === "invalid") assert.equal(negativeTurnover.reason, "NEGATIVE_TURNOVER");
+const turnoverBand = minimumTurnoverCapacity({ actual: "1500000.00", required: "1000000.00", security: "secured" });
+assert.equal(turnoverBand.status === "scored" ? turnoverBand.marks : "", "20.000000");
 const zeroProfit = zeroProfitAgainstMinimum({ actualProfit: "0.00", requiredMinimum: null, security: "unsecured" });
 assert.equal(zeroProfit.status, "not_applicable");
 const negativeProfit = zeroProfitAgainstMinimum({ actualProfit: "-1.00", requiredMinimum: "1.00", security: "secured" });
