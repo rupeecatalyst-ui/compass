@@ -28,6 +28,13 @@ const ASSISTED = {
   body: "No suitable programme can be confirmed from the details provided. A Rupee Catalyst specialist can review this Unsecured Business Loan with you.",
 };
 
+function inr(value: string | null): string | null {
+  if (!value) return null;
+  const whole = Number(value);
+  if (!Number.isFinite(whole)) return value;
+  return `₹${Math.round(whole).toLocaleString("en-IN")}`;
+}
+
 function applyBand(
   assessment: UnsecuredBusinessLoanAssessment,
   band: PublicCibilAnswer,
@@ -133,7 +140,7 @@ export function executeUnsecuredBusinessLoanJourney(input: {
       benefits: [],
       tentativeOfferLabel: null,
       tentativeOfferRupees: null,
-      requestedAmountLabel: null,
+      requestedAmountLabel: inr(source.assessment.funding.requestedAmount),
       offerCaption: caption,
       whyThisRecommendation: caption,
       programmeId: source.assessment.programmeId,
