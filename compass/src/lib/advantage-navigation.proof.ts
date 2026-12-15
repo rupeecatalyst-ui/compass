@@ -7,7 +7,7 @@ import {
   publishedAdvantageIsDisplayable,
   shouldSkipUnavailableAdvantageStage,
 } from "./advantage-navigation";
-import { authoritativeRequestedAmountRupees, customerFactIdentity } from "./declarable-journey-answers";
+import { authoritativeRequestedAmountRupees, customerFactIdentity, presentsCurrency } from "./declarable-journey-answers";
 import { isolatedTechnicalFixture } from "./technical-fixtures";
 
 const engine = readFileSync(
@@ -159,6 +159,8 @@ const cibilChanged = {
     requestedAmountLabel: "5000000",
   },
 };
+assert.equal(presentsCurrency("delayedEmiCount", "currency"), false);
+assert.equal(presentsCurrency("requestedAmountLabel", "currency"), true);
 assert.equal(customerFactIdentity(sameFacts), customerFactIdentity(amountMissing));
 assert.notEqual(customerFactIdentity(sameFacts), customerFactIdentity(cibilChanged));
 assert.equal(isolatedTechnicalFixture({ enabled: false, label: "technical_failure" }), null);

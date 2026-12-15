@@ -341,6 +341,13 @@ export function DiscoveryConfiguredQuestions({
       const name = value.trim().replace(/\s+/g, " ");
       return name.length >= 2 && name.length <= 160;
     }
+    if (field.fieldId === "delayedEmiCount") {
+      const numeric = Number(value.replace(/,/g, ""));
+      if (!Number.isInteger(numeric) || numeric < 0) return false;
+      if (field.min != null && numeric < field.min) return false;
+      if (field.max != null && numeric > field.max) return false;
+      return true;
+    }
     if (field.min == null && field.max == null) return true;
     const numeric = Number(value.replace(/,/g, ""));
     if (!Number.isInteger(numeric)) return false;
@@ -377,8 +384,8 @@ export function DiscoveryConfiguredQuestions({
         ? `Enter a whole number${field.min != null ? ` from ${field.min}` : ""}${field.max != null ? ` up to ${field.max}` : ""}.`
         : null;
   const draftInvalid = Boolean(draft.trim()) && !withinBounds(draft.trim());
-  const currency = field.fieldType === "currency";
-  const numeric = currency || field.fieldType === "number";
+  const count = field.fieldId === "delayedEmiCount";
+  const currency = field.fieldType === "currency" && !count;
 
   if (monetaryControl && isGovernedMonetaryField(field.fieldId)) {
     const bounds =
@@ -515,6 +522,7 @@ export function DiscoveryConfiguredQuestions({
 
   if (
     journeyConfig?.dtoSource === "local_unpublished_journey" &&
+    field.fieldId !== "delayedEmiCount" &&
     field.fieldType === "currency" &&
     field.min != null &&
     field.max != null
@@ -630,7 +638,7 @@ export function DiscoveryConfiguredQuestions({
           {currency ? <span className="mr-2 text-muted-foreground">₹</span> : null}
           <input
             value={draft}
-            inputMode={numeric ? "decimal" : "text"}
+            inputMode={count || field.fieldType === "number" ? "numeric" : currency ? "decimal" : "text"}
             onChange={(event) => setDraft(event.target.value)}
             aria-label={field.label}
             className="h-full w-full bg-transparent tabular-nums outline-none"

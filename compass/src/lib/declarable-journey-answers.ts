@@ -45,6 +45,14 @@ const MONEY_FIELD_IDS = new Set<string>([
   ...Object.values(LEGACY_FIELD_ALIAS),
 ]);
 
+/** Published Home Loan Balance Transfer stores this count with a currency type. It is not money. */
+const COUNT_FIELD_IDS = new Set<string>(["delayedEmiCount"]);
+
+export function presentsCurrency(fieldId: string, fieldType?: string): boolean {
+  if (COUNT_FIELD_IDS.has(fieldId)) return false;
+  return fieldType === "currency" || MONEY_FIELD_IDS.has(fieldId);
+}
+
 export type DeclarableAnswerState = {
   displayName?: string;
   mobile?: string;
@@ -119,7 +127,7 @@ function formatAnswerValue(fieldId: string, raw: string, field?: ReviewFieldDef)
   const option = field?.options?.find((item) => item.value === raw);
   if (option) return option.label;
   const numeric = Number(String(raw).replace(/,/g, ""));
-  const money = field?.fieldType === "currency" || MONEY_FIELD_IDS.has(fieldId);
+  const money = presentsCurrency(fieldId, field?.fieldType);
   if (money && Number.isFinite(numeric) && numeric > 0) return formatInr(numeric);
   return raw;
 }
