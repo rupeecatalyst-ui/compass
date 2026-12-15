@@ -419,15 +419,12 @@ export function DiscoveryConfiguredQuestions({
             setFieldAnswer(item.fieldId, "");
           }
           setFieldAnswer(field.fieldId, exact);
+          const reviewedNext = reviewedOpenFields.includes(field.fieldId)
+            ? reviewedOpenFields
+            : [...reviewedOpenFields, field.fieldId];
+          setReviewedOpenFields(reviewedNext);
           nudgeCompass();
-          const remaining = fields.some((item) => {
-            if (!visible(item, nextBag) || (nextBag[item.fieldId] ?? "").trim()) return false;
-            return (
-              required(item, nextBag) ||
-              Boolean(item.visibleWhenField) ||
-              (monetaryControl && isGovernedMonetaryField(item.fieldId))
-            );
-          });
+          const remaining = fields.some((item) => questionStillOpen(item, nextBag, reviewedNext));
           if (!remaining) goNext();
         }}
         onSkip={() => {
