@@ -174,11 +174,18 @@ export async function fetchDiscoveryIntelligence(input: {
   await patchAnswers(input.journeySessionToken, input.product, input.answers);
   input.onAnalysisRequestStarted?.();
 
+  const fixtureLabel =
+    typeof window === "undefined"
+      ? ""
+      : window.sessionStorage.getItem("compass.technicalFixture")?.trim() ||
+        new URLSearchParams(window.location.search).get("technicalFixture")?.trim() ||
+        "";
   const response = await fetch("/api/journey/analyze", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${input.journeySessionToken}`,
+      ...(fixtureLabel ? { "x-compass-technical-fixture": fixtureLabel } : {}),
     },
     body: JSON.stringify({}),
   });

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { catalystOneGateway } from "@/lib/catalyst-one-gateway/server";
+import { isolatedTechnicalFixture, TECHNICAL_FIXTURE_HEADER } from "@/lib/technical-fixtures";
 
 function readToken(request: Request): string | null {
   const auth = request.headers.get("authorization")?.trim();
@@ -10,6 +11,13 @@ function readToken(request: Request): string | null {
 export async function POST(request: Request) {
   const token = readToken(request);
   if (!token) return NextResponse.json({ error: "Missing journey session" }, { status: 401 });
+  const fixture = isolatedTechnicalFixture({
+    enabled: process.env.COMPASS_TECHNICAL_FIXTURES === "isolated",
+    label: request.headers.get(TECHNICAL_FIXTURE_HEADER),
+  });
+  if (fixture) {
+    return NextResponse.json(fixture, { headers: { "Cache-Control": "no-store" } });
+  }
   try {
     const data = await catalystOneGateway.analyze(token);
     return NextResponse.json(data, {

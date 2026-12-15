@@ -8,6 +8,7 @@ import {
   shouldSkipUnavailableAdvantageStage,
 } from "./advantage-navigation";
 import { authoritativeRequestedAmountRupees, customerFactIdentity } from "./declarable-journey-answers";
+import { isolatedTechnicalFixture } from "./technical-fixtures";
 
 const engine = readFileSync(
   new URL("../../../src/lib/home-loan-recommendation/customer-analysis.ts", import.meta.url),
@@ -160,6 +161,28 @@ const cibilChanged = {
 };
 assert.equal(customerFactIdentity(sameFacts), customerFactIdentity(amountMissing));
 assert.notEqual(customerFactIdentity(sameFacts), customerFactIdentity(cibilChanged));
+assert.equal(isolatedTechnicalFixture({ enabled: false, label: "technical_failure" }), null);
+assert.equal(isolatedTechnicalFixture({ enabled: true, label: "not-a-fixture" }), null);
+assert.equal(
+  (isolatedTechnicalFixture({ enabled: true, label: "technical_failure" }) as { assessmentOutcome: string })
+    .assessmentOutcome,
+  "technical_failure",
+);
+assert.equal(
+  (isolatedTechnicalFixture({ enabled: true, label: "assisted_offer" }) as { assessmentOutcome: string })
+    .assessmentOutcome,
+  "assisted_offer",
+);
+assert.equal(
+  (isolatedTechnicalFixture({ enabled: true, label: "incomplete_details" }) as { assessmentOutcome: string })
+    .assessmentOutcome,
+  "not_ready",
+);
+assert.equal(
+  (isolatedTechnicalFixture({ enabled: true, label: "eligible_without_advantage" }) as { assessmentOutcome: string })
+    .assessmentOutcome,
+  "lender_recommendations",
+);
 
 const ranking = readFileSync(
   new URL("../../../src/lib/home-loan-recommendation/engine.ts", import.meta.url),
