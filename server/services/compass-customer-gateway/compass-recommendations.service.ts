@@ -99,6 +99,7 @@ export function projectHlBtEngineRecommendations(
     foirLabel: row.foirPercent != null ? `${row.foirPercent}%` : null,
     whyThisRecommendation: row.customerExplanation,
     matchState: row.matchState,
+    programmeId: row.programmeCode || row.programmeId || null,
     programmeVersion: row.programmeVersion,
     dtoSource: "enterprise_compass_recommendations",
   }));

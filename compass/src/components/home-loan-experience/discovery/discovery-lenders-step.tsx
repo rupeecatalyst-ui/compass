@@ -56,6 +56,9 @@ function LenderRow({
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-foreground">{lender.name}</p>
+          {lender.programmeRef ? (
+            <p className="truncate text-xs text-muted-foreground">Programme {lender.programmeRef}</p>
+          ) : null}
           <p className="text-xs text-muted-foreground">{scoreLabel(lender)}</p>
           {preference ? (
             <span className="mt-1 inline-flex w-fit rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">
