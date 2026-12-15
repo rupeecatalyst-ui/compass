@@ -2,6 +2,9 @@ import type { CompassRecommendationCardDto, CompassRecommendationsDto } from "@/
 import { categoryGateAllows } from "@/lib/lender-category-gate/category";
 import { orderCustomerRecommendations } from "@/lib/customer-recommendation-order/order";
 import { assessPersonalLoan, type PersonalLoanAssessment } from "@/lib/personal-loan-assessment";
+import { scorePersonalLoan } from "@/lib/personal-loan-assessment/commercial-score";
+import { matchPercentOrNull } from "@/lib/commercial-intelligence/compose";
+import type { FoundationCustomerFacts } from "@/lib/lender-policy-evaluation/facts";
 import { minKnownMoney, subtractMoney } from "@/lib/published-programme-funding/exact";
 import {
   cibilBandCategoryAllowance,
@@ -15,6 +18,7 @@ import {
   type AnswerBag,
 } from "@/lib/governed-customer-questionnaire/personal-loan-answers";
 import type { StructuredProgrammePayload } from "@/types/product-programme-operations";
+import type { RoiCategoryConfigurationRow } from "@/lib/lender-category-gate/roi-category-configuration";
 
 const ASSISTED = {
   headline: "Assisted offer",
@@ -28,14 +32,20 @@ function inr(value: string | null): string | null {
   return `₹${Math.round(whole).toLocaleString("en-IN")}`;
 }
 
-function applyBand(assessment: PersonalLoanAssessment, band: PublicCibilAnswer, minimum: number | null): PersonalLoanAssessment {
+function applyBand(
+  assessment: PersonalLoanAssessment,
+  band: PublicCibilAnswer,
+  programme: StructuredProgrammePayload,
+  facts: FoundationCustomerFacts,
+  rows: readonly RoiCategoryConfigurationRow[] | undefined,
+): PersonalLoanAssessment {
   if (band === "missing" || band === "not_known") return assessment;
   const next: PersonalLoanAssessment = {
     ...assessment,
     policies: assessment.policies.map((row) => ({ ...row })),
     funding: { ...assessment.funding },
   };
-  const comparison = compareCibilBandToMinimum(band, minimum);
+  const comparison = compareCibilBandToMinimum(band, programme.minCibil);
   const allowance = cibilBandCategoryAllowance(band);
   next.cibilAllowance = allowance.status === "allowed"
     ? { status: "allowed", categories: allowance.categories }
@@ -49,6 +59,7 @@ function applyBand(assessment: PersonalLoanAssessment, band: PublicCibilAnswer, 
     next.outcome = "failed_mandatory";
     next.funding.tentativeEligibleOffer = null;
     next.funding.fundingShortfall = null;
+    next.matchPercent = null;
     return next;
   }
   if (comparison === "unverified") {
@@ -57,6 +68,7 @@ function applyBand(assessment: PersonalLoanAssessment, band: PublicCibilAnswer, 
     if (next.outcome === "fully_assessed_eligible") next.outcome = "unverified_mandatory";
     next.funding.tentativeEligibleOffer = null;
     next.funding.fundingShortfall = null;
+    next.matchPercent = null;
     return next;
   }
   cibil.verdict = "pass";
@@ -73,12 +85,20 @@ function applyBand(assessment: PersonalLoanAssessment, band: PublicCibilAnswer, 
   next.outcome = "fully_assessed_eligible";
   next.funding.tentativeEligibleOffer = offer;
   next.funding.fundingShortfall = subtractMoney(requested, offer);
+  next.matchPercent = matchPercentOrNull(scorePersonalLoan({
+    programme,
+    facts,
+    firstTimeBorrower: assessment.firstTimeBorrower,
+    band,
+    rows,
+  }));
   return next;
 }
 
 export function executePersonalLoanJourney(input: {
   answers: AnswerBag;
   programmes?: Array<{ lenderName: string; programme: StructuredProgrammePayload }>;
+  roiRows?: readonly RoiCategoryConfigurationRow[];
 }): { recommendations: CompassRecommendationsDto; assessments: PersonalLoanAssessment[]; errors: string[] } {
   const validated = validatePersonalLoanAnswers(input.answers, "complete");
   if (!validated.ok) {
@@ -100,9 +120,11 @@ export function executePersonalLoanJourney(input: {
       programme: row.programme,
       facts: validated.facts,
       firstTimeBorrower: validated.firstTimeBorrower,
+      cibilBand: validated.cibilBand,
+      roiRows: input.roiRows,
     });
     if (!assessed.scoped) return [];
-    return [{ lenderName: row.lenderName, assessment: applyBand(assessed, validated.cibilBand, row.programme.minCibil) }];
+    return [{ lenderName: row.lenderName, assessment: applyBand(assessed, validated.cibilBand, row.programme, validated.facts, input.roiRows) }];
   });
   const assessments = assessedRows.map((row) => row.assessment);
   const visible = assessedRows.filter((row) => {
@@ -125,6 +147,8 @@ export function executePersonalLoanJourney(input: {
     if (!source) return [];
     const outcome = source.assessment.outcome;
     const offer = outcome === "fully_assessed_eligible" ? source.assessment.funding.tentativeEligibleOffer : null;
+    const exactMatch = outcome === "fully_assessed_eligible" ? source.assessment.matchPercent : null;
+    const integerMatch = exactMatch?.endsWith(".000000") ? Number(exactMatch.slice(0, exactMatch.indexOf("."))) : null;
     const caption = outcome === "fully_assessed_eligible"
       ? "Eligible recommendation"
       : outcome === "preliminary"
@@ -142,6 +166,8 @@ export function executePersonalLoanJourney(input: {
       benefits: [],
       tentativeOfferLabel: offer ? inr(offer) : null,
       tentativeOfferRupees: offer ? Number(offer) : null,
+      ...(exactMatch ? { matchState: exactMatch } : {}),
+      ...(integerMatch != null ? { matchScore: integerMatch } : {}),
       requestedAmountLabel: inr(source.assessment.funding.requestedAmount),
       offerCaption: caption,
       whyThisRecommendation: caption,

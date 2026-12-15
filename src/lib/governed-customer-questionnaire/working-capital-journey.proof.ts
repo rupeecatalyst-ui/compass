@@ -108,7 +108,7 @@ const outside = executeWorkingCapitalJourney({
 });
 assert.ok(outside.errors.includes("OUTSIDE_PUBLIC_DISCOVERY_RANGE"));
 assert.equal(outside.recommendations.assistedOffer, null);
-assert.ok(ready.pending.includes("SCORE_CONVERSION_PENDING"));
+assert.equal(ready.pending.includes("SCORE_CONVERSION_PENDING"), false);
 assert.ok(ready.pending.includes("BUREAU_SCORING_PENDING"));
 assert.equal(ready.pending.includes("FINANCIAL_QUESTIONS_PENDING"), false);
 assert.equal(ready.pending.includes("COLLATERAL_OPTIONS_PENDING"), false);

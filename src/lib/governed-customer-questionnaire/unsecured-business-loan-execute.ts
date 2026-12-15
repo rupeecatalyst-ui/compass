@@ -1,7 +1,7 @@
 import type { CompassRecommendationCardDto, CompassRecommendationsDto } from "@/types/compass-customer-gateway";
 import { categoryGateAllows } from "@/lib/lender-category-gate/category";
 import { orderCustomerRecommendations } from "@/lib/customer-recommendation-order/order";
-import { scoreProgrammes } from "@/lib/product-recommendation/score";
+import type { RoiCategoryConfigurationRow } from "@/lib/lender-category-gate/roi-category-configuration";
 import {
   cibilBandCategoryAllowance,
   compareCibilBandToMinimum,
@@ -17,10 +17,6 @@ import {
   assessUnsecuredBusinessLoan,
   type UnsecuredBusinessLoanAssessment,
 } from "@/lib/unsecured-business-loan-assessment/calculate";
-import {
-  unsecuredBusinessLoanLocalRuleSet,
-  unsecuredBusinessLoanPendingScoreRegistry,
-} from "@/lib/unsecured-business-loan-assessment/scoring";
 import type { StructuredProgrammePayload } from "@/types/product-programme-operations";
 
 const ASSISTED = {
@@ -77,6 +73,7 @@ function applyBand(
 export function executeUnsecuredBusinessLoanJourney(input: {
   answers: AnswerBag;
   programmes?: Array<{ lenderName: string; programme: StructuredProgrammePayload }>;
+  roiRows?: readonly RoiCategoryConfigurationRow[];
 }): {
   recommendations: CompassRecommendationsDto;
   assessments: UnsecuredBusinessLoanAssessment[];
@@ -100,15 +97,20 @@ export function executeUnsecuredBusinessLoanJourney(input: {
   }
   const programmes = input.programmes ?? (localUnpublishedJourneysEnabled() ? unsecuredBusinessLoanLocalProgrammes() : []);
   const assessedRows = programmes.flatMap((row) => {
-    const assessed = assessUnsecuredBusinessLoan({ programme: row.programme, facts: validated.facts });
+    const assessed = assessUnsecuredBusinessLoan({
+      programme: row.programme,
+      facts: validated.facts,
+      roiRows: input.roiRows,
+      cibilBand: validated.cibilBand,
+      firstTimeBorrower: validated.firstTimeBorrower,
+    });
     if (!assessed.scoped || assessed.productCode !== "BUSINESS_LOAN_UNSECURED") return [];
     return [{ lenderName: row.lenderName, assessment: applyBand(assessed, validated.cibilBand, row.programme.minCibil) }];
   });
-  const scoring = scoreProgrammes({
-    ruleSet: unsecuredBusinessLoanLocalRuleSet(validated.firstTimeBorrower),
-    programmes: assessedRows.map((row) => ({ programmeId: row.assessment.programmeId, context: {} })),
-    registry: unsecuredBusinessLoanPendingScoreRegistry(),
-  });
+  const commercial = assessedRows[0]?.assessment.commercialScore;
+  const scoring = commercial && commercial.status !== "complete"
+    ? { ok: false as const, code: commercial.reason }
+    : { ok: true as const, code: null };
   const visible = assessedRows.filter((row) => {
     const outcome = row.assessment.outcome;
     return outcome === "preliminary" || outcome === "unverified_mandatory";

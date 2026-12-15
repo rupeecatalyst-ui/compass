@@ -1,4 +1,8 @@
-import type { CompassRecommendationsDto } from "@/types/compass-customer-gateway";
+import type { CompassRecommendationCardDto, CompassRecommendationsDto } from "@/types/compass-customer-gateway";
+import { categoryFromMinimumRoi } from "@/lib/lender-category-gate/category";
+import { orderCustomerRecommendations } from "@/lib/customer-recommendation-order/order";
+import { cibilMarks, permissibleLtvMarks, roiCategoryMarks, standardConductMarks } from "@/lib/commercial-intelligence/bands";
+import { composeCommercialScore, matchPercentOrNull } from "@/lib/commercial-intelligence/compose";
 import type { StructuredProgrammePayload } from "@/types/product-programme-operations";
 import { securityPosture } from "@/lib/lender-policy-evaluation/products";
 import { compareMoney } from "@/lib/lender-policy-evaluation/funding";
@@ -12,6 +16,7 @@ import {
   educationLoanJourneyDraft,
 } from "@/lib/governed-customer-questionnaire/education-loan-draft";
 import type { AnswerBag } from "@/lib/governed-customer-questionnaire/personal-loan-answers";
+import type { PublicCibilAnswer } from "@/lib/governed-customer-questionnaire/cibil-band";
 
 function text(answers: AnswerBag, key: string): string {
   const value = answers[key];
@@ -107,21 +112,109 @@ export function executeEducationLoanJourney(input: {
       },
     };
   }
-  const considered = educationProfilesConsidered(text(input.answers, "collateralChoice"), input.programmes ?? []);
+  const programmes = input.programmes ?? [];
+  const considered = educationProfilesConsidered(text(input.answers, "collateralChoice"), programmes);
   const profile = text(input.answers, "collateralChoice") === "yes" ? "secured" : "unsecured";
   const resolution = resolveEffectiveRoiCategoryConfiguration(input.roiCategoryRows ?? [], "EDUCATION_LOAN", profile);
+  const cards = resolution.status === "effective"
+    ? projectEducationCards(input.answers, programmes.filter((programme) => considered.includes(programme.code)), resolution.limits, profile)
+    : [];
   return {
     errors: [],
     pending: PENDING,
     consideredProgrammeIds: considered,
     scoringWeights: EDUCATION_LOAN_SCORING_WEIGHTS,
     roiCategoryConfiguration: resolution,
-    recommendations: {
-      status: "pending",
-        message: "Education Loan recommendations stay closed until the score-conversion contract is approved.",
-      cards: [],
-      assistedOffer: null,
-      dtoSource: "enterprise_compass_recommendations",
-    },
+    recommendations: cards.length > 0
+      ? {
+        status: "ready",
+        message: cards.every((card) => card.matchState)
+          ? "Education Loan guidance from the governed assessment."
+          : "Preliminary Education Loan guidance. The governed score is not complete.",
+        cards,
+        assistedOffer: null,
+        dtoSource: "enterprise_compass_recommendations",
+      }
+      : {
+        status: "pending",
+        message: "Education Loan guidance is withheld until the governed score is complete.",
+        cards: [],
+        assistedOffer: null,
+        dtoSource: "enterprise_compass_recommendations",
+      },
   };
+}
+
+function educationBand(value: string): PublicCibilAnswer | null {
+  if (
+    value === "band_750_plus"
+    || value === "band_700_749"
+    || value === "band_650_699"
+    || value === "band_below_650"
+    || value === "not_known"
+    || value === "missing"
+  ) return value;
+  return null;
+}
+
+function projectEducationCards(
+  answers: AnswerBag,
+  programmes: StructuredProgrammePayload[],
+  limits: { categoryAAtMost: string; categoryBAtMost: string },
+  profile: "secured" | "unsecured",
+): CompassRecommendationCardDto[] {
+  const requested = text(answers, "fundingRequirement");
+  const identities = programmes.map((programme) => ({
+    programmeId: programme.code,
+    lenderName: programme.label,
+    minRoiExact: programme.minRoiExact,
+    assessmentState: "preliminary" as const,
+    tentativeEligibleOffer: null,
+  }));
+  const ordered = orderCustomerRecommendations(identities);
+  return ordered.map((identity, index) => {
+    const programme = programmes.find((row) => row.code === identity.programmeId);
+    const category = categoryFromMinimumRoi(programme?.minRoiExact ?? null, limits);
+    const financial = { status: "pending" as const, reason: "FINANCIAL_MINIMUM_NOT_CONFIGURED" };
+    const score = composeCommercialScore([
+      roiCategoryMarks(category),
+      ...(profile === "secured" ? [permissibleLtvMarks(programme?.maxLtvExact ?? null)] : []),
+      financial,
+      cibilMarks({
+        firstTimeBorrower: text(answers, "repaymentHistory") === "no_existing_loans",
+        exactScore: null,
+        band: educationBand(text(answers, "cibilBand")),
+        state: "missing",
+      }),
+      standardConductMarks({
+        firstTimeBorrower: text(answers, "repaymentHistory") === "no_existing_loans",
+        repaymentState: text(answers, "repaymentHistory") ? "known" : "missing",
+        repaymentValue: text(answers, "repaymentHistory") || null,
+        delayedState: text(answers, "delayedEmiCount") ? "known" : "not_applicable",
+        delayedValue: text(answers, "delayedEmiCount") || null,
+      }),
+    ]);
+    const exact = matchPercentOrNull(score);
+    const integer = exact?.endsWith(".000000") ? Number(exact.slice(0, exact.indexOf("."))) : null;
+    return {
+      lenderRef: `lender:${identity.programmeId}`,
+      displayName: identity.lenderName,
+      rank: index + 1,
+      tier: index === 0 ? "best" as const : "alternative" as const,
+      interestRateLabel: identity.minRoiExact ? `${identity.minRoiExact}%` : null,
+      estimatedEmiLabel: null,
+      processingTimeLabel: null,
+      reasons: [exact ? "Eligible recommendation" : "Preliminary potential — not a confirmed offer"],
+      benefits: [],
+      tentativeOfferLabel: null,
+      tentativeOfferRupees: null,
+      ...(exact ? { matchState: exact } : {}),
+      ...(integer != null ? { matchScore: integer } : {}),
+      requestedAmountLabel: requested ? `₹${Number(requested).toLocaleString("en-IN")}` : null,
+      offerCaption: exact ? "Eligible recommendation" : "Preliminary potential — not a confirmed offer",
+      whyThisRecommendation: exact ? "Eligible recommendation" : "Preliminary potential — not a confirmed offer",
+      programmeId: identity.programmeId,
+      dtoSource: "enterprise_compass_recommendations" as const,
+    };
+  });
 }

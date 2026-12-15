@@ -20,7 +20,7 @@ export const WORKING_CAPITAL_EXECUTIVE_MESSAGE =
 
 export const WORKING_CAPITAL_PUBLIC_DISCOVERY = { min: "2500000.00", max: "1000000000.00" } as const;
 
-export const WORKING_CAPITAL_PENDING = ["BUREAU_SCORING_PENDING", "SCORE_CONVERSION_PENDING"] as const;
+export const WORKING_CAPITAL_PENDING = ["BUREAU_SCORING_PENDING"] as const;
 
 export const WORKING_CAPITAL_COLLATERAL_OPTIONS = [
   { value: "yes", label: "Yes, I can offer property." },

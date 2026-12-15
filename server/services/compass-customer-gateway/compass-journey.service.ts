@@ -1121,7 +1121,7 @@ export const compassJourneyService = {
         ? null
         : await resolvePublishedJourney(organizationId, definition.enterpriseProductCode, pin);
     if (definition.enterpriseProductCode === "PERSONAL_LOAN") {
-      const governed = executePersonalLoanJourney({ answers: readinessAnswers });
+      const governed = executePersonalLoanJourney({ answers: readinessAnswers, roiRows: roiCategoryRows });
       if (governed.errors.length > 0) {
         throw new CompassJourneyError(
           governed.errors[0] ?? "INVALID_ANSWER",
@@ -1132,7 +1132,7 @@ export const compassJourneyService = {
       recommendations = governed.recommendations;
       advantage = null;
     } else if (definition.enterpriseProductCode === "LAP") {
-      const governed = executeLapJourney({ answers: readinessAnswers });
+      const governed = executeLapJourney({ answers: readinessAnswers, roiRows: roiCategoryRows });
       if (governed.errors.length > 0) {
         throw new CompassJourneyError(
           governed.errors[0] ?? "INVALID_ANSWER",
@@ -1143,7 +1143,7 @@ export const compassJourneyService = {
       recommendations = governed.recommendations;
       advantage = null;
     } else if (definition.enterpriseProductCode === "BUSINESS_LOAN_UNSECURED") {
-      const governed = executeUnsecuredBusinessLoanJourney({ answers: readinessAnswers });
+      const governed = executeUnsecuredBusinessLoanJourney({ answers: readinessAnswers, roiRows: roiCategoryRows });
       if (governed.errors.length > 0) {
         throw new CompassJourneyError(governed.errors[0] ?? "INVALID_ANSWER", "Those answers cannot be assessed together.", 400);
       }

@@ -4,7 +4,7 @@ import { personalLoanJourneyDraft } from "@/lib/governed-customer-questionnaire/
 
 export const EDUCATION_LOAN_PUBLIC_DISCOVERY = { min: "100000.00", max: "30000000.00" } as const;
 
-export const EDUCATION_LOAN_PENDING = ["SCORE_CONVERSION_PENDING"] as const;
+export const EDUCATION_LOAN_PENDING: readonly string[] = [];
 
 export const EDUCATION_COURSE_OPTIONS = [
   { value: "undergraduate", label: "Undergraduate / Bachelor's Degree" },

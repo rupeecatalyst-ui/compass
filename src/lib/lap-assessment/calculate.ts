@@ -15,6 +15,11 @@ import type { FoundationCustomerFacts } from "@/lib/lender-policy-evaluation/fac
 import { compareMoney, type FundingAssessment } from "@/lib/lender-policy-evaluation/funding";
 import { canonicalPolicyProductCode, isHomeLoanPolicyProduct } from "@/lib/lender-policy-evaluation/products";
 import { lapScoreWeights } from "@/lib/lap-assessment/scoring";
+import type { RoiCategoryConfigurationRow } from "@/lib/lender-category-gate/roi-category-configuration";
+import type { PublicCibilAnswer } from "@/lib/governed-customer-questionnaire/cibil-band";
+import { cibilMarks, permissibleLtvMarks, roiCategoryMarks, standardConductMarks } from "@/lib/commercial-intelligence/bands";
+import { composeCommercialScore, matchPercentOrNull } from "@/lib/commercial-intelligence/compose";
+import { resolveRoiAuthority } from "@/lib/commercial-intelligence/roi-authority";
 import { addMoney, applyPercentToMoney, minKnownMoney, subtractMoney } from "@/lib/published-programme-funding/exact";
 import type { StructuredProgrammePayload } from "@/types/product-programme-operations";
 
@@ -55,7 +60,7 @@ export type LapAssessment = {
   categoryGate: "included" | "excluded" | "unverified";
   firstTimeBorrower: boolean;
   scoreWeights: ReturnType<typeof lapScoreWeights>;
-  matchPercent: null;
+  matchPercent: string | null;
   consumed: {
     businessConstitution: FoundationCustomerFacts["legalConstitution"]["state"];
     natureOfBusiness: FoundationCustomerFacts["natureOfBusiness"]["state"];
@@ -159,10 +164,17 @@ function outsideDiscovery(amount: string | null): boolean {
   return compareMoney(amount, LAP_PUBLIC_DISCOVERY.min) === -1 || compareMoney(amount, LAP_PUBLIC_DISCOVERY.max) === 1;
 }
 
+type LapScoreContext = {
+  rows?: readonly RoiCategoryConfigurationRow[];
+  band?: PublicCibilAnswer | null;
+};
+
 export function assessLap(input: {
   programme: StructuredProgrammePayload;
   facts: FoundationCustomerFacts;
   firstTimeBorrower?: boolean;
+  roiRows?: readonly RoiCategoryConfigurationRow[];
+  cibilBand?: PublicCibilAnswer | null;
 }): LapAssessment | LapScopeRefusal {
   const productCode = canonicalPolicyProductCode(input.programme.productCode);
   if (isHomeLoanPolicyProduct(productCode)) return { scoped: false, productCode, reason: "HOME_LOAN_ENGINE_AUTHORITY" };
@@ -179,7 +191,7 @@ export function assessLap(input: {
   const cibilAvailable = facts.cibilScore.state === "known" && facts.cibilScore.value != null;
   const discoveryAmount = discoverySubject(transaction, facts);
   if (outsideDiscovery(discoveryAmount)) {
-    return assemble(input.programme, facts, transaction, firstTimeBorrower, cibilAvailable, [], blankCollateral(transaction, input.programme), discoveryAmount, "outside_public_discovery_range");
+    return assemble(input.programme, facts, transaction, firstTimeBorrower, cibilAvailable, [], blankCollateral(transaction, input.programme), discoveryAmount, "outside_public_discovery_range", { rows: input.roiRows, band: input.cibilBand });
   }
 
   const base = evaluateFoundationProgramme({
@@ -188,7 +200,7 @@ export function assessLap(input: {
     discoveryRange: { ...LAP_PUBLIC_DISCOVERY },
   });
   if (!base.scoped) return base;
-  return completeCollateral(input.programme, facts, transaction, base.policies.map((row) => ({ ...row })), firstTimeBorrower, cibilAvailable);
+  return completeCollateral(input.programme, facts, transaction, base.policies.map((row) => ({ ...row })), firstTimeBorrower, cibilAvailable, { rows: input.roiRows, band: input.cibilBand });
 }
 
 function discoverySubject(transaction: LapTransaction | null, facts: FoundationCustomerFacts): string | null {
@@ -209,7 +221,14 @@ function completeCollateral(
   policies: PolicyEvaluation[],
   firstTimeBorrower: boolean,
   cibilAvailable: boolean,
+  scoreContext: LapScoreContext = {},
 ): LapAssessment {
+  const finishCollateral = (
+    nextPolicies: PolicyEvaluation[],
+    nextCollateral: LapCollateralAssessment,
+    requested: string | null,
+    outcome?: LapOutcome,
+  ) => assemble(programme, facts, transaction, firstTimeBorrower, cibilAvailable, nextPolicies, nextCollateral, requested, outcome, scoreContext);
   const collateral = blankCollateral(transaction, programme);
   collateral.financialAssessment = financialStatus(facts);
   const ltv = policies.find((row) => row.id === "ltv");
@@ -217,19 +236,19 @@ function completeCollateral(
     policies.push(policy("transactionType", facts.transactionType.state === "missing" ? "missing" : "invalid", facts.transactionType.state === "missing" ? "transaction" : "UNKNOWN_TRANSACTION"));
   }
   if (!ltv || ltv.verdict === "invalid") {
-    return assemble(programme, facts, transaction, firstTimeBorrower, cibilAvailable, policies, collateral, discoverySubject(transaction, facts));
+    return finishCollateral(policies, collateral, discoverySubject(transaction, facts));
   }
   const propertyValue = knownAmount(facts.propertyValue);
   collateral.propertyValue = propertyValue;
   if (!propertyValue || !programme.maxLtvExact) {
-    return assemble(programme, facts, transaction, firstTimeBorrower, cibilAvailable, policies, collateral, discoverySubject(transaction, facts));
+    return finishCollateral(policies, collateral, discoverySubject(transaction, facts));
   }
 
   const ceiling = applyPercentToMoney(propertyValue, programme.maxLtvExact);
   collateral.collateralCeiling = ceiling;
   if (!ceiling || !programme.maxLoanAmountExact || !programme.minLoanAmountExact) {
     policies.push(policy("publishedLtv", "invalid", "INCOMPLETE_LTV_TERMS"));
-    return assemble(programme, facts, transaction, firstTimeBorrower, cibilAvailable, policies, collateral, discoverySubject(transaction, facts));
+    return finishCollateral(policies, collateral, discoverySubject(transaction, facts));
   }
   ltv.verdict = "pass";
   ltv.reason = "COLLATERAL_CEILING";
@@ -238,32 +257,32 @@ function completeCollateral(
   const cap = minKnownMoney([ceiling, programme.maxLoanAmountExact]);
   if (!cap) {
     policies.push(policy("publishedLtv", "invalid", "INCOMPLETE_LTV_TERMS"));
-    return assemble(programme, facts, transaction, firstTimeBorrower, cibilAvailable, policies, collateral, null);
+    return finishCollateral(policies, collateral, null);
   }
 
   if (transaction === "fresh") {
     const requested = knownAmount(facts.requestedAmount);
     collateral.requestedTotalFunding = requested;
-    if (!requested) return assemble(programme, facts, transaction, firstTimeBorrower, cibilAvailable, policies, collateral, null);
+    if (!requested) return finishCollateral(policies, collateral, null);
     const supported = minKnownMoney([requested, cap]);
     if (!supported || compareMoney(supported, programme.minLoanAmountExact) === -1) {
       policies.push(policy("offerMinimum", "fail", "OFFER_BELOW_PROGRAMME_MINIMUM"));
-      return assemble(programme, facts, transaction, firstTimeBorrower, cibilAvailable, policies, collateral, requested);
+      return finishCollateral(policies, collateral, requested);
     }
     collateral.collateralSupportedFunding = supported;
-    return assemble(programme, facts, transaction, firstTimeBorrower, cibilAvailable, policies, collateral, requested);
+    return finishCollateral(policies, collateral, requested);
   }
 
   const outstanding = knownAmount(facts.outstandingPrincipal);
   collateral.outstandingPrincipal = outstanding;
   if (!outstanding) {
     policies.push(policy("outstandingPrincipal", "missing", "outstanding"));
-    return assemble(programme, facts, transaction, firstTimeBorrower, cibilAvailable, policies, collateral, null);
+    return finishCollateral(policies, collateral, null);
   }
   if (compareMoney(cap, outstanding) === -1) {
     collateral.collateralCoversOutstanding = false;
     policies.push(policy("takeover", "fail", "INSUFFICIENT_TAKEOVER_FUNDING"));
-    return assemble(programme, facts, transaction, firstTimeBorrower, cibilAvailable, policies, collateral, outstanding);
+    return finishCollateral(policies, collateral, outstanding);
   }
 
   if (transaction === "balance_transfer") {
@@ -274,7 +293,7 @@ function completeCollateral(
     if (compareMoney(outstanding, programme.minLoanAmountExact) === -1) {
       policies.push(policy("offerMinimum", "fail", "OFFER_BELOW_PROGRAMME_MINIMUM"));
     }
-    return assemble(programme, facts, transaction, firstTimeBorrower, cibilAvailable, policies, collateral, outstanding);
+    return finishCollateral(policies, collateral, outstanding);
   }
 
   const additional = knownAmount(facts.requestedAdditionalFunding);
@@ -282,19 +301,19 @@ function completeCollateral(
   if (!additional) {
     policies.push(policy("requestedAdditionalFunding", "missing", "additionalFunding"));
     collateral.collateralCoversOutstanding = true;
-    return assemble(programme, facts, transaction, firstTimeBorrower, cibilAvailable, policies, collateral, outstanding);
+    return finishCollateral(policies, collateral, outstanding);
   }
   const requestedTotal = addMoney(outstanding, additional);
   collateral.requestedTotalFunding = requestedTotal;
   if (!requestedTotal) {
     policies.push(policy("requestedAdditionalFunding", "invalid", "ADDITIONAL_FUNDING_UNREADABLE"));
-    return assemble(programme, facts, transaction, firstTimeBorrower, cibilAvailable, policies, collateral, outstanding);
+    return finishCollateral(policies, collateral, outstanding);
   }
   const permitted = minKnownMoney([requestedTotal, cap]);
   if (!permitted || compareMoney(permitted, outstanding) === -1) {
     collateral.collateralCoversOutstanding = false;
     policies.push(policy("takeover", "fail", "INSUFFICIENT_TAKEOVER_FUNDING"));
-    return assemble(programme, facts, transaction, firstTimeBorrower, cibilAvailable, policies, collateral, requestedTotal);
+    return finishCollateral(policies, collateral, requestedTotal);
   }
   const capacity = subtractMoney(permitted, outstanding);
   collateral.collateralSupportedFunding = permitted;
@@ -303,7 +322,7 @@ function completeCollateral(
   if (compareMoney(permitted, programme.minLoanAmountExact) === -1) {
     policies.push(policy("offerMinimum", "fail", "OFFER_BELOW_PROGRAMME_MINIMUM"));
   }
-  return assemble(programme, facts, transaction, firstTimeBorrower, cibilAvailable, policies, collateral, requestedTotal);
+  return finishCollateral(policies, collateral, requestedTotal);
 }
 
 function assemble(
@@ -316,16 +335,48 @@ function assemble(
   collateral: LapCollateralAssessment,
   requested: string | null,
   outcome?: LapOutcome,
+  scoreContext: LapScoreContext = {},
 ): LapAssessment {
   const sourcePolicies = policies.length > 0 ? policies : evaluatePolicies(programme, facts);
   const rolled = rollup(sourcePolicies);
-  const roiCategory = categoryFromMinimumRoi(programme.minRoiExact, LAP_ROI_CATEGORY_LIMITS);
+  const authority = resolveRoiAuthority({
+    rows: scoreContext.rows ?? [],
+    productCode: "LAP",
+    securityProfile: "secured",
+    preparationLimits: LAP_ROI_CATEGORY_LIMITS,
+  });
+  const roiCategory = authority.status === "fail_closed" ? null : categoryFromMinimumRoi(programme.minRoiExact, authority.limits);
+  let resolvedOutcome = outcome ?? rolled.outcome;
+  if (authority.status === "fail_closed" && resolvedOutcome === "fully_assessed_eligible") resolvedOutcome = "configuration_invalid";
+  const financial = collateral.financialAssessment === "pending_inputs"
+    ? { status: "pending" as const, reason: "FINANCIAL_INPUTS_PENDING" }
+    : { status: "pending" as const, reason: "FINANCIAL_MINIMUM_NOT_CONFIGURED" };
+  const score = authority.status === "fail_closed"
+    ? { status: "invalid" as const, reason: "ROI_CONFIGURATION_NOT_EFFECTIVE" }
+    : composeCommercialScore([
+      roiCategoryMarks(roiCategory),
+      permissibleLtvMarks(programme.maxLtvExact),
+      financial,
+      cibilMarks({
+        firstTimeBorrower,
+        exactScore: facts.cibilScore.state === "known" ? facts.cibilScore.value : null,
+        band: scoreContext.band ?? null,
+        state: facts.cibilScore.state,
+      }),
+      standardConductMarks({
+        firstTimeBorrower,
+        repaymentState: facts.repaymentHistory.state,
+        repaymentValue: facts.repaymentHistory.state === "known" ? facts.repaymentHistory.value : null,
+        delayedState: facts.delayedEmiCount.state,
+        delayedValue: facts.delayedEmiCount.state === "known" ? facts.delayedEmiCount.value : null,
+      }),
+    ]);
   const cibilAllowance = cibilCategoryAllowance(facts.cibilScore);
   return {
     scoped: true,
     programmeId: programme.code,
     productCode: "LAP",
-    outcome: outcome ?? rolled.outcome,
+    outcome: resolvedOutcome,
     policies: sourcePolicies,
     pendingFacts: rolled.pendingFacts,
     collateral: { ...collateral, transaction, tentativeEligibleOffer: null },
@@ -336,7 +387,7 @@ function assemble(
     categoryGate: categoryGateAllows(roiCategory, cibilAllowance),
     firstTimeBorrower,
     scoreWeights: lapScoreWeights({ firstTimeBorrower, cibilAvailable }),
-    matchPercent: null,
+    matchPercent: resolvedOutcome === "fully_assessed_eligible" ? matchPercentOrNull(score) : null,
     consumed: {
       businessConstitution: facts.legalConstitution.state,
       natureOfBusiness: facts.natureOfBusiness.state,

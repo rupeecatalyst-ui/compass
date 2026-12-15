@@ -160,8 +160,10 @@ export async function listRoiCategoryAdministration(organizationId: string) {
 export async function loadRoiCategoryRows(organizationId: string): Promise<RoiCategoryConfigurationRow[]> {
   try {
     return await createPrismaRoiCategoryConfigurationStore().list(organizationId);
-  } catch {
-    return [];
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (message.includes("42P01") || message.includes("does not exist")) return [];
+    throw error;
   }
 }
 

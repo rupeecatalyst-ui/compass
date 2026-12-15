@@ -11,6 +11,7 @@ import { validateLapAnswers, type AnswerBag } from "@/lib/governed-customer-ques
 import { lapLocalProgrammes } from "@/lib/governed-customer-questionnaire/lap-fixtures";
 import { localUnpublishedJourneysEnabled } from "@/lib/governed-customer-questionnaire/personal-loan-project";
 import type { StructuredProgrammePayload } from "@/types/product-programme-operations";
+import type { RoiCategoryConfigurationRow } from "@/lib/lender-category-gate/roi-category-configuration";
 
 const ASSISTED = {
   headline: "Assisted offer",
@@ -65,6 +66,7 @@ function applyBand(assessment: LapAssessment, band: PublicCibilAnswer, minimum: 
 export function executeLapJourney(input: {
   answers: AnswerBag;
   programmes?: Array<{ lenderName: string; programme: StructuredProgrammePayload }>;
+  roiRows?: readonly RoiCategoryConfigurationRow[];
 }): { recommendations: CompassRecommendationsDto; assessments: LapAssessment[]; errors: string[] } {
   const validated = validateLapAnswers(input.answers, "complete");
   if (!validated.ok) {
@@ -86,6 +88,8 @@ export function executeLapJourney(input: {
       programme: row.programme,
       facts: validated.facts,
       firstTimeBorrower: validated.firstTimeBorrower,
+      roiRows: input.roiRows,
+      cibilBand: validated.cibilBand,
     });
     if (!assessed.scoped) return [];
     return [{ lenderName: row.lenderName, assessment: applyBand(assessed, validated.cibilBand, row.programme.minCibil) }];

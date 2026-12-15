@@ -1,4 +1,6 @@
-import type { CompassRecommendationsDto } from "@/types/compass-customer-gateway";
+import type { CompassRecommendationCardDto, CompassRecommendationsDto } from "@/types/compass-customer-gateway";
+import { workingCapitalConductMarks } from "@/lib/commercial-intelligence/bands";
+import { orderCustomerRecommendations } from "@/lib/customer-recommendation-order/order";
 import { compareMoney } from "@/lib/lender-policy-evaluation/funding";
 import {
   WORKING_CAPITAL_EXECUTIVE_MESSAGE,
@@ -96,7 +98,7 @@ function assessedProductCodes(choice: string, programmes: Array<{ productCode: s
 
 export function executeWorkingCapitalJourney(input: {
   answers: AnswerBag;
-  programmes?: Array<{ programmeId: string; productCode: string }>;
+  programmes?: Array<{ programmeId: string; productCode: string; lenderName?: string; minRoiExact?: string | null }>;
   vintageYears?: string;
   productCode?: string;
   roiCategoryRows?: readonly RoiCategoryConfigurationRow[];
@@ -194,7 +196,54 @@ export function executeWorkingCapitalJourney(input: {
   if (text(input.answers, "netProfitStatus") === "amount" && !text(input.answers, "netProfitAmount")) {
     return closed([], "missing", applicable, assessed, roiCategoryConfiguration);
   }
-  return closed([], "continue", applicable, assessed, roiCategoryConfiguration);
+  const conductMark = workingCapitalConductMarks(selectedValues(text(input.answers, "bankingConduct")));
+  const result = closed([], "continue", applicable, assessed, roiCategoryConfiguration);
+  const cards = projectWorkingCapitalCards(input.answers, input.programmes ?? [], conductMark.status === "pending");
+  if (cards.length === 0 || roiCategoryConfiguration.status !== "effective") return result;
+  return {
+    ...result,
+    recommendations: {
+      ...result.recommendations,
+      status: "ready",
+      message: "Preliminary Working Capital guidance. Bureau assessment remains pending, so no match percent is published.",
+      cards,
+    },
+  };
+}
+
+function projectWorkingCapitalCards(
+  answers: AnswerBag,
+  programmes: Array<{ programmeId: string; productCode: string; lenderName?: string; minRoiExact?: string | null }>,
+  bureauPending: boolean,
+): CompassRecommendationCardDto[] {
+  const visible = programmes.filter((programme) => programme.lenderName && programme.minRoiExact);
+  if (!bureauPending || visible.length === 0) return [];
+  const requested = text(answers, "fundingRequirement");
+  const ordered = orderCustomerRecommendations(visible.map((programme) => ({
+    programmeId: programme.programmeId,
+    lenderName: programme.lenderName ?? programme.programmeId,
+    minRoiExact: programme.minRoiExact ?? null,
+    assessmentState: "preliminary" as const,
+    tentativeEligibleOffer: null,
+  })));
+  return ordered.map((identity, index) => ({
+    lenderRef: `lender:${identity.programmeId}`,
+    displayName: identity.lenderName,
+    rank: index + 1,
+    tier: index === 0 ? "best" as const : "alternative" as const,
+    interestRateLabel: identity.minRoiExact ? `${identity.minRoiExact}%` : null,
+    estimatedEmiLabel: null,
+    processingTimeLabel: null,
+    reasons: ["Preliminary potential — not a confirmed offer"],
+    benefits: [],
+    tentativeOfferLabel: null,
+    tentativeOfferRupees: null,
+    requestedAmountLabel: requested ? `₹${Number(requested).toLocaleString("en-IN")}` : null,
+    offerCaption: "Preliminary potential — not a confirmed offer",
+    whyThisRecommendation: "Preliminary potential — not a confirmed offer",
+    programmeId: identity.programmeId,
+    dtoSource: "enterprise_compass_recommendations" as const,
+  }));
 }
 
 function closed(
@@ -215,7 +264,7 @@ function closed(
     roiCategoryConfiguration,
     recommendations: {
       status: "pending" as const,
-      message: "Working Capital recommendations stay closed until the bureau assessment and score-conversion contracts are approved.",
+      message: "Working Capital guidance stays unverified until bureau assessment is established in detailed processing.",
       cards: [],
       assistedOffer: null,
       dtoSource: "enterprise_compass_recommendations" as const,

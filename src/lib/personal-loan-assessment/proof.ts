@@ -187,7 +187,7 @@ assert.equal(firstTime.outcome, "fully_assessed_eligible");
 assert.equal(firstTime.scoreWeights.selected["personalLoan:cibil"], 40);
 assert.equal(firstTime.scoreWeights.selected["personalLoan:repaymentHistory"], 0);
 assert.equal(firstTime.scoreWeights.total, 100);
-assert.equal(firstTime.matchPercent, null);
+assert.equal(firstTime.matchPercent, "100.000000");
 
 const repeatWeights = personalLoanScoreWeights({ firstTimeBorrower: false, cibilAvailable: true });
 const missingCibilWeights = personalLoanScoreWeights({ firstTimeBorrower: false, cibilAvailable: false });

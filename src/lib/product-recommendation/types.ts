@@ -32,9 +32,14 @@ export type CriterionEvaluationStatus =
 export type CriterionEvaluation = {
   criterionKey: string;
   status: CriterionEvaluationStatus;
-  /** Deterministic 0–100 when status is scored. Never invented. */
+  /** Deterministic 0–100 when status is scored on the Home Loan numeric path. Never invented. */
   criterionScore: number | null;
   weightPercent: number;
+  /**
+   * Exact weighted marks for commercial products. Home Loan evaluators leave this unset
+   * and keep the integer weightedContribution path.
+   */
+  exactWeightedMarks?: string | null;
   weightedContribution: number | null;
   inputs?: Readonly<Record<string, number | string | boolean | null>>;
   reason?: string;
@@ -62,7 +67,9 @@ export type ActiveRecommendationRuleSet = {
 
 export type ProgrammeMatchScore = {
   programmeId: string;
+  /** Legacy numeric mirror. Commercial comparison uses matchPercentExact when present. */
   matchPercent: number;
+  matchPercentExact?: string;
   contributions: CriterionEvaluation[];
 };
 

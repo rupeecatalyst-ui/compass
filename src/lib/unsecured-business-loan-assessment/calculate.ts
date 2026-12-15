@@ -1,4 +1,10 @@
 import { categoryFromMinimumRoi, type LenderRoiCategory } from "@/lib/lender-category-gate/category";
+import type { RoiCategoryConfigurationRow } from "@/lib/lender-category-gate/roi-category-configuration";
+import type { PublicCibilAnswer } from "@/lib/governed-customer-questionnaire/cibil-band";
+import { cibilMarks, roiCategoryMarks, standardConductMarks } from "@/lib/commercial-intelligence/bands";
+import { composeCommercialScore, matchPercentOrNull, type CommercialScore } from "@/lib/commercial-intelligence/compose";
+import { dbrCapacity, minimumRequiredCapacity, weakestFinancialMark } from "@/lib/commercial-intelligence/financial";
+import { resolveRoiAuthority } from "@/lib/commercial-intelligence/roi-authority";
 import {
   evaluateFoundationProgramme,
   type FoundationOutcome,
@@ -22,13 +28,17 @@ export type UnsecuredBusinessLoanAssessment = {
   funding: FundingAssessment;
   publishedMinRoi: string | null;
   roiCategory: LenderRoiCategory | null;
-  financialAssessment: "pending_methodology";
-  matchPercent: null;
+  financialAssessment: "pending_methodology" | "assessed";
+  matchPercent: string | null;
+  commercialScore: CommercialScore;
 };
 
 export function assessUnsecuredBusinessLoan(input: {
   programme: StructuredProgrammePayload;
   facts: FoundationCustomerFacts;
+  roiRows?: readonly RoiCategoryConfigurationRow[];
+  cibilBand?: PublicCibilAnswer | null;
+  firstTimeBorrower?: boolean;
 }): UnsecuredBusinessLoanAssessment | { scoped: false; productCode: string; reason: string } {
   const productCode = canonicalPolicyProductCode(input.programme.productCode);
   if (productCode !== "BUSINESS_LOAN_UNSECURED") {
@@ -44,18 +54,72 @@ export function assessUnsecuredBusinessLoan(input: {
   });
   if (!foundation.scoped) return foundation;
   const funding = { ...foundation.funding, tentativeEligibleOffer: null, fundingShortfall: null };
-  const outcome = foundation.outcome === "fully_assessed_eligible" ? "preliminary" : foundation.outcome;
+  const authority = resolveRoiAuthority({
+    rows: input.roiRows ?? [],
+    productCode: "BUSINESS_LOAN_UNSECURED",
+    securityProfile: "unsecured",
+    preparationLimits: UNSECURED_BUSINESS_LOAN_ROI_CATEGORY_LIMITS,
+  });
+  const roiCategory = authority.status === "fail_closed"
+    ? null
+    : categoryFromMinimumRoi(input.programme.minRoiExact, authority.limits);
+  const firstTimeBorrower = input.firstTimeBorrower === true && input.facts.repaymentHistory.state === "not_applicable";
+  const incomeKnown = input.facts.monthlyIncome.state === "known";
+  const hasFinancialPolicy = Boolean(input.programme.maxDbrExact || input.programme.minIncomeExact);
+  const financial = !hasFinancialPolicy
+    ? { status: "pending" as const, reason: "FINANCIAL_MINIMUM_NOT_CONFIGURED" }
+    : weakestFinancialMark([
+    input.programme.maxDbrExact
+      ? dbrCapacity({
+        netIncome: incomeKnown ? input.facts.monthlyIncome.value : null,
+        existingObligations: input.facts.existingMonthlyObligations.state === "known" ? input.facts.existingMonthlyObligations.value : null,
+        permittedDbr: input.programme.maxDbrExact,
+        security: "unsecured",
+      })
+      : { status: "not_applicable" },
+    input.programme.minIncomeExact
+      ? minimumRequiredCapacity({
+        actual: incomeKnown ? input.facts.monthlyIncome.value : null,
+        required: input.programme.minIncomeExact,
+        security: "unsecured",
+        kind: "money",
+      })
+      : { status: "not_applicable" as const },
+  ]);
+  const commercialScore = authority.status === "fail_closed"
+    ? { status: "invalid" as const, reason: "ROI_CONFIGURATION_NOT_EFFECTIVE" }
+    : composeCommercialScore([
+      roiCategoryMarks(roiCategory),
+      financial,
+      cibilMarks({
+        firstTimeBorrower,
+        exactScore: input.facts.cibilScore.state === "known" ? input.facts.cibilScore.value : null,
+        band: input.cibilBand ?? null,
+        state: input.facts.cibilScore.state,
+      }),
+      standardConductMarks({
+        firstTimeBorrower,
+        repaymentState: input.facts.repaymentHistory.state,
+        repaymentValue: input.facts.repaymentHistory.state === "known" ? input.facts.repaymentHistory.value : null,
+        delayedState: input.facts.delayedEmiCount.state,
+        delayedValue: input.facts.delayedEmiCount.state === "known" ? input.facts.delayedEmiCount.value : null,
+      }),
+    ]);
+  let outcome = foundation.outcome === "fully_assessed_eligible" ? "preliminary" as const : foundation.outcome;
+  if (authority.status === "fail_closed") outcome = "configuration_invalid";
+  const financialAssessed = commercialScore.status === "complete";
   return {
     scoped: true,
     programmeId: input.programme.code,
     productCode: "BUSINESS_LOAN_UNSECURED",
     outcome,
     policies: foundation.policies,
-    pendingFacts: [...foundation.pendingFacts, "financialAssessment"],
+    pendingFacts: financialAssessed ? foundation.pendingFacts : [...foundation.pendingFacts, "financialAssessment"],
     funding,
     publishedMinRoi: input.programme.minRoiExact,
-    roiCategory: categoryFromMinimumRoi(input.programme.minRoiExact, UNSECURED_BUSINESS_LOAN_ROI_CATEGORY_LIMITS),
-    financialAssessment: "pending_methodology",
-    matchPercent: null,
+    roiCategory,
+    financialAssessment: financialAssessed ? "assessed" : "pending_methodology",
+    matchPercent: financialAssessed ? matchPercentOrNull(commercialScore) : null,
+    commercialScore,
   };
 }

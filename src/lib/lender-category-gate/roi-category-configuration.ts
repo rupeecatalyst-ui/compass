@@ -13,6 +13,9 @@ import { compareExactDecimal, parseExactPercent } from "@/lib/product-programme-
  * There is no product fallback. A missing or unapproved row does not categorise.
  */
 export const ROI_CATEGORY_CONFIGURATION_PROFILES = [
+  { productCode: "PERSONAL_LOAN", securityProfile: "unsecured" },
+  { productCode: "LAP", securityProfile: "secured" },
+  { productCode: "BUSINESS_LOAN_UNSECURED", securityProfile: "unsecured" },
   { productCode: "WORKING_CAPITAL_SECURED", securityProfile: "secured" },
   { productCode: "WORKING_CAPITAL_UNSECURED", securityProfile: "unsecured" },
   { productCode: "EDUCATION_LOAN", securityProfile: "secured" },

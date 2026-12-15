@@ -64,7 +64,7 @@ assert.equal(result.recommendations.cards.every((card) => card.requestedAmountLa
 assert.equal(checked.ok && checked.facts.requestedAmount.value, "5000000.00");
 assert.equal(result.assessments[0]?.financialAssessment, "pending_methodology");
 assert.equal(result.assessments[0]?.funding.tentativeEligibleOffer, null);
-assert.equal(result.scoring, "SCORING_CONTRACT_PENDING");
+assert.equal(result.scoring, "FINANCIAL_MINIMUM_NOT_CONFIGURED");
 
 const outside = executeUnsecuredBusinessLoanJourney({ answers: { ...answers, fundingRequirement: "100000" }, programmes: unsecuredBusinessLoanLocalProgrammes() });
 assert.ok(outside.errors.includes("OUTSIDE_PUBLIC_DISCOVERY_RANGE"));

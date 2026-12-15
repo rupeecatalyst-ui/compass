@@ -98,9 +98,9 @@ const securedProgramme = { ...base, productCode: "EDUCATION_LOAN", code: "EDU-SE
 const unsecuredProgramme = { ...base, productCode: "EDUCATION_LOAN", code: "EDU-UNSEC", propertyTypes: ["not_applicable"], propertyCategories: [], maxLtvExact: null };
 const result = executeEducationLoanJourney({ answers: salaried, programmes: [securedProgramme, unsecuredProgramme] });
 assert.deepEqual(result.errors, []);
-assert.deepEqual(result.pending, ["SCORE_CONVERSION_PENDING"]);
 assert.equal(result.pending.includes("COURSE_OPTIONS_PENDING"), false);
 assert.equal(result.pending.includes("QUESTION_SEQUENCE_PENDING"), false);
+assert.deepEqual(result.pending, []);
 assert.deepEqual(result.consideredProgrammeIds, ["EDU-UNSEC"]);
 assert.equal(result.recommendations.cards.length, 0);
 assert.equal(result.recommendations.assistedOffer, null);

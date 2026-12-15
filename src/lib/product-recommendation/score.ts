@@ -11,6 +11,8 @@ import type {
   ProjectedRecommendationField,
 } from "./types";
 import { weightsTotalExact100 } from "./weights";
+import { compareExactDecimal, parseExactPercent } from "@/lib/product-programme-operations/money";
+import { addExactMarks } from "@/lib/commercial-intelligence/exact-marks";
 
 export type ScoreableProgramme = {
   programmeId: string;
@@ -59,6 +61,34 @@ function evaluateOne(
     };
   }
   const result = resolved.evaluator({ criterionKey: key, weightPercent, context });
+  if (result.status === "scored" && result.exactWeightedMarks) {
+    let marks: string | null = null;
+    let weight: string | null = null;
+    try {
+      marks = parseExactPercent(result.exactWeightedMarks, "marks");
+      weight = parseExactPercent(String(weightPercent), "weight");
+    } catch {
+      marks = null;
+    }
+    if (!marks || !weight || compareExactDecimal(marks, "0.000000") < 0 || compareExactDecimal(marks, weight) > 0) {
+      return {
+        ...result,
+        status: "missing_required_input",
+        criterionScore: null,
+        weightPercent,
+        exactWeightedMarks: null,
+        weightedContribution: null,
+        reason: "INVALID_EXACT_MARKS",
+      };
+    }
+    return {
+      ...result,
+      weightPercent,
+      criterionScore: null,
+      exactWeightedMarks: marks,
+      weightedContribution: null,
+    };
+  }
   if (result.status === "scored") {
     if (
       result.criterionScore == null ||
@@ -133,6 +163,23 @@ export function scoreProgrammes(input: {
     if (contributions.some((row) => row.status === "missing_required_input")) {
       return { ok: false, code: "SCORING_INPUT_REQUIRED", detail: programme.programmeId };
     }
+    const exactRows = contributions.filter((row) => row.exactWeightedMarks);
+    if (exactRows.length === contributions.length && contributions.every((row) => row.status === "scored")) {
+      const total = addExactMarks(contributions.map((row) => row.exactWeightedMarks!));
+      const cap = parseExactPercent("100", "cap");
+      if (!total || !cap || compareExactDecimal(total, cap) > 0) {
+        return { ok: false, code: "NON_SCORABLE", detail: programme.programmeId };
+      }
+      const [whole, fraction] = total.split(".");
+      scores.push({
+        programmeId: programme.programmeId,
+        matchPercent: fraction === "000000" ? Number(whole) : Number(total),
+        matchPercentExact: total,
+        contributions,
+      });
+      continue;
+    }
+    if (exactRows.length > 0) return { ok: false, code: "NON_SCORABLE", detail: programme.programmeId };
     if (contributions.some((row) => row.status !== "scored" || row.weightedContribution == null)) {
       return { ok: false, code: "NON_SCORABLE", detail: programme.programmeId };
     }

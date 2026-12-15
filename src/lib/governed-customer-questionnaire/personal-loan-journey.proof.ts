@@ -119,10 +119,13 @@ assert.deepEqual(assessed.recommendations.cards.map((card) => card.displayName),
 assert.deepEqual(assessed.recommendations.cards.map((card) => card.programmeId), ["PL-AXIS", "PL-HDFC"]);
 assert.equal(assessed.recommendations.cards[0]?.tentativeOfferLabel, "₹5,00,000");
 assert.equal(assessed.recommendations.cards[0]?.offerCaption, "Eligible recommendation");
-assert.equal("matchScore" in (assessed.recommendations.cards[0] ?? {}), false);
+assert.equal(assessed.recommendations.cards[0]?.matchScore, 100);
+assert.equal(assessed.recommendations.cards[0]?.matchState, "100.000000");
+assert.equal(assessed.recommendations.cards[1]?.matchScore, 95);
+assert.equal(assessed.recommendations.cards[1]?.matchState, "95.000000");
 assert.equal(assessed.assessments[0]?.funding.tentativeEligibleOffer, "500000.00");
 assert.equal(assessed.assessments[0]?.outcome, "fully_assessed_eligible");
-assert.equal(assessed.assessments[0]?.matchPercent, null);
+assert.equal(assessed.assessments[0]?.matchPercent, "100.000000");
 assert.equal(assessed.assessments[0]?.consumed.residenceClassification, "missing");
 
 const facts = validatePersonalLoanAnswers(base, "complete");
