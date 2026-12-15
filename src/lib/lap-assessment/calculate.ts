@@ -18,7 +18,8 @@ import { lapScoreWeights } from "@/lib/lap-assessment/scoring";
 import type { RoiCategoryConfigurationRow } from "@/lib/lender-category-gate/roi-category-configuration";
 import type { PublicCibilAnswer } from "@/lib/governed-customer-questionnaire/cibil-band";
 import { cibilMarks, permissibleLtvMarks, roiCategoryMarks, standardConductMarks } from "@/lib/commercial-intelligence/bands";
-import { composeCommercialScore, matchPercentOrNull } from "@/lib/commercial-intelligence/compose";
+import { dbrCapacity, evaluateNamedFinancialCriterion, weakestFinancialMark } from "@/lib/commercial-intelligence/financial";
+import { composeCommercialScore, matchPercentOrNull, type CommercialScore } from "@/lib/commercial-intelligence/compose";
 import { resolveRoiAuthority } from "@/lib/commercial-intelligence/roi-authority";
 import { addMoney, applyPercentToMoney, minKnownMoney, subtractMoney } from "@/lib/published-programme-funding/exact";
 import type { StructuredProgrammePayload } from "@/types/product-programme-operations";
@@ -61,6 +62,7 @@ export type LapAssessment = {
   firstTimeBorrower: boolean;
   scoreWeights: ReturnType<typeof lapScoreWeights>;
   matchPercent: string | null;
+  commercialScore: CommercialScore;
   consumed: {
     businessConstitution: FoundationCustomerFacts["legalConstitution"]["state"];
     natureOfBusiness: FoundationCustomerFacts["natureOfBusiness"]["state"];
@@ -348,9 +350,32 @@ function assemble(
   const roiCategory = authority.status === "fail_closed" ? null : categoryFromMinimumRoi(programme.minRoiExact, authority.limits);
   let resolvedOutcome = outcome ?? rolled.outcome;
   if (authority.status === "fail_closed" && resolvedOutcome === "fully_assessed_eligible") resolvedOutcome = "configuration_invalid";
+  const incomeKnown = facts.monthlyIncome.state === "known";
+  const hasFinancialPolicy = Boolean(programme.maxDbrExact || programme.minIncomeExact);
   const financial = collateral.financialAssessment === "pending_inputs"
     ? { status: "pending" as const, reason: "FINANCIAL_INPUTS_PENDING" }
-    : { status: "pending" as const, reason: "FINANCIAL_MINIMUM_NOT_CONFIGURED" };
+    : !hasFinancialPolicy
+      ? { status: "pending" as const, reason: "FINANCIAL_MINIMUM_NOT_CONFIGURED" }
+      : weakestFinancialMark([
+        programme.maxDbrExact
+          ? dbrCapacity({
+            netIncome: incomeKnown ? facts.monthlyIncome.value : null,
+            existingObligations: facts.existingMonthlyObligations.state === "known" ? facts.existingMonthlyObligations.value : null,
+            permittedDbr: programme.maxDbrExact,
+            security: "secured",
+            incomeKind: "assessed_business",
+          })
+          : { status: "not_applicable" },
+        programme.minIncomeExact
+          ? evaluateNamedFinancialCriterion({
+            id: "minimum_income",
+            actual: incomeKnown ? facts.monthlyIncome.value : null,
+            required: programme.minIncomeExact,
+            security: "secured",
+            kind: "assessed_business",
+          })
+          : { status: "not_applicable" },
+      ]);
   const score = authority.status === "fail_closed"
     ? { status: "invalid" as const, reason: "ROI_CONFIGURATION_NOT_EFFECTIVE" }
     : composeCommercialScore([
@@ -388,6 +413,7 @@ function assemble(
     firstTimeBorrower,
     scoreWeights: lapScoreWeights({ firstTimeBorrower, cibilAvailable }),
     matchPercent: resolvedOutcome === "fully_assessed_eligible" ? matchPercentOrNull(score) : null,
+    commercialScore: score,
     consumed: {
       businessConstitution: facts.legalConstitution.state,
       natureOfBusiness: facts.natureOfBusiness.state,

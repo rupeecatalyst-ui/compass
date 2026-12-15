@@ -55,19 +55,30 @@ const ROI_PROFILES = [
 ] as const;
 for (const [profile, categoryA, categoryB] of ROI_PROFILES) {
   const limits = { categoryAAtMost: categoryA, categoryBAtMost: categoryB };
+  assert.equal(categoryFromMinimumRoi(nextBelow(categoryA), limits), "A", profile);
   assert.equal(categoryFromMinimumRoi(categoryA, limits), "A", profile);
   assert.equal(categoryFromMinimumRoi(nextAbove(categoryA), limits), "B", profile);
+  assert.equal(categoryFromMinimumRoi(nextBelow(categoryB), limits), "B", profile);
   assert.equal(categoryFromMinimumRoi(categoryB, limits), "B", profile);
   assert.equal(categoryFromMinimumRoi(nextAbove(categoryB), limits), "C", profile);
 }
 
-function nextAbove(value: string): string {
+function shiftMillionths(value: string, delta: bigint): string {
   const [whole, fraction = ""] = value.split(".");
   const digits = (fraction + "000000").slice(0, 6);
-  const bumped = (BigInt(whole) * 1_000_000n) + BigInt(digits) + 1n;
+  const bumped = (BigInt(whole) * 1_000_000n) + BigInt(digits) + delta;
+  if (bumped < 0n) return "0";
   const nextWhole = bumped / 1_000_000n;
   const nextFraction = (bumped % 1_000_000n).toString().padStart(6, "0").replace(/0+$/, "");
   return nextFraction ? `${nextWhole}.${nextFraction}` : String(nextWhole);
+}
+
+function nextAbove(value: string): string {
+  return shiftMillionths(value, 1n);
+}
+
+function nextBelow(value: string): string {
+  return shiftMillionths(value, -1n);
 }
 
 function ratio(value: string, security: "secured" | "unsecured") {

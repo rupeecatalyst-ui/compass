@@ -3,7 +3,7 @@ import type { RoiCategoryConfigurationRow } from "@/lib/lender-category-gate/roi
 import type { PublicCibilAnswer } from "@/lib/governed-customer-questionnaire/cibil-band";
 import { cibilMarks, roiCategoryMarks, standardConductMarks } from "@/lib/commercial-intelligence/bands";
 import { composeCommercialScore, matchPercentOrNull, type CommercialScore } from "@/lib/commercial-intelligence/compose";
-import { dbrCapacity, minimumRequiredCapacity, weakestFinancialMark } from "@/lib/commercial-intelligence/financial";
+import { dbrCapacity, evaluateNamedFinancialCriterion, weakestFinancialMark } from "@/lib/commercial-intelligence/financial";
 import { resolveRoiAuthority } from "@/lib/commercial-intelligence/roi-authority";
 import {
   evaluateFoundationProgramme,
@@ -75,14 +75,16 @@ export function assessUnsecuredBusinessLoan(input: {
         existingObligations: input.facts.existingMonthlyObligations.state === "known" ? input.facts.existingMonthlyObligations.value : null,
         permittedDbr: input.programme.maxDbrExact,
         security: "unsecured",
+        incomeKind: "assessed_business",
       })
       : { status: "not_applicable" },
     input.programme.minIncomeExact
-      ? minimumRequiredCapacity({
+      ? evaluateNamedFinancialCriterion({
+        id: "minimum_income",
         actual: incomeKnown ? input.facts.monthlyIncome.value : null,
         required: input.programme.minIncomeExact,
         security: "unsecured",
-        kind: "money",
+        kind: "assessed_business",
       })
       : { status: "not_applicable" as const },
   ]);

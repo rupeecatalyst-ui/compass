@@ -350,7 +350,8 @@ for (const source of [calculateSource, scoringSource]) {
   assert.equal(source.includes("prisma"), false);
   assert.equal(source.includes("ebitda"), false);
 }
-assert.equal(calculateSource.includes("monthlyIncome"), false);
+assert.equal(calculateSource.includes("salaried"), false);
+assert.equal(calculateSource.includes("PERSONAL_LOAN"), false);
 const engineSource = readFileSync(resolve("src/lib/home-loan-recommendation/engine.ts"), "utf8");
 assert.equal(engineSource.includes("lap-assessment"), false);
 
