@@ -5,12 +5,11 @@ import { bootstrapProductJourneyFields } from "@/constants/product-journey/boots
 import { resolveVisibleIdcSections } from "@/lib/enterprise-initial-data-collection/resolve";
 import { isPublishedCommercialProgram } from "@/lib/enterprise-lender-registry/program-architecture";
 import { calculateAdvantageFromSchedule } from "@/lib/compass-advantage/calculate";
-import type { EnterpriseLenderProgramRecord } from "@/types/enterprise-lender-registry";
 import { answersToSnapshotFields } from "../../../server/services/compass-customer-gateway/compass-opportunity-projection";
+import { projectHlBtEngineRecommendations } from "../../../server/services/compass-customer-gateway/compass-recommendations.service";
 import { customerInputFromCompassAnswers } from "./compass-answers";
 import {
   advantageForGovernedCustomer,
-  authoritativeAdvantageBase,
   composeGovernedCustomerAnalysis,
   usesHomeLoanRecommendationEngine,
 } from "./customer-analysis";
@@ -273,5 +272,114 @@ const directory = readFileSync(
 );
 assert.equal(directory.includes("enterpriseLender.findMany"), true);
 assert.equal(directory.includes("enterpriseLenderProgram"), false);
+
+const engineSource = readFileSync(new URL("./engine.ts", import.meta.url), "utf8");
+assert.match(engineSource, /return \(b\.lenderScore \?\? 0\) - \(a\.lenderScore \?\? 0\)/);
+const projected = projectHlBtEngineRecommendations({
+  outcome: "lender_offers",
+  journeyKind: "home_loan",
+  cards: [
+    {
+      lenderId: "hsbc",
+      lenderName: "HSBC",
+      programmeId: "id-hsbc",
+      programmeVersion: 1,
+      programmeCode: "BASE_HSBC_HOME_LOAN",
+      matchState: "exact_match",
+      bindingConstraint: null,
+      tentativeOfferRupees: 6400000,
+      requiredAmountRupees: 7500000,
+      shortfallRupees: null,
+      ltvSupportedAmountRupees: null,
+      incomeSupportedAmountRupees: null,
+      programmeMaxAmountRupees: null,
+      applicableRoiPercent: 7.25,
+      roiIsIndicative: true,
+      tenureMonths: 240,
+      indicativeEmiRupees: null,
+      existingEmiConsideredRupees: null,
+      foirPercent: null,
+      programmeFoirPercent: null,
+      ltvAppliedPercent: null,
+      propertyValueConsideredRupees: null,
+      coApplicantIncomeAccepted: null,
+      reasonCodes: [],
+      customerExplanation: "Published programme",
+      lenderScore: 90,
+    },
+    {
+      lenderId: "boi",
+      lenderName: "Bank of India",
+      programmeId: "id-boi",
+      programmeVersion: 1,
+      programmeCode: "BASE_BOI_HOME_LOAN",
+      matchState: "exact_match",
+      bindingConstraint: null,
+      tentativeOfferRupees: 1000000,
+      requiredAmountRupees: 7500000,
+      shortfallRupees: null,
+      ltvSupportedAmountRupees: null,
+      incomeSupportedAmountRupees: null,
+      programmeMaxAmountRupees: null,
+      applicableRoiPercent: 7.25,
+      roiIsIndicative: true,
+      tenureMonths: 240,
+      indicativeEmiRupees: null,
+      existingEmiConsideredRupees: null,
+      foirPercent: null,
+      programmeFoirPercent: null,
+      ltvAppliedPercent: null,
+      propertyValueConsideredRupees: null,
+      coApplicantIncomeAccepted: null,
+      reasonCodes: [],
+      customerExplanation: "Published programme",
+      lenderScore: 10,
+    },
+    {
+      lenderId: "bom",
+      lenderName: "Bank of Maharashtra",
+      programmeId: "id-bom",
+      programmeVersion: 1,
+      programmeCode: "BASE_BOM_HOME_LOAN",
+      matchState: "exact_match",
+      bindingConstraint: null,
+      tentativeOfferRupees: 1000000,
+      requiredAmountRupees: 7500000,
+      shortfallRupees: null,
+      ltvSupportedAmountRupees: null,
+      incomeSupportedAmountRupees: null,
+      programmeMaxAmountRupees: null,
+      applicableRoiPercent: 7,
+      roiIsIndicative: true,
+      tenureMonths: 240,
+      indicativeEmiRupees: null,
+      existingEmiConsideredRupees: null,
+      foirPercent: null,
+      programmeFoirPercent: null,
+      ltvAppliedPercent: null,
+      propertyValueConsideredRupees: null,
+      coApplicantIncomeAccepted: null,
+      reasonCodes: [],
+      customerExplanation: "Published programme",
+      lenderScore: 1,
+    },
+  ],
+  needsCoApplicantPrompt: false,
+  assisted: null,
+  versions: {
+    calculationVersion: "proof",
+    ruleSetVersion: null,
+    categoryRuleVersion: null,
+    lenderScoreVersion: null,
+    ltvMasterVersion: null,
+  },
+  cibilNotKnownDisclaimer: false,
+  analyzedAt: "2026-12-15T00:00:00.000Z",
+});
+assert.deepEqual(
+  projected.cards.map((item) => item.programmeId),
+  ["BASE_BOM_HOME_LOAN", "BASE_BOI_HOME_LOAN", "BASE_HSBC_HOME_LOAN"],
+);
+assert.deepEqual(projected.cards.map((item) => item.rank), [1, 2, 3]);
 
 console.log("governed-customer-journey.proof: ok");

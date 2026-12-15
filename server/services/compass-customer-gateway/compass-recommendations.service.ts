@@ -17,6 +17,7 @@ import {
   projectPublishedProgrammeCommercials,
   validatedRequestedAmountRupees,
 } from "@/lib/compass-customer-gateway/public-programme-commercials";
+import { orderCustomerRecommendations } from "@/lib/customer-recommendation-order/order";
 import type { HomeLoanRecommendationEngineResult } from "@/lib/home-loan-recommendation/engine";
 
 function tierForRank(rank: number): CompassRecommendationCardDto["tier"] {
@@ -28,6 +29,14 @@ function tierForRank(rank: number): CompassRecommendationCardDto["tier"] {
 function inr(value: number | null | undefined): string | null {
   if (value == null) return null;
   return `₹${value.toLocaleString("en-IN")}`;
+}
+
+/** Exact published ROI text for customer ordering. The engine ranking is left unchanged. */
+function publishedRoiExact(percent: number | null | undefined): string | null {
+  if (percent == null || !Number.isFinite(percent)) return null;
+  const [whole, fraction = ""] = percent.toFixed(6).split(".");
+  const trimmed = fraction.replace(/0+$/, "");
+  return trimmed ? `${whole}.${trimmed}` : whole;
 }
 
 /**
@@ -75,7 +84,17 @@ export function projectHlBtEngineRecommendations(
     };
   }
 
-  const cards: CompassRecommendationCardDto[] = result.cards.map((row, index) => ({
+  const ordered = orderCustomerRecommendations(
+    result.cards.map((row) => ({
+      programmeId: row.programmeCode || row.programmeId,
+      lenderName: row.lenderName,
+      minRoiExact: publishedRoiExact(row.applicableRoiPercent),
+      assessmentState: "preliminary" as const,
+      tentativeEligibleOffer: null,
+      row,
+    })),
+  );
+  const cards: CompassRecommendationCardDto[] = ordered.map(({ row }, index) => ({
     lenderRef: `lender:${row.lenderId}`,
     displayName: row.lenderName,
     rank: index + 1,
