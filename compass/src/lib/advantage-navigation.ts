@@ -55,7 +55,9 @@ export function publishedAdvantageIsDisplayable(
 ): boolean {
   if (!compassAdvantageIsDisplayable(advantage)) return false;
   const requested = advantage?.requestedLoanAmount;
-  if (currentRequestedAmount == null || requested == null || requested === "") return false;
+  if (requested == null || requested === "" || !Number.isFinite(Number(requested))) return false;
+  // No conflicting declared amount yet. The assessment already names its requested amount.
+  if (currentRequestedAmount == null) return true;
   return Math.round(Number(requested)) === currentRequestedAmount;
 }
 

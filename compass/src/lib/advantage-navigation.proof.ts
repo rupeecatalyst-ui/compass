@@ -4,8 +4,10 @@ import { compassAssessmentOutcome } from "../../../src/lib/compass-customer-gate
 import {
   advantageScreen,
   assessmentOutcomeFromExistingFields,
+  publishedAdvantageIsDisplayable,
   shouldSkipUnavailableAdvantageStage,
 } from "./advantage-navigation";
+import { authoritativeRequestedAmountRupees, customerFactIdentity } from "./declarable-journey-answers";
 
 const engine = readFileSync(
   new URL("../../../src/lib/home-loan-recommendation/customer-analysis.ts", import.meta.url),
@@ -96,4 +98,75 @@ for (const product of ["HOME_LOAN", "HOME_LOAN_BT"] as const) {
 }
 
 assert.equal(displayable.amount > 0, true);
+
+const outstandingOnly = authoritativeRequestedAmountRupees({
+  fieldAnswers: { outstandingLoanAmountLabel: "4500000" },
+});
+assert.equal(outstandingOnly, 4500000);
+assert.equal(
+  authoritativeRequestedAmountRupees({
+    fieldAnswers: { requestedAmountLabel: "7500000", outstandingLoanAmountLabel: "4500000" },
+  }),
+  7500000,
+);
+assert.equal(authoritativeRequestedAmountRupees({ outstandingLoanAmount: 4000000 }), null);
+const readyAdvantage = {
+  title: "Advantage",
+  amount: 13500,
+  amountFormatted: "₹13,500",
+  eligible: true,
+  status: "ready" as const,
+  disclaimer: "Indicative",
+  requestedLoanAmount: "4500000",
+};
+assert.equal(publishedAdvantageIsDisplayable(readyAdvantage, outstandingOnly), true);
+assert.equal(publishedAdvantageIsDisplayable(readyAdvantage, null), true);
+assert.equal(
+  advantageScreen({ assessmentOutcome: "lender_recommendations", advantageDisplayable: true }),
+  "show_advantage",
+);
+assert.equal(
+  shouldSkipUnavailableAdvantageStage({
+    assessmentOutcome: "lender_recommendations",
+    advantageDisplayable: true,
+  }),
+  false,
+);
+assert.equal(publishedAdvantageIsDisplayable(readyAdvantage, 7500000), false);
+assert.equal(
+  publishedAdvantageIsDisplayable({ ...readyAdvantage, amount: null, amountFormatted: null, eligible: false }, null),
+  false,
+);
+
+const sameFacts = {
+  fieldAnswers: {
+    approxCibilScore: "750 – 799",
+    monthlyIncomeLabel: "200000",
+    requestedAmountLabel: "5000000",
+  },
+};
+const amountMissing = {
+  fieldAnswers: {
+    approxCibilScore: "750 – 799",
+    monthlyIncomeLabel: "200000",
+  },
+};
+const cibilChanged = {
+  fieldAnswers: {
+    approxCibilScore: "650 – 699",
+    monthlyIncomeLabel: "200000",
+    requestedAmountLabel: "5000000",
+  },
+};
+assert.equal(customerFactIdentity(sameFacts), customerFactIdentity(amountMissing));
+assert.notEqual(customerFactIdentity(sameFacts), customerFactIdentity(cibilChanged));
+
+const ranking = readFileSync(
+  new URL("../../../src/lib/home-loan-recommendation/engine.ts", import.meta.url),
+  "utf8",
+);
+assert.match(ranking, /tentativeOfferRupees/);
+assert.match(ranking, /applicableRoiPercent/);
+assert.match(ranking, /lenderScore/);
+
 console.log("ADVANTAGE_NAVIGATION: PASS");

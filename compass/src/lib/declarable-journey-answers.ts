@@ -202,11 +202,68 @@ export function buildReviewDeclarationRows(
   return rows;
 }
 
+const AMOUNT_FACT_KEYS = new Set([
+  "requestedAmountLabel",
+  "outstandingLoanAmountLabel",
+  "loanAmount",
+  "outstandingLoanAmount",
+]);
+
+/**
+ * Identity of the customer facts that produced an assessment.
+ * The requested or outstanding amount is intentionally absent: a missing
+ * amount does not by itself describe a different assessment. Any other
+ * declared fact does.
+ */
+export function customerFactIdentity(answers: DeclarableAnswerState): string {
+  const facts: Record<string, string> = {};
+  const bag = answers.fieldAnswers ?? {};
+  for (const key of Object.keys(bag).sort()) {
+    if (AMOUNT_FACT_KEYS.has(key) || key.startsWith("selected")) continue;
+    const value = String(bag[key] ?? "").trim();
+    if (value) facts[key] = value;
+  }
+  const direct: Array<[string, string | number | undefined]> = [
+    ["incomeType", answers.incomeType],
+    ["approxCibilScore", answers.approxCibilScore],
+    ["city", answers.city],
+    ["propertyType", answers.propertyType],
+    ["propertyUsage", answers.propertyUsage],
+    ["currentLender", answers.currentLender],
+    ["currentLendingInstitution", answers.currentLendingInstitution],
+    ["repaymentTrack", answers.repaymentTrack],
+    ["companyName", answers.companyName],
+    ["delayedEmiCount", answers.delayedEmiCount],
+    ["monthlyIncome", answers.monthlyIncome],
+    ["annualTurnover", answers.annualTurnover],
+  ];
+  for (const [key, value] of direct) {
+    if (facts[key] != null) continue;
+    if (typeof value === "number" && Number.isFinite(value)) {
+      if (
+        (key === "monthlyIncome" || key === "annualTurnover") &&
+        !isAuthoritativeNumeric(key, value, answers.collectedFacts)
+      ) {
+        continue;
+      }
+      facts[key] = String(value);
+      continue;
+    }
+    if (typeof value === "string" && value.trim()) facts[key] = value.trim();
+  }
+  return JSON.stringify(facts);
+}
+
 export function authoritativeRequestedAmountRupees(answers: DeclarableAnswerState): number | null {
   const labeled = Number(String(answers.fieldAnswers?.requestedAmountLabel ?? "").replace(/,/g, ""));
   if (Number.isFinite(labeled) && labeled > 0) return Math.round(labeled);
+  const outstanding = Number(String(answers.fieldAnswers?.outstandingLoanAmountLabel ?? "").replace(/,/g, ""));
+  if (Number.isFinite(outstanding) && outstanding > 0) return Math.round(outstanding);
   if (isAuthoritativeNumeric("loanAmount", answers.loanAmount, answers.collectedFacts)) {
     return Math.round(answers.loanAmount as number);
+  }
+  if (isAuthoritativeNumeric("outstandingLoanAmount", answers.outstandingLoanAmount, answers.collectedFacts)) {
+    return Math.round(answers.outstandingLoanAmount as number);
   }
   return null;
 }

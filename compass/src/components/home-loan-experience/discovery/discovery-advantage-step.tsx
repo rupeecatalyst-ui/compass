@@ -9,7 +9,7 @@ import { useDiscovery } from "@/components/home-loan-experience/discovery/discov
 import { discoveryCopy } from "@/config/home-loan-discovery";
 import { Button } from "@/components/ui/button";
 import { smoothEase } from "@/lib/animations";
-import { authoritativeRequestedAmountRupees } from "@/lib/declarable-journey-answers";
+import { authoritativeRequestedAmountRupees, customerFactIdentity } from "@/lib/declarable-journey-answers";
 import {
   advantageScreen,
   assessmentOutcomeFromExistingFields,
@@ -46,7 +46,12 @@ export function DiscoveryAdvantageStep() {
   const requestedFromAnswersAmount = authoritativeRequestedAmountRupees(answers);
   const requestedFromCalculation = formatInrWhole(advantage?.requestedLoanAmount);
   const requestedFromAnswers = formatInrWhole(requestedFromAnswersAmount);
-  const displayable = publishedAdvantageIsDisplayable(advantage, requestedFromAnswersAmount);
+  const factIdentity = customerFactIdentity(answers);
+  const analysisKey = `${journeySessionToken ?? ""}:${factIdentity}`;
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const assessmentCurrent = Boolean(intelligence) && loadedKey === analysisKey;
+  const displayable =
+    assessmentCurrent && publishedAdvantageIsDisplayable(advantage, requestedFromAnswersAmount);
   const assessmentOutcome =
     intelligence?.assessmentOutcome ??
     assessmentOutcomeFromExistingFields({
@@ -54,17 +59,20 @@ export function DiscoveryAdvantageStep() {
       lenderCount: intelligence?.lenders.length ?? 0,
       assistedOffer: Boolean(intelligence?.assistedOffer),
     });
-  const navigation = advantageScreen({
-    assessmentOutcome,
-    advantageDisplayable: displayable,
-  });
+  const navigation = intelligenceError
+    ? "retry"
+    : !assessmentCurrent
+      ? "wait"
+      : advantageScreen({
+          assessmentOutcome,
+          advantageDisplayable: displayable,
+        });
   const calculationMatchesCurrentAmount = displayable;
   const analysisInFlight = persistencePending || intelligenceLoading;
   const [messageIndex, setMessageIndex] = useState(0);
   const opened = useRef(false);
   const mounted = useRef(true);
   const attemptedKey = useRef<string | null>(null);
-  const analysisKey = `${journeySessionToken ?? ""}:${requestedFromAnswersAmount ?? "none"}`;
 
   useEffect(() => {
     mounted.current = true;
@@ -75,17 +83,17 @@ export function DiscoveryAdvantageStep() {
 
   useEffect(() => {
     if (!journeySessionToken || analysisInFlight || intelligenceError) return;
-    if (intelligence && calculationMatchesCurrentAmount) {
-      attemptedKey.current = analysisKey;
-      return;
-    }
+    if (assessmentCurrent && calculationMatchesCurrentAmount) return;
     if (attemptedKey.current === analysisKey) return;
     attemptedKey.current = analysisKey;
-    void loadIntelligence();
+    const requestedKey = analysisKey;
+    void loadIntelligence().then((ok) => {
+      if (ok) setLoadedKey(requestedKey);
+    });
   }, [
     analysisKey,
+    assessmentCurrent,
     calculationMatchesCurrentAmount,
-    intelligence,
     analysisInFlight,
     intelligenceError,
     journeySessionToken,
@@ -95,15 +103,17 @@ export function DiscoveryAdvantageStep() {
   useEffect(() => {
     if (!intelligence || intelligenceError) return;
     if (navigation === "retry" || navigation === "not_ready" || navigation === "wait") return;
+    // Marks the consultation complete for ambient context only. It does not change the step.
     completeJourney();
   }, [completeJourney, intelligence, intelligenceError, navigation]);
 
   useEffect(() => {
+    if (analysisInFlight) return;
     if (navigation !== "lender_recommendations" && navigation !== "assisted_offer") return;
     if (!mounted.current || opened.current) return;
     opened.current = true;
     goNext();
-  }, [goNext, navigation]);
+  }, [analysisInFlight, goNext, navigation]);
 
   useEffect(() => {
     if (!intelligenceLoading || intelligenceWaitExceeded || reduceMotion) return;
@@ -131,8 +141,11 @@ export function DiscoveryAdvantageStep() {
       return;
     }
     if (action !== "retry") return;
-    attemptedKey.current = analysisKey;
-    void loadIntelligence();
+    const requestedKey = analysisKey;
+    attemptedKey.current = requestedKey;
+    void loadIntelligence().then((ok) => {
+      if (ok) setLoadedKey(requestedKey);
+    });
   };
 
   return (
@@ -169,10 +182,17 @@ export function DiscoveryAdvantageStep() {
             </p>
           </div>
         ) : intelligenceError || navigation === "retry" ? (
-          <p className="mt-8 max-w-md text-sm text-muted-foreground">
-            {intelligenceError ||
-              "We could not complete analysis right now. Your details are saved — please try again shortly."}
-          </p>
+          <div className="mt-8 max-w-md">
+            <p className="text-sm text-muted-foreground">
+              {intelligenceError ||
+                "We could not complete analysis right now. Your details are saved — please try again shortly."}
+            </p>
+            {intelligence?.recommendationsMessage?.startsWith("Technical fixture") ? (
+              <p className="mt-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                {intelligence.recommendationsMessage}
+              </p>
+            ) : null}
+          </div>
         ) : displayable && advantage && navigation === "show_advantage" ? (
           <motion.div
             initial={reduceMotion ? false : { opacity: 0, y: 20, scale: 0.98 }}
@@ -199,6 +219,10 @@ export function DiscoveryAdvantageStep() {
         ) : navigation === "not_ready" ? (
           <p className="mt-8 max-w-md text-sm leading-relaxed text-muted-foreground">
             {intelligence?.recommendationsMessage || "A few details are still needed before we can prepare guidance."}
+          </p>
+        ) : !assessmentCurrent ? (
+          <p className="mt-8 max-w-md text-sm text-muted-foreground" aria-live="polite">
+            {LENDER_MATCH_LOADING_MESSAGES[1]}
           </p>
         ) : navigation === "lender_recommendations" || navigation === "assisted_offer" ? (
           <p className="mt-8 max-w-md text-sm text-muted-foreground" aria-live="polite">
