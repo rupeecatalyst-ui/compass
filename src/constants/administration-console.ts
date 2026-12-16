@@ -344,6 +344,14 @@ export const ADMINISTRATION_CATEGORIES: AdministrationCategory[] = [
         keywords: ["roi", "category", "working capital", "education loan"],
       },
       {
+        id: "commercial-scoring-configuration",
+        title: "Commercial Scoring Configuration",
+        description:
+          "Publish marks, conversion bands, and weightages for Personal Loan, LAP, Unsecured Business Loan, Education Loan, and Working Capital.",
+        href: ROUTES.ADMIN_COMMERCIAL_SCORING_CONFIGURATION,
+        keywords: ["scoring", "marks", "weightage", "cibil", "ltv"],
+      },
+      {
         id: "document-types",
         title: "Document Types",
         description: "Document Type Master for Document Center.",

@@ -2,6 +2,7 @@ import type { CompassRecommendationCardDto, CompassRecommendationsDto } from "@/
 import { categoryGateAllows } from "@/lib/lender-category-gate/category";
 import { orderCustomerRecommendations } from "@/lib/customer-recommendation-order/order";
 import type { RoiCategoryConfigurationRow } from "@/lib/lender-category-gate/roi-category-configuration";
+import type { CommercialScoringConfigurationRow } from "@/lib/commercial-intelligence/scoring-configuration";
 import {
   cibilBandCategoryAllowance,
   compareCibilBandToMinimum,
@@ -74,6 +75,7 @@ export function executeUnsecuredBusinessLoanJourney(input: {
   answers: AnswerBag;
   programmes?: Array<{ lenderName: string; programme: StructuredProgrammePayload }>;
   roiRows?: readonly RoiCategoryConfigurationRow[];
+  scoringRows?: readonly CommercialScoringConfigurationRow[];
 }): {
   recommendations: CompassRecommendationsDto;
   assessments: UnsecuredBusinessLoanAssessment[];
@@ -101,6 +103,7 @@ export function executeUnsecuredBusinessLoanJourney(input: {
       programme: row.programme,
       facts: validated.facts,
       roiRows: input.roiRows,
+      scoringRows: input.scoringRows,
       cibilBand: validated.cibilBand,
       firstTimeBorrower: validated.firstTimeBorrower,
     });

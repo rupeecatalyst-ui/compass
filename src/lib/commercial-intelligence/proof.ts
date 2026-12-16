@@ -17,6 +17,7 @@ import {
   workingCapitalConductMarks,
 } from "@/lib/commercial-intelligence/bands";
 import { composeCommercialScore } from "@/lib/commercial-intelligence/compose";
+import { approvedCommercialScoringContract } from "@/lib/commercial-intelligence/scoring-configuration";
 import {
   dbrCapacity,
   financialMarksForRatio,
@@ -29,6 +30,8 @@ import {
 } from "@/lib/commercial-intelligence/financial";
 import { resolveRoiAuthority } from "@/lib/commercial-intelligence/roi-authority";
 import { parseExactPercent } from "@/lib/product-programme-operations/money";
+
+const curve = approvedCommercialScoringContract("PERSONAL_LOAN", "unsecured");
 
 assert.equal(addExactMarks(["21.33", "10.67"]), "32.000000");
 assert.equal(addExactMarks(["20", "40", "21.33", "0"]), "81.330000");
@@ -82,7 +85,7 @@ function nextBelow(value: string): string {
 }
 
 function ratio(value: string, security: "secured" | "unsecured") {
-  return financialMarksForRatio(parseExactPercent(value, "ratio")!, security);
+  return financialMarksForRatio(parseExactPercent(value, "ratio")!, security, curve);
 }
 assert.equal(ratio("150", "secured").status === "scored" && ratio("150", "secured").status === "scored" ? (ratio("150", "secured") as { marks: string }).marks : "", "20.000000");
 assert.equal((ratio("149.999999", "secured") as { marks: string }).marks, "17.000000");
@@ -95,23 +98,23 @@ assert.equal((ratio("100", "unsecured") as { marks: string }).marks, "10.000000"
 assert.equal((ratio("100", "secured") as { marks: string }).marks, "5.000000");
 assert.equal(ratio("99.999999", "secured").status, "fails_mandatory");
 
-assert.equal((permissibleLtvMarks("70") as { marks: string }).marks, "20.000000");
-assert.equal((permissibleLtvMarks("69.999999") as { marks: string }).marks, "17.000000");
-assert.equal((permissibleLtvMarks("60") as { marks: string }).marks, "17.000000");
-assert.equal((permissibleLtvMarks("50") as { marks: string }).marks, "14.000000");
-assert.equal((permissibleLtvMarks("40") as { marks: string }).marks, "10.000000");
-assert.equal((permissibleLtvMarks("39.999999") as { marks: string }).marks, "5.000000");
-assert.equal(permissibleLtvMarks(null).status, "pending");
+assert.equal((permissibleLtvMarks("70", curve) as { marks: string }).marks, "20.000000");
+assert.equal((permissibleLtvMarks("69.999999", curve) as { marks: string }).marks, "17.000000");
+assert.equal((permissibleLtvMarks("60", curve) as { marks: string }).marks, "17.000000");
+assert.equal((permissibleLtvMarks("50", curve) as { marks: string }).marks, "14.000000");
+assert.equal((permissibleLtvMarks("40", curve) as { marks: string }).marks, "10.000000");
+assert.equal((permissibleLtvMarks("39.999999", curve) as { marks: string }).marks, "5.000000");
+assert.equal(permissibleLtvMarks(null, curve).status, "pending");
 
-assert.equal((cibilMarks({ firstTimeBorrower: false, exactScore: 750, band: null, state: "known" }) as { marks: string }).marks, "15.000000");
-assert.equal((cibilMarks({ firstTimeBorrower: false, exactScore: 749, band: null, state: "known" }) as { marks: string }).marks, "12.000000");
-assert.equal((cibilMarks({ firstTimeBorrower: false, exactScore: 700, band: null, state: "known" }) as { marks: string }).marks, "12.000000");
-assert.equal((cibilMarks({ firstTimeBorrower: false, exactScore: 699, band: null, state: "known" }) as { marks: string }).marks, "8.000000");
-assert.equal((cibilMarks({ firstTimeBorrower: false, exactScore: 650, band: null, state: "known" }) as { marks: string }).marks, "8.000000");
-assert.equal((cibilMarks({ firstTimeBorrower: false, exactScore: 649, band: null, state: "known" }) as { marks: string }).marks, "4.000000");
-assert.equal((cibilMarks({ firstTimeBorrower: true, exactScore: null, band: "band_650_699", state: "missing" }) as { marks: string }).marks, "21.330000");
-assert.equal((cibilMarks({ firstTimeBorrower: true, exactScore: null, band: "band_below_650", state: "missing" }) as { marks: string }).marks, "10.670000");
-assert.equal(cibilMarks({ firstTimeBorrower: false, exactScore: null, band: "not_known", state: "explicitly_unknown" }).status, "pending");
+assert.equal((cibilMarks({ firstTimeBorrower: false, exactScore: 750, band: null, state: "known", contract: curve }) as { marks: string }).marks, "15.000000");
+assert.equal((cibilMarks({ firstTimeBorrower: false, exactScore: 749, band: null, state: "known", contract: curve }) as { marks: string }).marks, "12.000000");
+assert.equal((cibilMarks({ firstTimeBorrower: false, exactScore: 700, band: null, state: "known", contract: curve }) as { marks: string }).marks, "12.000000");
+assert.equal((cibilMarks({ firstTimeBorrower: false, exactScore: 699, band: null, state: "known", contract: curve }) as { marks: string }).marks, "8.000000");
+assert.equal((cibilMarks({ firstTimeBorrower: false, exactScore: 650, band: null, state: "known", contract: curve }) as { marks: string }).marks, "8.000000");
+assert.equal((cibilMarks({ firstTimeBorrower: false, exactScore: 649, band: null, state: "known", contract: curve }) as { marks: string }).marks, "4.000000");
+assert.equal((cibilMarks({ firstTimeBorrower: true, exactScore: null, band: "band_650_699", state: "missing", contract: curve }) as { marks: string }).marks, "21.330000");
+assert.equal((cibilMarks({ firstTimeBorrower: true, exactScore: null, band: "band_below_650", state: "missing", contract: curve }) as { marks: string }).marks, "10.670000");
+assert.equal(cibilMarks({ firstTimeBorrower: false, exactScore: null, band: "not_known", state: "explicitly_unknown", contract: curve }).status, "pending");
 
 assert.equal((standardConductMarks({
   firstTimeBorrower: false,
@@ -119,6 +122,7 @@ assert.equal((standardConductMarks({
   repaymentValue: "all_on_time",
   delayedState: "not_applicable",
   delayedValue: null,
+  contract: curve,
 }) as { marks: string }).marks, "25.000000");
 assert.equal((standardConductMarks({
   firstTimeBorrower: false,
@@ -126,6 +130,7 @@ assert.equal((standardConductMarks({
   repaymentValue: "occasional",
   delayedState: "known",
   delayedValue: "2",
+  contract: curve,
 }) as { marks: string }).marks, "15.000000");
 assert.equal(standardConductMarks({
   firstTimeBorrower: false,
@@ -133,6 +138,7 @@ assert.equal(standardConductMarks({
   repaymentValue: "all_on_time",
   delayedState: "known",
   delayedValue: "1",
+  contract: curve,
 }).status, "pending");
 assert.equal(standardConductMarks({
   firstTimeBorrower: true,
@@ -140,43 +146,44 @@ assert.equal(standardConductMarks({
   repaymentValue: null,
   delayedState: "not_applicable",
   delayedValue: null,
+  contract: curve,
 }).status, "not_applicable");
 
-assert.equal((workingCapitalConductMarks(["excess_utilisation", "lc_devolvement"]) as { marks: string }).marks, "10.000000");
-assert.equal(workingCapitalConductMarks(["not_sure"]).status, "pending");
-assert.equal((workingCapitalConductMarks(["all_regular"]) as { marks: string }).marks, "25.000000");
+assert.equal((workingCapitalConductMarks(["excess_utilisation", "lc_devolvement"], curve) as { marks: string }).marks, "10.000000");
+assert.equal(workingCapitalConductMarks(["not_sure"], curve).status, "pending");
+assert.equal((workingCapitalConductMarks(["all_regular"], curve) as { marks: string }).marks, "25.000000");
 
-const zeroExposure = maximumPermittedCapacity({ actual: "0.00", permitted: "60.00", security: "unsecured", kind: "percent" });
+const zeroExposure = maximumPermittedCapacity({ actual: "0.00", permitted: "60.00", security: "unsecured", kind: "percent", contract: curve });
 assert.equal(zeroExposure.status === "scored" ? zeroExposure.marks : "", "40.000000");
-const undefinedRatio = maximumPermittedCapacity({ actual: "10.00", permitted: "0.00", security: "secured", kind: "percent" });
+const undefinedRatio = maximumPermittedCapacity({ actual: "10.00", permitted: "0.00", security: "secured", kind: "percent", contract: curve });
 assert.equal(undefinedRatio.status, "pending");
-const negativeDbr = dbrCapacity({ netIncome: "100000.00", existingObligations: "-1.00", permittedDbr: "50.00", security: "unsecured" });
+const negativeDbr = dbrCapacity({ netIncome: "100000.00", existingObligations: "-1.00", permittedDbr: "50.00", security: "unsecured", contract: curve });
 assert.equal(negativeDbr.status, "invalid");
 if (negativeDbr.status === "invalid") assert.equal(negativeDbr.reason, "NEGATIVE_DBR");
-const zeroEmi = dbrCapacity({ netIncome: "100000.00", existingObligations: "0.00", permittedDbr: "50.00", security: "unsecured" });
+const zeroEmi = dbrCapacity({ netIncome: "100000.00", existingObligations: "0.00", permittedDbr: "50.00", security: "unsecured", contract: curve });
 assert.equal(zeroEmi.status === "scored" ? zeroEmi.marks : "", "40.000000");
-const zeroIncome = dbrCapacity({ netIncome: "0.00", existingObligations: "0.00", permittedDbr: "50.00", security: "unsecured" });
+const zeroIncome = dbrCapacity({ netIncome: "0.00", existingObligations: "0.00", permittedDbr: "50.00", security: "unsecured", contract: curve });
 assert.equal(zeroIncome.status, "pending");
-const negativeSalary = dbrCapacity({ netIncome: "-1.00", existingObligations: "0.00", permittedDbr: "50.00", security: "unsecured", incomeKind: "salaried" });
+const negativeSalary = dbrCapacity({ netIncome: "-1.00", existingObligations: "0.00", permittedDbr: "50.00", security: "unsecured", incomeKind: "salaried", contract: curve });
 assert.equal(negativeSalary.status, "invalid");
 if (negativeSalary.status === "invalid") assert.equal(negativeSalary.reason, "NEGATIVE_SALARIED_INCOME");
-const negativeBusinessIncome = dbrCapacity({ netIncome: "-1.00", existingObligations: "0.00", permittedDbr: "50.00", security: "unsecured", incomeKind: "assessed_business" });
+const negativeBusinessIncome = dbrCapacity({ netIncome: "-1.00", existingObligations: "0.00", permittedDbr: "50.00", security: "unsecured", incomeKind: "assessed_business", contract: curve });
 assert.equal(negativeBusinessIncome.status, "pending");
 if (negativeBusinessIncome.status === "pending") assert.equal(negativeBusinessIncome.reason, "UNDEFINED_FINANCIAL_RATIO");
 const negativeBusinessPolicy = negativeIncomeAgainstPolicy({ actual: "-1.00", kind: "assessed_business", lenderMinimum: "1.00" });
 assert.equal(negativeBusinessPolicy.status, "fails_mandatory");
-const negativeTurnover = minimumTurnoverCapacity({ actual: "-1.00", required: "1000000.00", security: "unsecured" });
+const negativeTurnover = minimumTurnoverCapacity({ actual: "-1.00", required: "1000000.00", security: "unsecured", contract: curve });
 assert.equal(negativeTurnover.status, "invalid");
 if (negativeTurnover.status === "invalid") assert.equal(negativeTurnover.reason, "NEGATIVE_TURNOVER");
-const turnoverBand = minimumTurnoverCapacity({ actual: "1500000.00", required: "1000000.00", security: "secured" });
+const turnoverBand = minimumTurnoverCapacity({ actual: "1500000.00", required: "1000000.00", security: "secured", contract: curve });
 assert.equal(turnoverBand.status === "scored" ? turnoverBand.marks : "", "20.000000");
-const zeroProfit = zeroProfitAgainstMinimum({ actualProfit: "0.00", requiredMinimum: null, security: "unsecured" });
+const zeroProfit = zeroProfitAgainstMinimum({ actualProfit: "0.00", requiredMinimum: null, security: "unsecured", contract: curve });
 assert.equal(zeroProfit.status, "not_applicable");
-const negativeProfit = zeroProfitAgainstMinimum({ actualProfit: "-1.00", requiredMinimum: "1.00", security: "secured" });
+const negativeProfit = zeroProfitAgainstMinimum({ actualProfit: "-1.00", requiredMinimum: "1.00", security: "secured", contract: curve });
 assert.equal(negativeProfit.status, "fails_mandatory");
 const weak = weakestFinancialMark([
-  minimumRequiredCapacity({ actual: "150.00", required: "100.00", security: "unsecured", kind: "percent" }),
-  minimumRequiredCapacity({ actual: "100.00", required: "100.00", security: "unsecured", kind: "percent" }),
+  minimumRequiredCapacity({ actual: "150.00", required: "100.00", security: "unsecured", kind: "percent", contract: curve }),
+  minimumRequiredCapacity({ actual: "100.00", required: "100.00", security: "unsecured", kind: "percent", contract: curve }),
 ]);
 assert.equal(weak.status === "scored" ? weak.marks : "", "10.000000");
 
@@ -262,14 +269,14 @@ assert.equal(scored.ok, true);
 if (scored.ok) assert.equal(scored.scores[0]?.matchPercentExact, "21.330000");
 
 const complete = composeCommercialScore([
-  roiCategoryMarks("A"),
+  roiCategoryMarks("A", curve),
   { status: "scored", marks: "40.000000" },
   { status: "scored", marks: "21.330000" },
   { status: "not_applicable" },
 ]);
 assert.equal(complete.status === "complete" ? complete.matchPercentExact : "", "81.330000");
 const withheld = composeCommercialScore([
-  roiCategoryMarks("A"),
+  roiCategoryMarks("A", curve),
   { status: "pending", reason: "CIBIL_NOT_KNOWN" },
 ]);
 assert.equal(withheld.status, "pending");

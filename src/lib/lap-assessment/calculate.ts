@@ -19,6 +19,7 @@ import type { RoiCategoryConfigurationRow } from "@/lib/lender-category-gate/roi
 import type { PublicCibilAnswer } from "@/lib/governed-customer-questionnaire/cibil-band";
 import { cibilMarks, permissibleLtvMarks, roiCategoryMarks, standardConductMarks } from "@/lib/commercial-intelligence/bands";
 import { dbrCapacity, evaluateNamedFinancialCriterion, weakestFinancialMark } from "@/lib/commercial-intelligence/financial";
+import { approvedCommercialScoringContract, resolveEffectiveCommercialScoring, type CommercialScoringConfigurationRow } from "@/lib/commercial-intelligence/scoring-configuration";
 import { composeCommercialScore, matchPercentOrNull, type CommercialScore } from "@/lib/commercial-intelligence/compose";
 import { resolveRoiAuthority } from "@/lib/commercial-intelligence/roi-authority";
 import { addMoney, applyPercentToMoney, minKnownMoney, subtractMoney } from "@/lib/published-programme-funding/exact";
@@ -168,6 +169,7 @@ function outsideDiscovery(amount: string | null): boolean {
 
 type LapScoreContext = {
   rows?: readonly RoiCategoryConfigurationRow[];
+  scoringRows?: readonly CommercialScoringConfigurationRow[];
   band?: PublicCibilAnswer | null;
 };
 
@@ -176,6 +178,7 @@ export function assessLap(input: {
   facts: FoundationCustomerFacts;
   firstTimeBorrower?: boolean;
   roiRows?: readonly RoiCategoryConfigurationRow[];
+  scoringRows?: readonly CommercialScoringConfigurationRow[];
   cibilBand?: PublicCibilAnswer | null;
 }): LapAssessment | LapScopeRefusal {
   const productCode = canonicalPolicyProductCode(input.programme.productCode);
@@ -193,7 +196,7 @@ export function assessLap(input: {
   const cibilAvailable = facts.cibilScore.state === "known" && facts.cibilScore.value != null;
   const discoveryAmount = discoverySubject(transaction, facts);
   if (outsideDiscovery(discoveryAmount)) {
-    return assemble(input.programme, facts, transaction, firstTimeBorrower, cibilAvailable, [], blankCollateral(transaction, input.programme), discoveryAmount, "outside_public_discovery_range", { rows: input.roiRows, band: input.cibilBand });
+    return assemble(input.programme, facts, transaction, firstTimeBorrower, cibilAvailable, [], blankCollateral(transaction, input.programme), discoveryAmount, "outside_public_discovery_range", { rows: input.roiRows, scoringRows: input.scoringRows, band: input.cibilBand });
   }
 
   const base = evaluateFoundationProgramme({
@@ -202,7 +205,7 @@ export function assessLap(input: {
     discoveryRange: { ...LAP_PUBLIC_DISCOVERY },
   });
   if (!base.scoped) return base;
-  return completeCollateral(input.programme, facts, transaction, base.policies.map((row) => ({ ...row })), firstTimeBorrower, cibilAvailable, { rows: input.roiRows, band: input.cibilBand });
+  return completeCollateral(input.programme, facts, transaction, base.policies.map((row) => ({ ...row })), firstTimeBorrower, cibilAvailable, { rows: input.roiRows, scoringRows: input.scoringRows, band: input.cibilBand });
 }
 
 function discoverySubject(transaction: LapTransaction | null, facts: FoundationCustomerFacts): string | null {
@@ -339,17 +342,12 @@ function assemble(
   outcome?: LapOutcome,
   scoreContext: LapScoreContext = {},
 ): LapAssessment {
-  const sourcePolicies = policies.length > 0 ? policies : evaluatePolicies(programme, facts);
-  const rolled = rollup(sourcePolicies);
-  const authority = resolveRoiAuthority({
-    rows: scoreContext.rows ?? [],
+  const scoring = resolveEffectiveCommercialScoring({
+    rows: scoreContext.scoringRows ?? [],
     productCode: "LAP",
     securityProfile: "secured",
-    preparationLimits: LAP_ROI_CATEGORY_LIMITS,
   });
-  const roiCategory = authority.status === "fail_closed" ? null : categoryFromMinimumRoi(programme.minRoiExact, authority.limits);
-  let resolvedOutcome = outcome ?? rolled.outcome;
-  if (authority.status === "fail_closed" && resolvedOutcome === "fully_assessed_eligible") resolvedOutcome = "configuration_invalid";
+  const contract = scoring.status === "effective" ? scoring.contract : null;
   const incomeKnown = facts.monthlyIncome.state === "known";
   const hasFinancialPolicy = Boolean(programme.maxDbrExact || programme.minIncomeExact);
   const financial = collateral.financialAssessment === "pending_inputs"
@@ -364,6 +362,7 @@ function assemble(
             permittedDbr: programme.maxDbrExact,
             security: "secured",
             incomeKind: "assessed_business",
+            contract,
           })
           : { status: "not_applicable" },
         programme.minIncomeExact
@@ -373,29 +372,73 @@ function assemble(
             required: programme.minIncomeExact,
             security: "secured",
             kind: "assessed_business",
-          })
+          }, contract)
           : { status: "not_applicable" },
       ]);
+  const sourcePolicies = (policies.length > 0 ? policies : evaluatePolicies(programme, facts)).flatMap((row) => {
+    if (row.reason !== "FINANCIAL_ASSESSMENT_PENDING") return [row];
+    if (financial.status === "scored") return [];
+    if (financial.status === "fails_mandatory") return [{ ...row, verdict: "fail" as const, reason: financial.reason }];
+    return [row];
+  });
+  const rolled = rollup(sourcePolicies);
+  const authority = resolveRoiAuthority({
+    rows: scoreContext.rows ?? [],
+    productCode: "LAP",
+    securityProfile: "secured",
+    preparationLimits: LAP_ROI_CATEGORY_LIMITS,
+  });
+  const roiCategory = authority.status === "fail_closed" ? null : categoryFromMinimumRoi(programme.minRoiExact, authority.limits);
+  let resolvedOutcome = outcome ?? rolled.outcome;
+  if ((authority.status === "fail_closed" || (hasFinancialPolicy && scoring.status !== "effective")) && resolvedOutcome === "fully_assessed_eligible") {
+    resolvedOutcome = "configuration_invalid";
+  }
+  const weightContract = contract ?? approvedCommercialScoringContract("LAP", "secured")!;
   const score = authority.status === "fail_closed"
     ? { status: "invalid" as const, reason: "ROI_CONFIGURATION_NOT_EFFECTIVE" }
-    : composeCommercialScore([
-      roiCategoryMarks(roiCategory),
-      permissibleLtvMarks(programme.maxLtvExact),
-      financial,
-      cibilMarks({
-        firstTimeBorrower,
-        exactScore: facts.cibilScore.state === "known" ? facts.cibilScore.value : null,
-        band: scoreContext.band ?? null,
-        state: facts.cibilScore.state,
-      }),
-      standardConductMarks({
-        firstTimeBorrower,
-        repaymentState: facts.repaymentHistory.state,
-        repaymentValue: facts.repaymentHistory.state === "known" ? facts.repaymentHistory.value : null,
-        delayedState: facts.delayedEmiCount.state,
-        delayedValue: facts.delayedEmiCount.state === "known" ? facts.delayedEmiCount.value : null,
-      }),
-    ]);
+    : !hasFinancialPolicy && financial.status === "pending"
+      ? composeCommercialScore([
+        roiCategoryMarks(roiCategory, contract),
+        permissibleLtvMarks(programme.maxLtvExact, contract),
+        financial,
+        cibilMarks({
+          firstTimeBorrower,
+          exactScore: facts.cibilScore.state === "known" ? facts.cibilScore.value : null,
+          band: scoreContext.band ?? null,
+          state: facts.cibilScore.state,
+          contract,
+        }),
+        standardConductMarks({
+          firstTimeBorrower,
+          repaymentState: facts.repaymentHistory.state,
+          repaymentValue: facts.repaymentHistory.state === "known" ? facts.repaymentHistory.value : null,
+          delayedState: facts.delayedEmiCount.state,
+          delayedValue: facts.delayedEmiCount.state === "known" ? facts.delayedEmiCount.value : null,
+          contract,
+        }),
+      ])
+    : scoring.status !== "effective"
+      ? { status: "invalid" as const, reason: "SCORING_CONFIGURATION_NOT_EFFECTIVE" }
+      : composeCommercialScore([
+        roiCategoryMarks(roiCategory, contract),
+        permissibleLtvMarks(programme.maxLtvExact, contract),
+        financial,
+        cibilMarks({
+          firstTimeBorrower,
+          exactScore: facts.cibilScore.state === "known" ? facts.cibilScore.value : null,
+          band: scoreContext.band ?? null,
+          state: facts.cibilScore.state,
+          contract,
+        }),
+        standardConductMarks({
+          firstTimeBorrower,
+          repaymentState: facts.repaymentHistory.state,
+          repaymentValue: facts.repaymentHistory.state === "known" ? facts.repaymentHistory.value : null,
+          delayedState: facts.delayedEmiCount.state,
+          delayedValue: facts.delayedEmiCount.state === "known" ? facts.delayedEmiCount.value : null,
+          contract,
+        }),
+      ]);
   const cibilAllowance = cibilCategoryAllowance(facts.cibilScore);
   return {
     scoped: true,
@@ -411,7 +454,7 @@ function assemble(
     cibilAllowance,
     categoryGate: categoryGateAllows(roiCategory, cibilAllowance),
     firstTimeBorrower,
-    scoreWeights: lapScoreWeights({ firstTimeBorrower, cibilAvailable }),
+    scoreWeights: lapScoreWeights({ firstTimeBorrower, cibilAvailable, contract: weightContract }),
     matchPercent: resolvedOutcome === "fully_assessed_eligible" ? matchPercentOrNull(score) : null,
     commercialScore: score,
     consumed: {

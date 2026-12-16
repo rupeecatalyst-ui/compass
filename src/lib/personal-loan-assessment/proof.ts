@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { approvedCommercialScoringContract, approvedScoringRows } from "@/lib/commercial-intelligence/scoring-configuration";
 import { orderCustomerRecommendations } from "@/lib/customer-recommendation-order/order";
 import { categoryFromMinimumRoi } from "@/lib/lender-category-gate/category";
 import { evaluateFoundationProgramme } from "@/lib/lender-policy-evaluation/evaluate";
@@ -113,6 +114,7 @@ function assessed(factPatch?: Partial<FoundationCustomerFacts>, programmePatch?:
     programme: payload(programmePatch),
     facts: facts(factPatch),
     firstTimeBorrower,
+    scoringRows: approvedScoringRows("PERSONAL_LOAN", "unsecured"),
   });
   assert.equal(result.scoped, true);
   return result as PersonalLoanAssessment;
@@ -189,8 +191,9 @@ assert.equal(firstTime.scoreWeights.selected["personalLoan:repaymentHistory"], 0
 assert.equal(firstTime.scoreWeights.total, 100);
 assert.equal(firstTime.matchPercent, "100.000000");
 
-const repeatWeights = personalLoanScoreWeights({ firstTimeBorrower: false, cibilAvailable: true });
-const missingCibilWeights = personalLoanScoreWeights({ firstTimeBorrower: false, cibilAvailable: false });
+const plContract = approvedCommercialScoringContract("PERSONAL_LOAN", "unsecured")!;
+const repeatWeights = personalLoanScoreWeights({ firstTimeBorrower: false, cibilAvailable: true, contract: plContract });
+const missingCibilWeights = personalLoanScoreWeights({ firstTimeBorrower: false, cibilAvailable: false, contract: plContract });
 assert.deepEqual(repeatWeights, missingCibilWeights);
 assert.equal(repeatWeights.selected["personalLoan:roi"], 20);
 assert.equal(repeatWeights.selected["personalLoan:incomeDbr"], 40);

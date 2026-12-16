@@ -1,3 +1,4 @@
+import { approvedCommercialScoringContract, transferredWeights, type CommercialScoringContract } from "@/lib/commercial-intelligence/scoring-configuration";
 import { createCriterionEvaluatorRegistry, type CriterionEvaluatorRegistry } from "@/lib/product-recommendation/registry";
 import type { ActiveRecommendationRuleSet, CriterionEvaluation } from "@/lib/product-recommendation/types";
 
@@ -44,27 +45,17 @@ export const LAP_UNRESOLVED_SCORE_CONVERSIONS = [
 export function lapScoreWeights(input: {
   firstTimeBorrower: boolean;
   cibilAvailable: boolean;
+  contract: CommercialScoringContract;
 }): { selected: Record<string, number>; total: 100 } {
   void input.cibilAvailable;
-  if (input.firstTimeBorrower) {
-    return {
-      selected: {
-        [LAP_SCORE_KEYS.roi]: 20,
-        [LAP_SCORE_KEYS.ltv]: 20,
-        [LAP_SCORE_KEYS.financialAssessment]: 20,
-        [LAP_SCORE_KEYS.cibil]: 40,
-        [LAP_SCORE_KEYS.repaymentHistory]: 0,
-      },
-      total: 100,
-    };
-  }
+  const weights = transferredWeights(input.contract, input.firstTimeBorrower);
   return {
     selected: {
-      [LAP_SCORE_KEYS.roi]: 20,
-      [LAP_SCORE_KEYS.ltv]: 20,
-      [LAP_SCORE_KEYS.financialAssessment]: 20,
-      [LAP_SCORE_KEYS.cibil]: 15,
-      [LAP_SCORE_KEYS.repaymentHistory]: 25,
+      [LAP_SCORE_KEYS.roi]: weights.roi,
+      [LAP_SCORE_KEYS.ltv]: weights.ltv,
+      [LAP_SCORE_KEYS.financialAssessment]: weights.financial,
+      [LAP_SCORE_KEYS.cibil]: weights.bureau,
+      [LAP_SCORE_KEYS.repaymentHistory]: weights.conduct,
     },
     total: 100,
   };
@@ -80,7 +71,7 @@ export function lapLocalRuleSet(input: {
     productCode: "LAP",
     lineageId: "local-lap-rule-set",
     versionNumber: 1,
-    weights: lapScoreWeights(input),
+    weights: lapScoreWeights({ ...input, contract: approvedCommercialScoringContract("LAP", "secured")! }),
     labelledUnapproved: false,
     simulationOnly: false,
     lifecycleStatus: "active",

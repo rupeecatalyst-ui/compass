@@ -1,5 +1,6 @@
 import type { CompassRecommendationCardDto, CompassRecommendationsDto } from "@/types/compass-customer-gateway";
 import { workingCapitalConductMarks } from "@/lib/commercial-intelligence/bands";
+import { resolveEffectiveCommercialScoring, type CommercialScoringConfigurationRow } from "@/lib/commercial-intelligence/scoring-configuration";
 import { orderCustomerRecommendations } from "@/lib/customer-recommendation-order/order";
 import { compareMoney } from "@/lib/lender-policy-evaluation/funding";
 import {
@@ -102,6 +103,7 @@ export function executeWorkingCapitalJourney(input: {
   vintageYears?: string;
   productCode?: string;
   roiCategoryRows?: readonly RoiCategoryConfigurationRow[];
+  scoringRows?: readonly CommercialScoringConfigurationRow[];
 }): {
   errors: string[];
   pending: string[];
@@ -196,7 +198,15 @@ export function executeWorkingCapitalJourney(input: {
   if (text(input.answers, "netProfitStatus") === "amount" && !text(input.answers, "netProfitAmount")) {
     return closed([], "missing", applicable, assessed, roiCategoryConfiguration);
   }
-  const conductMark = workingCapitalConductMarks(selectedValues(text(input.answers, "bankingConduct")));
+  const scoring = resolveEffectiveCommercialScoring({
+    rows: input.scoringRows ?? [],
+    productCode: input.productCode === "WORKING_CAPITAL_UNSECURED" ? "WORKING_CAPITAL_UNSECURED" : "WORKING_CAPITAL_SECURED",
+    securityProfile: roiProfile(input.productCode),
+  });
+  const conductMark = workingCapitalConductMarks(
+    selectedValues(text(input.answers, "bankingConduct")),
+    scoring.status === "effective" ? scoring.contract : null,
+  );
   const result = closed([], "continue", applicable, assessed, roiCategoryConfiguration);
   const cards = projectWorkingCapitalCards(input.answers, input.programmes ?? [], conductMark.status === "pending");
   if (cards.length === 0 || roiCategoryConfiguration.status !== "effective") return result;

@@ -2,48 +2,45 @@ import { compareExactDecimal, parseExactPercent, type ExactDecimal } from "@/lib
 import { moneyPaise, percentMillionths } from "@/lib/published-programme-funding/exact";
 import type { CommercialMark } from "@/lib/commercial-intelligence/bands";
 import { capacityRatioPercent, formatMarkMillionths, parseMark } from "@/lib/commercial-intelligence/exact-marks";
+import type { CommercialScoringContract } from "@/lib/commercial-intelligence/scoring-configuration";
 
 export type FinancialSecurity = "secured" | "unsecured";
 
-const FINANCIAL_BANDS: Record<FinancialSecurity, readonly { marks: string; floor: string; exclusiveAbove100?: boolean; exactly?: boolean }[]> = {
-  secured: [
-    { marks: "20", floor: "150" },
-    { marks: "17", floor: "125" },
-    { marks: "14", floor: "110" },
-    { marks: "10", floor: "100", exclusiveAbove100: true },
-    { marks: "5", floor: "100", exactly: true },
-  ],
-  unsecured: [
-    { marks: "40", floor: "150" },
-    { marks: "34", floor: "125" },
-    { marks: "28", floor: "110" },
-    { marks: "20", floor: "100", exclusiveAbove100: true },
-    { marks: "10", floor: "100", exactly: true },
-  ],
-};
+function configurationMissing(): CommercialMark {
+  return { status: "invalid", reason: "SCORING_CONFIGURATION_NOT_EFFECTIVE" };
+}
 
-export function financialMarksForRatio(ratio: ExactDecimal, security: FinancialSecurity): CommercialMark {
+export function financialMarksForRatio(
+  ratio: ExactDecimal,
+  security: FinancialSecurity,
+  contract: CommercialScoringContract | null,
+): CommercialMark {
+  if (!contract) return configurationMissing();
   if (ratio.startsWith("-")) return { status: "invalid", reason: "NEGATIVE_RATIO" };
   const hundred = parseExactPercent("100", "hundred");
-  if (!hundred) return { status: "invalid", reason: "MARK_UNREADABLE" };
+  const next = parseExactPercent("110", "next");
+  if (!hundred || !next) return { status: "invalid", reason: "MARK_UNREADABLE" };
   if (compareExactDecimal(ratio, hundred) < 0) return { status: "fails_mandatory", reason: "FINANCIAL_CAPACITY_BELOW_MINIMUM" };
-  for (const band of FINANCIAL_BANDS[security]) {
+  if (compareExactDecimal(ratio, hundred) === 0) {
+    return scoredFinancial(security === "secured" ? contract.financialExactly100.secured : contract.financialExactly100.unsecured);
+  }
+  if (compareExactDecimal(ratio, hundred) > 0 && compareExactDecimal(ratio, next) < 0) {
+    return scoredFinancial(security === "secured" ? contract.financialAbove100Below110.secured : contract.financialAbove100Below110.unsecured);
+  }
+  for (const band of contract.financialAtLeast) {
     const floor = parseExactPercent(band.floor, "floor");
-    const marks = parseMark(band.marks, "marks");
-    if (!floor || !marks) return { status: "invalid", reason: "MARK_UNREADABLE" };
-    if (band.exactly) {
-      if (compareExactDecimal(ratio, floor) === 0) return { status: "scored", marks };
-      continue;
+    if (!floor) return { status: "invalid", reason: "MARK_UNREADABLE" };
+    if (compareExactDecimal(ratio, floor) >= 0) {
+      return scoredFinancial(security === "secured" ? band.secured : band.unsecured);
     }
-    if (band.exclusiveAbove100) {
-      if (compareExactDecimal(ratio, floor) > 0 && compareExactDecimal(ratio, parseExactPercent("110", "next")!) < 0) {
-        return { status: "scored", marks };
-      }
-      continue;
-    }
-    if (compareExactDecimal(ratio, floor) >= 0) return { status: "scored", marks };
   }
   return { status: "invalid", reason: "FINANCIAL_BAND_UNRESOLVED" };
+}
+
+function scoredFinancial(marks: string): CommercialMark {
+  const exact = parseMark(marks, "marks");
+  if (!exact) return { status: "invalid", reason: "MARK_UNREADABLE" };
+  return { status: "scored", marks: exact };
 }
 
 export function weakestFinancialMark(parts: readonly CommercialMark[]): CommercialMark {
@@ -71,6 +68,7 @@ export function maximumPermittedCapacity(input: {
   permitted: string | null;
   security: FinancialSecurity;
   kind: "money" | "percent";
+  contract: CommercialScoringContract | null;
 }): CommercialMark {
   if (!input.permitted) return { status: "pending", reason: "PERMITTED_MAXIMUM_UNAVAILABLE" };
   if (!input.actual) return { status: "pending", reason: "ACTUAL_METRIC_UNAVAILABLE" };
@@ -79,10 +77,11 @@ export function maximumPermittedCapacity(input: {
   if (actual == null || permitted == null) return { status: "invalid", reason: "FINANCIAL_METRIC_UNREADABLE" };
   if (actual < 0n || permitted < 0n) return { status: "invalid", reason: "NEGATIVE_FINANCIAL_METRIC" };
   if (permitted === 0n) return { status: "pending", reason: "UNDEFINED_FINANCIAL_RATIO" };
-  if (actual === 0n) return financialMarksForRatio(parseExactPercent("150", "highest")!, input.security);
+  if (!input.contract) return configurationMissing();
+  if (actual === 0n) return financialMarksForRatio(parseExactPercent("150", "highest")!, input.security, input.contract);
   const ratio = capacityRatioPercent(permitted, actual);
   if (!ratio) return { status: "pending", reason: "UNDEFINED_FINANCIAL_RATIO" };
-  return financialMarksForRatio(ratio, input.security);
+  return financialMarksForRatio(ratio, input.security, input.contract);
 }
 
 /** Minimum-required positive metric: actual / required. */
@@ -91,6 +90,7 @@ export function minimumRequiredCapacity(input: {
   required: string | null;
   security: FinancialSecurity;
   kind: "money" | "percent";
+  contract: CommercialScoringContract | null;
 }): CommercialMark {
   if (!input.required) return { status: "not_applicable" };
   if (!input.actual) return { status: "pending", reason: "ACTUAL_METRIC_UNAVAILABLE" };
@@ -99,9 +99,10 @@ export function minimumRequiredCapacity(input: {
   if (actual == null || required == null) return { status: "invalid", reason: "FINANCIAL_METRIC_UNREADABLE" };
   if (required < 0n || actual < 0n) return { status: "invalid", reason: "NEGATIVE_FINANCIAL_METRIC" };
   if (required === 0n) return { status: "pending", reason: "UNDEFINED_FINANCIAL_RATIO" };
+  if (!input.contract) return configurationMissing();
   const ratio = capacityRatioPercent(actual, required);
   if (!ratio) return { status: "pending", reason: "UNDEFINED_FINANCIAL_RATIO" };
-  return financialMarksForRatio(ratio, input.security);
+  return financialMarksForRatio(ratio, input.security, input.contract);
 }
 
 export type IncomeKind = "salaried" | "assessed_business";
@@ -134,6 +135,7 @@ export function dbrCapacity(input: {
   permittedDbr: string | null;
   security: FinancialSecurity;
   incomeKind?: IncomeKind;
+  contract: CommercialScoringContract | null;
 }): CommercialMark {
   if (!input.permittedDbr) return { status: "pending", reason: "DBR_LIMIT_UNAVAILABLE" };
   if (!input.netIncome || !input.existingObligations) return { status: "pending", reason: "INCOME_OR_OBLIGATIONS_UNAVAILABLE" };
@@ -152,11 +154,12 @@ export function dbrCapacity(input: {
     return { status: "pending", reason: "UNDEFINED_FINANCIAL_RATIO" };
   }
   if (income === 0n || permitted === 0n) return { status: "pending", reason: "UNDEFINED_FINANCIAL_RATIO" };
-  if (obligations === 0n) return financialMarksForRatio(parseExactPercent("150", "highest")!, input.security);
+  if (!input.contract) return configurationMissing();
+  if (obligations === 0n) return financialMarksForRatio(parseExactPercent("150", "highest")!, input.security, input.contract);
   const actualDbr = (obligations * 100n * 1_000_000n) / income;
   const ratio = capacityRatioPercent(permitted, actualDbr);
   if (!ratio) return { status: "pending", reason: "UNDEFINED_FINANCIAL_RATIO" };
-  return financialMarksForRatio(ratio, input.security);
+  return financialMarksForRatio(ratio, input.security, input.contract);
 }
 
 /** Negative turnover is invalid. A configured minimum is a ratio only when turnover is zero or positive. */
@@ -164,6 +167,7 @@ export function minimumTurnoverCapacity(input: {
   actual: string | null;
   required: string | null;
   security: FinancialSecurity;
+  contract: CommercialScoringContract | null;
 }): CommercialMark {
   if (!input.required) return { status: "not_applicable" };
   if (!input.actual) return { status: "pending", reason: "TURNOVER_UNAVAILABLE" };
@@ -175,6 +179,7 @@ export function minimumTurnoverCapacity(input: {
     required: input.required,
     security: input.security,
     kind: "money",
+    contract: input.contract,
   });
 }
 
@@ -182,6 +187,7 @@ export function zeroProfitAgainstMinimum(input: {
   actualProfit: string | null;
   requiredMinimum: string | null;
   security: FinancialSecurity;
+  contract: CommercialScoringContract | null;
 }): CommercialMark {
   if (!input.actualProfit) return { status: "pending", reason: "PROFIT_UNAVAILABLE" };
   const actual = moneyPaise(input.actualProfit);
@@ -196,6 +202,7 @@ export function zeroProfitAgainstMinimum(input: {
     required: input.requiredMinimum,
     security: input.security,
     kind: "money",
+    contract: input.contract,
   });
 }
 
@@ -212,13 +219,17 @@ export type NamedFinancialCriterion =
   | { id: "non_ratio" };
 
 /** Non-ratio criteria are eligibility checks. They do not receive an artificial capacity ratio. */
-export function evaluateNamedFinancialCriterion(criterion: NamedFinancialCriterion): CommercialMark {
-  if (criterion.id === "minimum_turnover") return minimumTurnoverCapacity(criterion);
+export function evaluateNamedFinancialCriterion(
+  criterion: NamedFinancialCriterion,
+  contract: CommercialScoringContract | null,
+): CommercialMark {
+  if (criterion.id === "minimum_turnover") return minimumTurnoverCapacity({ ...criterion, contract });
   if (criterion.id === "minimum_profitability") {
     return zeroProfitAgainstMinimum({
       actualProfit: criterion.actual,
       requiredMinimum: criterion.required,
       security: criterion.security,
+      contract,
     });
   }
   if (criterion.id === "minimum_income") {
@@ -233,9 +244,10 @@ export function evaluateNamedFinancialCriterion(criterion: NamedFinancialCriteri
       required: criterion.required,
       security: criterion.security,
       kind: "money",
+      contract,
     });
   }
-  if (criterion.id === "maximum_dbr") return dbrCapacity(criterion);
-  if (criterion.id === "maximum_permitted") return maximumPermittedCapacity(criterion);
+  if (criterion.id === "maximum_dbr") return dbrCapacity({ ...criterion, contract });
+  if (criterion.id === "maximum_permitted") return maximumPermittedCapacity({ ...criterion, contract });
   return { status: "not_applicable" };
 }

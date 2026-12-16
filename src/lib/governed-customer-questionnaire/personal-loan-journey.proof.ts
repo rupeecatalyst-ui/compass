@@ -6,7 +6,13 @@ import {
   validatePersonalLoanAnswers,
 } from "@/lib/governed-customer-questionnaire/personal-loan-answers";
 import { personalLoanLocalProgrammes } from "@/lib/governed-customer-questionnaire/personal-loan-fixtures";
-import { executePersonalLoanJourney } from "@/lib/governed-customer-questionnaire/personal-loan-execute";
+import { executePersonalLoanJourney as executePersonalLoanJourneyRaw } from "@/lib/governed-customer-questionnaire/personal-loan-execute";
+import { approvedScoringRows } from "@/lib/commercial-intelligence/scoring-configuration";
+
+const approvedPersonalLoanScoring = approvedScoringRows("PERSONAL_LOAN", "unsecured");
+function executePersonalLoanJourney(input: Parameters<typeof executePersonalLoanJourneyRaw>[0]) {
+  return executePersonalLoanJourneyRaw({ ...input, scoringRows: input.scoringRows ?? approvedPersonalLoanScoring });
+}
 import {
   PERSONAL_LOAN_PUBLIC_EMPLOYMENT_HIDDEN,
   personalLoanJourneyDraft,

@@ -23,7 +23,8 @@ import {
 import { principalFromMonthlyEmi } from "@/lib/published-programme-funding/reducing-balance";
 import { personalLoanScoreWeights } from "@/lib/personal-loan-assessment/scoring";
 import { matchPercentOrNull } from "@/lib/commercial-intelligence/compose";
-import { resolvePersonalLoanRoi, scorePersonalLoan } from "@/lib/personal-loan-assessment/commercial-score";
+import { resolvePersonalLoanRoi, resolvePersonalLoanScoring, scorePersonalLoan } from "@/lib/personal-loan-assessment/commercial-score";
+import { approvedCommercialScoringContract, type CommercialScoringConfigurationRow } from "@/lib/commercial-intelligence/scoring-configuration";
 import type { RoiCategoryConfigurationRow } from "@/lib/lender-category-gate/roi-category-configuration";
 import type { PublicCibilAnswer } from "@/lib/governed-customer-questionnaire/cibil-band";
 import type { StructuredProgrammePayload } from "@/types/product-programme-operations";
@@ -183,12 +184,17 @@ function finish(
   outcome?: PersonalLoanOutcome,
   rows: readonly RoiCategoryConfigurationRow[] = [],
   band: PublicCibilAnswer | null = null,
+  scoringRows: readonly CommercialScoringConfigurationRow[] = [],
 ): PersonalLoanAssessment {
   const rolled = rollup(policies);
   const roi = resolvePersonalLoanRoi({ programme, rows });
-  const score = scorePersonalLoan({ programme, facts, firstTimeBorrower, band, rows });
+  const scoring = resolvePersonalLoanScoring(scoringRows);
+  const weightContract = scoring.status === "effective"
+    ? scoring.contract
+    : approvedCommercialScoringContract("PERSONAL_LOAN", "unsecured")!;
+  const score = scorePersonalLoan({ programme, facts, firstTimeBorrower, band, rows, scoringRows });
   let resolvedOutcome = outcome ?? rolled.outcome;
-  if (roi.authority.status === "fail_closed") resolvedOutcome = "configuration_invalid";
+  if (roi.authority.status === "fail_closed" || scoring.status !== "effective") resolvedOutcome = "configuration_invalid";
   if (score.status === "fails_mandatory" && resolvedOutcome === "fully_assessed_eligible") resolvedOutcome = "failed_mandatory";
   const cibilAllowance = cibilCategoryAllowance(facts.cibilScore);
   const categoryGate = categoryGateAllows(roi.category, cibilAllowance);
@@ -206,7 +212,7 @@ function finish(
     cibilAllowance,
     categoryGate,
     firstTimeBorrower,
-    scoreWeights: personalLoanScoreWeights({ firstTimeBorrower, cibilAvailable }),
+    scoreWeights: personalLoanScoreWeights({ firstTimeBorrower, cibilAvailable, contract: weightContract }),
     matchPercent: resolvedOutcome === "fully_assessed_eligible" ? matchPercentOrNull(score) : null,
     consumed: consumed(facts),
   };
@@ -217,6 +223,7 @@ export function assessPersonalLoan(input: {
   facts: FoundationCustomerFacts;
   firstTimeBorrower?: boolean;
   roiRows?: readonly RoiCategoryConfigurationRow[];
+  scoringRows?: readonly CommercialScoringConfigurationRow[];
   cibilBand?: PublicCibilAnswer | null;
 }): PersonalLoanAssessment | PersonalLoanScopeRefusal {
   const productCode = canonicalPolicyProductCode(input.programme.productCode);
@@ -250,6 +257,7 @@ export function assessPersonalLoan(input: {
       "outside_public_discovery_range",
       input.roiRows,
       input.cibilBand,
+      input.scoringRows,
     );
   }
 
@@ -259,7 +267,7 @@ export function assessPersonalLoan(input: {
     discoveryRange: { ...PERSONAL_LOAN_PUBLIC_DISCOVERY },
   });
   if (!base.scoped) return base;
-  return completeFinancialAssessment(input.programme, facts, base, firstTimeBorrower, cibilAvailable, input.roiRows, input.cibilBand);
+  return completeFinancialAssessment(input.programme, facts, base, firstTimeBorrower, cibilAvailable, input.roiRows, input.cibilBand, input.scoringRows);
 }
 
 function completeFinancialAssessment(
@@ -270,6 +278,7 @@ function completeFinancialAssessment(
   cibilAvailable: boolean,
   rows: readonly RoiCategoryConfigurationRow[] = [],
   band: PublicCibilAnswer | null = null,
+  scoringRows: readonly CommercialScoringConfigurationRow[] = [],
 ): PersonalLoanAssessment {
   const policies = base.policies.map((row) => ({ ...row }));
   const financial = emptyFinancial(programme);
@@ -277,14 +286,14 @@ function completeFinancialAssessment(
   const funding = blankFunding(programme, requested);
   const dbr = policies.find((row) => row.id === "dbr");
   if (!dbr || dbr.verdict === "invalid" || dbr.verdict === "explicitly_unknown" || dbr.reason === "income") {
-    return finish(programme, facts, firstTimeBorrower, cibilAvailable, policies, financial, funding, undefined, rows, band);
+    return finish(programme, facts, firstTimeBorrower, cibilAvailable, policies, financial, funding, undefined, rows, band, scoringRows);
   }
 
   const salary = facts.monthlyIncome.value;
   const obligations = facts.existingMonthlyObligations.value;
   const dbrLimit = programme.maxDbrExact;
   if (!salary || !obligations || !dbrLimit) {
-    return finish(programme, facts, firstTimeBorrower, cibilAvailable, policies, financial, funding, undefined, rows, band);
+    return finish(programme, facts, firstTimeBorrower, cibilAvailable, policies, financial, funding, undefined, rows, band, scoringRows);
   }
   financial.netMonthlySalary = salary;
   financial.existingMonthlyObligations = obligations;
@@ -296,18 +305,18 @@ function completeFinancialAssessment(
     dbr.verdict = "fail";
     dbr.reason = "DBR_ABOVE_POLICY";
     financial.availableMonthlyEmi = null;
-    return finish(programme, facts, firstTimeBorrower, cibilAvailable, policies, financial, funding, undefined, rows, band);
+    return finish(programme, facts, firstTimeBorrower, cibilAvailable, policies, financial, funding, undefined, rows, band, scoringRows);
   }
 
   if (programme.minIncomeExact && compareMoney(salary, programme.minIncomeExact) === -1) {
     policies.push(policy("minimumIncome", "fail", "BELOW_PUBLISHED_MINIMUM_INCOME"));
-    return finish(programme, facts, firstTimeBorrower, cibilAvailable, policies, financial, funding, undefined, rows, band);
+    return finish(programme, facts, firstTimeBorrower, cibilAvailable, policies, financial, funding, undefined, rows, band, scoringRows);
   }
   policies.push(policy("minimumIncome", programme.minIncomeExact ? "pass" : "not_applicable"));
 
   if (!programme.minRoiExact) {
     policies.push(policy("publishedPricing", "invalid", "MISSING_PUBLISHED_ROI"));
-    return finish(programme, facts, firstTimeBorrower, cibilAvailable, policies, financial, funding, undefined, rows, band);
+    return finish(programme, facts, firstTimeBorrower, cibilAvailable, policies, financial, funding, undefined, rows, band, scoringRows);
   }
   const tenure = maturityTenure(programme, facts);
   financial.publishedRoiPercent = programme.minRoiExact;
@@ -315,11 +324,11 @@ function completeFinancialAssessment(
   financial.appliedTenureMonths = tenure.months;
   if (tenure.invalid) {
     policies.push(policy("publishedPricing", "invalid", "MISSING_PUBLISHED_TENURE"));
-    return finish(programme, facts, firstTimeBorrower, cibilAvailable, policies, financial, funding, undefined, rows, band);
+    return finish(programme, facts, firstTimeBorrower, cibilAvailable, policies, financial, funding, undefined, rows, band, scoringRows);
   }
   if (tenure.failed || tenure.months == null) {
     policies.push(policy("ageAtMaturity", "fail", "AGE_AT_MATURITY"));
-    return finish(programme, facts, firstTimeBorrower, cibilAvailable, policies, financial, funding, undefined, rows, band);
+    return finish(programme, facts, firstTimeBorrower, cibilAvailable, policies, financial, funding, undefined, rows, band, scoringRows);
   }
   policies.push(policy("ageAtMaturity", "pass"));
 
@@ -331,13 +340,13 @@ function completeFinancialAssessment(
   financial.incomeSupportedFunding = incomeSupported;
   if (!incomeSupported || !requested || !programme.maxLoanAmountExact || !programme.minLoanAmountExact) {
     policies.push(policy("publishedPricing", "invalid", "INCOMPLETE_FUNDING_TERMS"));
-    return finish(programme, facts, firstTimeBorrower, cibilAvailable, policies, financial, funding, undefined, rows, band);
+    return finish(programme, facts, firstTimeBorrower, cibilAvailable, policies, financial, funding, undefined, rows, band, scoringRows);
   }
 
   const offer = minKnownMoney([requested, incomeSupported, programme.maxLoanAmountExact]);
   if (!offer || compareMoney(offer, programme.minLoanAmountExact) === -1) {
     policies.push(policy("offerMinimum", "fail", "OFFER_BELOW_PROGRAMME_MINIMUM"));
-    return finish(programme, facts, firstTimeBorrower, cibilAvailable, policies, financial, funding, undefined, rows, band);
+    return finish(programme, facts, firstTimeBorrower, cibilAvailable, policies, financial, funding, undefined, rows, band, scoringRows);
   }
   policies.push(policy("offerMinimum", "pass"));
   dbr.verdict = "pass";
@@ -353,6 +362,7 @@ function completeFinancialAssessment(
     undefined,
     rows,
     band,
+    scoringRows,
   );
   if (assessed.outcome !== "fully_assessed_eligible") {
     assessed.funding = { ...assessed.funding, tentativeEligibleOffer: null, fundingShortfall: null };

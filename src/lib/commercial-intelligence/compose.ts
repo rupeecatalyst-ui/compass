@@ -3,7 +3,7 @@ import type { CommercialMark } from "@/lib/commercial-intelligence/bands";
 import { addExactMarks } from "@/lib/commercial-intelligence/exact-marks";
 
 export type CommercialScore =
-  | { status: "complete"; matchPercentExact: ExactDecimal }
+  | { status: "complete"; matchPercentExact: ExactDecimal; scoringConfigurationId?: string; scoringVersion?: number }
   | { status: "pending"; reason: string }
   | { status: "fails_mandatory"; reason: string }
   | { status: "invalid"; reason: string };

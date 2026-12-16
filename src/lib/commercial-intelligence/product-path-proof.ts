@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { emptyFoundationFacts, knownFact, missingFact, type FoundationCustomerFacts } from "@/lib/lender-policy-evaluation/facts";
+import { approvedScoringRows } from "@/lib/commercial-intelligence/scoring-configuration";
 import { assessLap } from "@/lib/lap-assessment/calculate";
 import { assessUnsecuredBusinessLoan } from "@/lib/unsecured-business-loan-assessment/calculate";
 import type { StructuredProgrammePayload } from "@/types/product-programme-operations";
@@ -93,6 +94,7 @@ const completeBusiness = assessUnsecuredBusinessLoan({
   programme: programme({ minRoiExact: "16.00" }),
   facts: businessFacts(),
   cibilBand: "band_750_plus",
+  scoringRows: approvedScoringRows("BUSINESS_LOAN_UNSECURED", "unsecured"),
 });
 assert.equal(completeBusiness.scoped, true);
 if (completeBusiness.scoped) {
@@ -104,6 +106,7 @@ const missingBusinessIncome = assessUnsecuredBusinessLoan({
   programme: programme({}),
   facts: businessFacts({ monthlyIncome: missingFact() }),
   cibilBand: "band_750_plus",
+  scoringRows: approvedScoringRows("BUSINESS_LOAN_UNSECURED", "unsecured"),
 });
 assert.equal(missingBusinessIncome.scoped, true);
 if (missingBusinessIncome.scoped) {
@@ -115,6 +118,7 @@ const negativeBusinessIncome = assessUnsecuredBusinessLoan({
   programme: programme({}),
   facts: businessFacts({ monthlyIncome: knownFact("-1.00") }),
   cibilBand: "band_750_plus",
+  scoringRows: approvedScoringRows("BUSINESS_LOAN_UNSECURED", "unsecured"),
 });
 assert.equal(negativeBusinessIncome.scoped, true);
 if (negativeBusinessIncome.scoped) {
@@ -132,13 +136,13 @@ const completeLap = assessLap({
   }),
   facts: businessFacts({ requestedAmount: knownFact("5000000.00") }),
   cibilBand: "band_750_plus",
+  scoringRows: approvedScoringRows("LAP", "secured"),
 });
 assert.equal(completeLap.scoped, true);
 if (completeLap.scoped) {
-  assert.equal(completeLap.outcome, "preliminary");
-  assert.equal(completeLap.matchPercent, null);
+  assert.equal(completeLap.outcome, "fully_assessed_eligible");
+  assert.equal(completeLap.matchPercent, "100.000000");
   assert.equal(completeLap.commercialScore.status, "complete");
-  if (completeLap.commercialScore.status === "complete") assert.equal(completeLap.commercialScore.matchPercentExact, "100.000000");
 }
 
 const lapWithoutPolicy = assessLap({

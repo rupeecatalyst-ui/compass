@@ -12,6 +12,7 @@ import { lapLocalProgrammes } from "@/lib/governed-customer-questionnaire/lap-fi
 import { localUnpublishedJourneysEnabled } from "@/lib/governed-customer-questionnaire/personal-loan-project";
 import type { StructuredProgrammePayload } from "@/types/product-programme-operations";
 import type { RoiCategoryConfigurationRow } from "@/lib/lender-category-gate/roi-category-configuration";
+import type { CommercialScoringConfigurationRow } from "@/lib/commercial-intelligence/scoring-configuration";
 
 const ASSISTED = {
   headline: "Assisted offer",
@@ -67,6 +68,7 @@ export function executeLapJourney(input: {
   answers: AnswerBag;
   programmes?: Array<{ lenderName: string; programme: StructuredProgrammePayload }>;
   roiRows?: readonly RoiCategoryConfigurationRow[];
+  scoringRows?: readonly CommercialScoringConfigurationRow[];
 }): { recommendations: CompassRecommendationsDto; assessments: LapAssessment[]; errors: string[] } {
   const validated = validateLapAnswers(input.answers, "complete");
   if (!validated.ok) {
@@ -89,6 +91,7 @@ export function executeLapJourney(input: {
       facts: validated.facts,
       firstTimeBorrower: validated.firstTimeBorrower,
       roiRows: input.roiRows,
+      scoringRows: input.scoringRows,
       cibilBand: validated.cibilBand,
     });
     if (!assessed.scoped) return [];

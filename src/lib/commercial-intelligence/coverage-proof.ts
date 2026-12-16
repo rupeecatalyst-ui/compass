@@ -6,9 +6,12 @@ import {
   weakestFinancialMark,
   type NamedFinancialCriterion,
 } from "@/lib/commercial-intelligence/financial";
+import { approvedCommercialScoringContract } from "@/lib/commercial-intelligence/scoring-configuration";
+
+const curve = approvedCommercialScoringContract("LAP", "secured");
 
 function financial(criteria: NamedFinancialCriterion[]) {
-  return weakestFinancialMark(criteria.map(evaluateNamedFinancialCriterion));
+  return weakestFinancialMark(criteria.map((criterion) => evaluateNamedFinancialCriterion(criterion, curve)));
 }
 
 const lapComplete = financial([
@@ -38,12 +41,12 @@ const ublIncomplete = financial([
 assert.equal(ublIncomplete.status, "pending");
 
 const securedEducation = composeCommercialScore([
-  roiCategoryMarks("A"),
-  permissibleLtvMarks("65"),
+  roiCategoryMarks("A", curve),
+  permissibleLtvMarks("65", curve),
   financial([{ id: "minimum_income", actual: "80000.00", required: "25000.00", security: "secured", kind: "salaried" }]),
 ]);
 const unsecuredEducation = composeCommercialScore([
-  roiCategoryMarks("A"),
+  roiCategoryMarks("A", curve),
   financial([{ id: "minimum_income", actual: "80000.00", required: "25000.00", security: "unsecured", kind: "salaried" }]),
 ]);
 assert.equal(securedEducation.status, "complete");
@@ -52,24 +55,24 @@ if (securedEducation.status === "complete" && unsecuredEducation.status === "com
   assert.notEqual(securedEducation.matchPercentExact, unsecuredEducation.matchPercentExact);
 }
 
-const collateralMarks = permissibleLtvMarks("70");
+const collateralMarks = permissibleLtvMarks("70", curve);
 const collateralCapacity = "3500000.00";
 const requestedAmount = "8000000.00";
 assert.equal(collateralMarks.status, "scored");
 assert.notEqual(collateralCapacity, requestedAmount);
 
 const workingCapitalIncomplete = composeCommercialScore([
-  roiCategoryMarks("B"),
-  workingCapitalConductMarks(["excess_utilisation", "bg_invocation"]),
+  roiCategoryMarks("B", curve),
+  workingCapitalConductMarks(["excess_utilisation", "bg_invocation"], curve),
   financial([{ id: "minimum_turnover", actual: "20000000.00", required: "10000000.00", security: "secured" }]),
   { status: "pending", reason: "BUREAU_SCORING_PENDING" },
 ]);
 assert.equal(workingCapitalIncomplete.status, "pending");
 
 const workingCapitalScored = composeCommercialScore([
-  roiCategoryMarks("A"),
-  permissibleLtvMarks("55"),
-  workingCapitalConductMarks(["all_regular"]),
+  roiCategoryMarks("A", curve),
+  permissibleLtvMarks("55", curve),
+  workingCapitalConductMarks(["all_regular"], curve),
   financial([
     { id: "minimum_turnover", actual: "20000000.00", required: "10000000.00", security: "secured" },
     { id: "minimum_profitability", actual: "150000.00", required: "100000.00", security: "secured" },

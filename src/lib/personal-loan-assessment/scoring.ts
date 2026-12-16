@@ -1,3 +1,4 @@
+import { approvedCommercialScoringContract, transferredWeights, type CommercialScoringContract } from "@/lib/commercial-intelligence/scoring-configuration";
 import { createCriterionEvaluatorRegistry, type CriterionEvaluatorRegistry } from "@/lib/product-recommendation/registry";
 import type { ActiveRecommendationRuleSet, CriterionEvaluation } from "@/lib/product-recommendation/types";
 
@@ -45,25 +46,16 @@ function pendingEvaluator(): CriterionEvaluation["status"] {
 export function personalLoanScoreWeights(input: {
   firstTimeBorrower: boolean;
   cibilAvailable: boolean;
+  contract: CommercialScoringContract;
 }): { selected: Record<string, number>; total: 100 } {
   void input.cibilAvailable;
-  if (input.firstTimeBorrower) {
-    return {
-      selected: {
-        [PERSONAL_LOAN_SCORE_KEYS.roi]: 20,
-        [PERSONAL_LOAN_SCORE_KEYS.incomeDbr]: 40,
-        [PERSONAL_LOAN_SCORE_KEYS.cibil]: 40,
-        [PERSONAL_LOAN_SCORE_KEYS.repaymentHistory]: 0,
-      },
-      total: 100,
-    };
-  }
+  const weights = transferredWeights(input.contract, input.firstTimeBorrower);
   return {
     selected: {
-      [PERSONAL_LOAN_SCORE_KEYS.roi]: 20,
-      [PERSONAL_LOAN_SCORE_KEYS.incomeDbr]: 40,
-      [PERSONAL_LOAN_SCORE_KEYS.cibil]: 15,
-      [PERSONAL_LOAN_SCORE_KEYS.repaymentHistory]: 25,
+      [PERSONAL_LOAN_SCORE_KEYS.roi]: weights.roi,
+      [PERSONAL_LOAN_SCORE_KEYS.incomeDbr]: weights.financial,
+      [PERSONAL_LOAN_SCORE_KEYS.cibil]: weights.bureau,
+      [PERSONAL_LOAN_SCORE_KEYS.repaymentHistory]: weights.conduct,
     },
     total: 100,
   };
@@ -79,7 +71,7 @@ export function personalLoanLocalRuleSet(input: {
     productCode: "PERSONAL_LOAN",
     lineageId: "local-personal-loan-rule-set",
     versionNumber: 1,
-    weights: personalLoanScoreWeights(input),
+    weights: personalLoanScoreWeights({ ...input, contract: approvedCommercialScoringContract("PERSONAL_LOAN", "unsecured")! }),
     labelledUnapproved: false,
     simulationOnly: false,
     lifecycleStatus: "active",

@@ -7,6 +7,7 @@ import type { StructuredProgrammePayload } from "@/types/product-programme-opera
 import { securityPosture } from "@/lib/lender-policy-evaluation/products";
 import { compareMoney } from "@/lib/lender-policy-evaluation/funding";
 import { resolveEffectiveRoiCategoryConfiguration, type RoiCategoryConfigurationRow, type RoiCategoryResolution } from "@/lib/lender-category-gate/roi-category-configuration";
+import { resolveEffectiveCommercialScoring, type CommercialScoringConfigurationRow, type CommercialScoringContract } from "@/lib/commercial-intelligence/scoring-configuration";
 import {
   EDUCATION_COURSE_OPTIONS,
   EDUCATION_FIELD_OPTIONS,
@@ -87,6 +88,7 @@ export function executeEducationLoanJourney(input: {
   answers: AnswerBag;
   programmes?: StructuredProgrammePayload[];
   roiCategoryRows?: readonly RoiCategoryConfigurationRow[];
+  scoringRows?: readonly CommercialScoringConfigurationRow[];
 }): {
   errors: string[];
   pending: string[];
@@ -116,8 +118,13 @@ export function executeEducationLoanJourney(input: {
   const considered = educationProfilesConsidered(text(input.answers, "collateralChoice"), programmes);
   const profile = text(input.answers, "collateralChoice") === "yes" ? "secured" : "unsecured";
   const resolution = resolveEffectiveRoiCategoryConfiguration(input.roiCategoryRows ?? [], "EDUCATION_LOAN", profile);
-  const cards = resolution.status === "effective"
-    ? projectEducationCards(input.answers, programmes.filter((programme) => considered.includes(programme.code)), resolution.limits, profile)
+  const scoring = resolveEffectiveCommercialScoring({
+    rows: input.scoringRows ?? [],
+    productCode: "EDUCATION_LOAN",
+    securityProfile: profile,
+  });
+  const cards = resolution.status === "effective" && scoring.status === "effective"
+    ? projectEducationCards(input.answers, programmes.filter((programme) => considered.includes(programme.code)), resolution.limits, profile, scoring.contract)
     : [];
   return {
     errors: [],
@@ -162,6 +169,7 @@ function projectEducationCards(
   programmes: StructuredProgrammePayload[],
   limits: { categoryAAtMost: string; categoryBAtMost: string },
   profile: "secured" | "unsecured",
+  contract: CommercialScoringContract,
 ): CompassRecommendationCardDto[] {
   const requested = text(answers, "fundingRequirement");
   const identities = programmes.map((programme) => ({
@@ -177,14 +185,15 @@ function projectEducationCards(
     const category = categoryFromMinimumRoi(programme?.minRoiExact ?? null, limits);
     const financial = { status: "pending" as const, reason: "FINANCIAL_MINIMUM_NOT_CONFIGURED" };
     const score = composeCommercialScore([
-      roiCategoryMarks(category),
-      ...(profile === "secured" ? [permissibleLtvMarks(programme?.maxLtvExact ?? null)] : []),
+      roiCategoryMarks(category, contract),
+      ...(profile === "secured" ? [permissibleLtvMarks(programme?.maxLtvExact ?? null, contract)] : []),
       financial,
       cibilMarks({
         firstTimeBorrower: text(answers, "repaymentHistory") === "no_existing_loans",
         exactScore: null,
         band: educationBand(text(answers, "cibilBand")),
         state: "missing",
+        contract,
       }),
       standardConductMarks({
         firstTimeBorrower: text(answers, "repaymentHistory") === "no_existing_loans",
@@ -192,6 +201,7 @@ function projectEducationCards(
         repaymentValue: text(answers, "repaymentHistory") || null,
         delayedState: text(answers, "delayedEmiCount") ? "known" : "not_applicable",
         delayedValue: text(answers, "delayedEmiCount") || null,
+        contract,
       }),
     ]);
     const exact = matchPercentOrNull(score);

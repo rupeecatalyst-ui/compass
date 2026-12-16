@@ -19,6 +19,7 @@ import {
 } from "@/lib/governed-customer-questionnaire/personal-loan-answers";
 import type { StructuredProgrammePayload } from "@/types/product-programme-operations";
 import type { RoiCategoryConfigurationRow } from "@/lib/lender-category-gate/roi-category-configuration";
+import type { CommercialScoringConfigurationRow } from "@/lib/commercial-intelligence/scoring-configuration";
 
 const ASSISTED = {
   headline: "Assisted offer",
@@ -38,6 +39,7 @@ function applyBand(
   programme: StructuredProgrammePayload,
   facts: FoundationCustomerFacts,
   rows: readonly RoiCategoryConfigurationRow[] | undefined,
+  scoringRows: readonly CommercialScoringConfigurationRow[] | undefined,
 ): PersonalLoanAssessment {
   if (band === "missing" || band === "not_known") return assessment;
   const next: PersonalLoanAssessment = {
@@ -91,6 +93,7 @@ function applyBand(
     firstTimeBorrower: assessment.firstTimeBorrower,
     band,
     rows,
+    scoringRows,
   }));
   return next;
 }
@@ -99,6 +102,7 @@ export function executePersonalLoanJourney(input: {
   answers: AnswerBag;
   programmes?: Array<{ lenderName: string; programme: StructuredProgrammePayload }>;
   roiRows?: readonly RoiCategoryConfigurationRow[];
+  scoringRows?: readonly CommercialScoringConfigurationRow[];
 }): { recommendations: CompassRecommendationsDto; assessments: PersonalLoanAssessment[]; errors: string[] } {
   const validated = validatePersonalLoanAnswers(input.answers, "complete");
   if (!validated.ok) {
@@ -122,9 +126,10 @@ export function executePersonalLoanJourney(input: {
       firstTimeBorrower: validated.firstTimeBorrower,
       cibilBand: validated.cibilBand,
       roiRows: input.roiRows,
+      scoringRows: input.scoringRows,
     });
     if (!assessed.scoped) return [];
-    return [{ lenderName: row.lenderName, assessment: applyBand(assessed, validated.cibilBand, row.programme, validated.facts, input.roiRows) }];
+    return [{ lenderName: row.lenderName, assessment: applyBand(assessed, validated.cibilBand, row.programme, validated.facts, input.roiRows, input.scoringRows) }];
   });
   const assessments = assessedRows.map((row) => row.assessment);
   const visible = assessedRows.filter((row) => {

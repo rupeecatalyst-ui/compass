@@ -1,3 +1,4 @@
+import { approvedCommercialScoringContract, transferredWeights, type CommercialScoringContract } from "@/lib/commercial-intelligence/scoring-configuration";
 import { createCriterionEvaluatorRegistry, type CriterionEvaluatorRegistry } from "@/lib/product-recommendation/registry";
 import type { ActiveRecommendationRuleSet, CriterionEvaluation } from "@/lib/product-recommendation/types";
 
@@ -8,24 +9,14 @@ export const UNSECURED_BUSINESS_LOAN_SCORE_KEYS = {
   repaymentHistory: "unsecuredBusinessLoan:repaymentHistory",
 } as const;
 
-export function unsecuredBusinessLoanScoreWeights(firstTimeBorrower: boolean): { selected: Record<string, number>; total: 100 } {
-  if (firstTimeBorrower) {
-    return {
-      selected: {
-        [UNSECURED_BUSINESS_LOAN_SCORE_KEYS.roi]: 20,
-        [UNSECURED_BUSINESS_LOAN_SCORE_KEYS.financialAssessment]: 40,
-        [UNSECURED_BUSINESS_LOAN_SCORE_KEYS.cibil]: 40,
-        [UNSECURED_BUSINESS_LOAN_SCORE_KEYS.repaymentHistory]: 0,
-      },
-      total: 100,
-    };
-  }
+export function unsecuredBusinessLoanScoreWeights(firstTimeBorrower: boolean, contract: CommercialScoringContract): { selected: Record<string, number>; total: 100 } {
+  const weights = transferredWeights(contract, firstTimeBorrower);
   return {
     selected: {
-      [UNSECURED_BUSINESS_LOAN_SCORE_KEYS.roi]: 20,
-      [UNSECURED_BUSINESS_LOAN_SCORE_KEYS.financialAssessment]: 40,
-      [UNSECURED_BUSINESS_LOAN_SCORE_KEYS.cibil]: 15,
-      [UNSECURED_BUSINESS_LOAN_SCORE_KEYS.repaymentHistory]: 25,
+      [UNSECURED_BUSINESS_LOAN_SCORE_KEYS.roi]: weights.roi,
+      [UNSECURED_BUSINESS_LOAN_SCORE_KEYS.financialAssessment]: weights.financial,
+      [UNSECURED_BUSINESS_LOAN_SCORE_KEYS.cibil]: weights.bureau,
+      [UNSECURED_BUSINESS_LOAN_SCORE_KEYS.repaymentHistory]: weights.conduct,
     },
     total: 100,
   };
@@ -38,7 +29,7 @@ export function unsecuredBusinessLoanLocalRuleSet(firstTimeBorrower: boolean): A
     productCode: "BUSINESS_LOAN_UNSECURED",
     lineageId: "local-unsecured-business-loan-rule-set",
     versionNumber: 1,
-    weights: unsecuredBusinessLoanScoreWeights(firstTimeBorrower),
+    weights: unsecuredBusinessLoanScoreWeights(firstTimeBorrower, approvedCommercialScoringContract("BUSINESS_LOAN_UNSECURED", "unsecured")!),
     labelledUnapproved: false,
     simulationOnly: false,
     lifecycleStatus: "active",
