@@ -145,10 +145,14 @@ export function RoiCategoryConfigurationWorkspace() {
                   inputMode="decimal"
                   value={values.categoryAAtMost}
                   onChange={(event) =>
-                    setThresholds((currentValues) => ({
-                      ...currentValues,
-                      [key(profile)]: { ...values, categoryAAtMost: event.target.value },
-                    }))
+                    setThresholds((currentValues) => {
+                      const profileKey = key(profile);
+                      const current = currentValues[profileKey] ?? values;
+                      return {
+                        ...currentValues,
+                        [profileKey]: { ...current, categoryAAtMost: event.target.value },
+                      };
+                    })
                   }
                 />
               </label>
@@ -158,10 +162,14 @@ export function RoiCategoryConfigurationWorkspace() {
                   inputMode="decimal"
                   value={values.categoryBAtMost}
                   onChange={(event) =>
-                    setThresholds((currentValues) => ({
-                      ...currentValues,
-                      [key(profile)]: { ...values, categoryBAtMost: event.target.value },
-                    }))
+                    setThresholds((currentValues) => {
+                      const profileKey = key(profile);
+                      const current = currentValues[profileKey] ?? values;
+                      return {
+                        ...currentValues,
+                        [profileKey]: { ...current, categoryBAtMost: event.target.value },
+                      };
+                    })
                   }
                 />
               </label>

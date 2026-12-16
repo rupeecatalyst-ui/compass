@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { roiCategoryMarks } from "@/lib/commercial-intelligence/bands";
 import {
+  COMMERCIAL_SCORING_PROFILES,
   approvedCommercialScoringContract,
   approvedScoringRows,
   createCommercialScoringDraftRow,
@@ -73,5 +74,41 @@ if (next.status === "effective") assert.equal((roiCategoryMarks("A", next.contra
 const history = resolveHistoricalCommercialScoring(activated.rows, rows[0]!.id);
 assert.equal(history.status, "effective");
 if (history.status === "effective") assert.equal(history.contract.roiMarks.A, "20");
+
+for (const profile of COMMERCIAL_SCORING_PROFILES) {
+  const contract = approvedCommercialScoringContract(profile.productCode, profile.securityProfile);
+  assert.ok(contract, profile.productCode);
+  assert.equal(validateCommercialScoringContract(contract, profile.securityProfile).ok, true);
+  const rows = approvedScoringRows(profile.productCode, profile.securityProfile);
+  const effective = resolveEffectiveCommercialScoring({
+    rows,
+    productCode: profile.productCode,
+    securityProfile: profile.securityProfile,
+  });
+  assert.equal(effective.status, "effective");
+  if (effective.status !== "effective") throw new Error(profile.productCode);
+  assert.equal((roiCategoryMarks("A", effective.contract) as { marks: string }).marks, "20.000000");
+  assert.equal(resolveEffectiveCommercialScoring({
+    rows: [],
+    productCode: profile.productCode,
+    securityProfile: profile.securityProfile,
+  }).status, "missing");
+  const broken = structuredClone(rows[0]!);
+  broken.contract = {
+    ...broken.contract,
+    weights: { ...broken.contract.weights, roi: broken.contract.weights.roi + 1 },
+  };
+  const invalid = resolveEffectiveCommercialScoring({
+    rows: [broken],
+    productCode: profile.productCode,
+    securityProfile: profile.securityProfile,
+  });
+  assert.equal(invalid.status, "invalid");
+  if (invalid.status === "invalid") assert.equal(invalid.reason, "SCORING_WEIGHTS_NOT_100");
+  assert.equal(roiCategoryMarks("A", null).status, "invalid");
+}
+assert.equal(COMMERCIAL_SCORING_PROFILES.length, 7);
+assert.equal(approvedCommercialScoringContract("HOME_LOAN", "secured"), null);
+assert.equal(approvedCommercialScoringContract("HOME_LOAN_BT", "secured"), null);
 
 console.log("SCORING_CONFIGURATION: PASS");
