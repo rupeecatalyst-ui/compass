@@ -52,14 +52,14 @@ export function generateTasksForBusinessEvent(
   const created: EteTask[] = [];
 
   for (const rule of rules) {
-    const already = existing.some(
-      (t) =>
-        t.autoRuleId === rule.id &&
-        (t.entityId === input.entityId ||
-          t.dealId === input.dealId ||
-          t.contactId === input.contactId ||
-          t.opportunityRef === input.opportunityRef),
-    );
+    const already = existing.some((t) => {
+      if (t.autoRuleId !== rule.id) return false;
+      if (input.entityId && t.entityId === input.entityId) return true;
+      if (input.dealId && t.dealId === input.dealId) return true;
+      if (input.contactId && t.contactId === input.contactId) return true;
+      if (input.opportunityRef && t.opportunityRef === input.opportunityRef) return true;
+      return false;
+    });
     if (already) continue;
 
     try {

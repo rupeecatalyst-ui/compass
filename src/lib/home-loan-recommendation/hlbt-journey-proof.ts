@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { bootstrapProductJourneyFields } from "@/constants/product-journey/bootstrap";
-import { insertGovernedPropertyCity } from "@/lib/product-journey/home-loan-v2-draft";
+import { insertGovernedHlbtBorrowerProfile, insertGovernedPropertyCity } from "@/lib/product-journey/home-loan-v2-draft";
+import { HOME_LOAN_AGE_FIELD_ID, HOME_LOAN_RESIDENCY_FIELD_ID } from "@/lib/compass-customer-gateway/public-programme-match";
 import type { PublishedJourneyDefinition } from "@/lib/product-journey/publication";
 import { customerInputFromCompassAnswers } from "@/lib/home-loan-recommendation/compass-answers";
 import { calculateAdvantageFromSchedule } from "@/lib/compass-advantage/calculate";
@@ -241,6 +242,39 @@ assert.equal(withCity.advantageEnabled, true);
 assert.deepEqual(
   insertGovernedPropertyCity({ ...publishedWithoutCity, fields: withCity.fields }).fields.map((field) => field.fieldId),
   ["constructionStatus", "propertyCity", "propertyValueLabel"],
+);
+
+const publishedWithoutProfile: PublishedJourneyDefinition = {
+  ...publishedWithoutCity,
+  fields: [
+    {
+      fieldId: "occupation",
+      stageId: "recommendation",
+      label: "Occupation",
+      fieldType: "short_text",
+      required: false,
+      sequence: 1,
+      purpose: "recommendation",
+    },
+    ...publishedWithoutCity.fields,
+  ],
+};
+const withProfile = insertGovernedHlbtBorrowerProfile(publishedWithoutProfile);
+assert.deepEqual(withProfile.fields.map((field) => field.fieldId), [
+  "occupation",
+  HOME_LOAN_AGE_FIELD_ID,
+  HOME_LOAN_RESIDENCY_FIELD_ID,
+  "constructionStatus",
+  "propertyCity",
+  "propertyValueLabel",
+]);
+assert.equal(withProfile.fields.find((field) => field.fieldId === HOME_LOAN_AGE_FIELD_ID)?.label, "Your age");
+assert.equal(withProfile.fields.find((field) => field.fieldId === HOME_LOAN_RESIDENCY_FIELD_ID)?.label, "Residency status");
+assert.equal(withProfile.fields.some((field) => field.fieldId === "currentRoi"), false);
+assert.equal(withProfile.advantageEnabled, true);
+assert.deepEqual(
+  insertGovernedHlbtBorrowerProfile({ ...publishedWithoutProfile, fields: withProfile.fields }).fields.map((field) => field.fieldId),
+  withProfile.fields.map((field) => field.fieldId),
 );
 
 assert.equal(shouldFlushRememberedWelcome("ready", true), true);

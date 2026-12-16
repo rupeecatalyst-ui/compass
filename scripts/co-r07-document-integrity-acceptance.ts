@@ -75,8 +75,8 @@ async function pureTests() {
   record(
     "policy",
     "function",
-    capabilityAllowed("VIEWER", "upload") && !capabilityAllowed("VIEWER", "replace") && capabilityAllowed("ANALYST", "replace") && !capabilityAllowed("ANALYST", "delete"),
-    "existing role gates unchanged",
+    !capabilityAllowed("VIEWER", "upload") && capabilityAllowed("VIEWER", "download") && !capabilityAllowed("VIEWER", "replace") && capabilityAllowed("ANALYST", "upload") && capabilityAllowed("ANALYST", "replace") && !capabilityAllowed("ANALYST", "delete"),
+    "viewer reads only; analyst uploads and replaces; analyst cannot delete",
   );
 
   const { shouldInlinePreview, validateDocumentWorkspaceUpload } = await import(

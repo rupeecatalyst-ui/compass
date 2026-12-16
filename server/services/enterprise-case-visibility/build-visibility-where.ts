@@ -75,6 +75,14 @@ export async function buildOpportunityVisibilityOrFilters(
   ];
 }
 
+/** Document access uses assignment and reporting line. Website source is not an authority. */
+export async function buildConfidentialDocumentOpportunityFilters(
+  actorUserId: string,
+): Promise<Prisma.EnterpriseOpportunityWhereInput[]> {
+  const filters = await buildOpportunityVisibilityOrFilters(actorUserId);
+  return filters.filter((filter) => !("sourceCode" in filter));
+}
+
 /**
  * Org-wide roles keep scope=all. Everyone else is forced onto visibility-scoped reads.
  */

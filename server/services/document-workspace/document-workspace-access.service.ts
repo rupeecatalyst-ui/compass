@@ -1,4 +1,4 @@
-import { resolveCaseReadAccess, assertDealReadAccess, assertOpportunityReadAccess } from "@server/services/enterprise-case-visibility/read-access";
+import { resolveCaseReadAccess, assertDealReadAccess, assertConfidentialDocumentOpportunityAccess } from "@server/services/enterprise-case-visibility/read-access";
 /**
  * CO-C1-DOCUMENT-WORKSPACE-REFINEMENT-014B
  * Canonical Document Workspace access resolver.
@@ -253,7 +253,7 @@ export async function resolveDocumentWorkspaceAccess(input: {
 
   const readAccess = await resolveCaseReadAccess(actor.userId);
   if (deal) await assertDealReadAccess(readAccess, deal.id);
-  else await assertOpportunityReadAccess(readAccess, locked.context.opportunityId);
+  else await assertConfidentialDocumentOpportunityAccess(readAccess, locked.context.opportunityId);
 
   const documentId = requestedDocumentId || null;
   if (documentId) {

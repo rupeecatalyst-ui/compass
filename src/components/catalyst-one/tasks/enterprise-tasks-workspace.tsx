@@ -32,6 +32,11 @@ import {
 import { buildPlannerChanakyaLiveItems } from "@/lib/enterprise-planner/chanakya-live-ticker";
 import { buildEnterpriseTasksWorkspaceModel } from "@/lib/enterprise-tasks-workspace";
 import { getStoredUser } from "@/lib/auth";
+import { isDemoSeedEnabled } from "@/lib/demo-seed";
+import {
+  commitAuthoritativeEteAction,
+  hydrateAuthoritativeEteTasks,
+} from "@/lib/enterprise-task-engine/authoritative-client";
 import type { EteTask } from "@/types/enterprise-task-engine";
 import type {
   EnterprisePlannerEvent,
@@ -104,12 +109,21 @@ export function EnterpriseTasksWorkspace() {
   const isPlanner = tab === "planner";
 
   useEffect(() => {
-    ensureEnterpriseTasksDemoSeed();
-    try {
-      escalateEteOverdueTasks("system");
-    } catch {
-      /* non-blocking */
-    }
+    let cancelled = false;
+    void (async () => {
+      if (isDemoSeedEnabled()) ensureEnterpriseTasksDemoSeed();
+      else await hydrateAuthoritativeEteTasks();
+      if (cancelled) return;
+      try {
+        escalateEteOverdueTasks("system");
+      } catch {
+        /* non-blocking */
+      }
+      setTick((n) => n + 1);
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const model = useMemo(
@@ -189,15 +203,23 @@ export function EnterpriseTasksWorkspace() {
           toast.error("Activity is not linked to the Enterprise Task Registry.");
           return;
         }
-        try {
-          completeEteTask(event.taskId, actorRef);
-          toast.success("Marked complete.");
-          refresh();
-        } catch (err) {
-          toast.error(
-            err instanceof Error ? err.message : "Could not complete activity.",
-          );
-        }
+        void (async () => {
+          try {
+            const persisted = isDemoSeedEnabled()
+              ? false
+              : await commitAuthoritativeEteAction(event.taskId!, "complete");
+            if (!persisted) {
+              if (!isDemoSeedEnabled()) throw new Error("The task could not be saved.");
+              completeEteTask(event.taskId!, actorRef);
+            }
+            toast.success("Marked complete.");
+            refresh();
+          } catch (err) {
+            toast.error(
+              err instanceof Error ? err.message : "Could not complete activity.",
+            );
+          }
+        })();
         return;
       }
       case "reschedule":
@@ -226,15 +248,23 @@ export function EnterpriseTasksWorkspace() {
         const assigneeRef = trimmed.startsWith("user:")
           ? trimmed
           : `user:${trimmed}`;
-        try {
-          patchEteTask(event.taskId, { assigneeRef }, actorRef);
-          toast.success("Activity reassigned.");
-          refresh();
-        } catch (err) {
-          toast.error(
-            err instanceof Error ? err.message : "Could not reassign.",
-          );
-        }
+        void (async () => {
+          try {
+            const persisted = isDemoSeedEnabled()
+              ? false
+              : await commitAuthoritativeEteAction(event.taskId!, "reassign", assigneeRef);
+            if (!persisted) {
+              if (!isDemoSeedEnabled()) throw new Error("The task could not be saved.");
+              patchEteTask(event.taskId!, { assigneeRef }, actorRef);
+            }
+            toast.success("Activity reassigned.");
+            refresh();
+          } catch (err) {
+            toast.error(
+              err instanceof Error ? err.message : "Could not reassign.",
+            );
+          }
+        })();
         return;
       }
       case "edit": {

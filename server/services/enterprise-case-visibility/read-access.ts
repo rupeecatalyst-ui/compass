@@ -3,7 +3,7 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@server/lib/prisma";
 import { resolvePilotOrganizationId } from "@server/repositories/ecm/organization.repository";
-import { buildDealVisibilityOrFilters, buildOpportunityVisibilityOrFilters, hasOrgWideCaseVisibility } from "./build-visibility-where";
+import { buildConfidentialDocumentOpportunityFilters, buildDealVisibilityOrFilters, buildOpportunityVisibilityOrFilters, hasOrgWideCaseVisibility } from "./build-visibility-where";
 
 function denied(status: number, code: string): never {
   throw { status, body: { success: false, error: { code, message: status === 404 ? "Record not found" : "Employee access could not be established" } } };
@@ -32,5 +32,24 @@ export async function assertDealReadAccess(access: CaseReadAccess, dealId: strin
 export async function assertOpportunityReadAccess(access: CaseReadAccess, opportunityId: string) {
   if (!opportunityId?.trim()) denied(404, "OPPORTUNITY_NOT_FOUND");
   const row = await prisma.enterpriseOpportunity.findFirst({ where: { AND: [access.opportunityWhere, { id: opportunityId }] }, select: { id: true } });
+  if (!row) denied(404, "OPPORTUNITY_NOT_FOUND");
+}
+
+/** Confidential documents require assignment, reporting line, or organisation-wide authority. */
+export async function assertConfidentialDocumentOpportunityAccess(access: CaseReadAccess, opportunityId: string) {
+  if (!opportunityId?.trim()) denied(404, "OPPORTUNITY_NOT_FOUND");
+  if (hasOrgWideCaseVisibility(access.actor.role)) {
+    return assertOpportunityReadAccess(access, opportunityId);
+  }
+  const filters = await buildConfidentialDocumentOpportunityFilters(access.actor.id);
+  const row = await prisma.enterpriseOpportunity.findFirst({
+    where: {
+      AND: [
+        { organizationId: access.organizationId, isDeleted: false, OR: filters },
+        { id: opportunityId },
+      ],
+    },
+    select: { id: true },
+  });
   if (!row) denied(404, "OPPORTUNITY_NOT_FOUND");
 }

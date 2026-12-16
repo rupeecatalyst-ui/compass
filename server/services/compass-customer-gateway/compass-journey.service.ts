@@ -1450,7 +1450,7 @@ export const compassJourneyService = {
     const { organizationId, row } = await verifySessionClaims(claims);
     const definition = getCompassProductDefinition(claims.productCode);
 
-    if (SUBMITTED_STATUSES.has(row.lifecycleStatus)) {
+    if (SUBMITTED_STATUSES.has(row.lifecycleStatus) && snapshotHasOperationalHandoff(row.snapshot)) {
       const lod = await this.getLod(token);
       const submittedAt =
         row.snapshot &&
@@ -1561,7 +1561,6 @@ export const compassJourneyService = {
       compassSubmissionConsent: true,
       compassConsentVersion: "compass-consent-v1",
       compassConsentAt: acceptedAt,
-      ...(alreadyHandedOff ? {} : { [COMPASS_OPERATIONAL_HANDOFF_SNAPSHOT_KEY]: new Date().toISOString() }),
       compassPendingCompanyResolution: compassCompanyIdentificationRemainsPending({
         enterpriseProductCode: classifiedWorkingCapital ?? definition.enterpriseProductCode,
         primaryBorrowerKind: definition.borrowerKind,
@@ -1612,6 +1611,16 @@ export const compassJourneyService = {
         previousLifecycle,
         actorUserId: null,
         skipLifecycleEar: true,
+      });
+      const handedOffAt = new Date().toISOString();
+      const currentSnapshot =
+        typeof updated.snapshot === "object" && updated.snapshot ? updated.snapshot : {};
+      await enterpriseOpportunityRepository.updateOpportunity(organizationId, updated.id, {
+        snapshot: {
+          ...currentSnapshot,
+          [COMPASS_OPERATIONAL_HANDOFF_SNAPSHOT_KEY]: handedOffAt,
+        },
+        updatedBy: "compass-customer-gateway",
       });
     }
 

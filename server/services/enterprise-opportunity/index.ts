@@ -965,6 +965,21 @@ export class EnterpriseOpportunityService {
           });
         }
       }
+      if (
+        body.primaryOwnerUserId !== undefined &&
+        (existing.primaryOwnerUserId ?? null) !== (updated.primaryOwnerUserId ?? null)
+      ) {
+        const { reassignOpenIntakeTasks } = await import(
+          "@server/services/enterprise-task-engine/ete-durable.store"
+        );
+        await reassignOpenIntakeTasks({
+          organizationId,
+          entityId: updated.id,
+          assigneeRef: updated.primaryOwnerUserId
+            ? `user:${updated.primaryOwnerUserId}`
+            : "system:compass-intake",
+        });
+      }
       if (nextLifecycle !== existing.lifecycleStatus) {
         await emitOpportunityLifecycleToEarBestEffort({
           opportunityId: updated.id,

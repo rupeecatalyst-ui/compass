@@ -189,7 +189,7 @@ export function capabilityAllowed(
     return hasMinimumRole(typed, ROLES.VIEWER);
   }
   if (capability === "upload" || capability === "share") {
-    return hasMinimumRole(typed, ROLES.VIEWER);
+    return hasMinimumRole(typed, ROLES.ANALYST);
   }
   if (capability === "replace" || capability === "review") {
     return hasMinimumRole(typed, ROLES.ANALYST);

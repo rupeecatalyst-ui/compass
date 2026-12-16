@@ -85,8 +85,8 @@ expect("inactive user denied 403", !inactive.ok && inactive.httpStatus === 403 &
 const missingUser = decideAuthenticatedActor({ tokenUserId: "ghost", user: null });
 expect("missing user denied 401", !missingUser.ok && missingUser.httpStatus === 401);
 
-expect("viewer can view/download/upload/request/share", capabilityAllowed(ROLES.VIEWER, "view") && capabilityAllowed(ROLES.VIEWER, "download") && capabilityAllowed(ROLES.VIEWER, "upload") && capabilityAllowed(ROLES.VIEWER, "request") && capabilityAllowed(ROLES.VIEWER, "share"));
-expect("viewer cannot replace/review/delete", !capabilityAllowed(ROLES.VIEWER, "replace") && !capabilityAllowed(ROLES.VIEWER, "review") && !capabilityAllowed(ROLES.VIEWER, "delete"));
+expect("viewer can view/download/request", capabilityAllowed(ROLES.VIEWER, "view") && capabilityAllowed(ROLES.VIEWER, "download") && capabilityAllowed(ROLES.VIEWER, "request"));
+expect("viewer cannot upload/share/replace/review/delete", !capabilityAllowed(ROLES.VIEWER, "upload") && !capabilityAllowed(ROLES.VIEWER, "share") && !capabilityAllowed(ROLES.VIEWER, "replace") && !capabilityAllowed(ROLES.VIEWER, "review") && !capabilityAllowed(ROLES.VIEWER, "delete"));
 expect("analyst can replace", capabilityAllowed(ROLES.ANALYST, "replace"));
 expect("manager can delete", capabilityAllowed(ROLES.MANAGER, "delete"));
 expect("admin can delete", capabilityAllowed(ROLES.ADMIN, "delete") && capabilityAllowed(ROLES.SUPER_ADMIN, "delete"));

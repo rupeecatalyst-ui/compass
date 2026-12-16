@@ -99,18 +99,42 @@ export async function executeCompassFirstSubmissionHandoff(input: {
     actorName: "COMPASS Customer",
   });
 
-  generateTasksForBusinessEvent({
-    event: "opportunity_created",
-    entityKind: "Opportunity",
-    entityId: input.opportunity.id,
-    entityLabel: input.opportunity.opportunityNumber,
-    opportunityRef: input.opportunity.opportunityNumber,
-    contactId: input.opportunity.primaryContactId ?? undefined,
-    assigneeRef: assignment.userId ? `user:${assignment.userId}` : "system:compass-intake",
-    createdBy: input.actorUserId ?? "compass-customer-gateway",
-    borrowerName: customerName,
-    loanProduct: product,
-  });
+  const { findIntakeTask, persistEnterpriseTasks } = await import(
+    "@server/services/enterprise-task-engine/ete-durable.store"
+  );
+  let durable = false;
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 2 && !durable; attempt += 1) {
+    try {
+      const created = generateTasksForBusinessEvent({
+        event: "opportunity_created",
+        entityKind: "Opportunity",
+        entityId: input.opportunity.id,
+        entityLabel: input.opportunity.opportunityNumber,
+        opportunityRef: input.opportunity.opportunityNumber,
+        contactId: input.opportunity.primaryContactId ?? undefined,
+        assigneeRef: assignment.userId ? `user:${assignment.userId}` : "system:compass-intake",
+        createdBy: input.actorUserId ?? "compass-customer-gateway",
+        borrowerName: customerName,
+        loanProduct: product,
+      });
+      if (created.length > 0) {
+        const saved = await persistEnterpriseTasks({
+          organizationId: input.organizationId,
+          tasks: created,
+          businessEvent: "opportunity_created",
+        });
+        durable = saved.length > 0;
+      } else {
+        durable = Boolean(await findIntakeTask(input.organizationId, input.opportunity.id));
+      }
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  if (!durable) {
+    throw lastError instanceof Error ? lastError : new Error("INTAKE_TASK_NOT_DURABLE");
+  }
 
   await enterpriseNotificationService.fanOutBestEffort({
     organizationId: input.organizationId,

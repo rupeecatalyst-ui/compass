@@ -120,6 +120,25 @@ export function insertGovernedPropertyCity(published: PublishedJourneyDefinition
   };
 }
 
+/** Restores the approved Home Loan age and residency questions on an HLBT book. */
+export function insertGovernedHlbtBorrowerProfile(published: PublishedJourneyDefinition): JourneyDraft {
+  const source = structuredClone(published);
+  const fields = source.fields.map((field) => structuredClone(field));
+  const stageId =
+    fields.find((field) => field.fieldId === "occupation")?.stageId ??
+    fields[0]?.stageId ??
+    "recommendation";
+  const profile = v2Additions(stageId).filter((field) => field.fieldId !== HOME_LOAN_PROPERTY_CITY_FIELD_ID);
+  let insertAt = fields.findIndex((field) => field.fieldId === "occupation");
+  insertAt = insertAt >= 0 ? insertAt + 1 : 0;
+  for (const field of profile) {
+    if (fields.some((row) => row.fieldId === field.fieldId)) continue;
+    fields.splice(insertAt, 0, field);
+    insertAt += 1;
+  }
+  return insertGovernedPropertyCity({ ...source, fields });
+}
+
 export function buildHomeLoanV2Draft(published: PublishedJourneyDefinition): JourneyDraft {
   const source = structuredClone(published);
   const stageId =

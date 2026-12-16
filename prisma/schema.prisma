@@ -171,6 +171,7 @@ model Organization {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   contacts           EcmContact[]
+  engineTasks        EnterpriseEngineTask[]
   relationships      EcmContactRelationship[]
   auditRefs          EcmContactAuditReference[]
   companies          EcmCompany[]
@@ -4266,6 +4267,37 @@ model EnterpriseDealDocumentLink {
   @@index([dealId, status], map: "edeal_doc_deal_status_idx")
   @@index([organizationId, documentDefinitionId], map: "edeal_doc_org_def_idx")
   @@map("enterprise_deal_document_links")
+}
+
+/// Durable Enterprise Task Engine record.
+/// EnterpriseDealTask remains the compatibility store for existing deal workflows.
+/// A task is written here or there, not to both, until a separately approved convergence.
+model EnterpriseEngineTask {
+  id             String    @id
+  organizationId String    @map("organization_id")
+  taskType       String    @map("task_type")
+  autoRuleId     String?   @map("auto_rule_id")
+  businessEvent  String?   @map("business_event")
+  assigneeRef    String    @map("assignee_ref")
+  status         String
+  priority       String?
+  dueOn          DateTime? @map("due_on")
+  opportunityRef String?   @map("opportunity_ref")
+  dealId         String?   @map("deal_id")
+  contactId      String?   @map("contact_id")
+  entityKind     String?   @map("entity_kind")
+  entityId       String?   @map("entity_id")
+  completedAt    DateTime? @map("completed_at")
+  taskJson       Json      @map("task_json")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, assigneeRef, status], map: "eet_org_assignee_status_idx")
+  @@index([organizationId, entityId], map: "eet_org_entity_idx")
+  @@index([organizationId, opportunityRef], map: "eet_org_opportunity_idx")
+  @@map("enterprise_engine_tasks")
 }
 
 model EnterpriseDealTask {
