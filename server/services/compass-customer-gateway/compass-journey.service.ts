@@ -113,7 +113,7 @@ import { validateLapAnswers } from "@/lib/governed-customer-questionnaire/lap-an
 import { executeUnsecuredBusinessLoanJourney } from "@/lib/governed-customer-questionnaire/unsecured-business-loan-execute";
 import { validateUnsecuredBusinessLoanAnswers } from "@/lib/governed-customer-questionnaire/unsecured-business-loan-answers";
 import { executeEducationLoanJourney, validateEducationLoanAnswers } from "@/lib/governed-customer-questionnaire/education-loan-execute";
-import { executeWorkingCapitalJourney, validateWorkingCapitalFacilities } from "@/lib/governed-customer-questionnaire/working-capital-execute";
+import { classifyWorkingCapitalProduct, executeWorkingCapitalJourney, validateWorkingCapitalFacilities } from "@/lib/governed-customer-questionnaire/working-capital-execute";
 import { evaluateWorkingCapitalPreliminaryGate } from "@/lib/governed-customer-questionnaire/working-capital-policy";
 import { roiCategoryAuthorityStatement } from "@/lib/lender-category-gate/roi-category-configuration";
 import { loadRoiCategoryRows } from "@server/services/roi-category-configuration/roi-category-configuration.service";
@@ -320,7 +320,10 @@ async function verifySessionClaims(claims: CompassJourneySessionClaims) {
     );
   }
   const mappedProduct = COMPASS_PRODUCT_TO_ENTERPRISE[claims.productCode];
-  if (!mappedProduct || row.productCode !== mappedProduct.productCode) {
+  const acceptableProducts = claims.productCode === "working-capital"
+    ? ["WORKING_CAPITAL_SECURED", "WORKING_CAPITAL_UNSECURED"]
+    : mappedProduct ? [mappedProduct.productCode] : [];
+  if (!acceptableProducts.includes(row.productCode ?? "")) {
     throw new CompassJourneyError(
       "PRODUCT_MISMATCH",
       "Journey session does not match this application.",
@@ -1164,7 +1167,7 @@ export const compassJourneyService = {
         answers: readinessAnswers,
         roiCategoryRows,
         scoringRows,
-        productCode: definition.enterpriseProductCode,
+        productCode: classifyWorkingCapitalProduct(String(readinessAnswers.collateralChoice ?? "")) ?? definition.enterpriseProductCode,
       });
       roiCategoryStatement = roiCategoryAuthorityStatement(governed.roiCategoryConfiguration);
       if (governed.errors.length > 0 && governed.gate === "invalid") {
@@ -1545,6 +1548,13 @@ export const compassJourneyService = {
     const previousLifecycle = row.lifecycleStatus;
     const alreadyHandedOff = snapshotHasOperationalHandoff(row.snapshot);
     const acceptedAt = new Date().toISOString();
+    const collateralChoice = String(storedAnswers.collateralChoice ?? "");
+    const workingCapitalJourney =
+      definition.enterpriseProductCode === "WORKING_CAPITAL_SECURED" ||
+      definition.enterpriseProductCode === "WORKING_CAPITAL_UNSECURED";
+    const classifiedWorkingCapital = workingCapitalJourney ? classifyWorkingCapitalProduct(collateralChoice) : null;
+    const workingCapitalClassification = classifiedWorkingCapital
+      ?? (workingCapitalJourney && collateralChoice === "either" ? "either" : null);
     const nextSnapshot = {
       ...(typeof row.snapshot === "object" && row.snapshot ? row.snapshot : {}),
       compassSubmittedAt: acceptedAt,
@@ -1553,17 +1563,29 @@ export const compassJourneyService = {
       compassConsentAt: acceptedAt,
       ...(alreadyHandedOff ? {} : { [COMPASS_OPERATIONAL_HANDOFF_SNAPSHOT_KEY]: new Date().toISOString() }),
       compassPendingCompanyResolution: compassCompanyIdentificationRemainsPending({
-        enterpriseProductCode: definition.enterpriseProductCode,
+        enterpriseProductCode: classifiedWorkingCapital ?? definition.enterpriseProductCode,
         primaryBorrowerKind: definition.borrowerKind,
         companyId: linkedCompanyId,
       }),
+      ...(workingCapitalClassification
+        ? { compassWorkingCapitalClassification: workingCapitalClassification }
+        : {}),
+      ...(classifiedWorkingCapital ? { compassProductCode: classifiedWorkingCapital } : {}),
     };
-
     const updated = await enterpriseOpportunityRepository.updateOpportunity(organizationId, row.id, {
       lifecycleStatus: "requirement_captured",
       requirementStage: "requirement_captured",
       requestedAmount: mapped.requestedAmount ?? undefined,
       cityLabel: mapped.city ?? undefined,
+      ...(classifiedWorkingCapital
+        ? {
+            productCode: classifiedWorkingCapital,
+            productUniquenessKey: resolveProductUniquenessKey({
+              productCode: classifiedWorkingCapital,
+              productLabel: definition.productLabel,
+            }),
+          }
+        : {}),
       ...(linkedCompanyId && linkedCompanyId !== row.companyId
         ? { companyId: linkedCompanyId, companyName: linkedCompanyName }
         : {}),

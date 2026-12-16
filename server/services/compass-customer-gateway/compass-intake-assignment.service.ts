@@ -74,7 +74,7 @@ export async function assignCompassIntakeOwner(input: {
       select: {
         name: true,
         roleProfiles: true,
-        linkedUser: { select: { id: true, isActive: true, firstName: true, lastName: true } },
+        linkedUser: { select: { id: true, isActive: true, role: true, firstName: true, lastName: true } },
       },
     });
     const candidates: IntakeAssignmentCandidate[] = contacts.flatMap((contact) => {
@@ -84,6 +84,7 @@ export async function assignCompassIntakeOwner(input: {
         userId: contact.linkedUser.id,
         name: displayName(contact.linkedUser, contact.name),
         active: contact.linkedUser.isActive,
+        role: contact.linkedUser.role,
         designation: profile.designation ?? "",
         department: profile.department ?? "",
         city: profile.city ?? "",
@@ -129,7 +130,6 @@ export async function assignCompassIntakeOwner(input: {
         primaryOwnerUserId: selected.userId,
         relationshipManagerUserId: selected.userId,
         relationshipManagerName: selected.name,
-        teamId: selected.team,
         snapshot: {
           ...priorSnapshot,
           compassIntakeAssignmentStatus: "assigned",

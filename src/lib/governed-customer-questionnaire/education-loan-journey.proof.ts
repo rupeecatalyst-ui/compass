@@ -105,6 +105,8 @@ assert.deepEqual(result.consideredProgrammeIds, ["EDU-UNSEC"]);
 assert.equal(result.recommendations.cards.length, 0);
 assert.equal(result.recommendations.assistedOffer, null);
 assert.equal(result.roiCategoryConfiguration.status, "missing");
+assert.equal(result.scoringWeights, null);
+assert.equal(result.recommendations.status, "pending");
 const belowRange = executeEducationLoanJourney({ answers: { ...salaried, fundingRequirement: "99999" } });
 assert.ok(belowRange.errors.includes("OUTSIDE_PUBLIC_DISCOVERY_RANGE"));
 assert.equal(belowRange.recommendations.assistedOffer, null);
@@ -112,6 +114,7 @@ assert.equal(belowRange.recommendations.assistedOffer, null);
 const cross = executeEducationLoanJourney({ answers: { ...salaried, collateralChoice: "yes", propertyType: "residential", propertyOccupancy: "self_occupied", propertyCity: "Mumbai", propertyMarketValue: "5000000", existingMortgage: "no" }, programmes: [securedProgramme, unsecuredProgramme] });
 assert.deepEqual(cross.consideredProgrammeIds, ["EDU-SEC"]);
 assert.equal(cross.recommendations.cards.length, 0);
+assert.equal(cross.scoringWeights, null);
 
 const income = executeEducationLoanJourney({ answers: { ...salaried, employmentType: "self_employed", netMonthlySalary: "80000" } });
 assert.ok(income.errors.includes("SELF_EMPLOYED_INCOME_NOT_AUTHORISED"));

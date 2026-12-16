@@ -130,7 +130,7 @@ export function executeEducationLoanJourney(input: {
     errors: [],
     pending: PENDING,
     consideredProgrammeIds: considered,
-    scoringWeights: EDUCATION_LOAN_SCORING_WEIGHTS,
+    scoringWeights: scoring.status === "effective" ? EDUCATION_LOAN_SCORING_WEIGHTS : null,
     roiCategoryConfiguration: resolution,
     recommendations: cards.length > 0
       ? {

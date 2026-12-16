@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { assertGovernedQuestionnairePublication } from "@/lib/governed-customer-questionnaire/publication-guard";
 import { WORKING_CAPITAL_BINDINGS, workingCapitalJourneyDraft } from "@/lib/governed-customer-questionnaire/working-capital-draft";
-import { executeWorkingCapitalJourney, validateWorkingCapitalFacilities, validateWorkingCapitalProperties } from "@/lib/governed-customer-questionnaire/working-capital-execute";
+import { classifyWorkingCapitalProduct, executeWorkingCapitalJourney, validateWorkingCapitalFacilities, validateWorkingCapitalProperties } from "@/lib/governed-customer-questionnaire/working-capital-execute";
 import {
   WORKING_CAPITAL_EXECUTIVE_MESSAGE,
   WORKING_CAPITAL_PURPOSE_FACILITIES,
@@ -94,6 +94,18 @@ const securedOnly = executeWorkingCapitalJourney({
   ],
 });
 assert.deepEqual(securedOnly.assessedProductCodes, ["WORKING_CAPITAL_SECURED"]);
+const unsecured = executeWorkingCapitalJourney({
+  answers: { ...readyAnswers, collateralChoice: "no" },
+  productCode: "WORKING_CAPITAL_SECURED",
+  programmes: [
+    { programmeId: "wc-sec", productCode: "WORKING_CAPITAL_SECURED" },
+    { programmeId: "wc-unsec", productCode: "WORKING_CAPITAL_UNSECURED" },
+  ],
+});
+assert.equal(classifyWorkingCapitalProduct("no"), "WORKING_CAPITAL_UNSECURED");
+assert.deepEqual(unsecured.assessedProductCodes, ["WORKING_CAPITAL_UNSECURED"]);
+assert.equal(unsecured.scoringWeights, null);
+assert.equal(unsecured.roiCategoryConfiguration.status, "missing");
 const unansweredTurnover = executeWorkingCapitalJourney({
   answers: { hasExistingFacilities: "no", fundingPurpose: "stock", businessVintageYears: "8" },
 });

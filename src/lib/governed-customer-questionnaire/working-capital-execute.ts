@@ -50,6 +50,26 @@ function roiProfile(productCode: string | undefined): RoiCategorySecurityProfile
   return productCode === "WORKING_CAPITAL_UNSECURED" ? "unsecured" : "secured";
 }
 
+/** Exclusive collateral answer. "Either" is not stored as a secured product. */
+export function classifyWorkingCapitalProduct(
+  choice: string | null | undefined,
+): "WORKING_CAPITAL_SECURED" | "WORKING_CAPITAL_UNSECURED" | null {
+  if (choice === "yes") return "WORKING_CAPITAL_SECURED";
+  if (choice === "no") return "WORKING_CAPITAL_UNSECURED";
+  return null;
+}
+
+function commercialProduct(input: { answers: AnswerBag; productCode?: string }): string | null {
+  const choice = text(input.answers, "collateralChoice");
+  const classified = classifyWorkingCapitalProduct(choice);
+  if (classified) return classified;
+  if (choice === "either") return null;
+  if (input.productCode === "WORKING_CAPITAL_UNSECURED" || input.productCode === "WORKING_CAPITAL_SECURED") {
+    return input.productCode;
+  }
+  return null;
+}
+
 function selectedValues(raw: string): string[] {
   return raw.split(",").map((item) => item.trim()).filter(Boolean);
 }
@@ -118,11 +138,10 @@ export function executeWorkingCapitalJourney(input: {
   const purposes = selectedValues(text(input.answers, "fundingPurpose"));
   const applicable = applicableFacilities(purposes);
   const assessed = assessedProductCodes(text(input.answers, "collateralChoice"), (input.programmes ?? []).filter((programme) => ASSESSED_PRODUCTS.has(programme.productCode)));
-  const roiCategoryConfiguration = resolveEffectiveRoiCategoryConfiguration(
-    input.roiCategoryRows ?? [],
-    input.productCode === "WORKING_CAPITAL_UNSECURED" ? "WORKING_CAPITAL_UNSECURED" : "WORKING_CAPITAL_SECURED",
-    roiProfile(input.productCode),
-  );
+  const profileProduct = commercialProduct(input);
+  const roiCategoryConfiguration = profileProduct
+    ? resolveEffectiveRoiCategoryConfiguration(input.roiCategoryRows ?? [], profileProduct, roiProfile(profileProduct))
+    : { status: "missing" as const };
   const funding = text(input.answers, "fundingRequirement");
   if (funding) {
     const below = compareMoney(funding, WORKING_CAPITAL_PUBLIC_DISCOVERY.min);
@@ -198,11 +217,13 @@ export function executeWorkingCapitalJourney(input: {
   if (text(input.answers, "netProfitStatus") === "amount" && !text(input.answers, "netProfitAmount")) {
     return closed([], "missing", applicable, assessed, roiCategoryConfiguration);
   }
-  const scoring = resolveEffectiveCommercialScoring({
-    rows: input.scoringRows ?? [],
-    productCode: input.productCode === "WORKING_CAPITAL_UNSECURED" ? "WORKING_CAPITAL_UNSECURED" : "WORKING_CAPITAL_SECURED",
-    securityProfile: roiProfile(input.productCode),
-  });
+  const scoring = profileProduct
+    ? resolveEffectiveCommercialScoring({
+        rows: input.scoringRows ?? [],
+        productCode: profileProduct,
+        securityProfile: roiProfile(profileProduct),
+      })
+    : { status: "missing" as const };
   const conductMark = workingCapitalConductMarks(
     selectedValues(text(input.answers, "bankingConduct")),
     scoring.status === "effective" ? scoring.contract : null,
@@ -270,7 +291,7 @@ function closed(
     applicableFacilityTypes: applicable,
     assessedProductCodes: assessed,
     renewalAffectsScore: false as const,
-    scoringWeights: gate === "continue" ? WORKING_CAPITAL_SCORING_WEIGHTS : null,
+    scoringWeights: null,
     roiCategoryConfiguration,
     recommendations: {
       status: "pending" as const,

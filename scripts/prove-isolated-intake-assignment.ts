@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { assignCompassIntakeOwner } from "@server/services/compass-customer-gateway/compass-intake-assignment.service";
 import { enterpriseOpportunityService } from "@server/services/enterprise-opportunity";
+import { enterpriseDealService } from "@server/services/enterprise-deal/enterprise-deal.service";
 import { resolveCreateDealRcEmployee } from "@/lib/enterprise-deal/rc-employee-assignment";
 
 const url = process.env.DATABASE_URL ?? "";
@@ -16,12 +17,14 @@ async function ensureUser(input: {
   employeeId: string;
   firstName: string;
   active: boolean;
+  role?: "ANALYST" | "ADMIN" | "VIEWER" | "MANAGER";
 }) {
+  const role = input.role ?? "ANALYST";
   const existing = await prisma.user.findUnique({ where: { email: input.email }, select: { id: true } });
   if (existing) {
     return prisma.user.update({
       where: { id: existing.id },
-      data: { isActive: input.active, firstName: input.firstName, lastName: "Fixture" },
+      data: { isActive: input.active, firstName: input.firstName, lastName: "Fixture", role },
       select: { id: true },
     });
   }
@@ -32,7 +35,7 @@ async function ensureUser(input: {
       firstName: input.firstName,
       lastName: "Fixture",
       employeeId: input.employeeId,
-      role: "ANALYST",
+      role,
       isActive: input.active,
       aiCapabilitiesJson: {},
     },
@@ -127,11 +130,16 @@ async function main() {
   const inactive = await ensureUser({ email: "isolated-banker-inactive@example.com", employeeId: "ISOLATED-BANKER-INACTIVE", firstName: "Inactive", active: false });
   const wrongProduct = await ensureUser({ email: "isolated-banker-other-product@example.com", employeeId: "ISOLATED-BANKER-OTHER", firstName: "Other", active: true });
   const wrongCity = await ensureUser({ email: "isolated-banker-delhi@example.com", employeeId: "ISOLATED-BANKER-DELHI", firstName: "Delhi", active: true });
-  await ensureContact({ mobile: "9800001801", name: "Alpha Fixture", userId: alpha.id, department: "Intake Team", city: "Mumbai", products: "PERSONAL_LOAN" });
-  await ensureContact({ mobile: "9800001802", name: "Beta Fixture", userId: beta.id, department: "Intake Team", city: "Mumbai", products: "PERSONAL_LOAN" });
+  const accountsAdmin = await ensureUser({ email: "isolated-accounts-admin@example.com", employeeId: "ISOLATED-ACCOUNTS-ADMIN", firstName: "Accounts", active: true, role: "ADMIN" });
+  const supportViewer = await ensureUser({ email: "isolated-support-viewer@example.com", employeeId: "ISOLATED-SUPPORT-VIEWER", firstName: "Support", active: true, role: "VIEWER" });
+  const authorised = "PERSONAL_LOAN,LAP,BUSINESS_LOAN_UNSECURED,EDUCATION_LOAN,WORKING_CAPITAL_SECURED,WORKING_CAPITAL_UNSECURED,HOME_LOAN,HOME_LOAN_BT";
+  await ensureContact({ mobile: "9800001801", name: "Alpha Fixture", userId: alpha.id, department: "Intake Team", city: "Mumbai", products: authorised });
+  await ensureContact({ mobile: "9800001802", name: "Beta Fixture", userId: beta.id, department: "Intake Team", city: "Mumbai", products: authorised });
   await ensureContact({ mobile: "9800001803", name: "Inactive Fixture", userId: inactive.id, department: "Intake Team", city: "Mumbai", products: "PERSONAL_LOAN" });
   await ensureContact({ mobile: "9800001804", name: "Other Product Fixture", userId: wrongProduct.id, department: "Intake Team", city: "Mumbai", products: "HOME_LOAN" });
   await ensureContact({ mobile: "9800001805", name: "Delhi Fixture", userId: wrongCity.id, department: "North Team", city: "Delhi", products: "PERSONAL_LOAN" });
+  await ensureContact({ mobile: "9800001806", name: "Accounts Admin Fixture", userId: accountsAdmin.id, department: "Accounts", city: "Mumbai", products: authorised, designation: "Accountant" });
+  await ensureContact({ mobile: "9800001807", name: "Support Viewer Fixture", userId: supportViewer.id, department: "Support", city: "Mumbai", products: authorised, designation: "Support Executive" });
 
   const first = await createOpportunity("A", "Mumbai");
   const second = await createOpportunity("B", "Mumbai");
@@ -152,7 +160,10 @@ async function main() {
   if (unassigned.status !== "unassigned" || unassigned.reason !== "NO_ELIGIBLE_INVESTMENT_BANKER") throw new Error("Missing coverage did not fail closed.");
   const stored = await prisma.enterpriseOpportunity.findUnique({ where: { id: first.id }, select: { sourceCode: true, primaryOwnerUserId: true, teamId: true } });
   if (stored?.sourceCode !== first.sourceCode) throw new Error("Customer source changed.");
-  if (stored?.teamId !== "Intake Team") throw new Error("Team was not recorded.");
+  if (stored?.teamId) throw new Error("Department was stored as a team.");
+  if (stored?.primaryOwnerUserId === accountsAdmin.id || stored?.primaryOwnerUserId === supportViewer.id) {
+    throw new Error("An unauthorised employee was assigned.");
+  }
   const inherited = resolveCreateDealRcEmployee({
     opportunity: { primaryOwnerUserId: stored?.primaryOwnerUserId, relationshipManagerUserId: stored?.primaryOwnerUserId, relationshipManagerName: "Alpha Fixture" },
     actorUserId: "website-actor",
@@ -171,6 +182,28 @@ async function main() {
   });
   if (reassigned?.primaryOwnerUserId !== beta.id || reassigned.sourceCode !== first.sourceCode) {
     throw new Error("Authorised reassignment did not preserve the customer source.");
+  }
+  const lender = await prisma.enterpriseLender.findFirst({
+    where: { organizationId: orgId, isDeleted: false },
+    select: { id: true },
+  });
+  if (!lender || !assignedSecond.userId) throw new Error("Deal inheritance fixture is incomplete.");
+  await prisma.enterpriseDeal.deleteMany({ where: { opportunityId: second.id } });
+  const created = await enterpriseDealService.createDeal({
+    opportunityId: second.id,
+    lenderId: lender.id,
+    productFamily: "lending",
+    grossStage: "identified",
+    productCode: "PERSONAL_LOAN",
+    productLabel: "Personal Loan",
+  }, assignedSecond.userId);
+  const dealId = created && typeof created === "object" && "id" in created ? String(created.id) : "";
+  const deal = await prisma.enterpriseDeal.findFirst({
+    where: { id: dealId, opportunityId: second.id },
+    select: { primaryOwnerUserId: true, relationshipManagerUserId: true },
+  });
+  if (deal?.primaryOwnerUserId !== assignedSecond.userId || deal.relationshipManagerUserId !== assignedSecond.userId) {
+    throw new Error("Created deal did not inherit the opportunity owner.");
   }
   console.log(`INTAKE_ASSIGNMENT first=${assignedFirst.userId === alpha.id ? "alpha" : "beta"} second=${assignedSecond.userId === alpha.id ? "alpha" : "beta"} preserved=alpha unassigned=${unassigned.reason} concurrent=${concurrentA.userId === concurrentB.userId ? "same" : "distinct"}`);
   await prisma.$disconnect();

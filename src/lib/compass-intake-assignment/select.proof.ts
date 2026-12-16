@@ -6,6 +6,7 @@ function banker(patch: Partial<IntakeAssignmentCandidate> & Pick<IntakeAssignmen
   return {
     name: patch.userId,
     active: true,
+    role: "ANALYST",
     designation: "Investment Banker",
     department: "Home Loan Team",
     city: "Mumbai",
@@ -55,12 +56,27 @@ const wrongCity = selectCompassIntakeAssignee({
 });
 if (wrongCity.status === "assigned") assert.equal(wrongCity.userId, "user-beta");
 
-const wrongTeam = selectCompassIntakeAssignee({
-  candidates: [banker({ userId: "user-alpha", department: "" }), beta],
+const emptyDepartment = selectCompassIntakeAssignee({
+  candidates: [banker({ userId: "user-alpha", department: "" })],
   productCode: "PERSONAL_LOAN",
   city: "Mumbai",
 });
-if (wrongTeam.status === "assigned") assert.equal(wrongTeam.userId, "user-beta");
+assert.equal(emptyDepartment.status, "assigned");
+if (emptyDepartment.status === "assigned") assert.equal(emptyDepartment.team, null);
+
+const administrator = selectCompassIntakeAssignee({
+  candidates: [banker({ userId: "user-admin", role: "ADMIN", department: "Accounts" }), beta],
+  productCode: "PERSONAL_LOAN",
+  city: "Mumbai",
+});
+if (administrator.status === "assigned") assert.equal(administrator.userId, "user-beta");
+
+const viewer = selectCompassIntakeAssignee({
+  candidates: [banker({ userId: "user-viewer", role: "VIEWER", department: "Support" })],
+  productCode: "PERSONAL_LOAN",
+  city: "Mumbai",
+});
+assert.equal(viewer.status, "unassigned");
 
 const cityId = selectCompassIntakeAssignee({
   candidates: [alpha],

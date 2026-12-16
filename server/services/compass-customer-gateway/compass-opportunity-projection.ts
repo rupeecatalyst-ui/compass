@@ -1,5 +1,6 @@
 import type { PartnerOpportunityDetailDto } from "@/types/enterprise-partner-business";
 import { normalizeEcmEmploymentTypeId } from "@/constants/enterprise-contact-master";
+import { PERSONAL_LOAN_PUBLIC_EMPLOYMENT_HIDDEN } from "@/lib/governed-customer-questionnaire/personal-loan-draft";
 import { toIntegerRupees } from "@/constants/enterprise-product-master";
 
 type OpportunityRow = {
@@ -179,6 +180,11 @@ export function answersToSnapshotFields(
     }
     if (key === "incomeType" || key === "employmentTypeCode") {
       borrowerFields.employmentTypeCode = normalizeEcmEmploymentTypeId(value) ?? value;
+      continue;
+    }
+    if (key === "organisationType") {
+      borrowerFields.organisationType = value;
+      borrowerFields.employmentTypeCode = PERSONAL_LOAN_PUBLIC_EMPLOYMENT_HIDDEN;
       continue;
     }
     if (key === "approxCibilScore") {
