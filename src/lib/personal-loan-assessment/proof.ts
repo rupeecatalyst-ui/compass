@@ -217,6 +217,19 @@ const invalidRoi = assessed({}, { minRoiExact: null });
 assert.equal(invalidRoi.outcome, "configuration_invalid");
 assert.equal(invalidRoi.policies.find((row) => row.id === "publishedPricing")?.reason, "MISSING_PUBLISHED_ROI");
 
+const missingScoring = assessPersonalLoan({ programme: payload(), facts: facts(), scoringRows: [] });
+assert.equal(missingScoring.scoped, true);
+if (missingScoring.scoped) {
+  assert.equal(missingScoring.outcome, "configuration_invalid");
+  assert.equal(missingScoring.matchPercent, null);
+  assert.notEqual(missingScoring.outcome, "failed_mandatory");
+  assert.deepEqual(missingScoring.scoreWeights, personalLoanScoreWeights({
+    firstTimeBorrower: false,
+    cibilAvailable: true,
+    contract: approvedCommercialScoringContract("PERSONAL_LOAN", "unsecured")!,
+  }));
+}
+
 const outsideEmployment = assessPersonalLoan({
   programme: payload({ employmentTypes: ["salaried", "self-employed-business"] }),
   facts: facts({ employmentType: knownFact("self-employed-business") }),

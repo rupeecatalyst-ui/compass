@@ -161,7 +161,7 @@ export function answersToSnapshotFields(
       }
       continue;
     }
-    if (key === "city" || key === "propertyCity") {
+    if (key === "city" || key === "propertyCity" || key === "residenceCity" || key === "businessCity") {
       city = value;
       borrowerFields.city = value;
       if (key === "propertyCity") productFields.propertyCity = value;

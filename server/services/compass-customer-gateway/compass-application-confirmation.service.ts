@@ -70,7 +70,8 @@ export async function queueCompassApplicationConfirmation(input: {
   submittedAt: string;
 }): Promise<"sent" | "skipped" | "pending" | "failed"> {
   const submissionAt = input.submittedAt.trim();
-  const base = snapshotRecord(input.opportunity.snapshot);
+  const latest = await enterpriseOpportunityRepository.requireOpportunity(input.organizationId, input.opportunity.id).catch(() => null);
+  const base = snapshotRecord(latest?.snapshot ?? input.opportunity.snapshot);
   if (confirmationAttempt(readApplicationConfirmation(base), submissionAt) === "skip") return "skipped";
 
   const claimed: Record<string, unknown> = {

@@ -8,6 +8,7 @@ import { emitOpportunityLifecycleToEarBestEffort } from "@server/services/enterp
 import { enterpriseActivityService } from "@server/services/enterprise-activity/enterprise-activity.service";
 import { enterpriseNotificationService } from "@server/services/enterprise-notification/enterprise-notification.service";
 import { eneEventTitle } from "@/constants/enterprise-notification-engine";
+import { assignCompassIntakeOwner } from "@server/services/compass-customer-gateway/compass-intake-assignment.service";
 
 export const COMPASS_OPERATIONAL_HANDOFF_SNAPSHOT_KEY = "compassOperationalHandoffAt";
 
@@ -16,7 +17,9 @@ type HandoffOpportunity = {
   opportunityNumber: string;
   primaryContactId: string | null;
   primaryContactName: string | null;
+  productCode: string | null;
   productLabel: string | null;
+  city: string | null;
   requestedAmount: unknown;
 };
 
@@ -59,6 +62,23 @@ export async function executeCompassFirstSubmissionHandoff(input: {
     });
   }
 
+  let assignment: { status: string; userId: string | null; name: string | null; reason: string | null } = {
+    status: "unassigned",
+    userId: null,
+    name: null,
+    reason: "NO_ELIGIBLE_INVESTMENT_BANKER",
+  };
+  try {
+    assignment = await assignCompassIntakeOwner({
+      organizationId: input.organizationId,
+      opportunityId: input.opportunity.id,
+      productCode: input.opportunity.productCode,
+      city: input.opportunity.city,
+    });
+  } catch {
+    assignment = { status: "unassigned", userId: null, name: null, reason: "ASSIGNMENT_UNAVAILABLE" };
+  }
+
   await enterpriseActivityService.emitBestEffort({
     eventKind: "opportunity",
     sourceSystem: EAR_SOURCE_SYSTEMS.OPPORTUNITY,
@@ -69,6 +89,9 @@ export async function executeCompassFirstSubmissionHandoff(input: {
       channel: "website_compass",
       lifecycleFrom: input.previousLifecycle,
       lifecycleTo: "requirement_captured",
+      assignmentStatus: assignment.status,
+      assignmentUserId: assignment.userId,
+      assignmentReason: assignment.reason,
     },
     opportunityId: input.opportunity.id,
     contactId: input.opportunity.primaryContactId,
@@ -83,7 +106,7 @@ export async function executeCompassFirstSubmissionHandoff(input: {
     entityLabel: input.opportunity.opportunityNumber,
     opportunityRef: input.opportunity.opportunityNumber,
     contactId: input.opportunity.primaryContactId ?? undefined,
-    assigneeRef: "system:compass-intake",
+    assigneeRef: assignment.userId ? `user:${assignment.userId}` : "system:compass-intake",
     createdBy: input.actorUserId ?? "compass-customer-gateway",
     borrowerName: customerName,
     loanProduct: product,
@@ -96,7 +119,12 @@ export async function executeCompassFirstSubmissionHandoff(input: {
     sourceSystem: "compass",
     title: eneEventTitle("OPPORTUNITY_CREATED"),
     body: [customerName, product, amount].filter(Boolean).join(" · "),
-    description: "Submitted via COMPASS website",
+    description: assignment.status === "assigned"
+      ? "Submitted via COMPASS website and assigned to an eligible investment banker."
+      : assignment.status === "preserved"
+        ? "Submitted via COMPASS website. The existing opportunity owner was retained."
+        : `Submitted via COMPASS website. ${assignment.reason ?? "NO_ELIGIBLE_INVESTMENT_BANKER"}.`,
+    explicitRecipientUserIds: assignment.userId ? [assignment.userId] : undefined,
     actorUserId: input.actorUserId ?? null,
     opportunityId: input.opportunity.id,
     contactId: input.opportunity.primaryContactId,
