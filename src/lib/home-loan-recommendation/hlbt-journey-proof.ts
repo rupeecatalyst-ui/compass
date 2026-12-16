@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { bootstrapProductJourneyFields } from "@/constants/product-journey/bootstrap";
+import { insertGovernedPropertyCity } from "@/lib/product-journey/home-loan-v2-draft";
+import type { PublishedJourneyDefinition } from "@/lib/product-journey/publication";
 import { customerInputFromCompassAnswers } from "@/lib/home-loan-recommendation/compass-answers";
 import { calculateAdvantageFromSchedule } from "@/lib/compass-advantage/calculate";
 import { calculateIndicativeBtSaving } from "@/lib/home-loan-recommendation/bt-journey";
@@ -189,6 +191,57 @@ const balanceTransferMissing = calculateAdvantageFromSchedule({
 });
 assert.equal(homeMissing.status, "required_inputs_unavailable");
 assert.equal(balanceTransferMissing.status, homeMissing.status);
+
+const publishedWithoutCity: PublishedJourneyDefinition = {
+  productCode: "HOME_LOAN_BT",
+  productLabel: "Home Loan Balance Transfer",
+  journeyVersion: 1,
+  lifecycle: "published",
+  publishedAt: "2026-01-01T00:00:00.000Z",
+  effectiveFrom: "2026-01-01T00:00:00.000Z",
+  publiclyEnabled: true,
+  advantageEnabled: true,
+  recommendationBinding: "governed_chanakya",
+  consentVersion: "compass-consent-v1",
+  lodSource: "opportunity_lod",
+  confirmation: { title: "Received", body: "Received" },
+  stages: [{ stageId: "recommendation", kind: "recommendation", label: "Recommendation", sequence: 1 }],
+  fields: [
+    {
+      fieldId: "constructionStatus",
+      stageId: "recommendation",
+      label: "Property Type / Construction",
+      fieldType: "single_select",
+      required: true,
+      sequence: 1,
+      purpose: "recommendation",
+    },
+    {
+      fieldId: "propertyValueLabel",
+      stageId: "recommendation",
+      label: "Property Value",
+      fieldType: "short_text",
+      required: false,
+      sequence: 2,
+      purpose: "recommendation",
+    },
+  ],
+};
+assert.equal(
+  balanceTransfer.find((row) => row.fieldId === "propertyCity")?.capture,
+  true,
+);
+const withCity = insertGovernedPropertyCity(publishedWithoutCity);
+assert.deepEqual(
+  withCity.fields.map((field) => field.fieldId),
+  ["constructionStatus", "propertyCity", "propertyValueLabel"],
+);
+assert.equal(withCity.fields.find((field) => field.fieldId === "propertyCity")?.fieldType, "location");
+assert.equal(withCity.advantageEnabled, true);
+assert.deepEqual(
+  insertGovernedPropertyCity({ ...publishedWithoutCity, fields: withCity.fields }).fields.map((field) => field.fieldId),
+  ["constructionStatus", "propertyCity", "propertyValueLabel"],
+);
 
 assert.equal(shouldFlushRememberedWelcome("ready", true), true);
 assert.equal(shouldFlushRememberedWelcome("loading", true), false);

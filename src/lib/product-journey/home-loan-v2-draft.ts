@@ -75,6 +75,51 @@ function v2Additions(stageId: string): JourneyFieldDraft[] {
   ];
 }
 
+/**
+ * The approved HLBT profile uses the same property-city fact as Home Loan.
+ * A published HLBT book that omitted the reference keeps every other field and
+ * gains that one field after construction status.
+ */
+export function insertGovernedPropertyCity(published: PublishedJourneyDefinition): JourneyDraft {
+  const source = structuredClone(published);
+  const fields = source.fields.map((field) => structuredClone(field));
+  if (!fields.some((field) => field.fieldId === HOME_LOAN_PROPERTY_CITY_FIELD_ID)) {
+    const anchor = fields.findIndex((field) => field.fieldId === "constructionStatus");
+    const stageId = (anchor >= 0 ? fields[anchor]?.stageId : fields[0]?.stageId) ?? "recommendation";
+    const city: JourneyFieldDraft = {
+      fieldId: HOME_LOAN_PROPERTY_CITY_FIELD_ID,
+      stageId,
+      label: "Property city",
+      helpText: "City where the property is located.",
+      fieldType: "location",
+      required: true,
+      sequence: 0,
+      purpose: "recommendation",
+      includeOnReview: true,
+    };
+    fields.splice(anchor >= 0 ? anchor + 1 : fields.length, 0, city);
+  }
+  return {
+    productCode: source.productCode,
+    productLabel: source.productLabel,
+    lifecycle: "draft",
+    previewed: false,
+    publiclyEnabled: source.publiclyEnabled,
+    effectiveFrom: source.effectiveFrom,
+    advantageEnabled: source.advantageEnabled,
+    recommendationBinding: source.recommendationBinding,
+    consentVersion: source.consentVersion,
+    lodSource: source.lodSource,
+    documentCollection: source.documentCollection,
+    confirmation: structuredClone(source.confirmation),
+    sourceReference: source.sourceReference,
+    mobileCapture: source.mobileCapture,
+    otpVerification: source.otpVerification,
+    stages: structuredClone(source.stages),
+    fields: fields.map((field, index) => ({ ...field, sequence: index + 1 })),
+  };
+}
+
 export function buildHomeLoanV2Draft(published: PublishedJourneyDefinition): JourneyDraft {
   const source = structuredClone(published);
   const stageId =
