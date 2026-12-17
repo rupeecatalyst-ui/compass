@@ -22,11 +22,14 @@ import {
   columnForTask,
   completeEteTask,
   isRecurringTask,
+  reopenEteTask,
   patchEteTask,
   resolveTaskCategory,
   resolveTaskStatus,
   taskTitle,
 } from "@/lib/enterprise-task-engine";
+import { commitAuthoritativeEteAction } from "@/lib/enterprise-task-engine/authoritative-client";
+import { isDemoSeedEnabled } from "@/lib/demo-seed/environment";
 import { ETE_SCHEDULE_FILTERS, type EteScheduleFilterId } from "@/constants/enterprise-task-engine";
 import { resolveScheduleTone } from "@/lib/enterprise-planner";
 import type { EteTask, EteTaskPriority } from "@/types/enterprise-task-engine";
@@ -148,18 +151,24 @@ export function TasksExecutionDesk({
   const clearSelection = () => setSelected(new Set());
 
   const runBulkComplete = () => {
-    let n = 0;
-    for (const id of selected) {
-      try {
-        completeEteTask(id, actorRef);
-        n += 1;
-      } catch {
-        /* skip */
+    void (async () => {
+      let n = 0;
+      for (const id of selected) {
+        try {
+          if (isDemoSeedEnabled()) {
+            completeEteTask(id, actorRef);
+            n += 1;
+          } else if (await commitAuthoritativeEteAction(id, "complete")) {
+            n += 1;
+          }
+        } catch {
+          /* skip */
+        }
       }
-    }
-    toast.success(`Completed ${n} task${n === 1 ? "" : "s"}.`);
-    clearSelection();
-    onChanged();
+      toast.success(`Completed ${n} task${n === 1 ? "" : "s"}.`);
+      clearSelection();
+      onChanged();
+    })();
   };
 
   const runBulkSnooze = () => {
@@ -178,10 +187,33 @@ export function TasksExecutionDesk({
     onChanged();
   };
 
+  const persistLifecycle = (task: EteTask, action: "complete" | "reopen") => {
+    void (async () => {
+      try {
+        if (isDemoSeedEnabled()) {
+          if (action === "complete") completeEteTask(task.id, actorRef);
+          else reopenEteTask(task.id, actorRef);
+        } else {
+          const persisted = await commitAuthoritativeEteAction(task.id, action);
+          if (!persisted) {
+            toast.error("The task could not be saved.");
+            return;
+          }
+        }
+        toast.success(action === "complete" ? "Task completed." : "Task reopened.");
+        onChanged();
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "The task could not be saved.");
+      }
+    })();
+  };
+
   const completeOne = (task: EteTask) => {
-    completeEteTask(task.id, actorRef);
-    toast.success("Task completed.");
-    onChanged();
+    persistLifecycle(task, "complete");
+  };
+
+  const reopenOne = (task: EteTask) => {
+    persistLifecycle(task, "reopen");
   };
 
   const snoozeOne = (task: EteTask, days: number) => {
@@ -424,9 +456,15 @@ export function TasksExecutionDesk({
                       <DropdownMenuItem onClick={() => onOpenTask(t)}>
                         Edit
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => completeOne(t)}>
-                        <Check className="mr-2 size-3.5" /> Complete
-                      </DropdownMenuItem>
+                      {resolveTaskStatus(t) === "completed" ? (
+                        <DropdownMenuItem onClick={() => reopenOne(t)}>
+                          <Check className="mr-2 size-3.5" /> Reopen
+                        </DropdownMenuItem>
+                      ) : (
+                        <DropdownMenuItem onClick={() => completeOne(t)}>
+                          <Check className="mr-2 size-3.5" /> Complete
+                        </DropdownMenuItem>
+                      )}
                       <DropdownMenuItem onClick={() => reassign(t)}>
                         <UserRound className="mr-2 size-3.5" /> Reassign
                       </DropdownMenuItem>

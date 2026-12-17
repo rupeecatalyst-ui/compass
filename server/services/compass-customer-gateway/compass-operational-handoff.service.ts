@@ -3,6 +3,7 @@
  * Idempotent via snapshot.compassOperationalHandoffAt.
  */
 import { generateTasksForBusinessEvent } from "@/lib/enterprise-task-engine/auto-generation";
+import { listEteTasks } from "@/lib/enterprise-task-engine/task-registry";
 import { EAR_SOURCE_SYSTEMS } from "@/constants/enterprise-activity-registry";
 import { emitOpportunityLifecycleToEarBestEffort } from "@server/services/enterprise-activity/opportunity-lifecycle-ear";
 import { enterpriseActivityService } from "@server/services/enterprise-activity/enterprise-activity.service";
@@ -126,7 +127,24 @@ export async function executeCompassFirstSubmissionHandoff(input: {
         });
         durable = saved.length > 0;
       } else {
-        durable = Boolean(await findIntakeTask(input.organizationId, input.opportunity.id));
+        const stored = await findIntakeTask(input.organizationId, input.opportunity.id);
+        if (stored) {
+          durable = true;
+        } else {
+          const pending = listEteTasks().filter((task) =>
+            task.autoRuleId === "collect-documents" &&
+            (task.entityId === input.opportunity.id ||
+              task.opportunityRef === input.opportunity.opportunityNumber),
+          );
+          if (pending.length > 0) {
+            const saved = await persistEnterpriseTasks({
+              organizationId: input.organizationId,
+              tasks: pending,
+              businessEvent: "opportunity_created",
+            });
+            durable = saved.length > 0;
+          }
+        }
       }
     } catch (error) {
       lastError = error;
