@@ -32,7 +32,7 @@ import {
 } from "./activity-band";
 import { contactStrategyActorMaySee } from "./visibility";
 import { stickyNoteMustNotEnterSharedActivity } from "@/lib/sticky-notes/owner-scope";
-import { assertNoContactStrategyPii } from "./redact";
+import { assertNoContactStrategyPii, redactContactStrategyDisplayName } from "./redact";
 
 export type ContactStrategyComposeContact = {
   id: string;
@@ -319,7 +319,7 @@ export function composeContactStrategySnapshot(
 
     authorised.push({
       contactId: contact.id,
-      contactName: contact.name,
+      contactName: redactContactStrategyDisplayName(contact.name),
       companyId: contact.companyId ?? null,
       companyName: contact.companyName ?? null,
       contactRole: roleLabel(contact.primaryRole),

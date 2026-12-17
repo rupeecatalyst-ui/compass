@@ -33,3 +33,16 @@ export function assertNoContactStrategyPii(payload: unknown, label = "contact-st
     throw new Error(`${label} payload must not include email or mobile values.`);
   }
 }
+
+/**
+ * A contact display name may itself be the captured mobile or email.
+ * Replace only that leaking display value. The assertion above still rejects
+ * any payload that still contains an email or mobile.
+ */
+export function redactContactStrategyDisplayName(value: string): string {
+  if (!contactStrategyTextLeaksPii(value)) return value;
+  if (looksLikeMobile(value)) return "[REDACTED]";
+  const stripped = value.replace(EMAIL, "[REDACTED]").replace(/\s{2,}/g, " ").trim();
+  if (!stripped || contactStrategyTextLeaksPii(stripped)) return "[REDACTED]";
+  return stripped;
+}
