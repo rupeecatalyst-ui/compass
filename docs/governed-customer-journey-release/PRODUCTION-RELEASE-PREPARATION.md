@@ -1,14 +1,14 @@
 # Governed customer journey — production release preparation
 
 Status: **prepared, not executed**.  
-Candidate parent: `2522b242abc09e6c5235c7da1809e8f96695ef14`.  
+Frozen engineering checkpoint: `097b0e97d50ac76de9a5745d0ffc0f1224d9cc0e`.  
 Branch: `release/governed-customer-journey-foundation`.
 
 This package describes the authorised production sequence. It does not apply migrations, publish configuration, or deploy. Isolated customer, employee, task, document, and technical-programme fixtures are excluded. Production version numbers and row ids do not have to match the isolated database.
 
 ## Candidate
 
-The final candidate is the local commit that contains the Contact Strategy display-name correction and this preparation note. Record that commit SHA at execution time. Do not push until a separate founder authorisation.
+The frozen engineering candidate is `097b0e97d50ac76de9a5745d0ffc0f1224d9cc0e`. A later documentation commit does not change that code. Record the SHA actually deployed. Do not push until a separate founder authorisation.
 
 ## Preserved scope
 
@@ -38,14 +38,22 @@ Use the existing maker, checker, approve, and activate transitions. Match conten
 - Seven commercial scoring profiles for the same product and security pairs. The approved contract is `approvedCommercialScoringContract`. Home Loan and Home Loan Balance Transfer stay outside this table.
 - Home Loan journey: publish the approved version-2 field set through draft, preview, and publish. The isolated observation is published version 2.
 - Home Loan Balance Transfer journey: publish the sixteen approved fields, including age, residency, and property city. The isolated observation is published version 3. Production may receive a different version number.
-- Personal Loan, Loan Against Property, Unsecured Business Loan, Education Loan, and Working Capital have governed draft sources in code. None is published on the isolated database. Publish each through the same governance path. Do not turn on local unpublished fixtures in production.
+- Personal Loan, Loan Against Property, Unsecured Business Loan, Education Loan, and Working Capital journeys are published on the isolated database only. Production publication still requires a separate authorisation and the same draft, preview, and publish path. Do not turn on local unpublished fixtures in production.
 - Employee product authorisation is `ecm_contacts.role_profiles.employee.authorisedProductCodes`. Grant it on production employees. Do not import isolated employees.
 
 Verifier, loopback only: `scripts/verify-governed-journey-release.ts`.
 
 ## Lender programmes
 
-Do not publish or activate programmes from this package. The isolated database has 16 active Home Loan and Home Loan Balance Transfer rows and no source document or policy assessment on any programme, including 292 drafts. Those rows are not verified lender policy. The five remaining products have no programme rows. Commercial policy certification stays open until management supplies the source package in the acceptance report.
+Do not publish or activate programmes from this package. The accepted production inventory is 1,087 programmes: 16 published, 19 completeness-complete, 1,068 incomplete. The saved field extract covers 311 Home Loan and Home Loan Balance Transfer rows only. It does not name the other products' records. No extracted row has a source document, so none is verified lender policy.
+
+The named launch shortlist is the 16 published programmes: 7 Home Loan and 9 Home Loan Balance Transfer. Three additional completeness-complete rows are superseded and are not a second live programme. Personal Loan (197), Loan Against Property (160), Unsecured Business Loan (236), Education Loan (2), Working Capital Secured (179), and Working Capital Unsecured (2) are existing production records and are all policy-incomplete. Do not create replacements. Commercial policy certification stays open until management confirms the existing rows and supplies the missing source, maximum ROI, and lender-specific LTV.
+
+## Five remaining journeys
+
+Personal Loan, Loan Against Property, Unsecured Business Loan, Education Loan, and Working Capital journeys were published on the isolated database through draft, preview, and publish. Documents stay on the Opportunity list of documents. Those journeys require mobile verification. Production publication still requires a separate authorisation, OTP delivery readiness, and local journey fixtures left off. Do not publish them from this package.
+
+Isolated programme drafts for those five products remain incomplete and unpublished. Do not publish incomplete programmes.
 
 ## Deployment dependency order
 

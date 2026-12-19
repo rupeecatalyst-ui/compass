@@ -2,7 +2,7 @@ import type { JourneyCondition, JourneyDraft, JourneyFieldDraft } from "@/lib/pr
 import { lapJourneyDraft } from "@/lib/governed-customer-questionnaire/lap-draft";
 import { personalLoanJourneyDraft } from "@/lib/governed-customer-questionnaire/personal-loan-draft";
 
-export const EDUCATION_LOAN_PUBLIC_DISCOVERY = { min: "100000.00", max: "30000000.00" } as const;
+export const EDUCATION_LOAN_PUBLIC_DISCOVERY = { min: "500000.00", max: "30000000.00" } as const;
 
 export const EDUCATION_LOAN_PENDING: readonly string[] = [];
 

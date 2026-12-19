@@ -174,6 +174,13 @@ const commercialProgramme = assessed(
   { propertyCategories: ["residential", "commercial"], code: "LAP-COMM" },
 );
 assert.notEqual(commercialProgramme.outcome, "failed_mandatory");
+assert.equal(assessed().policies.find((row) => row.id === "tenure")?.reason, "APPLICABLE_MAX_180");
+assert.equal(commercialProgramme.policies.find((row) => row.id === "tenure")?.reason, "APPLICABLE_MAX_120");
+const shorterCommercial = assessed(
+  { propertyCategory: knownFact("commercial") },
+  { propertyCategories: ["residential", "commercial"], maxTenureMonths: 96, code: "LAP-SHORT" },
+);
+assert.equal(shorterCommercial.policies.find((row) => row.id === "tenure")?.reason, "APPLICABLE_MAX_96");
 const lowerLtv = assessed({}, { maxLtvExact: "40.00", code: "LAP-40" });
 assert.equal(lowerLtv.collateral.collateralCeiling, "8000000.00");
 assert.notEqual(lowerLtv.collateral.collateralCeiling, fresh.collateral.collateralCeiling);

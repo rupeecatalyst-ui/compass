@@ -82,7 +82,7 @@ export function evaluateWorkingCapitalPreliminaryGate(input: {
   if (!vintage) return { status: "missing" };
   const years = Number(vintage);
   if (!Number.isFinite(years)) return { status: "missing" };
-  if (years <= 1) return { status: "executive_follow_up" };
+  if (years < 3) return { status: "executive_follow_up" };
   const [first, second] = input.historicalTurnover ?? [undefined, undefined];
   if (!first?.trim() || !second?.trim()) return { status: "missing" };
   return { status: "continue" };

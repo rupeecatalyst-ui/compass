@@ -68,7 +68,7 @@ assert.deepEqual(draft.fields.map((field) => field.fieldId), [
   "delayedEmiCount",
 ]);
 assert.equal(draft.fields.some((field) => /funding intent|funding objective/i.test(field.label)), false);
-assert.equal(draft.fields.find((field) => field.fieldId === "fundingRequirement")?.min, 100000);
+assert.equal(draft.fields.find((field) => field.fieldId === "fundingRequirement")?.min, 500000);
 assert.equal(draft.fields.find((field) => field.fieldId === "fundingRequirement")?.max, 30000000);
 assert.equal(EDUCATION_LOAN_SCORING_WEIGHTS.secured.roi + EDUCATION_LOAN_SCORING_WEIGHTS.secured.ltv + EDUCATION_LOAN_SCORING_WEIGHTS.secured.financialAssessment + EDUCATION_LOAN_SCORING_WEIGHTS.secured.cibil + EDUCATION_LOAN_SCORING_WEIGHTS.secured.repaymentHistory, 100);
 
@@ -107,7 +107,7 @@ assert.equal(result.recommendations.assistedOffer, null);
 assert.equal(result.roiCategoryConfiguration.status, "missing");
 assert.equal(result.scoringWeights, null);
 assert.equal(result.recommendations.status, "pending");
-const belowRange = executeEducationLoanJourney({ answers: { ...salaried, fundingRequirement: "99999" } });
+const belowRange = executeEducationLoanJourney({ answers: { ...salaried, fundingRequirement: "499999" } });
 assert.ok(belowRange.errors.includes("OUTSIDE_PUBLIC_DISCOVERY_RANGE"));
 assert.equal(belowRange.recommendations.assistedOffer, null);
 

@@ -1,0 +1,630 @@
+                 display_name                 |       product_code        | programmes | published 
+----------------------------------------------+---------------------------+------------+-----------
+ Aavas Financiers                             | LAP                       |          1 |         0
+ Abhyudaya Cooperative Bank                   | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Abhyudaya Cooperative Bank                   | LAP                       |          1 |         0
+ Abhyudaya Cooperative Bank                   | PERSONAL_LOAN             |          1 |         0
+ Abhyudaya Cooperative Bank                   | WORKING_CAPITAL_SECURED   |          1 |         0
+ Aditya Birla Finance                         | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Aditya Birla Finance                         | LAP                       |          1 |         0
+ Aditya Birla Finance                         | PERSONAL_LOAN             |          1 |         0
+ Aditya Birla Finance                         | WORKING_CAPITAL_SECURED   |          1 |         0
+ Aditya Birla Housing Finance                 | LAP                       |          1 |         0
+ Ahmedabad DCCB                               | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Ahmedabad DCCB                               | PERSONAL_LOAN             |          1 |         0
+ Ahmedabad DCCB                               | WORKING_CAPITAL_SECURED   |          1 |         0
+ Altum Credo                                  | LAP                       |          1 |         0
+ Andhra Pragathi Grameena Bank                | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Andhra Pragathi Grameena Bank                | PERSONAL_LOAN             |          1 |         0
+ Andhra Pragathi Grameena Bank                | WORKING_CAPITAL_SECURED   |          1 |         0
+ AP State Co-operative Bank                   | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ AP State Co-operative Bank                   | PERSONAL_LOAN             |          1 |         0
+ AP State Co-operative Bank                   | WORKING_CAPITAL_SECURED   |          1 |         0
+ Apna Sahakari Bank                           | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Apna Sahakari Bank                           | PERSONAL_LOAN             |          1 |         0
+ Apna Sahakari Bank                           | WORKING_CAPITAL_SECURED   |          1 |         0
+ Aptus Value Housing Finance                  | LAP                       |          1 |         0
+ Arunachal Pradesh Rural Bank                 | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Arunachal Pradesh Rural Bank                 | PERSONAL_LOAN             |          1 |         0
+ Arunachal Pradesh Rural Bank                 | WORKING_CAPITAL_SECURED   |          1 |         0
+ Aryavart Bank                                | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Aryavart Bank                                | PERSONAL_LOAN             |          1 |         0
+ Aryavart Bank                                | WORKING_CAPITAL_SECURED   |          1 |         0
+ Assam Gramin Vikash Bank                     | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Assam Gramin Vikash Bank                     | PERSONAL_LOAN             |          1 |         0
+ Assam Gramin Vikash Bank                     | WORKING_CAPITAL_SECURED   |          1 |         0
+ AU Small Finance Bank                        | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ AU Small Finance Bank                        | LAP                       |          1 |         0
+ AU Small Finance Bank                        | PERSONAL_LOAN             |          1 |         0
+ AU Small Finance Bank                        | WORKING_CAPITAL_SECURED   |          1 |         0
+ Axis Bank                                    | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Axis Bank                                    | HOME_LOAN                 |          1 |         1
+ Axis Bank                                    | HOME_LOAN_BT              |          1 |         1
+ Axis Bank                                    | LAP                       |          1 |         0
+ Axis Bank                                    | PERSONAL_LOAN             |          1 |         0
+ Axis Bank                                    | WORKING_CAPITAL_SECURED   |          1 |         0
+ Bajaj Finance                                | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Bajaj Finance                                | LAP                       |          1 |         0
+ Bajaj Finance                                | PERSONAL_LOAN             |          1 |         0
+ Bajaj Finance                                | WORKING_CAPITAL_SECURED   |          1 |         0
+ Bajaj Housing Finance                        | LAP                       |          1 |         0
+ Bandhan Bank                                 | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Bandhan Bank                                 | LAP                       |          1 |         0
+ Bandhan Bank                                 | PERSONAL_LOAN             |          1 |         0
+ Bandhan Bank                                 | WORKING_CAPITAL_SECURED   |          1 |         0
+ Bank of America                              | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Bank of America                              | LAP                       |          1 |         0
+ Bank of America                              | PERSONAL_LOAN             |          1 |         0
+ Bank of America                              | WORKING_CAPITAL_SECURED   |          1 |         0
+ Bank of Baroda                               | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Bank of Baroda                               | LAP                       |          1 |         0
+ Bank of Baroda                               | PERSONAL_LOAN             |          1 |         0
+ Bank of Baroda                               | WORKING_CAPITAL_SECURED   |          1 |         0
+ Bank of India                                | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Bank of India                                | HOME_LOAN                 |          1 |         1
+ Bank of India                                | HOME_LOAN_BT              |          1 |         1
+ Bank of India                                | LAP                       |          1 |         0
+ Bank of India                                | PERSONAL_LOAN             |          1 |         0
+ Bank of India                                | WORKING_CAPITAL_SECURED   |          1 |         0
+ Bank of Maharashtra                          | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Bank of Maharashtra                          | HOME_LOAN                 |          1 |         1
+ Bank of Maharashtra                          | HOME_LOAN_BT              |          1 |         1
+ Bank of Maharashtra                          | LAP                       |          1 |         0
+ Bank of Maharashtra                          | PERSONAL_LOAN             |          1 |         0
+ Bank of Maharashtra                          | WORKING_CAPITAL_SECURED   |          1 |         0
+ Barclays Bank                                | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Barclays Bank                                | LAP                       |          1 |         0
+ Barclays Bank                                | PERSONAL_LOAN             |          1 |         0
+ Barclays Bank                                | WORKING_CAPITAL_SECURED   |          1 |         0
+ Baroda UP Bank                               | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Baroda UP Bank                               | PERSONAL_LOAN             |          1 |         0
+ Baroda UP Bank                               | WORKING_CAPITAL_SECURED   |          1 |         0
+ BBK                                          | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ BBK                                          | LAP                       |          1 |         0
+ BBK                                          | PERSONAL_LOAN             |          1 |         0
+ BBK                                          | WORKING_CAPITAL_SECURED   |          1 |         0
+ Bharat Cooperative Bank                      | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Bharat Cooperative Bank                      | LAP                       |          1 |         0
+ Bharat Cooperative Bank                      | PERSONAL_LOAN             |          1 |         0
+ Bharat Cooperative Bank                      | WORKING_CAPITAL_SECURED   |          1 |         0
+ Bihar State Co-operative Bank                | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Bihar State Co-operative Bank                | PERSONAL_LOAN             |          1 |         0
+ Bihar State Co-operative Bank                | WORKING_CAPITAL_SECURED   |          1 |         0
+ BNP Paribas                                  | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ BNP Paribas                                  | LAP                       |          1 |         0
+ BNP Paribas                                  | PERSONAL_LOAN             |          1 |         0
+ BNP Paribas                                  | WORKING_CAPITAL_SECURED   |          1 |         0
+ Bombay Mercantile Co-op Bank                 | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Bombay Mercantile Co-op Bank                 | PERSONAL_LOAN             |          1 |         0
+ Bombay Mercantile Co-op Bank                 | WORKING_CAPITAL_SECURED   |          1 |         0
+ Can Fin Homes                                | LAP                       |          1 |         0
+ Canara Bank                                  | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Canara Bank                                  | LAP                       |          1 |         0
+ Canara Bank                                  | PERSONAL_LOAN             |          1 |         0
+ Canara Bank                                  | WORKING_CAPITAL_SECURED   |          1 |         0
+ Capital Small Finance Bank                   | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Capital Small Finance Bank                   | LAP                       |          1 |         0
+ Capital Small Finance Bank                   | PERSONAL_LOAN             |          1 |         0
+ Capital Small Finance Bank                   | WORKING_CAPITAL_SECURED   |          1 |         0
+ Capri Global                                 | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Capri Global                                 | LAP                       |          1 |         0
+ Capri Global                                 | PERSONAL_LOAN             |          1 |         0
+ Capri Global                                 | WORKING_CAPITAL_SECURED   |          1 |         0
+ Central Bank of India                        | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Central Bank of India                        | HOME_LOAN_BT              |          1 |         1
+ Central Bank of India                        | LAP                       |          1 |         0
+ Central Bank of India                        | PERSONAL_LOAN             |          1 |         0
+ Central Bank of India                        | WORKING_CAPITAL_SECURED   |          1 |         0
+ Centrum Housing Finance                      | LAP                       |          1 |         0
+ Chhattisgarh Rajya Sahakari Bank             | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Chhattisgarh Rajya Sahakari Bank             | PERSONAL_LOAN             |          1 |         0
+ Chhattisgarh Rajya Sahakari Bank             | WORKING_CAPITAL_SECURED   |          1 |         0
+ Cholamandalam Investment & Finance           | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Cholamandalam Investment & Finance           | LAP                       |          1 |         0
+ Cholamandalam Investment & Finance           | PERSONAL_LOAN             |          1 |         0
+ Cholamandalam Investment & Finance           | WORKING_CAPITAL_SECURED   |          1 |         0
+ Citibank                                     | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Citibank                                     | LAP                       |          1 |         0
+ Citibank                                     | PERSONAL_LOAN             |          1 |         0
+ Citibank                                     | WORKING_CAPITAL_SECURED   |          1 |         0
+ Citizen Credit Co-op Bank                    | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Citizen Credit Co-op Bank                    | PERSONAL_LOAN             |          1 |         0
+ Citizen Credit Co-op Bank                    | WORKING_CAPITAL_SECURED   |          1 |         0
+ City Union Bank                              | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ City Union Bank                              | LAP                       |          1 |         0
+ City Union Bank                              | PERSONAL_LOAN             |          1 |         0
+ City Union Bank                              | WORKING_CAPITAL_SECURED   |          1 |         0
+ Clix Housing Finance                         | LAP                       |          1 |         0
+ Cosmos Cooperative Bank                      | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Cosmos Cooperative Bank                      | LAP                       |          1 |         0
+ Cosmos Cooperative Bank                      | PERSONAL_LOAN             |          1 |         0
+ Cosmos Cooperative Bank                      | WORKING_CAPITAL_SECURED   |          1 |         0
+ Credit Agricole CIB                          | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Credit Agricole CIB                          | LAP                       |          1 |         0
+ Credit Agricole CIB                          | PERSONAL_LOAN             |          1 |         0
+ Credit Agricole CIB                          | WORKING_CAPITAL_SECURED   |          1 |         0
+ CSB Bank                                     | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ CSB Bank                                     | LAP                       |          1 |         0
+ CSB Bank                                     | PERSONAL_LOAN             |          1 |         0
+ CSB Bank                                     | WORKING_CAPITAL_SECURED   |          1 |         0
+ CTBC Bank                                    | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ CTBC Bank                                    | LAP                       |          1 |         0
+ CTBC Bank                                    | PERSONAL_LOAN             |          1 |         0
+ CTBC Bank                                    | WORKING_CAPITAL_SECURED   |          1 |         0
+ DBS Bank India                               | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ DBS Bank India                               | LAP                       |          1 |         0
+ DBS Bank India                               | WORKING_CAPITAL_SECURED   |          1 |         0
+ DCB Bank                                     | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ DCB Bank                                     | LAP                       |          1 |         0
+ DCB Bank                                     | PERSONAL_LOAN             |          1 |         0
+ DCB Bank                                     | WORKING_CAPITAL_SECURED   |          1 |         0
+ Deutsche Bank                                | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Deutsche Bank                                | LAP                       |          1 |         0
+ Deutsche Bank                                | PERSONAL_LOAN             |          1 |         0
+ Deutsche Bank                                | WORKING_CAPITAL_SECURED   |          1 |         0
+ Dhanlaxmi Bank                               | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Dhanlaxmi Bank                               | EDUCATION_LOAN            |          1 |         0
+ Dhanlaxmi Bank                               | LAP                       |          1 |         0
+ Dhanlaxmi Bank                               | PERSONAL_LOAN             |          1 |         0
+ Dhanlaxmi Bank                               | WORKING_CAPITAL_SECURED   |          1 |         0
+ DHFL (Legacy)                                | LAP                       |          1 |         0
+ Doha Bank                                    | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Doha Bank                                    | LAP                       |          1 |         0
+ Doha Bank                                    | PERSONAL_LOAN             |          1 |         0
+ Doha Bank                                    | WORKING_CAPITAL_SECURED   |          1 |         0
+ Dombivli Nagari Sahakari Bank                | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Dombivli Nagari Sahakari Bank                | PERSONAL_LOAN             |          1 |         0
+ Dombivli Nagari Sahakari Bank                | WORKING_CAPITAL_SECURED   |          1 |         0
+ Easy Home Finance                            | LAP                       |          1 |         0
+ Edelweiss Finance                            | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Edelweiss Finance                            | LAP                       |          1 |         0
+ Edelweiss Finance                            | PERSONAL_LOAN             |          1 |         0
+ Edelweiss Finance                            | WORKING_CAPITAL_SECURED   |          1 |         0
+ Emirates NBD                                 | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Emirates NBD                                 | LAP                       |          1 |         0
+ Emirates NBD                                 | PERSONAL_LOAN             |          1 |         0
+ Emirates NBD                                 | WORKING_CAPITAL_SECURED   |          1 |         0
+ Equitas Small Finance Bank                   | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Equitas Small Finance Bank                   | LAP                       |          1 |         0
+ Equitas Small Finance Bank                   | PERSONAL_LOAN             |          1 |         0
+ Equitas Small Finance Bank                   | WORKING_CAPITAL_SECURED   |          1 |         0
+ ESAF Small Finance Bank                      | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ ESAF Small Finance Bank                      | LAP                       |          1 |         0
+ ESAF Small Finance Bank                      | PERSONAL_LOAN             |          1 |         0
+ ESAF Small Finance Bank                      | WORKING_CAPITAL_SECURED   |          1 |         0
+ EXIM Bank                                    | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ EXIM Bank                                    | LAP                       |          1 |         0
+ EXIM Bank                                    | PERSONAL_LOAN             |          1 |         0
+ EXIM Bank                                    | WORKING_CAPITAL_SECURED   |          1 |         0
+ Federal Bank                                 | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Federal Bank                                 | LAP                       |          1 |         0
+ Federal Bank                                 | PERSONAL_LOAN             |          1 |         0
+ Federal Bank                                 | WORKING_CAPITAL_SECURED   |          1 |         0
+ Fincare Small Finance Bank                   | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Fincare Small Finance Bank                   | PERSONAL_LOAN             |          1 |         0
+ Fincare Small Finance Bank                   | WORKING_CAPITAL_SECURED   |          1 |         0
+ First Abu Dhabi Bank                         | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ First Abu Dhabi Bank                         | LAP                       |          1 |         0
+ First Abu Dhabi Bank                         | PERSONAL_LOAN             |          1 |         0
+ First Abu Dhabi Bank                         | WORKING_CAPITAL_SECURED   |          1 |         0
+ Fullerton India                              | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Fullerton India                              | LAP                       |          1 |         0
+ Fullerton India                              | PERSONAL_LOAN             |          1 |         0
+ Fullerton India Home Finance                 | LAP                       |          1 |         0
+ GIC Housing Finance                          | LAP                       |          1 |         0
+ Goa State Co-operative Bank                  | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Goa State Co-operative Bank                  | PERSONAL_LOAN             |          1 |         0
+ Goa State Co-operative Bank                  | WORKING_CAPITAL_SECURED   |          1 |         0
+ Godrej Housing Finance                       | LAP                       |          1 |         0
+ Greater Bombay Co-op Bank                    | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Greater Bombay Co-op Bank                    | PERSONAL_LOAN             |          1 |         0
+ Greater Bombay Co-op Bank                    | WORKING_CAPITAL_SECURED   |          1 |         0
+ GRUH Finance                                 | LAP                       |          1 |         0
+ GS Mahanagar Co-op Bank                      | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ GS Mahanagar Co-op Bank                      | PERSONAL_LOAN             |          1 |         0
+ GS Mahanagar Co-op Bank                      | WORKING_CAPITAL_SECURED   |          1 |         0
+ Gujarat State Co-operative Bank              | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Gujarat State Co-operative Bank              | PERSONAL_LOAN             |          1 |         0
+ Gujarat State Co-operative Bank              | WORKING_CAPITAL_SECURED   |          1 |         0
+ Haryana State Co-op Apex Bank                | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Haryana State Co-op Apex Bank                | PERSONAL_LOAN             |          1 |         0
+ Haryana State Co-op Apex Bank                | WORKING_CAPITAL_SECURED   |          1 |         0
+ HDB Financial Services                       | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ HDB Financial Services                       | LAP                       |          1 |         0
+ HDB Financial Services                       | PERSONAL_LOAN             |          1 |         0
+ HDFC Bank                                    | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ HDFC Bank                                    | HOME_LOAN_BT              |          1 |         1
+ HDFC Bank                                    | LAP                       |          1 |         0
+ HDFC Bank                                    | PERSONAL_LOAN             |          1 |         0
+ HDFC Bank                                    | WORKING_CAPITAL_SECURED   |          1 |         0
+ HDFC Credila                                 | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ HDFC Credila                                 | LAP                       |          1 |         0
+ HDFC Credila                                 | PERSONAL_LOAN             |          1 |         0
+ Hero FinCorp                                 | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Hero FinCorp                                 | LAP                       |          1 |         0
+ Hero FinCorp                                 | PERSONAL_LOAN             |          1 |         0
+ Hero FinCorp                                 | WORKING_CAPITAL_SECURED   |          1 |         0
+ Hinduja Leyland Finance                      | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Hinduja Leyland Finance                      | LAP                       |          1 |         0
+ Hinduja Leyland Finance                      | PERSONAL_LOAN             |          1 |         0
+ Hinduja Leyland Finance                      | WORKING_CAPITAL_SECURED   |          1 |         0
+ Home First Finance                           | LAP                       |          1 |         0
+ HP Gramin Bank                               | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ HP Gramin Bank                               | PERSONAL_LOAN             |          1 |         0
+ HP Gramin Bank                               | WORKING_CAPITAL_SECURED   |          1 |         0
+ HP State Co-operative Bank                   | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ HP State Co-operative Bank                   | PERSONAL_LOAN             |          1 |         0
+ HP State Co-operative Bank                   | WORKING_CAPITAL_SECURED   |          1 |         0
+ HSBC Bank                                    | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ HSBC Bank                                    | HOME_LOAN                 |          1 |         1
+ HSBC Bank                                    | HOME_LOAN_BT              |          1 |         1
+ HSBC Bank                                    | LAP                       |          1 |         0
+ HSBC Bank                                    | PERSONAL_LOAN             |          1 |         0
+ HSBC Bank                                    | WORKING_CAPITAL_SECURED   |          1 |         0
+ HSBC Bank                                    | WORKING_CAPITAL_UNSECURED |          1 |         0
+ Ichalkaranji Merchants Co-op Bank            | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Ichalkaranji Merchants Co-op Bank            | PERSONAL_LOAN             |          1 |         0
+ Ichalkaranji Merchants Co-op Bank            | WORKING_CAPITAL_SECURED   |          1 |         0
+ ICICI Bank                                   | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ ICICI Bank                                   | HOME_LOAN                 |          1 |         1
+ ICICI Bank                                   | HOME_LOAN_BT              |          1 |         1
+ ICICI Bank                                   | LAP                       |          1 |         0
+ ICICI Bank                                   | PERSONAL_LOAN             |          1 |         0
+ ICICI Bank                                   | WORKING_CAPITAL_SECURED   |          1 |         0
+ ICICI Home Finance                           | LAP                       |          1 |         0
+ IDBI Bank                                    | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ IDBI Bank                                    | LAP                       |          1 |         0
+ IDBI Bank                                    | PERSONAL_LOAN             |          1 |         0
+ IDBI Bank                                    | WORKING_CAPITAL_SECURED   |          1 |         0
+ IDFC FIRST Bank                              | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ IDFC FIRST Bank                              | LAP                       |          1 |         0
+ IDFC FIRST Bank                              | PERSONAL_LOAN             |          1 |         0
+ IDFC FIRST Bank                              | WORKING_CAPITAL_SECURED   |          1 |         0
+ IIFL Finance                                 | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ IIFL Finance                                 | LAP                       |          1 |         0
+ IIFL Finance                                 | PERSONAL_LOAN             |          1 |         0
+ IIFL Finance                                 | WORKING_CAPITAL_SECURED   |          1 |         0
+ IIFL Home Finance                            | LAP                       |          1 |         0
+ India Home Loan                              | LAP                       |          1 |         0
+ India Shelter Finance                        | LAP                       |          1 |         0
+ Indian Bank                                  | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Indian Bank                                  | LAP                       |          1 |         0
+ Indian Bank                                  | PERSONAL_LOAN             |          1 |         0
+ Indian Bank                                  | WORKING_CAPITAL_SECURED   |          1 |         0
+ Indian Overseas Bank                         | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Indian Overseas Bank                         | LAP                       |          1 |         0
+ Indian Overseas Bank                         | PERSONAL_LOAN             |          1 |         0
+ Indian Overseas Bank                         | WORKING_CAPITAL_SECURED   |          1 |         0
+ IndusInd Bank                                | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ IndusInd Bank                                | LAP                       |          1 |         0
+ IndusInd Bank                                | PERSONAL_LOAN             |          1 |         0
+ IndusInd Bank                                | WORKING_CAPITAL_SECURED   |          1 |         0
+ Industrial & Commercial Bank of China (ICBC) | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Industrial & Commercial Bank of China (ICBC) | LAP                       |          1 |         0
+ Industrial & Commercial Bank of China (ICBC) | PERSONAL_LOAN             |          1 |         0
+ Industrial & Commercial Bank of China (ICBC) | WORKING_CAPITAL_SECURED   |          1 |         0
+ Industrial Bank of Korea                     | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Industrial Bank of Korea                     | LAP                       |          1 |         0
+ Industrial Bank of Korea                     | PERSONAL_LOAN             |          1 |         0
+ Industrial Bank of Korea                     | WORKING_CAPITAL_SECURED   |          1 |         0
+ J.P. Morgan Chase Bank                       | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ J.P. Morgan Chase Bank                       | LAP                       |          1 |         0
+ J.P. Morgan Chase Bank                       | PERSONAL_LOAN             |          1 |         0
+ J.P. Morgan Chase Bank                       | WORKING_CAPITAL_SECURED   |          1 |         0
+ Jalgaon Janata Sahakari Bank                 | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Jalgaon Janata Sahakari Bank                 | PERSONAL_LOAN             |          1 |         0
+ Jalgaon Janata Sahakari Bank                 | WORKING_CAPITAL_SECURED   |          1 |         0
+ Jammu & Kashmir Bank                         | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Jammu & Kashmir Bank                         | LAP                       |          1 |         0
+ Jammu & Kashmir Bank                         | PERSONAL_LOAN             |          1 |         0
+ Jammu & Kashmir Bank                         | WORKING_CAPITAL_SECURED   |          1 |         0
+ Jana Small Finance Bank                      | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Jana Small Finance Bank                      | LAP                       |          1 |         0
+ Jana Small Finance Bank                      | PERSONAL_LOAN             |          1 |         0
+ Jana Small Finance Bank                      | WORKING_CAPITAL_SECURED   |          1 |         0
+ Jharkhand State Co-operative Bank            | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Jharkhand State Co-operative Bank            | PERSONAL_LOAN             |          1 |         0
+ Jharkhand State Co-operative Bank            | WORKING_CAPITAL_SECURED   |          1 |         0
+ Jio Financial Services                       | LAP                       |          1 |         0
+ Kalupur Commercial Co-op Bank                | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Kalupur Commercial Co-op Bank                | PERSONAL_LOAN             |          1 |         0
+ Kalupur Commercial Co-op Bank                | WORKING_CAPITAL_SECURED   |          1 |         0
+ Karad Urban Co-op Bank                       | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Karad Urban Co-op Bank                       | PERSONAL_LOAN             |          1 |         0
+ Karad Urban Co-op Bank                       | WORKING_CAPITAL_SECURED   |          1 |         0
+ Karnataka Bank                               | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Karnataka Bank                               | LAP                       |          1 |         0
+ Karnataka Bank                               | PERSONAL_LOAN             |          1 |         0
+ Karnataka Bank                               | WORKING_CAPITAL_SECURED   |          1 |         0
+ Karnataka State Co-op Apex Bank              | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Karnataka State Co-op Apex Bank              | PERSONAL_LOAN             |          1 |         0
+ Karnataka State Co-op Apex Bank              | WORKING_CAPITAL_SECURED   |          1 |         0
+ Karnataka Vikas Grameena Bank                | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Karnataka Vikas Grameena Bank                | PERSONAL_LOAN             |          1 |         0
+ Karnataka Vikas Grameena Bank                | WORKING_CAPITAL_SECURED   |          1 |         0
+ Karur Vysya Bank                             | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Karur Vysya Bank                             | LAP                       |          1 |         0
+ Karur Vysya Bank                             | PERSONAL_LOAN             |          1 |         0
+ Karur Vysya Bank                             | WORKING_CAPITAL_SECURED   |          1 |         0
+ KEB Hana Bank                                | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ KEB Hana Bank                                | LAP                       |          1 |         0
+ KEB Hana Bank                                | PERSONAL_LOAN             |          1 |         0
+ KEB Hana Bank                                | WORKING_CAPITAL_SECURED   |          1 |         0
+ Kerala Gramin Bank                           | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Kerala Gramin Bank                           | PERSONAL_LOAN             |          1 |         0
+ Kerala Gramin Bank                           | WORKING_CAPITAL_SECURED   |          1 |         0
+ Kerala State Co-operative Bank               | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Kerala State Co-operative Bank               | PERSONAL_LOAN             |          1 |         0
+ Kerala State Co-operative Bank               | WORKING_CAPITAL_SECURED   |          1 |         0
+ Kotak Mahindra Bank                          | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Kotak Mahindra Bank                          | LAP                       |          1 |         0
+ Kotak Mahindra Bank                          | PERSONAL_LOAN             |          1 |         0
+ Kotak Mahindra Bank                          | WORKING_CAPITAL_SECURED   |          1 |         0
+ L&T Finance                                  | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ L&T Finance                                  | LAP                       |          1 |         0
+ L&T Finance                                  | PERSONAL_LOAN             |          1 |         0
+ L&T Finance                                  | WORKING_CAPITAL_SECURED   |          1 |         0
+ Lakshmi Vilas Bank (Legacy)                  | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Lakshmi Vilas Bank (Legacy)                  | EDUCATION_LOAN            |          1 |         0
+ Lakshmi Vilas Bank (Legacy)                  | LAP                       |          1 |         0
+ Lakshmi Vilas Bank (Legacy)                  | PERSONAL_LOAN             |          1 |         0
+ Lakshmi Vilas Bank (Legacy)                  | WORKING_CAPITAL_SECURED   |          1 |         0
+ LIC Housing Finance                          | LAP                       |          1 |         0
+ Madhya Pradesh Gramin Bank                   | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Madhya Pradesh Gramin Bank                   | PERSONAL_LOAN             |          1 |         0
+ Madhya Pradesh Gramin Bank                   | WORKING_CAPITAL_SECURED   |          1 |         0
+ Maharashtra State Co-operative Bank          | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Maharashtra State Co-operative Bank          | PERSONAL_LOAN             |          1 |         0
+ Maharashtra State Co-operative Bank          | WORKING_CAPITAL_SECURED   |          1 |         0
+ Mahindra Finance                             | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Mahindra Finance                             | LAP                       |          1 |         0
+ Mahindra Finance                             | PERSONAL_LOAN             |          1 |         0
+ Mahindra Finance                             | WORKING_CAPITAL_SECURED   |          1 |         0
+ Manipur Rural Bank                           | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Manipur Rural Bank                           | PERSONAL_LOAN             |          1 |         0
+ Manipur Rural Bank                           | WORKING_CAPITAL_SECURED   |          1 |         0
+ Mashreq Bank                                 | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Mashreq Bank                                 | LAP                       |          1 |         0
+ Mashreq Bank                                 | PERSONAL_LOAN             |          1 |         0
+ Mashreq Bank                                 | WORKING_CAPITAL_SECURED   |          1 |         0
+ Meghalaya Rural Bank                         | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Meghalaya Rural Bank                         | PERSONAL_LOAN             |          1 |         0
+ Meghalaya Rural Bank                         | WORKING_CAPITAL_SECURED   |          1 |         0
+ Mehsana Urban Co-op Bank                     | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Mehsana Urban Co-op Bank                     | PERSONAL_LOAN             |          1 |         0
+ Mehsana Urban Co-op Bank                     | WORKING_CAPITAL_SECURED   |          1 |         0
+ Mizoram Rural Bank                           | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Mizoram Rural Bank                           | PERSONAL_LOAN             |          1 |         0
+ Mizoram Rural Bank                           | WORKING_CAPITAL_SECURED   |          1 |         0
+ Mizuho Bank                                  | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Mizuho Bank                                  | LAP                       |          1 |         0
+ Mizuho Bank                                  | PERSONAL_LOAN             |          1 |         0
+ Mizuho Bank                                  | WORKING_CAPITAL_SECURED   |          1 |         0
+ Motilal Oswal Credit                         | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Motilal Oswal Credit                         | LAP                       |          1 |         0
+ Motilal Oswal Credit                         | PERSONAL_LOAN             |          1 |         0
+ MP State Co-operative Bank                   | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ MP State Co-operative Bank                   | PERSONAL_LOAN             |          1 |         0
+ MP State Co-operative Bank                   | WORKING_CAPITAL_SECURED   |          1 |         0
+ MUFG Bank                                    | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ MUFG Bank                                    | LAP                       |          1 |         0
+ MUFG Bank                                    | PERSONAL_LOAN             |          1 |         0
+ MUFG Bank                                    | WORKING_CAPITAL_SECURED   |          1 |         0
+ Nagaland Rural Bank                          | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Nagaland Rural Bank                          | PERSONAL_LOAN             |          1 |         0
+ Nagaland Rural Bank                          | WORKING_CAPITAL_SECURED   |          1 |         0
+ Nainital Bank                                | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Nainital Bank                                | LAP                       |          1 |         0
+ Nainital Bank                                | PERSONAL_LOAN             |          1 |         0
+ Nainital Bank                                | WORKING_CAPITAL_SECURED   |          1 |         0
+ National Housing Bank                        | LAP                       |          1 |         0
+ New India Co-operative Bank                  | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ New India Co-operative Bank                  | PERSONAL_LOAN             |          1 |         0
+ New India Co-operative Bank                  | WORKING_CAPITAL_SECURED   |          1 |         0
+ NKGSB Cooperative Bank                       | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ NKGSB Cooperative Bank                       | LAP                       |          1 |         0
+ NKGSB Cooperative Bank                       | PERSONAL_LOAN             |          1 |         0
+ NKGSB Cooperative Bank                       | WORKING_CAPITAL_SECURED   |          1 |         0
+ Nord Housing Finance                         | LAP                       |          1 |         0
+ North East Small Finance Bank                | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ North East Small Finance Bank                | LAP                       |          1 |         0
+ North East Small Finance Bank                | PERSONAL_LOAN             |          1 |         0
+ North East Small Finance Bank                | WORKING_CAPITAL_SECURED   |          1 |         0
+ Odisha Gramya Bank                           | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Odisha Gramya Bank                           | PERSONAL_LOAN             |          1 |         0
+ Odisha Gramya Bank                           | WORKING_CAPITAL_SECURED   |          1 |         0
+ Piramal Finance                              | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Piramal Finance                              | LAP                       |          1 |         0
+ Piramal Finance                              | PERSONAL_LOAN             |          1 |         0
+ Piramal Finance                              | WORKING_CAPITAL_SECURED   |          1 |         0
+ Piramal Housing Finance                      | LAP                       |          1 |         0
+ PMC Bank (Legacy)                            | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ PMC Bank (Legacy)                            | PERSONAL_LOAN             |          1 |         0
+ PMC Bank (Legacy)                            | WORKING_CAPITAL_SECURED   |          1 |         0
+ PNB Housing Finance                          | LAP                       |          1 |         0
+ Poonawalla Fincorp                           | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Poonawalla Fincorp                           | LAP                       |          1 |         0
+ Poonawalla Fincorp                           | PERSONAL_LOAN             |          1 |         0
+ Poonawalla Fincorp                           | WORKING_CAPITAL_SECURED   |          1 |         0
+ Prathama UP Gramin Bank                      | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Prathama UP Gramin Bank                      | PERSONAL_LOAN             |          1 |         0
+ Prathama UP Gramin Bank                      | WORKING_CAPITAL_SECURED   |          1 |         0
+ Punjab & Sind Bank                           | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Punjab & Sind Bank                           | LAP                       |          1 |         0
+ Punjab & Sind Bank                           | PERSONAL_LOAN             |          1 |         0
+ Punjab & Sind Bank                           | WORKING_CAPITAL_SECURED   |          1 |         0
+ Punjab Gramin Bank                           | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Punjab Gramin Bank                           | PERSONAL_LOAN             |          1 |         0
+ Punjab Gramin Bank                           | WORKING_CAPITAL_SECURED   |          1 |         0
+ Punjab National Bank                         | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Punjab National Bank                         | LAP                       |          1 |         0
+ Punjab National Bank                         | PERSONAL_LOAN             |          1 |         0
+ Punjab National Bank                         | WORKING_CAPITAL_SECURED   |          1 |         0
+ Punjab State Co-operative Bank               | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Punjab State Co-operative Bank               | PERSONAL_LOAN             |          1 |         0
+ Punjab State Co-operative Bank               | WORKING_CAPITAL_SECURED   |          1 |         0
+ QNB                                          | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ QNB                                          | LAP                       |          1 |         0
+ QNB                                          | PERSONAL_LOAN             |          1 |         0
+ QNB                                          | WORKING_CAPITAL_SECURED   |          1 |         0
+ Rajarambapu Sahakari Bank                    | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Rajarambapu Sahakari Bank                    | PERSONAL_LOAN             |          1 |         0
+ Rajarambapu Sahakari Bank                    | WORKING_CAPITAL_SECURED   |          1 |         0
+ Rajasthan Marudhara Gramin Bank              | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Rajasthan Marudhara Gramin Bank              | PERSONAL_LOAN             |          1 |         0
+ Rajasthan Marudhara Gramin Bank              | WORKING_CAPITAL_SECURED   |          1 |         0
+ Rajasthan State Co-operative Bank            | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Rajasthan State Co-operative Bank            | PERSONAL_LOAN             |          1 |         0
+ Rajasthan State Co-operative Bank            | WORKING_CAPITAL_SECURED   |          1 |         0
+ Rajkot Nagrik Sahakari Bank                  | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Rajkot Nagrik Sahakari Bank                  | PERSONAL_LOAN             |          1 |         0
+ Rajkot Nagrik Sahakari Bank                  | WORKING_CAPITAL_SECURED   |          1 |         0
+ RBL Bank                                     | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ RBL Bank                                     | LAP                       |          1 |         0
+ RBL Bank                                     | PERSONAL_LOAN             |          1 |         0
+ RBL Bank                                     | WORKING_CAPITAL_SECURED   |          1 |         0
+ Reliance Home Finance                        | LAP                       |          1 |         0
+ Reliance Nippon Housing                      | LAP                       |          1 |         0
+ Repco Home Finance                           | LAP                       |          1 |         0
+ Sammaan Capital (Indiabulls Housing)         | LAP                       |          1 |         0
+ Saraswat Cooperative Bank                    | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Saraswat Cooperative Bank                    | HOME_LOAN                 |          1 |         1
+ Saraswat Cooperative Bank                    | HOME_LOAN_BT              |          1 |         1
+ Saraswat Cooperative Bank                    | LAP                       |          1 |         0
+ Saraswat Cooperative Bank                    | PERSONAL_LOAN             |          1 |         0
+ Saraswat Cooperative Bank                    | WORKING_CAPITAL_SECURED   |          1 |         0
+ Satin Housing Finance                        | LAP                       |          1 |         0
+ SBI Cards                                    | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ SBI Cards                                    | LAP                       |          1 |         0
+ SBI Cards                                    | PERSONAL_LOAN             |          1 |         0
+ Scotiabank                                   | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Scotiabank                                   | LAP                       |          1 |         0
+ Scotiabank                                   | PERSONAL_LOAN             |          1 |         0
+ Scotiabank                                   | WORKING_CAPITAL_SECURED   |          1 |         0
+ Shamrao Vithal Cooperative Bank              | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Shamrao Vithal Cooperative Bank              | LAP                       |          1 |         0
+ Shamrao Vithal Cooperative Bank              | PERSONAL_LOAN             |          1 |         0
+ Shamrao Vithal Cooperative Bank              | WORKING_CAPITAL_SECURED   |          1 |         0
+ Shinhan Bank                                 | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Shinhan Bank                                 | LAP                       |          1 |         0
+ Shinhan Bank                                 | PERSONAL_LOAN             |          1 |         0
+ Shinhan Bank                                 | WORKING_CAPITAL_SECURED   |          1 |         0
+ Shivalik Small Finance Bank                  | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Shivalik Small Finance Bank                  | LAP                       |          1 |         0
+ Shivalik Small Finance Bank                  | PERSONAL_LOAN             |          1 |         0
+ Shivalik Small Finance Bank                  | WORKING_CAPITAL_SECURED   |          1 |         0
+ Shriram Finance                              | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Shriram Finance                              | LAP                       |          1 |         0
+ Shriram Finance                              | PERSONAL_LOAN             |          1 |         0
+ Shriram Finance                              | WORKING_CAPITAL_SECURED   |          1 |         0
+ SMBC                                         | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ SMBC                                         | LAP                       |          1 |         0
+ SMBC                                         | PERSONAL_LOAN             |          1 |         0
+ SMBC                                         | WORKING_CAPITAL_SECURED   |          1 |         0
+ SMFG India Credit                            | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ SMFG India Credit                            | LAP                       |          1 |         0
+ SMFG India Credit                            | PERSONAL_LOAN             |          1 |         0
+ Société Générale                             | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Société Générale                             | LAP                       |          1 |         0
+ Société Générale                             | PERSONAL_LOAN             |          1 |         0
+ Société Générale                             | WORKING_CAPITAL_SECURED   |          1 |         0
+ South Indian Bank                            | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ South Indian Bank                            | LAP                       |          1 |         0
+ South Indian Bank                            | PERSONAL_LOAN             |          1 |         0
+ South Indian Bank                            | WORKING_CAPITAL_SECURED   |          1 |         0
+ Standard Chartered Bank                      | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Standard Chartered Bank                      | LAP                       |          1 |         0
+ Standard Chartered Bank                      | PERSONAL_LOAN             |          1 |         0
+ Standard Chartered Bank                      | WORKING_CAPITAL_SECURED   |          1 |         0
+ State Bank of India                          | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ State Bank of India                          | HOME_LOAN                 |          1 |         1
+ State Bank of India                          | HOME_LOAN_BT              |          1 |         1
+ State Bank of India                          | LAP                       |          1 |         0
+ State Bank of India                          | PERSONAL_LOAN             |          1 |         0
+ State Bank of India                          | WORKING_CAPITAL_SECURED   |          1 |         0
+ State Bank of Mauritius                      | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ State Bank of Mauritius                      | LAP                       |          1 |         0
+ State Bank of Mauritius                      | PERSONAL_LOAN             |          1 |         0
+ State Bank of Mauritius                      | WORKING_CAPITAL_SECURED   |          1 |         0
+ State Bank of Sikkim                         | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ State Bank of Sikkim                         | PERSONAL_LOAN             |          1 |         0
+ State Bank of Sikkim                         | WORKING_CAPITAL_SECURED   |          1 |         0
+ Sundaram Home Finance                        | LAP                       |          1 |         0
+ Suryoday Small Finance Bank                  | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Suryoday Small Finance Bank                  | LAP                       |          1 |         0
+ Suryoday Small Finance Bank                  | PERSONAL_LOAN             |          1 |         0
+ Suryoday Small Finance Bank                  | WORKING_CAPITAL_SECURED   |          1 |         0
+ Tamilnad Mercantile Bank                     | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Tamilnad Mercantile Bank                     | LAP                       |          1 |         0
+ Tamilnad Mercantile Bank                     | PERSONAL_LOAN             |          1 |         0
+ Tamilnad Mercantile Bank                     | WORKING_CAPITAL_SECURED   |          1 |         0
+ Tata Capital                                 | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Tata Capital                                 | LAP                       |          1 |         0
+ Tata Capital                                 | PERSONAL_LOAN             |          1 |         0
+ Tata Capital                                 | WORKING_CAPITAL_SECURED   |          1 |         0
+ Tata Capital Housing Finance                 | LAP                       |          1 |         0
+ Tata Housing Finance                         | LAP                       |          1 |         0
+ Telangana Grameena Bank                      | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Telangana Grameena Bank                      | PERSONAL_LOAN             |          1 |         0
+ Telangana Grameena Bank                      | WORKING_CAPITAL_SECURED   |          1 |         0
+ Telangana State Co-op Apex Bank              | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Telangana State Co-op Apex Bank              | PERSONAL_LOAN             |          1 |         0
+ Telangana State Co-op Apex Bank              | WORKING_CAPITAL_SECURED   |          1 |         0
+ Tirupati Urban Co-op Bank                    | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Tirupati Urban Co-op Bank                    | PERSONAL_LOAN             |          1 |         0
+ Tirupati Urban Co-op Bank                    | WORKING_CAPITAL_SECURED   |          1 |         0
+ TJSB Sahakari Bank                           | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ TJSB Sahakari Bank                           | PERSONAL_LOAN             |          1 |         0
+ TJSB Sahakari Bank                           | WORKING_CAPITAL_SECURED   |          1 |         0
+ TNSC Bank                                    | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ TNSC Bank                                    | PERSONAL_LOAN             |          1 |         0
+ TNSC Bank                                    | WORKING_CAPITAL_SECURED   |          1 |         0
+ Tripura Gramin Bank                          | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Tripura Gramin Bank                          | PERSONAL_LOAN             |          1 |         0
+ Tripura Gramin Bank                          | WORKING_CAPITAL_SECURED   |          1 |         0
+ UCO Bank                                     | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ UCO Bank                                     | LAP                       |          1 |         0
+ UCO Bank                                     | PERSONAL_LOAN             |          1 |         0
+ UCO Bank                                     | WORKING_CAPITAL_SECURED   |          1 |         0
+ Ujjivan Small Finance Bank                   | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Ujjivan Small Finance Bank                   | LAP                       |          1 |         0
+ Ujjivan Small Finance Bank                   | PERSONAL_LOAN             |          1 |         0
+ Ujjivan Small Finance Bank                   | WORKING_CAPITAL_SECURED   |          1 |         0
+ Union Bank of India                          | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Union Bank of India                          | LAP                       |          1 |         0
+ Union Bank of India                          | PERSONAL_LOAN             |          1 |         0
+ Union Bank of India                          | WORKING_CAPITAL_SECURED   |          1 |         0
+ Unity Small Finance Bank                     | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Unity Small Finance Bank                     | LAP                       |          1 |         0
+ Unity Small Finance Bank                     | PERSONAL_LOAN             |          1 |         0
+ Unity Small Finance Bank                     | WORKING_CAPITAL_SECURED   |          1 |         0
+ UP Co-operative Bank                         | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ UP Co-operative Bank                         | PERSONAL_LOAN             |          1 |         0
+ UP Co-operative Bank                         | WORKING_CAPITAL_SECURED   |          1 |         0
+ Utkarsh Small Finance Bank                   | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Utkarsh Small Finance Bank                   | LAP                       |          1 |         0
+ Utkarsh Small Finance Bank                   | PERSONAL_LOAN             |          1 |         0
+ Utkarsh Small Finance Bank                   | WORKING_CAPITAL_SECURED   |          1 |         0
+ Uttarakhand Gramin Bank                      | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Uttarakhand Gramin Bank                      | PERSONAL_LOAN             |          1 |         0
+ Uttarakhand Gramin Bank                      | WORKING_CAPITAL_SECURED   |          1 |         0
+ Uttarakhand State Co-operative Bank          | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Uttarakhand State Co-operative Bank          | PERSONAL_LOAN             |          1 |         0
+ Uttarakhand State Co-operative Bank          | WORKING_CAPITAL_SECURED   |          1 |         0
+ Vastu Housing Finance                        | LAP                       |          1 |         0
+ West Bengal State Co-operative Bank          | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ West Bengal State Co-operative Bank          | PERSONAL_LOAN             |          1 |         0
+ West Bengal State Co-operative Bank          | WORKING_CAPITAL_SECURED   |          1 |         0
+ Woori Bank                                   | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Woori Bank                                   | LAP                       |          1 |         0
+ Woori Bank                                   | PERSONAL_LOAN             |          1 |         0
+ Woori Bank                                   | WORKING_CAPITAL_SECURED   |          1 |         0
+ Yes Bank                                     | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Yes Bank                                     | LAP                       |          1 |         0
+ Yes Bank                                     | PERSONAL_LOAN             |          1 |         0
+ Yes Bank                                     | WORKING_CAPITAL_SECURED   |          1 |         0
+ Zoroastrian Co-operative Bank                | BUSINESS_LOAN_UNSECURED   |          1 |         0
+ Zoroastrian Co-operative Bank                | PERSONAL_LOAN             |          1 |         0
+ Zoroastrian Co-operative Bank                | WORKING_CAPITAL_SECURED   |          1 |         0
+(626 rows)
+

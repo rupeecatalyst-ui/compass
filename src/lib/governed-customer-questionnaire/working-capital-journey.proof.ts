@@ -47,6 +47,12 @@ const young = executeWorkingCapitalJourney({
 });
 assert.equal(young.recommendations.assistedOffer?.body, WORKING_CAPITAL_EXECUTIVE_MESSAGE);
 assert.equal(young.recommendations.cards.length, 0);
+const underThreeYears = executeWorkingCapitalJourney({
+  answers: { hasExistingFacilities: "no", fundingPurpose: "stock" },
+  vintageYears: "2",
+});
+assert.equal(underThreeYears.recommendations.assistedOffer?.body, WORKING_CAPITAL_EXECUTIVE_MESSAGE);
+assert.equal(underThreeYears.recommendations.cards.length, 0);
 
 const missing = executeWorkingCapitalJourney({ answers: { hasExistingFacilities: "no", fundingPurpose: "stock" } });
 assert.equal(missing.gate, "missing");

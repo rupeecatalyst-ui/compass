@@ -225,7 +225,7 @@ const visibleDelay = validatePersonalLoanAnswers({
 assert.equal(visibleDelay.ok, true);
 
 const outside = executePersonalLoanJourney({
-  answers: { ...base, fundingRequirement: "50000" },
+  answers: { ...base, fundingRequirement: "250000" },
   programmes: personalLoanLocalProgrammes(),
 });
 assert.ok(outside.errors.includes("OUTSIDE_PUBLIC_DISCOVERY_RANGE"));
