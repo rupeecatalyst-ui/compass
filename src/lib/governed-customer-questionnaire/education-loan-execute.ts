@@ -3,6 +3,7 @@ import { categoryFromMinimumRoi } from "@/lib/lender-category-gate/category";
 import { orderCustomerRecommendations } from "@/lib/customer-recommendation-order/order";
 import { cibilMarks, permissibleLtvMarks, roiCategoryMarks, standardConductMarks } from "@/lib/commercial-intelligence/bands";
 import { composeCommercialScore, matchPercentOrNull } from "@/lib/commercial-intelligence/compose";
+import { evaluateNamedFinancialCriterion } from "@/lib/commercial-intelligence/financial";
 import type { StructuredProgrammePayload } from "@/types/product-programme-operations";
 import { securityPosture } from "@/lib/lender-policy-evaluation/products";
 import { compareMoney } from "@/lib/lender-policy-evaluation/funding";
@@ -183,7 +184,20 @@ function projectEducationCards(
   return ordered.map((identity, index) => {
     const programme = programmes.find((row) => row.code === identity.programmeId);
     const category = categoryFromMinimumRoi(programme?.minRoiExact ?? null, limits);
-    const financial = { status: "pending" as const, reason: "FINANCIAL_MINIMUM_NOT_CONFIGURED" };
+    const salaried = text(answers, "employmentType") === "salaried";
+    const financialCriterion = evaluateNamedFinancialCriterion({
+      id: "minimum_income",
+      actual: salaried ? text(answers, "netMonthlySalary") || null : null,
+      required: programme?.minIncomeExact ?? null,
+      security: profile,
+      kind: salaried ? "salaried" : "assessed_business",
+    }, contract);
+    // Approved absence of a universal Education Loan minimum makes the ratio not applicable.
+    // Match Percentage stays absent because the approved weights still include financial assessment.
+    const financial = financialCriterion.status === "not_applicable"
+      ? { status: "pending" as const, reason: "FINANCIAL_MINIMUM_ABSENT_APPROVED" }
+      : financialCriterion;
+    const cibilBand = educationBand(text(answers, "cibilBand"));
     const score = composeCommercialScore([
       roiCategoryMarks(category, contract),
       ...(profile === "secured" ? [permissibleLtvMarks(programme?.maxLtvExact ?? null, contract)] : []),
@@ -191,8 +205,8 @@ function projectEducationCards(
       cibilMarks({
         firstTimeBorrower: text(answers, "repaymentHistory") === "no_existing_loans",
         exactScore: null,
-        band: educationBand(text(answers, "cibilBand")),
-        state: "missing",
+        band: cibilBand,
+        state: !cibilBand || cibilBand === "missing" ? "missing" : cibilBand === "not_known" ? "explicitly_unknown" : "known",
         contract,
       }),
       standardConductMarks({

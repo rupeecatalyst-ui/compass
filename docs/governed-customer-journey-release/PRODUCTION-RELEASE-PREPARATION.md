@@ -1,14 +1,17 @@
 # Governed customer journey — production release preparation
 
-Status: **prepared, not executed**.  
-Frozen engineering checkpoint: `097b0e97d50ac76de9a5745d0ffc0f1224d9cc0e`.  
-Branch: `release/governed-customer-journey-foundation`.
+Status: **prepared, not executed**. Production remains frozen until separate clearance.  
+Branch: `release/governed-customer-journey-foundation`.  
+Authoritative cutover sequence: `docs/governed-customer-journey-release/PRODUCTION-CUTOVER-PLAN.md`.  
+Isolated certification: `docs/governed-customer-journey-release/ISOLATED-BUSINESS-CERTIFICATION.md`.
 
 This package describes the authorised production sequence. It does not apply migrations, publish configuration, or deploy. Isolated customer, employee, task, document, and technical-programme fixtures are excluded. Production version numbers and row ids do not have to match the isolated database.
 
 ## Candidate
 
-The frozen engineering candidate is `097b0e97d50ac76de9a5745d0ffc0f1224d9cc0e`. A later documentation commit does not change that code. Record the SHA actually deployed. Do not push until a separate founder authorisation.
+Record the SHA actually authorised for cutover. Do not push until a separate Founder authorisation. Do not deploy while production remains frozen.
+
+Isolated published coverage is 51 programmes. Working Capital unsecured remains unpublished because verified current pricing was not established.
 
 ## Preserved scope
 
@@ -30,36 +33,47 @@ Apply only after separate production authorisation, in filename order. Do not ed
 4. `20261216120000_commercial_scoring_configuration`
 5. `20261216233000_enterprise_engine_tasks`
 
+Isolated migrate status during the local production build reported UP_TO_DATE. That is not a production migration result.
+
 ## Configuration to reproduce
 
 Use the existing maker, checker, approve, and activate transitions. Match content, not isolated row ids.
 
-- Seven ROI profiles: Personal Loan unsecured, LAP secured, Business Loan Unsecured, Working Capital Secured, Working Capital Unsecured, Education Loan Secured, Education Loan Unsecured. Thresholds are validated by `validateRoiCategoryThresholds`.
+- Seven ROI profiles: Personal Loan unsecured, LAP secured, Business Loan Unsecured, Working Capital Secured, Working Capital Unsecured, Education Loan Secured, Education Loan Unsecured. Thresholds are validated by `validateRoiCategoryThresholds`. Isolated active bands remain Education Loan secured 9.5 / 11.5, Education Loan unsecured 10.5 / 13, Working Capital secured 9 / 11, Working Capital unsecured 12 / 16.
 - Seven commercial scoring profiles for the same product and security pairs. The approved contract is `approvedCommercialScoringContract`. Home Loan and Home Loan Balance Transfer stay outside this table.
-- Home Loan journey: publish the approved version-2 field set through draft, preview, and publish. The isolated observation is published version 2.
-- Home Loan Balance Transfer journey: publish the sixteen approved fields, including age, residency, and property city. The isolated observation is published version 3. Production may receive a different version number.
+- Controlled benchmarks required by the isolated Education Loan and Working Capital programmes: `repo`, `mclr`, `eblr`, `base_rate`, `brllr`, `rllr`, `cblr`, `rblr`, `not_applicable`.
+- Home Loan journey: publish the approved version-2 field set through draft, preview, and publish.
+- Home Loan Balance Transfer journey: publish the sixteen approved fields, including age, residency, and property city.
 - Personal Loan, Loan Against Property, Unsecured Business Loan, Education Loan, and Working Capital journeys are published on the isolated database only. Production publication still requires a separate authorisation and the same draft, preview, and publish path. Do not turn on local unpublished fixtures in production.
 - Employee product authorisation is `ecm_contacts.role_profiles.employee.authorisedProductCodes`. Grant it on production employees. Do not import isolated employees.
+- Isolated programme activation date is 20 December 2026, review date 20 December 2027. Production effective dates must be the actual production activation date, with review exactly 365 days later.
 
-Verifier, loopback only: `scripts/verify-governed-journey-release.ts`.
+Verifier, loopback only: `scripts/verify-governed-journey-release.ts`. Isolated completion scripts write only `127.0.0.1:51081` and must not be pointed at production.
 
 ## Lender programmes
 
-Do not publish or activate programmes from this package. The accepted production inventory is 1,087 programmes: 16 published, 19 completeness-complete, 1,068 incomplete. The saved field extract covers 311 Home Loan and Home Loan Balance Transfer rows only. It does not name the other products' records. No extracted row has a source document, so none is verified lender policy.
+Do not publish or activate programmes from this package. Production programme publication still requires separate authorisation.
 
-The named launch shortlist is the 16 published programmes: 7 Home Loan and 9 Home Loan Balance Transfer. Three additional completeness-complete rows are superseded and are not a second live programme. Personal Loan (197), Loan Against Property (160), Unsecured Business Loan (236), Education Loan (2), Working Capital Secured (179), and Working Capital Unsecured (2) are existing production records and are all policy-incomplete. Do not create replacements. Commercial policy certification stays open until management confirms the existing rows and supplies the missing source, maximum ROI, and lender-specific LTV.
+Isolated published inventory after commercial completion:
 
-## Five remaining journeys
+| Product | Published |
+|---|---:|
+| Home Loan | 9 |
+| Home Loan Balance Transfer | 9 |
+| Personal Loan | 7 |
+| Loan Against Property | 7 |
+| Unsecured Business Loan | 7 |
+| Education Loan | 6 |
+| Working Capital secured | 6 |
+| Working Capital unsecured | 0 |
 
-Personal Loan, Loan Against Property, Unsecured Business Loan, Education Loan, and Working Capital journeys were published on the isolated database through draft, preview, and publish. Documents stay on the Opportunity list of documents. Those journeys require mobile verification. Production publication still requires a separate authorisation, OTP delivery readiness, and local journey fixtures left off. Do not publish them from this package.
-
-Isolated programme drafts for those five products remain incomplete and unpublished. Do not publish incomplete programmes.
+Do not invent unsecured Working Capital rates. Do not publish incomplete programmes. Kinara Capital remains excluded.
 
 ## Deployment dependency order
 
 1. Confirm Gate 0: hostname, Hostinger, branch, release SHA, and Supabase target. Stop if any item is unverified.
 2. Confirm the candidate SHA and a clean tree.
-3. Deploy only after founder authorisation. Do not use Vercel for Catalyst One or COMPASS production.
+3. Deploy only after Founder authorisation. Do not use Vercel for Catalyst One or COMPASS production.
 4. Apply the five migrations in the order above.
 5. Create and activate the seven ROI profiles and seven scoring profiles through maker-checker.
 6. Publish the Home Loan and Home Loan Balance Transfer journeys through the governed path.
@@ -78,6 +92,8 @@ Production persistence is Prisma against the authorised Supabase database. The p
 
 Do not start the migration step unless the previous deploy is the candidate SHA. If a migration fails, stop. Do not drop or rewrite enterprise tables. Additive tables that were created and not yet used can remain in place until a separately authorised corrective migration. Configuration that was not activated has no production effect. Do not roll back by copying isolated row ids.
 
+If Hostinger deploy fails, restore the previously serving Hostinger release. Do not use Vercel.
+
 ## Production smoke tests
 
 Run only after the authorised deploy, on the approved Hostinger hostname.
@@ -91,10 +107,12 @@ Run only after the authorised deploy, on the approved Hostinger hostname.
 
 ## Business acceptance scenarios
 
-These scenarios are the acceptance plan. They have not been executed on Hostinger.
+These scenarios are the production acceptance plan. They have not been executed on Hostinger.
 
 - Fresh desktop and mobile applications create one Opportunity, one owner, one intake task, and one notification, with the customer source preserved.
 - An interrupted handover retries into the same Opportunity without a duplicate task or notification.
 - Document access follows the accepted viewer, analyst, manager, and administrator matrix.
 - Home Loan Balance Transfer recommendations use the published programme order and the approved Advantage schedule.
 - Deal tasks remain on `enterprise_deal_tasks` and are not copied into the Enterprise Task Engine.
+
+Isolated versions of the seven-product recommendation and handover scenarios passed on `http://127.0.0.1:3001`. That is not a Hostinger result.

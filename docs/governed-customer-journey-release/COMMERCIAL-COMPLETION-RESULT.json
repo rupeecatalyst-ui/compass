@@ -1,0 +1,153 @@
+{
+  "effectiveFrom": "2026-12-20",
+  "reviewAt": "2027-12-20",
+  "results": [
+    {
+      "code": "CFG_HOME_LOAN_BF_CENTRAL",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "BASE_HDFC_HOME_LOAN",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "CFG_LAP_HDFC",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "CFG_LAP_ICICI",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "CFG_LAP_AXIS",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "CFG_LAP_BOI",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "CFG_EL_SECURED_SBI",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "CFG_EL_SECURED_BOB",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "CFG_EL_SECURED_CANARA",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "CFG_EL_SECURED_PNB",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "CFG_EL_SECURED_HDFC_CREDILA",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "CFG_EL_UNSECURED_HDFC_CREDILA",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "CFG_WORKING_CAPITAL_SECURED_SBI",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "CFG_WORKING_CAPITAL_SECURED_HDFC",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "CFG_WORKING_CAPITAL_SECURED_ICICI",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "CFG_WORKING_CAPITAL_SECURED_AXIS",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "CFG_WORKING_CAPITAL_SECURED_KOTAK",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "CFG_WORKING_CAPITAL_SECURED_BOB",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    }
+  ],
+  "published": [
+    "CFG_HOME_LOAN_BF_CENTRAL",
+    "BASE_HDFC_HOME_LOAN",
+    "CFG_LAP_HDFC",
+    "CFG_LAP_ICICI",
+    "CFG_LAP_AXIS",
+    "CFG_LAP_BOI",
+    "CFG_EL_SECURED_SBI",
+    "CFG_EL_SECURED_BOB",
+    "CFG_EL_SECURED_CANARA",
+    "CFG_EL_SECURED_PNB",
+    "CFG_EL_SECURED_HDFC_CREDILA",
+    "CFG_EL_UNSECURED_HDFC_CREDILA",
+    "CFG_WORKING_CAPITAL_SECURED_SBI",
+    "CFG_WORKING_CAPITAL_SECURED_HDFC",
+    "CFG_WORKING_CAPITAL_SECURED_ICICI",
+    "CFG_WORKING_CAPITAL_SECURED_AXIS",
+    "CFG_WORKING_CAPITAL_SECURED_KOTAK",
+    "CFG_WORKING_CAPITAL_SECURED_BOB"
+  ],
+  "exceptions": []
+}

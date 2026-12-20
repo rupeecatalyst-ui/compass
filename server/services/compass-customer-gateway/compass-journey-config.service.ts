@@ -35,7 +35,7 @@ import { resolveJourneyFieldsSafe } from "@server/services/product-journey/produ
 import { journeyFieldMatchesIdcKey, resolveProductJourneyFieldLabel } from "@/lib/product-journey";
 import type { ProductJourneyFieldRow } from "@/types/product-journey-definition";
 import { buildPartnerOpportunityJourneyConfig } from "@server/services/partner-gateway/partner-opportunity-journey-config.service";
-import { readCompassOtpConfig } from "@/lib/compass-otp/adapter";
+import { compassOtpChallengeAvailable } from "@/lib/compass-otp/adapter";
 import {
   classifyPublicField,
   journeyRoleSource,
@@ -49,6 +49,7 @@ import {
   resolvePublishedJourney,
   type JourneyCondition,
   type JourneyDraft,
+  type JourneyFieldDraft,
 } from "@/lib/product-journey/publication";
 import {
   localUnpublishedJourneysEnabled,
@@ -63,7 +64,7 @@ import { workingCapitalJourneyDraft } from "@/lib/governed-customer-questionnair
 const IDENTITY_KEYS = new Set(["mobile", "mobilePrimary", "displayName"]);
 
 function compassOtpEnabled(): boolean {
-  return readCompassOtpConfig().deliveryEnabled;
+  return compassOtpChallengeAvailable();
 }
 
 export function projectPublicEqualsGate(
@@ -393,26 +394,7 @@ export async function buildCompassJourneyConfig(
     ...base,
     productLabel: published.productLabel,
     configVersion: `journey-v${published.journeyVersion}`,
-    fields: published.fields.map((field) => ({
-      fieldId: field.fieldId,
-      label: field.label,
-      helpText: field.helpText,
-      fieldType: rendererFieldType(field.fieldType),
-      required: field.required,
-      options: field.options,
-      min: field.min,
-      max: field.max,
-      sequence: field.sequence,
-      groupId: field.stageId,
-      purpose: field.purpose || "application",
-      purposeSource: "configured" as const,
-      stageId: field.stageId,
-      visibleWhenField: equalsCondition(field.visibleWhen).field,
-      visibleWhenValues: equalsCondition(field.visibleWhen).values,
-      requiredWhenField: equalsCondition(field.requiredWhen).field,
-      requiredWhenValues: equalsCondition(field.requiredWhen).values,
-      notRequiredWhenFilled: field.notRequiredWhenFilled,
-    })),
+    fields: published.fields.map((field) => projectPublishedJourneyField(field, field.purpose || "application")),
     mobileCapture,
     otpVerification,
     otpEnabled: otpVerification === "on" && compassOtpEnabled(),
@@ -440,7 +422,50 @@ function rendererFieldType(fieldType: string): CompassJourneyFieldType {
     return "select";
   }
   if (fieldType === "location") return "city";
+  if (fieldType === "repeatable_group") return "repeatable";
   return "text";
+}
+
+function rendererChildFieldType(fieldType: string): CompassJourneyFieldType | "searchable_master" {
+  if (fieldType === "searchable_master") return "searchable_master";
+  return rendererFieldType(fieldType);
+}
+
+function projectPublishedJourneyField(
+  field: JourneyFieldDraft,
+  purpose: CompassJourneyFieldDef["purpose"],
+): CompassJourneyFieldDef {
+  return {
+    fieldId: field.fieldId,
+    label: field.label,
+    helpText: field.helpText,
+    fieldType: rendererFieldType(field.fieldType),
+    required: field.required,
+    options: field.options,
+    selection: field.fieldType === "multi_select" ? "multiple" : "single",
+    visibleWhen: field.visibleWhen,
+    requiredWhen: field.requiredWhen,
+    children: field.children?.map((child) => ({
+      fieldId: child.fieldId,
+      label: child.label,
+      fieldType: rendererChildFieldType(child.fieldType),
+      options: child.options,
+      visibleWhen: child.visibleWhen,
+      requiredWhen: child.requiredWhen,
+    })),
+    min: field.min,
+    max: field.max,
+    sequence: field.sequence,
+    groupId: field.stageId,
+    purpose,
+    purposeSource: "configured",
+    stageId: field.stageId,
+    visibleWhenField: equalsCondition(field.visibleWhen).field,
+    visibleWhenValues: equalsCondition(field.visibleWhen).values,
+    requiredWhenField: equalsCondition(field.requiredWhen).field,
+    requiredWhenValues: equalsCondition(field.requiredWhen).values,
+    notRequiredWhenFilled: field.notRequiredWhenFilled,
+  };
 }
 
 /** Public DTO for a product that exists only as a published journey. No enterprise record is read. */
@@ -470,26 +495,9 @@ export async function buildPublishedProductJourneyConfig(
     isSecured: productFacts.isSecured,
     borrowerKind: productFacts.borrowerKind,
     configVersion: `journey-v${published.journeyVersion}`,
-    fields: published.fields.map((field) => ({
-      fieldId: field.fieldId,
-      label: field.label,
-      helpText: field.helpText,
-      fieldType: rendererFieldType(field.fieldType),
-      required: field.required,
-      options: field.options,
-      min: field.min,
-      max: field.max,
-      sequence: field.sequence,
-      groupId: field.stageId,
-      purpose: field.purpose === "" ? undefined : field.purpose,
-      purposeSource: "configured" as const,
-      stageId: field.stageId,
-      visibleWhenField: equalsCondition(field.visibleWhen).field,
-      visibleWhenValues: equalsCondition(field.visibleWhen).values,
-      requiredWhenField: equalsCondition(field.requiredWhen).field,
-      requiredWhenValues: equalsCondition(field.requiredWhen).values,
-      notRequiredWhenFilled: field.notRequiredWhenFilled,
-    })),
+    fields: published.fields.map((field) =>
+      projectPublishedJourneyField(field, field.purpose === "" ? undefined : field.purpose),
+    ),
     mobileCapture,
     otpVerification,
     stages: orderedStages.map((stage) => stage.stageId),

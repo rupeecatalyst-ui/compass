@@ -25,10 +25,30 @@ type Challenge = {
   resendAfter: number;
 };
 
-const proofs = new Map<string, Proof>();
-const challenges = new Map<string, Challenge>();
-const isolatedCodes = new Map<string, string>();
-let clock = () => Date.now();
+type OtpRuntime = {
+  proofs: Map<string, Proof>;
+  challenges: Map<string, Challenge>;
+  isolatedCodes: Map<string, string>;
+  clock: () => number;
+};
+
+const globalForOtp = globalThis as typeof globalThis & { __compassOtpRuntime?: OtpRuntime };
+
+function otpRuntime(): OtpRuntime {
+  if (!globalForOtp.__compassOtpRuntime) {
+    globalForOtp.__compassOtpRuntime = {
+      proofs: new Map<string, Proof>(),
+      challenges: new Map<string, Challenge>(),
+      isolatedCodes: new Map<string, string>(),
+      clock: () => Date.now(),
+    };
+  }
+  return globalForOtp.__compassOtpRuntime;
+}
+
+function clock(): number {
+  return otpRuntime().clock();
+}
 
 function digits(mobile: string): string {
   return mobile.replace(/\D/g, "").slice(-10);
@@ -36,13 +56,13 @@ function digits(mobile: string): string {
 
 export function issueOtpVerificationProof(mobile: string): string {
   const token = randomBytes(24).toString("hex");
-  proofs.set(token, { mobile: digits(mobile), exp: clock() + 10 * 60 * 1000 });
+  otpRuntime().proofs.set(token, { mobile: digits(mobile), exp: clock() + 10 * 60 * 1000 });
   return token;
 }
 
 export function hasOtpVerificationProof(mobile: string, token: string | undefined): boolean {
   if (!token) return false;
-  const row = proofs.get(token);
+  const row = otpRuntime().proofs.get(token);
   if (!row || row.exp < clock()) return false;
   return row.mobile === digits(mobile) && row.mobile.length === 10;
 }
@@ -51,14 +71,14 @@ export function setIsolatedOtpClock(read: () => number): void {
   if (!isolatedOtpTestTransportEnabled()) {
     throw new Error("Isolated OTP test transport is not enabled.");
   }
-  clock = read;
+  otpRuntime().clock = read;
 }
 
 export function readIsolatedOtpTestCode(mobile: string): string {
   if (!isolatedOtpTestTransportEnabled()) {
     throw new Error("Isolated OTP test transport is not enabled.");
   }
-  const code = isolatedCodes.get(digits(mobile));
+  const code = otpRuntime().isolatedCodes.get(digits(mobile));
   if (!code) throw new Error("No isolated OTP challenge for this mobile.");
   return code;
 }
@@ -70,7 +90,7 @@ function issueIsolatedChallenge(mobile: string): { sent: true } {
   }
   const config = readCompassOtpConfig();
   const now = clock();
-  const existing = challenges.get(normalized);
+  const existing = otpRuntime().challenges.get(normalized);
   if (existing && existing.resendAfter > now) {
     throw new CompassJourneyError(
       "OTP_RESEND_COOLDOWN",
@@ -80,7 +100,7 @@ function issueIsolatedChallenge(mobile: string): { sent: true } {
   }
   const otp = generateNumericOtp();
   const salt = randomBytes(16).toString("hex");
-  challenges.set(normalized, {
+  otpRuntime().challenges.set(normalized, {
     mobile: normalized,
     salt,
     hash: hashOtp(otp, salt),
@@ -88,7 +108,7 @@ function issueIsolatedChallenge(mobile: string): { sent: true } {
     attempts: 0,
     resendAfter: now + config.resendCooldownSeconds * 1000,
   });
-  isolatedCodes.set(normalized, otp);
+  otpRuntime().isolatedCodes.set(normalized, otp);
   return { sent: true };
 }
 
@@ -108,7 +128,7 @@ export function verifyCompassCustomerOtp(input: { mobile: string; otp: string })
   if (!/^\d{6}$/.test(input.otp)) return { verified: false };
   if (!isolatedOtpTestTransportEnabled()) return { verified: false };
   const normalized = digits(input.mobile);
-  const challenge = challenges.get(normalized);
+  const challenge = otpRuntime().challenges.get(normalized);
   if (!challenge) return { verified: false };
   const config = readCompassOtpConfig();
   if (challenge.exp < clock() || challenge.attempts >= config.maxAttempts) {
@@ -119,7 +139,7 @@ export function verifyCompassCustomerOtp(input: { mobile: string; otp: string })
     challenge.attempts += 1;
     return { verified: false };
   }
-  isolatedCodes.delete(normalized);
-  challenges.delete(normalized);
+  otpRuntime().isolatedCodes.delete(normalized);
+  otpRuntime().challenges.delete(normalized);
   return { verified: true, otpVerificationToken: issueOtpVerificationProof(normalized) };
 }

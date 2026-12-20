@@ -5,6 +5,7 @@ import type { FoundationCustomerFacts, GovernedFact } from "@/lib/lender-policy-
 import { assessFunding, compareMoney, type FundingAssessment } from "@/lib/lender-policy-evaluation/funding";
 import { predicateNodes, resolvePredicateConsumer } from "@/lib/lender-policy-evaluation/policy-registry";
 import { canonicalPolicyProductCode, isFoundationPolicyProduct, isHomeLoanPolicyProduct, securityPosture } from "@/lib/lender-policy-evaluation/products";
+import { applicantStateMatchesProgramme } from "@/lib/product-programme-operations/pan-india-geography";
 
 export const FOUNDATION_OUTCOMES = [
   "fully_assessed_eligible",
@@ -55,6 +56,15 @@ function membership(fact: GovernedFact<string>, allowed: readonly string[]): Pol
   if (fact.state === "explicitly_unknown") return "explicitly_unknown";
   if (fact.value == null) return "invalid";
   return listed(allowed, fact.value) ? "pass" : "fail";
+}
+
+function geographyMembership(fact: GovernedFact<string>, allowed: readonly string[]): PolicyVerdict {
+  if (allowed.length === 0) return "not_applicable";
+  if (fact.state === "missing") return "missing";
+  if (fact.state === "not_applicable") return "not_applicable";
+  if (fact.state === "explicitly_unknown") return "explicitly_unknown";
+  if (fact.value == null) return "invalid";
+  return applicantStateMatchesProgramme(fact.value, allowed) ? "pass" : "fail";
 }
 
 function numericBand(fact: GovernedFact<number>, min: number | null, max: number | null): PolicyVerdict {
@@ -187,7 +197,7 @@ export function evaluateFoundationProgramme(input: {
     policy("employment", membership(facts.employmentType, programme.employmentTypes)),
     policy("constitution", membership(facts.legalConstitution, programme.legalConstitutions)),
     policy("residency", membership(facts.residency, programme.residencyEligibility)),
-    policy("geographyState", membership(facts.geographyState, programme.geographyStates)),
+    policy("geographyState", geographyMembership(facts.geographyState, programme.geographyStates)),
     policy("age", numericBand(facts.ageYears, programme.minAge, programme.maxAge)),
     policy("cibil", numericBand(facts.cibilScore, programme.minCibil, programme.maxCibil), facts.cibilScore.state === "explicitly_unknown" ? "EXPLICITLY_UNKNOWN" : null),
     policy("programmeMinimum", amountVersusMinimum(facts.requestedAmount, programme.minLoanAmountExact)),

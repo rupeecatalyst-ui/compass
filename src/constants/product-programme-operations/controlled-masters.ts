@@ -4,6 +4,8 @@
  * NRI is residency, never legal constitution.
  */
 
+import { GOVERNED_PROPERTY_CATEGORIES } from "@/constants/product-journey/property-category";
+
 export const PROGRAMME_EMPLOYMENT_TYPES = [
   { id: "salaried", label: "Salaried", family: "salaried" as const },
   {
@@ -68,9 +70,20 @@ export const PROGRAMME_PROPERTY_TYPES = [
   { id: "not_applicable", label: "Not applicable" },
 ] as const;
 
-export const PROGRAMME_PROPERTY_CATEGORIES = [
-  { id: "residential", label: "Residential" },
-] as const;
+/**
+ * Programme property categories reuse the governed journey classification.
+ * Do not introduce a second property master.
+ */
+const PROGRAMME_PROPERTY_CATEGORY_LABELS: Record<(typeof GOVERNED_PROPERTY_CATEGORIES)[number], string> = {
+  residential: "Residential",
+  commercial: "Commercial",
+  plot: "Plot",
+};
+
+export const PROGRAMME_PROPERTY_CATEGORIES = GOVERNED_PROPERTY_CATEGORIES.map((id) => ({
+  id,
+  label: PROGRAMME_PROPERTY_CATEGORY_LABELS[id],
+}));
 
 export const PROGRAMME_CONSTRUCTION_STATUSES = [
   { id: "ready", label: "Ready" },
@@ -88,6 +101,10 @@ export const PROGRAMME_BENCHMARKS = [
   { id: "mclr", label: "MCLR" },
   { id: "eblr", label: "EBLR" },
   { id: "base_rate", label: "Base Rate" },
+  { id: "brllr", label: "BRLLR" },
+  { id: "rllr", label: "RLLR" },
+  { id: "cblr", label: "CBLR" },
+  { id: "rblr", label: "RBLR" },
   { id: "not_applicable", label: "Not applicable" },
 ] as const;
 

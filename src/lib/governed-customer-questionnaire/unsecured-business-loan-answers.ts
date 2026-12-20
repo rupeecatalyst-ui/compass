@@ -10,6 +10,7 @@ import { compareMoney } from "@/lib/lender-policy-evaluation/funding";
 import type { PublicCibilAnswer } from "@/lib/governed-customer-questionnaire/cibil-band";
 import type { AnswerBag } from "@/lib/governed-customer-questionnaire/personal-loan-answers";
 import { unsecuredBusinessLoanJourneyDraft } from "@/lib/governed-customer-questionnaire/unsecured-business-loan-draft";
+import { applyInitialResidentScope } from "@/lib/governed-customer-questionnaire/initial-programme-scope";
 import { UNSECURED_BUSINESS_LOAN_PUBLIC_DISCOVERY } from "@/lib/unsecured-business-loan-assessment/calculate";
 
 export type { AnswerBag };
@@ -158,6 +159,7 @@ export function validateUnsecuredBusinessLoanAnswers(
   else if (repayment) facts.repaymentHistory = knownFact(repayment);
   if (!unsecuredBusinessLoanFieldVisible("delayedEmiCount", bag)) facts.delayedEmiCount = notApplicableFact();
   else if (text(bag, "delayedEmiCount")) facts.delayedEmiCount = knownFact(text(bag, "delayedEmiCount"));
+  applyInitialResidentScope(facts);
   return {
     ok: true,
     facts,

@@ -10,6 +10,10 @@ import { productProgrammeOperationsService } from "../server/services/product-pr
 import { evaluateProgrammeCompleteness } from "../src/lib/product-programme-operations/completeness";
 import { programRecordToStructuredPayload } from "../src/lib/product-programme-operations/to-registry-input";
 import { resolvePilotOrganizationId } from "../server/repositories/ecm/organization.repository";
+import { resolveEdieCertifiedChecklist } from "../src/lib/edie-certified/resolve-checklist";
+import { tryResolveEdieProductRef } from "../src/lib/edie-certified/resolve-context";
+import type { EdieCustomerCategory } from "../src/types/edie-certified-rules";
+import type { AdditionalEligibilityFilters } from "../src/lib/product-programme-operations/additional-eligibility-filters/types";
 
 const SOURCE =
   "Management-approved indicative commercial input, 19 December 2026. Not a lender-confirmed sanction rate. Missing lender-specific policy was left blank.";
@@ -55,6 +59,97 @@ const UBL_APPROVED_NAMES = [
 
 type Draft = Record<string, unknown>;
 
+function vintageFilter(fieldId: string, months: number): AdditionalEligibilityFilters {
+  return {
+    version: 1,
+    root: {
+      kind: "group",
+      id: `${fieldId}-root`,
+      combinator: "AND",
+      children: [{
+        kind: "predicate",
+        id: `${fieldId}-min`,
+        fieldId,
+        operator: "GREATER_THAN_OR_EQUAL",
+        value: months,
+      }],
+    },
+  };
+}
+
+function experienceFilters(): AdditionalEligibilityFilters {
+  return {
+    version: 1,
+    root: {
+      kind: "group",
+      id: "pl-experience-root",
+      combinator: "AND",
+      children: [
+        {
+          kind: "predicate",
+          id: "pl-total-experience",
+          fieldId: "totalWorkExperienceMonths",
+          operator: "GREATER_THAN_OR_EQUAL",
+          value: 24,
+        },
+        {
+          kind: "predicate",
+          id: "pl-current-organisation",
+          fieldId: "currentOrganisationExperienceMonths",
+          operator: "GREATER_THAN_OR_EQUAL",
+          value: 12,
+        },
+      ],
+    },
+  };
+}
+
+function educationVintageFilter(): AdditionalEligibilityFilters {
+  return {
+    version: 1,
+    root: {
+      kind: "group",
+      id: "el-vintage-root",
+      combinator: "OR",
+      children: [
+        {
+          kind: "predicate",
+          id: "el-salaried",
+          fieldId: "employment",
+          operator: "EQUALS",
+          value: "salaried",
+        },
+        {
+          kind: "predicate",
+          id: "el-vintage",
+          fieldId: "businessVintageMonths",
+          operator: "GREATER_THAN_OR_EQUAL",
+          value: 24,
+        },
+      ],
+    },
+  };
+}
+
+function edieDocumentTypeIds(productCode: string, categories: EdieCustomerCategory[]): string[] {
+  const resolved = tryResolveEdieProductRef(productCode);
+  if (!resolved.ok) return [];
+  const ids = new Set<string>();
+  for (const customerCategory of categories) {
+    const checklist = resolveEdieCertifiedChecklist({
+      productRef: resolved.productRef,
+      customerCategory,
+      transactionType: "fresh",
+      workflowStage: "login",
+      constitution: customerCategory === "company" ? "private_limited" : "individual",
+    });
+    for (const item of checklist.items) {
+      if (item.mandatory || item.critical) ids.add(item.typeRef);
+    }
+  }
+  return [...ids];
+}
+
 function assertIsolatedDatabase(): void {
   const url = process.env.DATABASE_URL ?? "";
   if (!url.includes("127.0.0.1:51081") || /supabase|pooler|hostinger|rupeecatalyst|amazonaws/i.test(url)) {
@@ -87,6 +182,7 @@ function baseDraft(input: {
   propertyCategories: string[];
   propertyTypes: string[];
   filters: unknown;
+  documents: string[];
 }): Draft {
   return {
     lenderId: input.lenderId,
@@ -117,7 +213,7 @@ function baseDraft(input: {
     maxLtvExact: input.maxLtv,
     rateType: null,
     benchmarkCode: null,
-    requiredDocumentTypeIds: [],
+    requiredDocumentTypeIds: input.documents,
     policyVersionId: null,
     effectiveFrom: null,
     reviewAt: null,
@@ -212,7 +308,8 @@ async function main() {
           minRoi: null,
           propertyCategories: [],
           propertyTypes: ["not_applicable"],
-          filters: null,
+          filters: experienceFilters(),
+          documents: edieDocumentTypeIds("PERSONAL_LOAN", ["salaried"]),
         }),
       });
     }
@@ -240,7 +337,8 @@ async function main() {
           minRoi: null,
           propertyCategories: ["residential"],
           propertyTypes: [],
-          filters: null,
+          filters: vintageFilter("businessVintageMonths", 24),
+          documents: edieDocumentTypeIds("LAP", ["self_employed"]),
         }),
       });
     }
@@ -268,7 +366,8 @@ async function main() {
           minRoi: UBL_INDICATIVE_ROI[lender.code] ?? null,
           propertyCategories: [],
           propertyTypes: ["not_applicable"],
-          filters: null,
+          filters: vintageFilter("businessVintageMonths", 36),
+          documents: edieDocumentTypeIds("BUSINESS_LOAN_UNSECURED", ["self_employed", "company"]),
         }),
       });
     }
@@ -296,7 +395,8 @@ async function main() {
           minRoi: null,
           propertyCategories: ["residential"],
           propertyTypes: [],
-          filters: null,
+          filters: educationVintageFilter(),
+          documents: edieDocumentTypeIds("EDUCATION_LOAN", ["salaried", "self_employed"]),
         }),
       });
     }
@@ -325,7 +425,8 @@ async function main() {
           minRoi: null,
           propertyCategories: productCode === "WORKING_CAPITAL_SECURED" ? ["residential"] : [],
           propertyTypes: productCode === "WORKING_CAPITAL_UNSECURED" ? ["not_applicable"] : [],
-          filters: null,
+          filters: vintageFilter("businessVintageMonths", 36),
+          documents: [],
         }),
       });
     }
@@ -384,7 +485,10 @@ async function main() {
     "A second Education Loan programme for the unsecured profile cannot be created for the same lender while the secured programme uses the same employment category. The existing uniqueness rule rejected that second record.",
     "Working Capital age, tenure, CIBIL, turnover, DBR, LTV and ROI are lender-specific and were left blank.",
     "Working Capital secured LTV was not given a universal value.",
-    "Personal Loan experience minimums and LAP, Unsecured Business Loan and Working Capital vintage minimums were not stored as programme filters. Those fields are not available on the current product module until the journey fields are published.",
+    "Personal Loan experience and LAP, Unsecured Business Loan, Education Loan and Working Capital vintage minima are stored as additional eligibility filters on the existing programme records.",
+    "Working Capital has no EDIE Phase 1 certified document checklist, so a programme document overlay was not invented.",
+    "Published Credit and Risk policy versions exist only for Home Loan. The five newer products have no published policy version to attach.",
+    "Active lender recommendation categories exist for 9 lenders. Most five-product lenders have no active category, which publication requires.",
     "Home Loan Balance Transfer minimum ROI differs from the corresponding Home Loan programme for Bank of India, Bank of Maharashtra and HSBC. Those published rates were left unchanged because a balance-transfer difference may be a product-specific condition.",
   ];
 

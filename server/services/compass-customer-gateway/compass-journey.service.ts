@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { readCompassOtpConfig } from "@/lib/compass-otp/adapter";
+import { compassOtpChallengeAvailable } from "@/lib/compass-otp/adapter";
 import {
   omitSensitiveResumeAnswers,
   quarantineInapplicableAnswers,
@@ -118,6 +118,7 @@ import { evaluateWorkingCapitalPreliminaryGate } from "@/lib/governed-customer-q
 import { roiCategoryAuthorityStatement } from "@/lib/lender-category-gate/roi-category-configuration";
 import { loadRoiCategoryRows } from "@server/services/roi-category-configuration/roi-category-configuration.service";
 import { loadCommercialScoringRows } from "@server/services/commercial-scoring-configuration/commercial-scoring-configuration.service";
+import { loadPublishedFoundationProgrammes } from "./compass-published-programmes.service";
 import {
   authoritativeAdvantageBase,
   usesHomeLoanRecommendationEngine,
@@ -629,7 +630,7 @@ export const compassJourneyService = {
     const otpOn = journeyConfig.otpVerification === "on";
     if (otpOn) {
       if (
-        !readCompassOtpConfig().deliveryEnabled ||
+        !compassOtpChallengeAvailable() ||
         !hasOtpVerificationProof(input.mobile, input.otpVerificationToken)
       ) {
         throw new CompassJourneyError(
@@ -1126,7 +1127,8 @@ export const compassJourneyService = {
         ? null
         : await resolvePublishedJourney(organizationId, definition.enterpriseProductCode, pin);
     if (definition.enterpriseProductCode === "PERSONAL_LOAN") {
-      const governed = executePersonalLoanJourney({ answers: readinessAnswers, roiRows: roiCategoryRows, scoringRows });
+      const programmes = await loadPublishedFoundationProgrammes(organizationId, ["PERSONAL_LOAN"]);
+      const governed = executePersonalLoanJourney({ answers: readinessAnswers, programmes, roiRows: roiCategoryRows, scoringRows });
       if (governed.errors.length > 0) {
         throw new CompassJourneyError(
           governed.errors[0] ?? "INVALID_ANSWER",
@@ -1137,7 +1139,8 @@ export const compassJourneyService = {
       recommendations = governed.recommendations;
       advantage = null;
     } else if (definition.enterpriseProductCode === "LAP") {
-      const governed = executeLapJourney({ answers: readinessAnswers, roiRows: roiCategoryRows, scoringRows });
+      const programmes = await loadPublishedFoundationProgrammes(organizationId, ["LAP"]);
+      const governed = executeLapJourney({ answers: readinessAnswers, programmes, roiRows: roiCategoryRows, scoringRows });
       if (governed.errors.length > 0) {
         throw new CompassJourneyError(
           governed.errors[0] ?? "INVALID_ANSWER",
@@ -1148,14 +1151,21 @@ export const compassJourneyService = {
       recommendations = governed.recommendations;
       advantage = null;
     } else if (definition.enterpriseProductCode === "BUSINESS_LOAN_UNSECURED") {
-      const governed = executeUnsecuredBusinessLoanJourney({ answers: readinessAnswers, roiRows: roiCategoryRows, scoringRows });
+      const programmes = await loadPublishedFoundationProgrammes(organizationId, ["BUSINESS_LOAN_UNSECURED"]);
+      const governed = executeUnsecuredBusinessLoanJourney({ answers: readinessAnswers, programmes, roiRows: roiCategoryRows, scoringRows });
       if (governed.errors.length > 0) {
         throw new CompassJourneyError(governed.errors[0] ?? "INVALID_ANSWER", "Those answers cannot be assessed together.", 400);
       }
       recommendations = governed.recommendations;
       advantage = null;
     } else if (definition.enterpriseProductCode === "EDUCATION_LOAN") {
-      const governed = executeEducationLoanJourney({ answers: readinessAnswers, roiCategoryRows, scoringRows });
+      const published = await loadPublishedFoundationProgrammes(organizationId, ["EDUCATION_LOAN"]);
+      const governed = executeEducationLoanJourney({
+        answers: readinessAnswers,
+        programmes: published.map((row) => ({ ...row.programme, label: row.lenderName })),
+        roiCategoryRows,
+        scoringRows,
+      });
       roiCategoryStatement = roiCategoryAuthorityStatement(governed.roiCategoryConfiguration);
       if (governed.errors.length > 0) {
         throw new CompassJourneyError(governed.errors[0] ?? "INVALID_ANSWER", "Those answers cannot be assessed together.", 400);
@@ -1163,8 +1173,20 @@ export const compassJourneyService = {
       recommendations = governed.recommendations;
       advantage = null;
     } else if (definition.enterpriseProductCode === "WORKING_CAPITAL_SECURED" || definition.enterpriseProductCode === "WORKING_CAPITAL_UNSECURED") {
+      const published = await loadPublishedFoundationProgrammes(organizationId, [
+        "WORKING_CAPITAL_SECURED",
+        "WORKING_CAPITAL_UNSECURED",
+      ]);
       const governed = executeWorkingCapitalJourney({
         answers: readinessAnswers,
+        programmes: published.map((row) => ({
+          programmeId: row.programme.code,
+          productCode: row.programme.productCode ?? "",
+          lenderId: row.programme.lenderId,
+          lenderName: row.lenderName,
+          minRoiExact: row.programme.minRoiExact,
+          maxLoanAmountExact: row.programme.maxLoanAmountExact,
+        })),
         roiCategoryRows,
         scoringRows,
         productCode: classifyWorkingCapitalProduct(String(readinessAnswers.collateralChoice ?? "")) ?? definition.enterpriseProductCode,

@@ -14,6 +14,7 @@ import {
   PERSONAL_LOAN_PUBLIC_EMPLOYMENT_HIDDEN,
   personalLoanJourneyDraft,
 } from "@/lib/governed-customer-questionnaire/personal-loan-draft";
+import { applyInitialResidentScope } from "@/lib/governed-customer-questionnaire/initial-programme-scope";
 
 export type AnswerBag = Record<string, string | number | boolean | null | undefined>;
 
@@ -167,6 +168,7 @@ export function validatePersonalLoanAnswers(bag: AnswerBag, mode: "partial" | "c
   if (residence) facts.residenceClassification = knownFact(residence);
   if (!personalLoanFieldVisible("delayedEmiCount", bag)) facts.delayedEmiCount = notApplicableFact();
   else if (text(bag, "delayedEmiCount")) facts.delayedEmiCount = knownFact(text(bag, "delayedEmiCount"));
+  applyInitialResidentScope(facts, "individual");
 
   const captured: Record<string, string> = {};
   if (residence) captured.residenceAccommodation = residence;

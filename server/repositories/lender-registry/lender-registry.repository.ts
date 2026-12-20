@@ -1070,6 +1070,9 @@ export class LenderRegistryRepository {
         productCode: input.productCode?.trim() || null,
         label: input.label,
         employmentType,
+        propertyTypes: input.propertyTypes ?? [],
+        propertyCategories: input.propertyCategories ?? [],
+        maxLtvExact: input.maxLtvExact ?? null,
       };
       const [left, right] = programmeAdvisoryLockPair(programmeFamilyKey(candidate));
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(${left}::integer, ${right}::integer)`;
@@ -1212,6 +1215,9 @@ export class LenderRegistryRepository {
         productCode: input.productCode === undefined ? fresh.productCode : input.productCode,
         label: input.label ?? fresh.label,
         employmentType: input.employmentType === undefined ? fresh.employmentType : input.employmentType,
+        propertyTypes: input.propertyTypes === undefined ? mapProgramRow(fresh).propertyTypes : input.propertyTypes,
+        propertyCategories: input.propertyCategories === undefined ? mapProgramRow(fresh).propertyCategories : input.propertyCategories,
+        maxLtvExact: input.maxLtvExact === undefined ? mapProgramRow(fresh).maxLtvExact : input.maxLtvExact,
       };
       const [left, right] = programmeAdvisoryLockPair(programmeFamilyKey(candidate));
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(${left}::integer, ${right}::integer)`;

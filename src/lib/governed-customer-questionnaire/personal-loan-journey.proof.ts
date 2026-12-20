@@ -144,7 +144,9 @@ if (facts.ok) {
   assert.equal(facts.facts.currentOrganisationExperienceMonths.value, 36);
   assert.equal(facts.facts.cibilScore.state, "missing");
   assert.equal(facts.captured.residenceAccommodation, "rented");
-  assert.equal(facts.facts.residency.state, "missing");
+  assert.equal(facts.facts.residency.state, "known");
+  assert.equal(facts.facts.residency.value, "resident");
+  assert.equal(facts.facts.legalConstitution.value, "individual");
   assert.equal(facts.facts.residenceClassification.value, "rented");
   assert.equal(facts.facts.delayedEmiCount.state, "not_applicable");
 }

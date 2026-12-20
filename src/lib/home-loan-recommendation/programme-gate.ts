@@ -40,6 +40,42 @@ export function programmeMatchesCustomerProduct(
   return recommendationProductCodesEquivalent(programmeProductCode, customerProductCode);
 }
 
+const BUSINESS_UTC_OFFSET = "+05:30";
+
+function parsedInstant(value: Date | string): Date | null {
+  const parsed = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function dateOnlyCalendar(value: Date | string, parsed: Date): string | null {
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) return value.trim();
+  if (
+    parsed.getUTCHours() === 0
+    && parsed.getUTCMinutes() === 0
+    && parsed.getUTCSeconds() === 0
+    && parsed.getUTCMilliseconds() === 0
+  ) {
+    return parsed.toISOString().slice(0, 10);
+  }
+  return null;
+}
+
+/** Date-only activation dates take effect at the start of that calendar date in India. */
+function effectiveFromInstant(value: Date | string): Date | null {
+  const parsed = parsedInstant(value);
+  if (!parsed) return null;
+  const calendar = dateOnlyCalendar(value, parsed);
+  return calendar ? new Date(`${calendar}T00:00:00${BUSINESS_UTC_OFFSET}`) : parsed;
+}
+
+/** Date-only end dates remain available through that calendar date in India. */
+function effectiveUntilInstant(value: Date | string): Date | null {
+  const parsed = parsedInstant(value);
+  if (!parsed) return null;
+  const calendar = dateOnlyCalendar(value, parsed);
+  return calendar ? new Date(`${calendar}T23:59:59.999${BUSINESS_UTC_OFFSET}`) : parsed;
+}
+
 export function isProgrammeAvailableForPublicRecommendation(
   program: ProgrammeGateInput,
   now = new Date(),
@@ -54,12 +90,12 @@ export function isProgrammeAvailableForPublicRecommendation(
   if (program.calculationComplete === false) {
     reasons.push("Programme does not contain sufficient verified data for the required calculation.");
   }
-  const from = program.effectiveFrom ? new Date(program.effectiveFrom) : null;
-  const until = program.effectiveUntil ? new Date(program.effectiveUntil) : null;
-  if (from && !Number.isNaN(from.getTime()) && from.getTime() > now.getTime()) {
+  const from = program.effectiveFrom ? effectiveFromInstant(program.effectiveFrom) : null;
+  const until = program.effectiveUntil ? effectiveUntilInstant(program.effectiveUntil) : null;
+  if (from && from.getTime() > now.getTime()) {
     reasons.push("Programme effective-from date is in the future.");
   }
-  if (until && !Number.isNaN(until.getTime()) && until.getTime() < now.getTime()) {
+  if (until && until.getTime() < now.getTime()) {
     reasons.push("Programme effective period has ended.");
   }
   return { passed: reasons.length === 0, reasons };

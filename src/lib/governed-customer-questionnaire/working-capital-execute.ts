@@ -1,7 +1,7 @@
 import type { CompassRecommendationCardDto, CompassRecommendationsDto } from "@/types/compass-customer-gateway";
-import { workingCapitalConductMarks } from "@/lib/commercial-intelligence/bands";
+import { cibilMarks, workingCapitalConductMarks } from "@/lib/commercial-intelligence/bands";
 import { resolveEffectiveCommercialScoring, type CommercialScoringConfigurationRow } from "@/lib/commercial-intelligence/scoring-configuration";
-import { orderCustomerRecommendations } from "@/lib/customer-recommendation-order/order";
+import { orderWorkingCapitalRecommendations } from "@/lib/customer-recommendation-order/working-capital-order";
 import { compareMoney } from "@/lib/lender-policy-evaluation/funding";
 import {
   WORKING_CAPITAL_EXECUTIVE_MESSAGE,
@@ -119,7 +119,14 @@ function assessedProductCodes(choice: string, programmes: Array<{ productCode: s
 
 export function executeWorkingCapitalJourney(input: {
   answers: AnswerBag;
-  programmes?: Array<{ programmeId: string; productCode: string; lenderName?: string; minRoiExact?: string | null }>;
+  programmes?: Array<{
+    programmeId: string;
+    productCode: string;
+    lenderId?: string | null;
+    lenderName?: string;
+    minRoiExact?: string | null;
+    maxLoanAmountExact?: string | null;
+  }>;
   vintageYears?: string;
   productCode?: string;
   roiCategoryRows?: readonly RoiCategoryConfigurationRow[];
@@ -229,34 +236,75 @@ export function executeWorkingCapitalJourney(input: {
     scoring.status === "effective" ? scoring.contract : null,
   );
   const result = closed([], "continue", applicable, assessed, roiCategoryConfiguration);
-  const cards = projectWorkingCapitalCards(input.answers, input.programmes ?? [], conductMark.status === "pending");
+  const bureauMark = cibilMarks({
+    firstTimeBorrower: false,
+    exactScore: null,
+    band: null,
+    state: "missing",
+    contract: scoring.status === "effective" ? scoring.contract : null,
+  });
+  const scopedProgrammes = (input.programmes ?? []).filter((programme) =>
+    !profileProduct || programme.productCode === profileProduct,
+  );
+  const cards = projectWorkingCapitalCards(input.answers, scopedProgrammes);
   if (cards.length === 0 || roiCategoryConfiguration.status !== "effective") return result;
   return {
     ...result,
+    pending: conductMark.status === "pending" ? [...result.pending, conductMark.reason] : result.pending,
     recommendations: {
       ...result.recommendations,
       status: "ready",
-      message: "Preliminary Working Capital guidance. Bureau assessment remains pending, so no match percent is published.",
+      message: bureauMark.status === "pending"
+        ? "Preliminary Working Capital guidance. Bureau assessment remains pending because no universal individual CIBIL is captured and CMR is not asked, so no match percent is published."
+        : "Preliminary Working Capital guidance. Bureau assessment remains pending, so no match percent is published.",
       cards,
     },
   };
 }
 
+function existingFacilities(raw: string): Array<{ lenderId?: string; rateOrCommission?: string }> {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as Array<{ lenderId?: string; rateOrCommission?: string }>;
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 function projectWorkingCapitalCards(
   answers: AnswerBag,
-  programmes: Array<{ programmeId: string; productCode: string; lenderName?: string; minRoiExact?: string | null }>,
-  bureauPending: boolean,
+  programmes: Array<{
+    programmeId: string;
+    productCode: string;
+    lenderId?: string | null;
+    lenderName?: string;
+    minRoiExact?: string | null;
+    maxLoanAmountExact?: string | null;
+  }>,
 ): CompassRecommendationCardDto[] {
   const visible = programmes.filter((programme) => programme.lenderName && programme.minRoiExact);
-  if (!bureauPending || visible.length === 0) return [];
+  if (visible.length === 0) return [];
   const requested = text(answers, "fundingRequirement");
-  const ordered = orderCustomerRecommendations(visible.map((programme) => ({
+  const facilities = existingFacilities(text(answers, "existingFacilities"));
+  const existingRates = facilities
+    .map((row) => row.rateOrCommission ?? "")
+    .filter((value) => /^\d+(\.\d+)?$/.test(value));
+  const ordered = orderWorkingCapitalRecommendations(visible.map((programme) => ({
     programmeId: programme.programmeId,
+    lenderId: programme.lenderId ?? null,
     lenderName: programme.lenderName ?? programme.programmeId,
     minRoiExact: programme.minRoiExact ?? null,
-    assessmentState: "preliminary" as const,
-    tentativeEligibleOffer: null,
-  })));
+    maxLoanAmountExact: programme.maxLoanAmountExact ?? null,
+  })), {
+    fundingObjective: text(answers, "fundingObjective"),
+    hasExistingFacilities: text(answers, "hasExistingFacilities") === "yes",
+    existingLenderIds: facilities.map((row) => row.lenderId ?? "").filter(Boolean),
+    existingLenderNames: facilities.map((row) => row.lenderId ?? "").filter(Boolean),
+    existingRateExact: existingRates[0] ?? null,
+    requestedAmount: requested || null,
+    fundingPurposes: selectedValues(text(answers, "fundingPurpose")),
+  });
   return ordered.map((identity, index) => ({
     lenderRef: `lender:${identity.programmeId}`,
     displayName: identity.lenderName,

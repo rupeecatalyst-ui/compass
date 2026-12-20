@@ -4,7 +4,8 @@ import {
   compassGatewayError,
   compassGatewaySuccess,
 } from "@/lib/compass-customer-gateway/route-utils";
-import { requestCompassCustomerOtp, verifyCompassCustomerOtp } from "@server/services/compass-customer-gateway/compass-otp.service";
+import { isolatedOtpTestTransportEnabled } from "@/lib/compass-otp/adapter";
+import { readIsolatedOtpTestCode, requestCompassCustomerOtp, verifyCompassCustomerOtp } from "@server/services/compass-customer-gateway/compass-otp.service";
 import { toCompassGatewayFailure } from "@server/services/compass-customer-gateway/compass-journey-errors";
 import { assertCompassCustomerRateLimit } from "@server/services/compass-customer-gateway/compass-customer-rate-limit";
 
@@ -21,6 +22,16 @@ export async function POST(request: NextRequest) {
         otpVerificationToken: result.otpVerificationToken ?? null,
         error: result.verified ? null : "That code was not accepted.",
       });
+    }
+    if (body.action === "isolated-read") {
+      if (!isolatedOtpTestTransportEnabled()) {
+        return compassGatewayError(404, "NOT_FOUND", "Not found.");
+      }
+      try {
+        return compassGatewaySuccess({ code: readIsolatedOtpTestCode(body.mobile || "") });
+      } catch {
+        return compassGatewayError(404, "NOT_FOUND", "Not found.");
+      }
     }
     const requested = requestCompassCustomerOtp(body.mobile || "");
     return compassGatewaySuccess({ sent: requested.sent });

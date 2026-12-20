@@ -15,6 +15,7 @@ import {
 } from "@/lib/product-recommendation/field-projection";
 import type { ProjectedRecommendationField } from "@/lib/product-recommendation/types";
 import type { ProductJourneyFieldRow } from "@/types/product-journey-definition";
+import { resolvePredicateConsumer } from "@/lib/lender-policy-evaluation/policy-registry";
 import { constraintKeyForField } from "./programme-constraints";
 import type { FilterFieldOption, FilterFieldValueType } from "./types";
 
@@ -104,7 +105,15 @@ export function assertFilterFieldsAreModuleScoped(input: {
     const row = node as Record<string, unknown>;
     if (row.kind === "predicate") {
       const fieldId = String(row.fieldId ?? "");
-      if (fieldId && !allowed.has(fieldId)) return fieldId;
+      if (fieldId && !allowed.has(fieldId)) {
+        const consumer = resolvePredicateConsumer({
+          kind: "predicate",
+          id: "module-scope",
+          fieldId,
+          operator: "EQUALS",
+        });
+        if (!consumer.ok) return fieldId;
+      }
       return null;
     }
     if (Array.isArray(row.children)) {

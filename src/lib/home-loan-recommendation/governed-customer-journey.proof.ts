@@ -114,6 +114,27 @@ assert.equal(
   }).passed,
   false,
 );
+assert.equal(
+  isProgrammeAvailableForPublicRecommendation(
+    { ...programme, effectiveFrom: "2026-12-20" },
+    new Date("2026-12-19T19:16:00.000Z"),
+  ).passed,
+  true,
+);
+assert.equal(
+  isProgrammeAvailableForPublicRecommendation(
+    { ...programme, effectiveFrom: new Date("2026-12-20T00:00:00.000Z") },
+    new Date("2026-12-19T18:00:00.000Z"),
+  ).passed,
+  false,
+);
+assert.equal(
+  isProgrammeAvailableForPublicRecommendation(
+    { ...programme, effectiveUntil: "2026-12-20" },
+    new Date("2026-12-20T18:00:00.000Z"),
+  ).passed,
+  true,
+);
 assert.deepEqual(customerProgrammeInventoryFilter(), {
   isDeleted: false,
   enabled: true,

@@ -23,7 +23,8 @@ export function foundationCompletenessErrors(payload: StructuredProgrammePayload
     });
   }
   if (posture === "secured") {
-    if (payload.maxLtvExact == null) {
+    // Working Capital LTV follows the secured lender's collateral policy. A universal percentage is not required.
+    if (code !== "WORKING_CAPITAL_SECURED" && payload.maxLtvExact == null) {
       errors.push({ field: "maxLtvExact", message: "Secured programmes require an LTV policy." });
     }
     if (!hasCollateral(payload)) {

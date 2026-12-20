@@ -30,7 +30,7 @@ export type CompassJourneyFieldDef = {
   children?: Array<{
     fieldId: string;
     label: string;
-    fieldType: CompassJourneyFieldType;
+    fieldType: CompassJourneyFieldType | "searchable_master";
     options?: { value: string; label: string }[];
     visibleWhen?: { op: string; fieldId?: string; value?: string | number | boolean; conditions?: unknown[] };
     requiredWhen?: { op: string; fieldId?: string; value?: string | number | boolean; conditions?: unknown[] };

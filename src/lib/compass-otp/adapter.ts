@@ -55,7 +55,16 @@ export function verifyHashedOtp(input: { otp: string; salt: string; hash: string
 }
 
 export function compassOtpUiEnabled(): boolean {
-  return readCompassOtpConfig().deliveryEnabled;
+  return compassOtpChallengeAvailable();
+}
+
+/**
+ * Customer journeys may issue a challenge when production SMS delivery is on,
+ * or when the isolated certification transport is on. Isolated transport never
+ * turns production delivery on.
+ */
+export function compassOtpChallengeAvailable(): boolean {
+  return readCompassOtpConfig().deliveryEnabled || isolatedOtpTestTransportEnabled();
 }
 
 /**

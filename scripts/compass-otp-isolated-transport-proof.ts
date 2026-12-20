@@ -16,6 +16,10 @@ assert.equal(otp.verifyCompassCustomerOtp({ mobile: "9000000001", otp: "000000" 
 assert.throws(() => otp.readIsolatedOtpTestCode("9000000001"));
 
 process.env.COMPASS_OTP_TEST_TRANSPORT = "isolated";
+const adapter = await import("../src/lib/compass-otp/adapter.ts");
+assert.equal(adapter.readCompassOtpConfig().deliveryEnabled, false);
+assert.equal(adapter.isolatedOtpTestTransportEnabled(), true);
+assert.equal(adapter.compassOtpChallengeAvailable(), true);
 let now = 1_700_000_000_000;
 otp.setIsolatedOtpClock(() => now);
 
@@ -65,6 +69,8 @@ for (let attempt = 0; attempt < 5; attempt += 1) {
 assert.equal(otp.verifyCompassCustomerOtp({ mobile: mobileA, otp: locked }).verified, false);
 
 process.env.NODE_ENV = "production";
+assert.equal(adapter.isolatedOtpTestTransportEnabled(), false);
+assert.equal(adapter.compassOtpChallengeAvailable(), false);
 try {
   otp.requestCompassCustomerOtp(mobileB);
   assert.fail("production OTP request must stay closed");

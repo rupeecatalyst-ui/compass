@@ -1,0 +1,491 @@
+{
+  "reviewDateCheck": "2027-12-19",
+  "results": [
+    {
+      "code": "CFG_PL_HDFC",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "CFG_PL_ICICI",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "CFG_PL_AXIS",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "CFG_PL_SBI",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "CFG_PL_KOTAK",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "CFG_PL_BAJAJ_FINANCE",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "CFG_PL_FEDERAL",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "CFG_LAP_HDFC",
+      "complete": false,
+      "missing": [
+        "minIncomeExact"
+      ],
+      "published": false,
+      "publishError": null
+    },
+    {
+      "code": "CFG_LAP_ICICI",
+      "complete": false,
+      "missing": [
+        "minIncomeExact"
+      ],
+      "published": false,
+      "publishError": null
+    },
+    {
+      "code": "CFG_LAP_AXIS",
+      "complete": false,
+      "missing": [
+        "minIncomeExact"
+      ],
+      "published": false,
+      "publishError": null
+    },
+    {
+      "code": "CFG_LAP_SBI",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "CFG_LAP_BOI",
+      "complete": false,
+      "missing": [
+        "minIncomeExact"
+      ],
+      "published": false,
+      "publishError": null
+    },
+    {
+      "code": "CFG_LAP_BOM",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "CFG_LAP_KOTAK",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_HDFC",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_FEDERAL",
+      "complete": false,
+      "missing": [
+        "rateType",
+        "benchmarkCode"
+      ],
+      "published": false,
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_KOTAK",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_ICICI",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_AXIS",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_LT_FINANCE",
+      "complete": false,
+      "missing": [
+        "rateType",
+        "benchmarkCode"
+      ],
+      "published": false,
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_TATA_CAPITAL",
+      "complete": false,
+      "missing": [
+        "rateType",
+        "benchmarkCode"
+      ],
+      "published": false,
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_IDFC_FIRST",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_ADITYA_BIRLA_FINANCE",
+      "complete": false,
+      "missing": [
+        "rateType",
+        "benchmarkCode"
+      ],
+      "published": false,
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_POONAWALLA",
+      "complete": false,
+      "missing": [
+        "rateType",
+        "benchmarkCode"
+      ],
+      "published": false,
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_INDUSIND",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_BAJAJ_FINANCE",
+      "complete": true,
+      "missing": [],
+      "published": true,
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_HDB_FINANCIAL",
+      "complete": false,
+      "missing": [
+        "rateType",
+        "benchmarkCode"
+      ],
+      "published": false,
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_HERO_FINCORP",
+      "complete": false,
+      "missing": [
+        "rateType",
+        "benchmarkCode"
+      ],
+      "published": false,
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_LND000002",
+      "complete": false,
+      "missing": [
+        "rateType",
+        "benchmarkCode",
+        "requiredDocumentTypeIds"
+      ],
+      "published": false,
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_LND000003",
+      "complete": false,
+      "missing": [
+        "rateType",
+        "benchmarkCode",
+        "requiredDocumentTypeIds"
+      ],
+      "published": false,
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_LND000004",
+      "complete": false,
+      "missing": [
+        "rateType",
+        "benchmarkCode",
+        "requiredDocumentTypeIds"
+      ],
+      "published": false,
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_LND000005",
+      "complete": false,
+      "missing": [
+        "rateType",
+        "benchmarkCode",
+        "requiredDocumentTypeIds"
+      ],
+      "published": false,
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_LND000006",
+      "complete": false,
+      "missing": [
+        "rateType",
+        "benchmarkCode",
+        "requiredDocumentTypeIds"
+      ],
+      "published": false,
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_LND000007",
+      "complete": false,
+      "missing": [
+        "rateType",
+        "benchmarkCode",
+        "requiredDocumentTypeIds"
+      ],
+      "published": false,
+      "publishError": null
+    }
+  ],
+  "remainingDrafts": 582,
+  "remainingErrors": [],
+  "published": [
+    "CFG_PL_HDFC",
+    "CFG_PL_ICICI",
+    "CFG_PL_AXIS",
+    "CFG_PL_SBI",
+    "CFG_PL_KOTAK",
+    "CFG_PL_BAJAJ_FINANCE",
+    "CFG_PL_FEDERAL",
+    "CFG_LAP_SBI",
+    "CFG_LAP_BOM",
+    "CFG_LAP_KOTAK",
+    "CFG_UBL_HDFC",
+    "CFG_UBL_KOTAK",
+    "CFG_UBL_ICICI",
+    "CFG_UBL_AXIS",
+    "CFG_UBL_IDFC_FIRST",
+    "CFG_UBL_INDUSIND",
+    "CFG_UBL_BAJAJ_FINANCE"
+  ],
+  "exceptions": [
+    {
+      "code": "CFG_LAP_HDFC",
+      "complete": false,
+      "missing": [
+        "minIncomeExact"
+      ],
+      "published": false,
+      "publishError": null
+    },
+    {
+      "code": "CFG_LAP_ICICI",
+      "complete": false,
+      "missing": [
+        "minIncomeExact"
+      ],
+      "published": false,
+      "publishError": null
+    },
+    {
+      "code": "CFG_LAP_AXIS",
+      "complete": false,
+      "missing": [
+        "minIncomeExact"
+      ],
+      "published": false,
+      "publishError": null
+    },
+    {
+      "code": "CFG_LAP_BOI",
+      "complete": false,
+      "missing": [
+        "minIncomeExact"
+      ],
+      "published": false,
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_FEDERAL",
+      "complete": false,
+      "missing": [
+        "rateType",
+        "benchmarkCode"
+      ],
+      "published": false,
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_LT_FINANCE",
+      "complete": false,
+      "missing": [
+        "rateType",
+        "benchmarkCode"
+      ],
+      "published": false,
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_TATA_CAPITAL",
+      "complete": false,
+      "missing": [
+        "rateType",
+        "benchmarkCode"
+      ],
+      "published": false,
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_ADITYA_BIRLA_FINANCE",
+      "complete": false,
+      "missing": [
+        "rateType",
+        "benchmarkCode"
+      ],
+      "published": false,
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_POONAWALLA",
+      "complete": false,
+      "missing": [
+        "rateType",
+        "benchmarkCode"
+      ],
+      "published": false,
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_HDB_FINANCIAL",
+      "complete": false,
+      "missing": [
+        "rateType",
+        "benchmarkCode"
+      ],
+      "published": false,
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_HERO_FINCORP",
+      "complete": false,
+      "missing": [
+        "rateType",
+        "benchmarkCode"
+      ],
+      "published": false,
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_LND000002",
+      "complete": false,
+      "missing": [
+        "rateType",
+        "benchmarkCode",
+        "requiredDocumentTypeIds"
+      ],
+      "published": false,
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_LND000003",
+      "complete": false,
+      "missing": [
+        "rateType",
+        "benchmarkCode",
+        "requiredDocumentTypeIds"
+      ],
+      "published": false,
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_LND000004",
+      "complete": false,
+      "missing": [
+        "rateType",
+        "benchmarkCode",
+        "requiredDocumentTypeIds"
+      ],
+      "published": false,
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_LND000005",
+      "complete": false,
+      "missing": [
+        "rateType",
+        "benchmarkCode",
+        "requiredDocumentTypeIds"
+      ],
+      "published": false,
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_LND000006",
+      "complete": false,
+      "missing": [
+        "rateType",
+        "benchmarkCode",
+        "requiredDocumentTypeIds"
+      ],
+      "published": false,
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_LND000007",
+      "complete": false,
+      "missing": [
+        "rateType",
+        "benchmarkCode",
+        "requiredDocumentTypeIds"
+      ],
+      "published": false,
+      "publishError": null
+    }
+  ]
+}

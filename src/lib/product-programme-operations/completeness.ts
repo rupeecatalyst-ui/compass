@@ -23,25 +23,46 @@ export function evaluateProgrammeCompleteness(
   require("minRoiExact", Boolean(payload.minRoiExact), "Minimum ROI is required.");
   require("rateType", Boolean(payload.rateType), "Rate type is required.");
   require("benchmarkCode", Boolean(payload.benchmarkCode), "Benchmark is required.");
-  require("minCibil", payload.minCibil != null, "Minimum CIBIL is required.");
-  require("minAge", payload.minAge != null, "Minimum age is required.");
-  require("maxAge", payload.maxAge != null, "Maximum age is required.");
-  require("minTenureMonths", payload.minTenureMonths != null, "Minimum tenure is required.");
-  require("maxTenureMonths", payload.maxTenureMonths != null, "Maximum tenure is required.");
+  const productCode = (payload.productCode ?? "").toUpperCase().replaceAll("-", "_");
+  const workingCapital = productCode === "WORKING_CAPITAL_SECURED" || productCode === "WORKING_CAPITAL_UNSECURED";
+  const educationLoan = productCode === "EDUCATION_LOAN";
+  const loanAgainstProperty = productCode === "LAP";
+
+  // Working Capital has no universal individual CIBIL threshold. An absent minimum is an approved absence, not an unknown.
+  if (!workingCapital) {
+    require("minCibil", payload.minCibil != null, "Minimum CIBIL is required.");
+  }
+  // Working Capital age is lender- and facility-specific. Do not invent a universal age band.
+  if (!workingCapital) {
+    require("minAge", payload.minAge != null, "Minimum age is required.");
+    require("maxAge", payload.maxAge != null, "Maximum age is required.");
+  }
+  // Working Capital tenure is facility-specific. Do not apply EMI term-loan tenure to renewable cash credit or overdraft.
+  if (!workingCapital) {
+    require("minTenureMonths", payload.minTenureMonths != null, "Minimum tenure is required.");
+    require("maxTenureMonths", payload.maxTenureMonths != null, "Maximum tenure is required.");
+  }
   require("geographyStates", payload.geographyStates.length > 0, "Eligible geography is required.");
   require("policyVersionId", Boolean(payload.policyVersionId), "A published policy version is required.");
-  require(
-    "requiredDocumentTypeIds",
-    payload.requiredDocumentTypeIds.length > 0 || payload.requiredDocuments.length > 0,
-    "Required documents / LOD is required.",
-  );
+  // EDIE Phase 1 excludes Working Capital. A certified WC checklist does not exist, so a programme LOD is not applicable.
+  if (!workingCapital) {
+    require(
+      "requiredDocumentTypeIds",
+      payload.requiredDocumentTypeIds.length > 0 || payload.requiredDocuments.length > 0,
+      "Required documents / LOD is required.",
+    );
+  }
   require("effectiveFrom", Boolean(payload.effectiveFrom), "Effective date is required.");
   require("reviewAt", Boolean(payload.reviewAt || payload.effectiveUntil), "Review or expiry date is required.");
 
   const salaried = payload.employmentTypes.includes("salaried");
   const selfEmployed = payload.employmentTypes.some((id) => id.startsWith("self-employed"));
   if (salaried || selfEmployed) {
-    require("minIncomeExact", Boolean(payload.minIncomeExact), "Minimum income / turnover is required.");
+    // Education Loan, LAP and Working Capital have an approved absence of a universal rupee minimum.
+    // Income assessment still follows the lender method. Turnover is not treated as assessed income.
+    if (!educationLoan && !loanAgainstProperty && !workingCapital) {
+      require("minIncomeExact", Boolean(payload.minIncomeExact), "Minimum income / turnover is required.");
+    }
     require(
       "incomeAssessmentMethods",
       payload.incomeAssessmentMethods.length > 0,
@@ -59,7 +80,6 @@ export function evaluateProgrammeCompleteness(
     );
   }
 
-  const productCode = (payload.productCode ?? "").toUpperCase().replaceAll("-", "_");
   const foundationOwnsProperty = productCode === "WORKING_CAPITAL_SECURED" || productCode === "EDUCATION_LOAN";
   if (PROPERTY_PRODUCT_CODES.has(productCode) || productCode === "WORKING_CAPITAL_SECURED") {
     const usesNewPropertyModel =
@@ -70,11 +90,14 @@ export function evaluateProgrammeCompleteness(
         payload.propertyCategories.length > 0,
         "Property category is required for this product.",
       );
-      require(
-        "constructionStatuses",
-        payload.constructionStatuses.length > 0,
-        "Construction status is required for this product.",
-      );
+      // Construction status applies to Home Loan, HLBT, LAP and Education Loan. Working Capital asks it only where relevant.
+      if (productCode !== "WORKING_CAPITAL_SECURED") {
+        require(
+          "constructionStatuses",
+          payload.constructionStatuses.length > 0,
+          "Construction status is required for this product.",
+        );
+      }
     } else {
       require(
         "propertyTypes",

@@ -2,6 +2,8 @@
  * Single-record Product Programme governance.
  * One organization + lender + canonical product + employment category
  * has at most one programme record, published or not. Policy edits stay on that id.
+ * Education Loan is the exception: secured and unsecured programmes may coexist
+ * for the same lender and employment family.
  *
  * Simultaneous creates take a transaction advisory lock on that family key.
  * There is no partial unique database index yet: adding one needs a migration
@@ -9,7 +11,9 @@
  * this lock can still insert a second row until that constraint is approved.
  */
 import { resolveProductSelectionFamilyKey } from "@/constants/enterprise-product-master";
+import { canonicalPolicyProductCode, securityPosture } from "@/lib/lender-policy-evaluation/products";
 import type { EnterpriseLenderProgramRecord } from "@/types/enterprise-lender-registry";
+import type { StructuredProgrammePayload } from "@/types/product-programme-operations";
 
 export type ProgrammeEmploymentCategory = "salaried" | "self_employed" | "unspecified";
 
@@ -22,7 +26,7 @@ export const PROGRAMME_STALE_VERSION_MESSAGE =
   "This programme was updated by someone else. Reload it and try again. No programme was changed.";
 
 export const PROGRAMME_KEY_CONFLICT_MESSAGE =
-  "Another programme record already owns this lender, canonical product, and employment category. Open that programme. Nothing was created, merged, or deleted.";
+  "Another programme record already owns this lender, canonical product, and employment category. Education Loan secured and unsecured programmes are separate identities. Open that programme. Nothing was created, merged, or deleted.";
 
 export const PROGRAMME_PORTAL_AMBIGUOUS_MESSAGE =
   "This portal submission does not map to exactly one existing programme. No programme was created or changed.";
@@ -147,19 +151,28 @@ export function programmeEmploymentCategory(
 export function programmeFamilyKey(
   program: Pick<
     EnterpriseLenderProgramRecord,
-    "organizationId" | "lenderId" | "productCode" | "label" | "employmentType"
+    "organizationId" | "lenderId" | "productCode" | "label" | "employmentType" | "propertyTypes" | "propertyCategories" | "maxLtvExact"
   >,
 ): string {
   const code = program.productCode?.trim();
   const product = code
     ? resolveProductSelectionFamilyKey({ code, label: program.label })
     : "unspecified-product";
-  return [
+  const parts = [
     program.organizationId,
     program.lenderId,
     product,
     programmeEmploymentCategory(program.employmentType),
-  ].join("|");
+  ];
+  if (canonicalPolicyProductCode(code) === "EDUCATION_LOAN") {
+    parts.push(securityPosture({
+      productCode: code,
+      propertyTypes: program.propertyTypes ?? [],
+      propertyCategories: program.propertyCategories ?? [],
+      maxLtvExact: program.maxLtvExact ?? null,
+    } as StructuredProgrammePayload));
+  }
+  return parts.join("|");
 }
 
 function num(value: number | null | undefined): string {
@@ -297,7 +310,7 @@ export function programmeOccupiesCanonicalIdentity(
 export function programmeKeyOwners(
   candidate: Pick<
     EnterpriseLenderProgramRecord,
-    "id" | "organizationId" | "lenderId" | "productCode" | "label" | "employmentType"
+    "id" | "organizationId" | "lenderId" | "productCode" | "label" | "employmentType" | "propertyTypes" | "propertyCategories" | "maxLtvExact"
   >,
   siblings: EnterpriseLenderProgramRecord[],
 ): EnterpriseLenderProgramRecord[] {

@@ -111,15 +111,38 @@ function MobileStep() {
     }
   };
 
-  const sendOtp = () => {
+  const sendOtp = async () => {
     if (!canSend) return;
     if (otpProgression === "blocked") {
       setError("Mobile verification is required, but it is not available right now.");
       return;
     }
     if (otpProgression === "verify") {
-      nudgeCompass();
-      goNext();
+      setPhase("starting");
+      setError(null);
+      try {
+        const response = await fetch("/api/journey/otp/request", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mobile: answers.mobile }),
+        });
+        const body = (await response.json().catch(() => null)) as { error?: string } | null;
+        if (!response.ok) {
+          setPhase("form");
+          setError(body?.error || "We cannot verify your mobile number yet. Please try again later.");
+          return;
+        }
+        nudgeCompass();
+        setPhase("form");
+        goNext();
+      } catch (err) {
+        setPhase("form");
+        setError(
+          err instanceof Error
+            ? err.message
+            : "We cannot verify your mobile number yet. Please try again later.",
+        );
+      }
       return;
     }
     void continueAfterIdentity();

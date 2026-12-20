@@ -13,6 +13,7 @@ import { addMoney } from "@/lib/published-programme-funding/exact";
 import type { PublicCibilAnswer } from "@/lib/governed-customer-questionnaire/cibil-band";
 import { lapJourneyDraft } from "@/lib/governed-customer-questionnaire/lap-draft";
 import type { AnswerBag } from "@/lib/governed-customer-questionnaire/personal-loan-answers";
+import { applyInitialResidentScope } from "@/lib/governed-customer-questionnaire/initial-programme-scope";
 
 export type { AnswerBag };
 
@@ -200,6 +201,7 @@ export function validateLapAnswers(bag: AnswerBag, mode: "partial" | "complete")
 
   if (!lapFieldVisible("delayedEmiCount", bag)) facts.delayedEmiCount = notApplicableFact();
   else if (text(bag, "delayedEmiCount")) facts.delayedEmiCount = knownFact(text(bag, "delayedEmiCount"));
+  applyInitialResidentScope(facts);
 
   if (requested) {
     const low = compareMoney(requested, LAP_PUBLIC_DISCOVERY.min);

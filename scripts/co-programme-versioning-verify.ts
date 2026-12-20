@@ -573,6 +573,23 @@ const unsecuredCapital = programme({ id: "wc-u", productCode: "WORKING_CAPITAL_U
 assert.notEqual(programmeFamilyKey(securedCapital), programmeFamilyKey(unsecuredCapital));
 assert.equal(planProgrammeCreate({ candidate: unsecuredCapital, siblings: [securedCapital] }).ok, true);
 assert.notEqual(programmeFamilyKey(owned[6]!), programmeFamilyKey(owned[7]!));
+const securedEducation = programme({
+  id: "el-s",
+  productCode: "EDUCATION_LOAN",
+  employmentType: "salaried",
+  propertyCategories: ["residential"],
+  maxLtvExact: "75.00",
+});
+const unsecuredEducation = programme({
+  id: "el-u",
+  productCode: "EDUCATION_LOAN",
+  employmentType: "salaried",
+  propertyTypes: ["not_applicable"],
+  propertyCategories: [],
+  maxLtvExact: null,
+});
+assert.notEqual(programmeFamilyKey(securedEducation), programmeFamilyKey(unsecuredEducation));
+assert.equal(planProgrammeCreate({ candidate: unsecuredEducation, siblings: [securedEducation] }).ok, true);
 
 const unpublishedOwner = programme({
   id: "draft-owner",
