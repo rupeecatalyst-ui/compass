@@ -257,7 +257,7 @@ Do not deploy, migrate, activate, or publish anything on Hostinger or production
 
 ## 10. Final commit SHA
 
-The release-candidate commit SHA is recorded after the commit that contains this report. Until that commit exists, HEAD remains `ad9ae7e118a768edd4244f3cdc37f41ddb7b5756` with uncommitted certified work.
+`5038cbac4ba06ffb5f0bd3efc67f8fa6bcf75b9e`
 
 ---
 
@@ -283,8 +283,8 @@ The release-candidate commit SHA is recorded after the commit that contains this
 ### Git
 
 - Branch: `release/governed-customer-journey-foundation`
-- Commit Status: recorded after the release-candidate commit
-- Working tree: uncommitted certified work present until that commit
+- Commit Status: ✅ `5038cbac4ba06ffb5f0bd3efc67f8fa6bcf75b9e`
+- Working tree: leftover untracked failed-run screenshots and an earlier configuration dump were left out of the candidate
 
 ### Production identity (Gate 0)
 

@@ -22,7 +22,7 @@ Hostinger production freeze `CO-CHANAKYA-RELEASE-FREEZE-015` remains active. `BU
 
 Do not use Vercel for Catalyst One or COMPASS production. Do not substitute the local Git commit for the deployed release. The running production commit remains **unverified** until Gate 0 is executed after authorised deploy.
 
-Record the SHA actually authorised for cutover. Do not push until separate Founder authorisation.
+Isolated release-candidate SHA: `5038cbac4ba06ffb5f0bd3efc67f8fa6bcf75b9e`. Record the SHA actually authorised for cutover. Do not push until separate Founder authorisation.
 
 ## Isolated launch coverage
 

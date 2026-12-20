@@ -9,7 +9,7 @@ This package describes the authorised production sequence. It does not apply mig
 
 ## Candidate
 
-Record the SHA actually authorised for cutover. Do not push until a separate Founder authorisation. Do not deploy while production remains frozen.
+Isolated release-candidate SHA: `5038cbac4ba06ffb5f0bd3efc67f8fa6bcf75b9e`. Record the SHA actually authorised for cutover. Do not push until a separate Founder authorisation. Do not deploy while production remains frozen.
 
 Isolated published coverage is 51 programmes. Working Capital unsecured remains unpublished because verified current pricing was not established.
 
