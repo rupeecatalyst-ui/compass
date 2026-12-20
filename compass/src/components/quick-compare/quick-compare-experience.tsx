@@ -232,8 +232,18 @@ export function QuickCompareExperience() {
               {session.report.products.map((product) => (
                 <Link
                   key={product.code}
-                  href={`${product.href}?utm_campaign=quick-compare&qc=${encodeURIComponent(session.sessionToken)}`}
-                  onClick={() => sessionStorage.setItem("compass.quick-compare.handoff", session.sessionToken)}
+                  href={product.href}
+                  onClick={() => {
+                    void fetch("/api/quick-compare/handoff", {
+                      method: "POST",
+                      keepalive: true,
+                      headers: {
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${session.sessionToken}`,
+                      },
+                      body: JSON.stringify({ productCode: product.code }),
+                    }).catch(() => undefined);
+                  }}
                   className="rounded-2xl border border-[#d4af6a]/30 px-4 py-3 text-sm text-white hover:bg-white/5"
                 >
                   Continue to {product.label}

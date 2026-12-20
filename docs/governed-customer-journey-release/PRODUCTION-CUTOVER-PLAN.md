@@ -20,9 +20,9 @@ Hostinger production freeze `CO-CHANAKYA-RELEASE-FREEZE-015` remains active. `BU
 | Production host | Hostinger |
 | Production database | Supabase `unpjfzvlokovobxgvazo` |
 
-Do not use Vercel for Catalyst One or COMPASS production. Do not substitute the local Git commit for the deployed release. The running production commit remains **unverified** until Gate 0 is executed after authorised deploy.
+Do not use Vercel for Catalyst One or COMPASS production. Do not substitute the local Git commit for the deployed release. The running production Git commit remains **unverified** until Hostinger identity is established. Live Hostinger fingerprints recorded on 21 December 2026: Catalyst One Next.js build `D2OZ1Jz7HzeZfFPGmevib`; COMPASS Next.js build `buzNl_guXwTJKD3v__r8z`.
 
-Isolated release-candidate SHA: `5038cbac4ba06ffb5f0bd3efc67f8fa6bcf75b9e`. Record the SHA actually authorised for cutover. Do not push until separate Founder authorisation.
+Record the SHA actually authorised for cutover. Do not push until separate Founder authorisation.
 
 ## Isolated launch coverage
 
@@ -57,28 +57,42 @@ All of the following must be true before any production action:
 
 Execute only after explicit FINAL CUTOVER approval, and only the certified clean Git SHA.
 
-1. Confirm Gate 0 on the approved Hostinger hostnames.
+Do not deploy application code that depends on unavailable database tables. Apply approved additive migrations before deploying dependent candidate code.
+
+Compatibility recorded on 21 December 2026:
+
+- Currently serving production does not expose Quick Compare, and production schema does not contain the six pending additive tables. Adding those unused tables is compatible with the currently serving release.
+- Candidate Personal Loan, LAP, and Unsecured Business Loan analysis reads ROI-category and commercial-scoring tables. Those loaders return an empty list if the tables are absent, but published category and scoring authority would then be missing.
+- Candidate Quick Compare and Enterprise Task Engine paths query `quick_compare_sessions`, `quick_compare_messages`, and `enterprise_engine_tasks`. Those paths fail if the tables are absent.
+- Keep `PRISMA_MIGRATE_DEPLOY_ON_BUILD` false unless the authorised Hostinger build is the dedicated migration step.
+
+1. Confirm Gate 0 on the approved Hostinger hostnames, including watched branches, serving Git SHAs, and a current backup or PITR restore point.
 2. Confirm the candidate SHA and tree state named in the approval.
-3. Deploy Catalyst One and COMPASS to Hostinger. Do not use Vercel.
-4. Apply the five additive migrations in filename order, only if they are not already present:
+3. Confirm a current Supabase backup or PITR restore point for `unpjfzvlokovobxgvazo`.
+4. Apply the additive migrations in filename order, only if they are not already present:
    - `20261207153000_roi_category_configuration`
    - `20261207170000_roi_category_configuration_integrity`
    - `20261216003000_roi_category_profile_coverage`
    - `20261216120000_commercial_scoring_configuration`
    - `20261216233000_enterprise_engine_tasks`
-5. Create and activate the seven ROI profiles and seven scoring profiles through maker-checker. Match content, not isolated row ids.
-6. Publish Home Loan journey version content and Home Loan Balance Transfer journey content through draft, preview, and publish.
-7. Publish Personal Loan, LAP, Unsecured Business Loan, Education Loan, and Working Capital journeys only when separately accepted. Do not turn on local unpublished fixtures.
-8. Grant employee product authorisation on production employees. Do not import isolated employees.
-9. Publish lender programmes only after each programme is complete, approved, and verified against its source. Do not copy isolated technical fixtures. Do not publish incomplete programmes. Do not invent unsecured Working Capital rates.
-10. Run production smoke tests on the approved Hostinger hostnames. Do not create a production customer as part of preparation.
-11. Validate in production after deploy. On failure: stop, diagnose, report. No speculative production fixes and no unapproved rollback.
+   - `20261220143000_compass_quick_compare` only if Quick Compare is separately accepted for that cutover
+5. Confirm the currently serving release still operates after the additive migrations.
+6. Deploy Catalyst One and COMPASS to Hostinger from the same certified SHA. Do not use Vercel.
+7. Create and activate the accepted ROI profiles and scoring profiles through maker-checker. Match content, not isolated row ids.
+8. Publish Home Loan journey version content and Home Loan Balance Transfer journey content through draft, preview, and publish.
+9. Publish Personal Loan, LAP, and Unsecured Business Loan journeys only when separately accepted. Keep Education Loan and Working Capital deferred. Do not turn on local unpublished fixtures.
+10. Grant employee product authorisation on production employees. Do not import isolated employees.
+11. Publish lender programmes only after each programme is complete, approved, and verified against its source. Do not copy isolated technical fixtures. Do not publish incomplete programmes. Do not invent unsecured Working Capital rates.
+12. Keep Quick Compare and live OpenAI inactive until separately certified and accepted.
+13. Run production smoke tests on the approved Hostinger hostnames. Do not create a production customer as part of preparation.
+14. Validate in production after deploy. On failure: stop, diagnose, report. No speculative production fixes and no unapproved rollback.
 
 ## Production smoke tests after authorised deploy
 
 - Administrator sign-in, sign-out, and sign-in again.
 - Home Loan and Home Loan Balance Transfer published journeys resolve, including CBI and HDFC Home Loan if those programmes are accepted for production.
-- Personal Loan, LAP, Unsecured Business Loan, Education Loan, and Working Capital published journeys resolve if those programmes were accepted for production.
+- Personal Loan, LAP, and Unsecured Business Loan published journeys resolve if those programmes were accepted for production.
+- Education Loan and Working Capital remain unpublished and deferred.
 - Unauthorised document action returns 403. Authorised metadata read returns 200.
 - Tasks workspace lists an Enterprise Task Engine row.
 - Contact Strategy loads without a redaction failure.
@@ -86,9 +100,9 @@ Execute only after explicit FINAL CUTOVER approval, and only the certified clean
 
 ## Rollback
 
-Do not start migration unless the previous deploy is the named candidate SHA. If a migration fails, stop. Do not drop or rewrite enterprise tables. Additive unused tables can remain until a separately authorised corrective migration. Do not roll back by copying isolated row ids.
+Apply additive migrations only after backup confirmation and only while the currently serving release remains the rollback baseline. If a migration fails, stop. Do not drop or rewrite enterprise tables. Additive unused tables can remain until a separately authorised corrective migration. Do not roll back by copying isolated row ids.
 
-If the authorised deploy fails after Hostinger cutover, restore the previously serving Hostinger release. Do not use Vercel as a rollback target.
+If the authorised deploy fails after Hostinger cutover, restore the previously serving Hostinger release. The currently serving Git SHA is unverified. Use the recorded Hostinger rollback checkpoint once that SHA is established. Do not use Vercel as a rollback target.
 
 ## Out of scope until later approval
 

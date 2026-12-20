@@ -176,6 +176,13 @@ export const catalystOneGateway = {
       body: JSON.stringify(body ?? {}),
     });
   },
+  handoffQuickCompare(sessionToken: string, body: unknown) {
+    return callCatalystOne("/api/compass/quick-compare/handoff", {
+      method: "POST",
+      journeyToken: sessionToken,
+      body: JSON.stringify(body ?? {}),
+    });
+  },
   resumeQuickCompareByOtp(body: unknown) {
     return callCatalystOne("/api/compass/quick-compare/resume", {
       method: "POST",

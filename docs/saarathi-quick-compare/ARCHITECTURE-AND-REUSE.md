@@ -6,7 +6,7 @@ Accepted five-product checkpoint preserved: `566187f7deee2cfb60defad1d1e38300c27
 
 ## Purpose
 
-COMPASS Quick Compare is a conversational financial discovery experience. It is not a loan application form. Saarathi collects only supplied facts, creates a Customer 360 soft lead immediately after identity capture, and continues into the existing certified product journeys.
+COMPASS Quick Compare is an independent customer journey. It has its own entry point, session lifecycle, conversational state, and soft-lead workflow. It is not a loan application form. Saarathi collects only supplied facts and creates a Customer 360 soft lead immediately after identity capture.
 
 ## Authority
 
@@ -24,7 +24,7 @@ COMPASS Quick Compare is a conversational financial discovery experience. It is 
 - Customer 360 `EcmContact`, unique on organisation + mobile
 - COMPASS gateway authentication and rate limit
 - Existing COMPASS OTP resume
-- Existing certified apply journeys for Home Loan, Home Loan Balance Transfer, Personal Loan, LAP, and Unsecured Business Loan
+- Existing certified apply routes, used only after the customer explicitly selects a product handoff
 - `calculateReducingBalanceEmi`
 - Published `enterprise_lender_programs`
 - Enterprise Task Engine for pending human assistance
@@ -34,7 +34,7 @@ No parallel CRM, task engine, document store, or chat engine was introduced. Int
 
 ## Soft lead rule
 
-Quick Compare creates or reconciles an `EcmContact` and a `QuickCompareSession`. It does not create an Opportunity or Deal. An Opportunity is created only if the visitor later starts a certified journey through the existing governed start path. That start may then link `linkedOpportunityId`.
+Quick Compare creates or reconciles an `EcmContact` and a `QuickCompareSession`. It does not create an Opportunity or Deal. The seven product journey definitions, questionnaires, navigation, and submission lifecycle remain unchanged. After an explicit customer selection, COMPASS opens the existing `/apply/{product}` route. That product journey then runs on its own governed start, OTP, questionnaire, and submission path. Quick Compare does not prefill, token-pass, or write into that journey.
 
 ## Hybrid conversation
 

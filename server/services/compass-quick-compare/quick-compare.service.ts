@@ -6,6 +6,8 @@ import { requestCompassCustomerOtp, verifyCompassCustomerOtp } from "@server/ser
 import {
   QUICK_COMPARE_DISCLOSURE,
   QUICK_COMPARE_LIMITS,
+  QUICK_COMPARE_PRODUCT_HREFS,
+  QUICK_COMPARE_PRODUCT_LABELS,
   emptyQuickCompareProfile,
   emptyQuickCompareUsage,
 } from "@/constants/compass-quick-compare";
@@ -521,25 +523,22 @@ export const quickCompareService = {
     await appendMessage(sessionId, "system", "The banker has returned this conversation to Saarathi.");
   },
 
-  async linkOpportunity(sessionToken: string, opportunityId: string) {
+  async recordHandoff(sessionToken: string, productCode: string) {
+    const href = QUICK_COMPARE_PRODUCT_HREFS[productCode as keyof typeof QUICK_COMPARE_PRODUCT_HREFS];
+    const label = QUICK_COMPARE_PRODUCT_LABELS[productCode as keyof typeof QUICK_COMPARE_PRODUCT_LABELS];
+    if (!href || !label) throw new Error("PRODUCT_OUT_OF_SCOPE");
     const session = await findSessionByToken(sessionToken);
+    await appendMessage(
+      session.id,
+      "system",
+      `Customer selected ${label} and continued into the existing ${href} journey.`,
+    );
     await prisma.quickCompareSession.update({
       where: { id: session.id },
-      data: { linkedOpportunityId: opportunityId, lastInteractionAt: new Date() },
+      data: { lastInteractionAt: new Date() },
     });
-  },
-
-  async handoffProfile(sessionToken: string) {
-    const session = await findSessionByToken(sessionToken);
-    const profile = asProfile(session.profileJson);
-    return {
-      fullName: profile.fullName,
-      mobile: profile.mobile,
-      email: profile.email,
-      employmentType: profile.employmentType,
-      monthlyIncome: profile.monthlyIncome,
-      campaign: "quick-compare",
-    };
+    auditQuickCompare("quick_compare_handoff", session.id);
+    return { href, productCode, label };
   },
 
   async redactSession(sessionId: string, organizationId: string) {

@@ -16,11 +16,6 @@ export default function ApplyProductJourneyPage() {
 
   useEffect(() => {
     if (!productCode) return;
-    const params = new URLSearchParams(window.location.search);
-    const quickCompareToken = params.get("qc")?.trim();
-    if (quickCompareToken) {
-      window.sessionStorage.setItem("compass.quick-compare.handoff", quickCompareToken);
-    }
     launchDiscovery(productCode);
   }, [launchDiscovery, productCode]);
 

@@ -390,21 +390,6 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
           ? restoreDiscoveryAnswers(window.sessionStorage, resolved)
           : null;
       setAnswers(mergeStoredAnswers(stored));
-      const handoffToken =
-        typeof window !== "undefined" ? window.sessionStorage.getItem("compass.quick-compare.handoff") : null;
-      if (handoffToken) {
-        void fetch("/api/quick-compare/turn", { headers: { Authorization: `Bearer ${handoffToken}` } })
-          .then((response) => response.json())
-          .then((session: { profile?: { fullName?: string | null; mobile?: string | null; email?: string | null } }) => {
-            setAnswers((prev) => ({
-              ...prev,
-              displayName: prev.displayName || session.profile?.fullName || prev.displayName,
-              mobile: prev.mobile || session.profile?.mobile || prev.mobile,
-              personalEmail: prev.personalEmail || session.profile?.email || prev.personalEmail,
-            }));
-          })
-          .catch(() => undefined);
-      }
       setJourneyConfig(null);
       setConfigUnavailable(false);
       rememberedWelcome.current = false;
