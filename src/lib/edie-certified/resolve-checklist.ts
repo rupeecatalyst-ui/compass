@@ -12,6 +12,7 @@ import {
   moduleCustomerKyc,
   moduleExistingLoan,
   moduleFinancial,
+  moduleInitialLapAndWorkingCapital,
   moduleProperty,
 } from "@/constants/edie-certified/modules";
 import {
@@ -228,9 +229,17 @@ export function resolveEdieCertifiedChecklist(input: EdieResolveInput): EdieReso
   const productFamily = resolveEdieProductFamily(productRef);
 
   let items: EdieChecklistItem[] =
-    productFamily === "asset_security"
-      ? moduleAssetSecurityMinimal(addressProofSelection, identityProofSelection)
-      : composeCreditAssessmentItems(input);
+    productRef === "product:lap" || productRef === "product:working-capital"
+      ? moduleInitialLapAndWorkingCapital({
+        productRef,
+        constitution,
+        gstApplicable: input.gstApplicable,
+        existingFacility: input.existingFacility,
+        securedFacility: input.securedFacility ?? productRef === "product:lap",
+      })
+      : productFamily === "asset_security"
+        ? moduleAssetSecurityMinimal(addressProofSelection, identityProofSelection)
+        : composeCreditAssessmentItems(input);
 
   items = items.map((i) => applyStageSeverity(i, workflowStage));
 

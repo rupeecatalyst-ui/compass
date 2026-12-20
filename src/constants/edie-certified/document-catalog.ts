@@ -55,6 +55,20 @@ export const EDIE_CATALOG: Record<string, EdieCatalogDocument> = {
     defaultSeverity: "mandatory",
     weight: 12,
   },
+  "doc:aadhaar-applicable-persons": {
+    typeRef: "doc:aadhaar-applicable-persons",
+    label: "Aadhaar Card of applicable proprietors, partners or directors",
+    moduleId: "customer_kyc",
+    defaultSeverity: "mandatory",
+    weight: 12,
+  },
+  "doc:business-constitution": {
+    typeRef: "doc:business-constitution",
+    label: "Business Constitution Documents",
+    moduleId: "business_constitution",
+    defaultSeverity: "mandatory",
+    weight: 10,
+  },
   "doc:passport": {
     typeRef: "doc:passport",
     label: "Passport",
@@ -247,6 +261,42 @@ export const EDIE_CATALOG: Record<string, EdieCatalogDocument> = {
     optional: true,
     weight: 8,
   },
+  "doc:itr-computation-2y": {
+    typeRef: "doc:itr-computation-2y",
+    label: "Income Tax Returns with computation — latest two years",
+    moduleId: "financial",
+    defaultSeverity: "mandatory",
+    weight: 12,
+  },
+  "doc:itr-computation-3y": {
+    typeRef: "doc:itr-computation-3y",
+    label: "Income Tax Returns with computation — latest three years",
+    moduleId: "financial",
+    defaultSeverity: "mandatory",
+    weight: 12,
+  },
+  "doc:financials-2y": {
+    typeRef: "doc:financials-2y",
+    label: "Balance Sheet and Profit & Loss Account — latest two years",
+    moduleId: "financial",
+    defaultSeverity: "mandatory",
+    weight: 12,
+  },
+  "doc:financials-3y": {
+    typeRef: "doc:financials-3y",
+    label: "Balance Sheet and Profit & Loss Account — latest three years",
+    moduleId: "financial",
+    defaultSeverity: "mandatory",
+    weight: 12,
+  },
+  "doc:gst-returns-12m": {
+    typeRef: "doc:gst-returns-12m",
+    label: "GST Returns — latest 12 months",
+    moduleId: "financial",
+    defaultSeverity: "required",
+    optional: true,
+    weight: 8,
+  },
 
   // E. Banking Proof
   "doc:bank-statement": {
@@ -255,6 +305,21 @@ export const EDIE_CATALOG: Record<string, EdieCatalogDocument> = {
     moduleId: "banking",
     defaultSeverity: "mandatory",
     weight: 14,
+  },
+  "doc:bank-statement-12m": {
+    typeRef: "doc:bank-statement-12m",
+    label: "Primary Bank Account Statements — latest 12 months",
+    moduleId: "banking",
+    defaultSeverity: "mandatory",
+    weight: 14,
+  },
+  "doc:cc-od-statement-12m": {
+    typeRef: "doc:cc-od-statement-12m",
+    label: "Existing CC/OD Account Statements — latest 12 months",
+    moduleId: "banking",
+    defaultSeverity: "required",
+    optional: true,
+    weight: 8,
   },
   "doc:other-bank-statement": {
     typeRef: "doc:other-bank-statement",
@@ -273,6 +338,13 @@ export const EDIE_CATALOG: Record<string, EdieCatalogDocument> = {
     defaultSeverity: "mandatory",
     weight: 16,
   },
+  "doc:property-ownership": {
+    typeRef: "doc:property-ownership",
+    label: "Available Property Ownership Documents",
+    moduleId: "property",
+    defaultSeverity: "mandatory",
+    weight: 12,
+  },
 
   // G. Existing Loan (BT)
   "doc:bt-sanction-letter": {
@@ -288,6 +360,22 @@ export const EDIE_CATALOG: Record<string, EdieCatalogDocument> = {
     moduleId: "existing_loan",
     defaultSeverity: "mandatory",
     weight: 12,
+  },
+  "doc:existing-loan-statement": {
+    typeRef: "doc:existing-loan-statement",
+    label: "Existing Loan Statements",
+    moduleId: "existing_loan",
+    defaultSeverity: "required",
+    optional: true,
+    weight: 8,
+  },
+  "doc:facility-sanction-letter": {
+    typeRef: "doc:facility-sanction-letter",
+    label: "Existing Facility Sanction Letters",
+    moduleId: "existing_loan",
+    defaultSeverity: "required",
+    optional: true,
+    weight: 8,
   },
   "doc:bt-foreclosure": {
     typeRef: "doc:bt-foreclosure",

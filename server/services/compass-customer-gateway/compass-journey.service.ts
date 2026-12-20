@@ -1186,7 +1186,14 @@ export const compassJourneyService = {
           lenderName: row.lenderName,
           minRoiExact: row.programme.minRoiExact,
           maxLoanAmountExact: row.programme.maxLoanAmountExact,
+          maxLtvExact: row.programme.maxLtvExact,
+          maxDbrExact: row.programme.maxDbrExact,
+          minIncomeExact: row.programme.minIncomeExact,
         })),
+        bureauAssessment:
+          row.snapshot && typeof row.snapshot === "object" && "workingCapitalBureauAssessment" in row.snapshot
+            ? String((row.snapshot as { workingCapitalBureauAssessment?: { band?: string } }).workingCapitalBureauAssessment?.band ?? "") || null
+            : null,
         roiCategoryRows,
         scoringRows,
         productCode: classifyWorkingCapitalProduct(String(readinessAnswers.collateralChoice ?? "")) ?? definition.enterpriseProductCode,

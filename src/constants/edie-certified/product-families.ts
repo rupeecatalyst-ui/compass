@@ -15,6 +15,7 @@ export const EDIE_PHASE1_PRODUCTS: EdieProductRef[] = [
   "product:education-loan",
   "product:car-loan",
   "product:unsecured-business-loan",
+  "product:working-capital",
   "product:loan-against-securities",
   "product:gold-loan",
 ];
@@ -27,6 +28,7 @@ export const EDIE_PRODUCT_FAMILY: Record<EdieProductRef, EdieProductFamily> = {
   "product:education-loan": "credit_assessment",
   "product:car-loan": "credit_assessment",
   "product:unsecured-business-loan": "credit_assessment",
+  "product:working-capital": "credit_assessment",
   "product:loan-against-securities": "asset_security",
   "product:gold-loan": "asset_security",
 };

@@ -32,6 +32,7 @@ import type { OwStrategicTabId } from "./strategic-tabs";
 import { OW_COMPASS_ASSESSMENT_NAV, OW_OPPORTUNITY_ASSESSMENT_NAV } from "./strategic-tabs";
 import { WorkspaceCompassAssessmentPanel } from "./workspace-compass-assessment-panel";
 import { WorkspaceOpportunityAssessmentPanel } from "./workspace-opportunity-assessment-panel";
+import { WorkspaceWorkingCapitalBureauPanel } from "./workspace-working-capital-bureau-panel";
 import { WorkspaceCompassDeskStrip } from "./workspace-compass-desk-strip";
 import { COMPASS_WEBSITE_SOURCE_CODE } from "@/constants/enterprise-opportunity/company-borrower-create";
 import { getStrategicCompetition } from "@/lib/strategic-competition";
@@ -614,13 +615,18 @@ function OpportunityWorkspaceShell() {
               {tab === "tasks" && <WorkspaceTasksPanel />}
               {tab === "workflow" && <WorkspaceWorkflowPanel />}
               {tab === "opportunity_assessment" && opportunityId ? (
-                <WorkspaceOpportunityAssessmentPanel
-                  opportunityId={opportunityId}
-                  opportunityContext={{
-                    productLabel: registryOpportunity.productLabel,
-                    cityLabel: registryOpportunity.cityLabel,
-                  }}
-                />
+                <div className="space-y-4">
+                  <WorkspaceOpportunityAssessmentPanel
+                    opportunityId={opportunityId}
+                    opportunityContext={{
+                      productLabel: registryOpportunity.productLabel,
+                      cityLabel: registryOpportunity.cityLabel,
+                    }}
+                  />
+                  {(registryOpportunity.productCode === "WORKING_CAPITAL_SECURED" || registryOpportunity.productCode === "WORKING_CAPITAL_UNSECURED") ? (
+                    <WorkspaceWorkingCapitalBureauPanel opportunityId={opportunityId} />
+                  ) : null}
+                </div>
               ) : null}
               {tab === "compass_assessment" && opportunityId ? (
                 <WorkspaceCompassAssessmentPanel opportunityId={opportunityId} />

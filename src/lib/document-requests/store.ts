@@ -21,6 +21,7 @@ import {
   type GenerateOpportunityLodInput,
 } from "@/lib/document-requests/generate-lod";
 import { evaluateDocumentRequestLodReadiness, buildDocumentRequestLodContext } from "@/lib/document-requests/lod-readiness";
+import { deriveLapWcLodContext } from "@/lib/document-requests/lap-wc-lod-context";
 import {
   buildLodDimensionKey,
   buildLodStructureKey,
@@ -333,14 +334,23 @@ export function generateAndPersistLod(input: {
   actor: string;
   opportunityReference?: string;
   publishedProgramme?: GenerateOpportunityLodInput["publishedProgramme"];
+  gstApplicable?: boolean;
+  existingFacility?: boolean;
+  securedFacility?: boolean;
 }): DocumentRequestWorkspaceState {
+  const lapWc = deriveLapWcLodContext({
+    productLabel: input.productLabel,
+    constitution: input.constitution,
+    employmentType: input.employmentType,
+  });
   const gate = evaluateDocumentRequestLodReadiness(
     buildDocumentRequestLodContext({
       runtimeFile: input.runtimeFile,
       productLabel: input.productLabel,
-      employmentType: input.employmentType,
+      employmentType: lapWc.employmentType || input.employmentType,
       borrowerCategory: input.borrowerCategory,
       constitution:
+        lapWc.constitution ||
         input.constitution?.trim() ||
         (input.runtimeFile
           ? input.runtimeFile.businessDetails?.constitution ||

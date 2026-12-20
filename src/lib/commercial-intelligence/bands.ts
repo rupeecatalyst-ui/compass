@@ -115,6 +115,27 @@ export function workingCapitalConductMarks(selected: readonly string[], contract
   return lowest ? { status: "scored", marks: lowest } : { status: "pending", reason: "CONDUCT_REQUIRED" };
 }
 
+export const WORKING_CAPITAL_BUREAU_BANDS = ["strong", "satisfactory", "moderate", "elevated"] as const;
+export type WorkingCapitalBureauBand = (typeof WORKING_CAPITAL_BUREAU_BANDS)[number];
+
+/**
+ * Internal Working Capital bureau assessment.
+ * These bands are Credit & Risk marks, not official CMR equivalents.
+ * Unavailable information stays pending. The customer is not asked for CMR.
+ */
+export function workingCapitalBureauMarks(
+  band: string | null | undefined,
+  contract: CommercialScoringContract | null,
+): CommercialMark {
+  if (!contract) return unavailable();
+  if (!band) return { status: "pending", reason: "BUREAU_ASSESSMENT_UNAVAILABLE" };
+  if (!contract.wcBureau) return { status: "pending", reason: "BUREAU_CONFIGURATION_UNAVAILABLE" };
+  if (!(WORKING_CAPITAL_BUREAU_BANDS as readonly string[]).includes(band)) {
+    return { status: "invalid", reason: "BUREAU_ASSESSMENT_INVALID" };
+  }
+  return scored(contract.wcBureau[band as WorkingCapitalBureauBand]);
+}
+
 /** Permissible LTV bands. Missing LTV does not receive a mark. */
 export function permissibleLtvMarks(permissibleLtv: string | null, contract: CommercialScoringContract | null): CommercialMark {
   if (!contract) return unavailable();

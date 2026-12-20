@@ -9,6 +9,7 @@ import {
   EdieLodCertificationError,
   generateOpportunityLod,
 } from "@/lib/document-requests/generate-lod";
+import { deriveLapWcLodContext } from "@/lib/document-requests/lap-wc-lod-context";
 import type { PartnerOpportunityDetailDto } from "@/types/enterprise-partner-business";
 import type {
   PartnerLodItemDto,
@@ -29,9 +30,17 @@ function mapBorrowerCategory(
       constitution: detail.borrowerFields?.constitution?.trim() || undefined,
     };
   }
+  const derived = deriveLapWcLodContext({
+    productCode: detail.productCode,
+    productLabel: detail.productLabel,
+    constitution: detail.borrowerFields?.constitution || detail.borrowerFields?.businessConstitution,
+    employmentType: detail.borrowerFields?.employmentTypeCode || detail.borrowerFields?.employmentType,
+    borrowerFields: detail.borrowerFields,
+    productFields: detail.productFields,
+  });
   return {
-    employmentType: detail.borrowerFields?.employmentTypeCode?.trim() || undefined,
-    constitution: detail.borrowerFields?.constitution?.trim() || undefined,
+    employmentType: derived.employmentType,
+    constitution: derived.constitution,
   };
 }
 
@@ -98,6 +107,14 @@ export function projectPartnerOpportunityLod(
   };
 
   try {
+    const lapWc = deriveLapWcLodContext({
+      productCode: detail.productCode,
+      productLabel: detail.productLabel,
+      constitution: borrower.constitution,
+      employmentType: borrower.employmentType,
+      borrowerFields: detail.borrowerFields,
+      productFields: detail.productFields,
+    });
     const lodItems = generateOpportunityLod({
       productLabel: detail.productCode || productLabel,
       employmentType: borrower.employmentType,
@@ -106,6 +123,9 @@ export function projectPartnerOpportunityLod(
       transactionType,
       contactChannelPolicy: opts?.contactChannelPolicy ?? "full",
       publishedProgramme: opts?.publishedProgramme ?? null,
+      gstApplicable: lapWc.gstApplicable,
+      existingFacility: lapWc.existingFacility,
+      securedFacility: lapWc.securedFacility,
     });
 
     const docs = detail.documents ?? [];

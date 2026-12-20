@@ -49,6 +49,7 @@ assert.deepEqual(draft.fields.map((field) => field.fieldId), [
   "natureOfBusinessOther",
   "businessVintageYears",
   "annualTurnover",
+  "assessedMonthlyIncome",
   "studyLocation",
   "courseType",
   "fieldOfStudy",

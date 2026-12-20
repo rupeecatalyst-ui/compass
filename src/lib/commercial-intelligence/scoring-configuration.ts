@@ -47,6 +47,13 @@ export type CommercialScoringContract = {
     bg_invocation: string;
     irregular_overdue: string;
   };
+  /** Internal Credit & Risk bureau bands. Not official CMR equivalents. */
+  wcBureau?: {
+    strong: string;
+    satisfactory: string;
+    moderate: string;
+    elevated: string;
+  };
   weights: CommercialScoringWeights;
 };
 
@@ -113,6 +120,12 @@ const SHARED_MARKS = {
     bg_invocation: "10",
     irregular_overdue: "5",
   },
+  wcBureau: {
+    strong: "15",
+    satisfactory: "12",
+    moderate: "8",
+    elevated: "4",
+  },
 } as const;
 
 export function isCommercialScoringProfile(productCode: string, securityProfile: string): boolean {
@@ -134,6 +147,7 @@ export function approvedCommercialScoringContract(productCode: string, securityP
     firstTimeCibil: SHARED_MARKS.firstTimeCibil.map((band) => ({ ...band })),
     conductByDelay: { ...SHARED_MARKS.conductByDelay },
     wcConduct: { ...SHARED_MARKS.wcConduct },
+    wcBureau: { ...SHARED_MARKS.wcBureau },
     financialAbove100Below110: { ...SHARED_MARKS.financialAbove100Below110 },
     financialExactly100: { ...SHARED_MARKS.financialExactly100 },
     roiMarks: { ...SHARED_MARKS.roiMarks },
@@ -203,6 +217,12 @@ export function validateCommercialScoringContract(
   const conductMarks = [contract.conductOnTime, ...Object.values(contract.conductByDelay), ...Object.values(contract.wcConduct)];
   if (weights.conduct > 0 && conductMarks.some((mark) => !withinWeight(mark, weights.conduct))) {
     return { ok: false, reason: "SCORING_MARK_EXCEEDS_WEIGHT" };
+  }
+  if (contract.wcBureau) {
+    const bureauMarks = Object.values(contract.wcBureau);
+    if (bureauMarks.some((mark) => !withinWeight(mark, weights.bureau))) {
+      return { ok: false, reason: "SCORING_MARK_EXCEEDS_WEIGHT" };
+    }
   }
   const ltvFloors = contract.ltvAtLeast.map((band) => band.floor);
   if (new Set(ltvFloors).size !== ltvFloors.length) return { ok: false, reason: "SCORING_BAND_OVERLAP" };

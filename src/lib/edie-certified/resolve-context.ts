@@ -16,6 +16,7 @@ import type {
 } from "@/types/edie-certified-rules";
 
 export type EdieConstitutionKind =
+  | "individual"
   | "proprietor"
   | "partnership"
   | "llp"
@@ -61,10 +62,12 @@ const EDIE_PRODUCT_CODE_MAP: Record<string, EdieProductRef> = {
   UBL: "product:unsecured-business-loan",
   BUSINESS_LOAN: "product:unsecured-business-loan",
   BUSINESS_LOAN_UNSECURED: "product:unsecured-business-loan",
+  WORKING_CAPITAL: "product:working-capital",
+  WORKING_CAPITAL_SECURED: "product:working-capital",
+  WORKING_CAPITAL_UNSECURED: "product:working-capital",
 };
 
 const PHASE1_EXCLUDED_CODES = new Set([
-  "WORKING_CAPITAL",
   "CONSTRUCTION_FUNDING",
   "CONSTRUCTION_FINANCE",
 ]);
@@ -95,7 +98,6 @@ export function tryResolveEdieProductRef(
 
   if (
     PHASE1_EXCLUDED_CODES.has(codeKey) ||
-    codeKey.includes("WORKING_CAPITAL") ||
     codeKey.includes("CONSTRUCTION")
   ) {
     return {
@@ -110,8 +112,11 @@ export function tryResolveEdieProductRef(
     return { ok: true, productRef: EDIE_PRODUCT_CODE_MAP[codeKey]! };
   }
 
+  if (p.includes("working capital")) {
+    return { ok: true, productRef: "product:working-capital" };
+  }
+
   if (
-    p.includes("working capital") ||
     p.includes("construction funding") ||
     p.includes("construction finance")
   ) {
@@ -265,6 +270,9 @@ export function tryResolveEdieConstitutionKind(
   }
 
   const id = c.replace(/[\s-]+/g, "_");
+  if (id === "individual" || c.includes("self-employed professional")) {
+    return { ok: true, kind: "individual" };
+  }
 
   if (
     id === "proprietorship" ||

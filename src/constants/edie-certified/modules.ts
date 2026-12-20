@@ -59,7 +59,7 @@ function itemFromCatalog(
       ...overrides,
     };
   }
-  const optional = Boolean(cat.optional || overrides.optional);
+  const optional = overrides.optional !== undefined ? Boolean(overrides.optional) : Boolean(cat.optional);
   const severity = overrides.severity ?? cat.defaultSeverity;
   return {
     typeRef: cat.typeRef,
@@ -251,6 +251,49 @@ export function moduleExistingLoan(
       criticalFromStage: "soft_approval",
     }),
   ];
+}
+
+/**
+ * Founder-approved initial checklists for LAP and Working Capital.
+ * These are Rupee Catalyst intake standards, not universal lender mandates.
+ */
+export function moduleInitialLapAndWorkingCapital(input: {
+  productRef: EdieProductRef;
+  constitution?: string;
+  gstApplicable?: boolean;
+  existingFacility?: boolean;
+  securedFacility?: boolean;
+}): EdieChecklistItem[] {
+  const workingCapital = input.productRef === "product:working-capital";
+  const items: EdieChecklistItem[] = [
+    itemFromCatalog("doc:pan"),
+    itemFromCatalog(workingCapital ? "doc:aadhaar-applicable-persons" : "doc:aadhaar"),
+  ];
+  if (workingCapital) items.push(itemFromCatalog("doc:business-constitution"));
+  items.push(
+    itemFromCatalog(workingCapital ? "doc:itr-computation-3y" : "doc:itr-computation-2y"),
+    itemFromCatalog(workingCapital ? "doc:financials-3y" : "doc:financials-2y"),
+    itemFromCatalog("doc:bank-statement-12m"),
+  );
+  items.push(
+    input.gstApplicable
+      ? itemFromCatalog("doc:gst-returns-12m", { optional: false, severity: "mandatory" })
+      : itemFromCatalog("doc:gst-returns-12m"),
+  );
+  if (input.existingFacility) {
+    items.push(
+      workingCapital
+        ? itemFromCatalog("doc:facility-sanction-letter", { optional: false, severity: "mandatory" })
+        : itemFromCatalog("doc:existing-loan-statement", { optional: false, severity: "mandatory" }),
+    );
+    if (workingCapital) {
+      items.push(itemFromCatalog("doc:cc-od-statement-12m", { optional: false, severity: "mandatory" }));
+    }
+  }
+  if (!workingCapital || input.securedFacility) {
+    items.push(itemFromCatalog("doc:property-ownership"));
+  }
+  return items;
 }
 
 export function groupItemsByModule(items: EdieChecklistItem[]): {

@@ -61,6 +61,9 @@ export type GenerateOpportunityLodInput = {
   /** COMPASS public LOD — skip Document Center email/name gates. Default full. */
   contactChannelPolicy?: "full" | "compass_public";
   publishedProgramme?: ProgrammeLodOverlayLike | null;
+  gstApplicable?: boolean;
+  existingFacility?: boolean;
+  securedFacility?: boolean;
 };
 
 function participantRoleLabel(participant: LoanParticipant): string {
@@ -104,11 +107,21 @@ function assertCertifiedLodContext(input: GenerateOpportunityLodInput): {
     transactionType = resolveEdieTransactionType(input.runtimeFile);
   }
 
+  const product = tryResolveEdieProductRef(input.productLabel);
+  const employmentType = input.employmentType
+    || (
+      product.ok
+      && (product.productRef === "product:lap" || product.productRef === "product:working-capital")
+      && constitution
+        ? "self-employed-business"
+        : input.employmentType
+    );
+
   const gate = evaluateDocumentRequestLodReadiness({
     ...buildDocumentRequestLodContext({
       runtimeFile: input.runtimeFile,
       productLabel: input.productLabel,
-      employmentType: input.employmentType,
+      employmentType,
       borrowerCategory: input.borrowerCategory,
       constitution,
       customerName: input.customerName,
@@ -118,9 +131,8 @@ function assertCertifiedLodContext(input: GenerateOpportunityLodInput): {
     skipContactChannelGaps: input.contactChannelPolicy === "compass_public",
   });
 
-  const product = tryResolveEdieProductRef(input.productLabel);
   const category = tryResolveEdieCustomerCategory(
-    input.employmentType,
+    employmentType,
     entityHint,
     input.borrowerCategory,
   );
@@ -170,6 +182,9 @@ function resolveMasterLod(
     workflowStage,
     constitution: resolved.constitution,
     receipts: {},
+    gstApplicable: input.gstApplicable,
+    existingFacility: input.existingFacility,
+    securedFacility: input.securedFacility,
   };
 
   const checklist = resolveEdieCertifiedChecklist(resolveInput);

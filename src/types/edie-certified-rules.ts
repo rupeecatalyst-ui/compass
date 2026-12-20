@@ -11,6 +11,7 @@ export type EdieProductRef =
   | "product:education-loan"
   | "product:car-loan"
   | "product:unsecured-business-loan"
+  | "product:working-capital"
   | "product:loan-against-securities"
   | "product:gold-loan";
 
@@ -113,6 +114,10 @@ export interface EdieResolveInput {
   addressProofSelection?: string;
   /** Identity proof selection (typeRef within choice group). */
   identityProofSelection?: string;
+  /** Initial LAP / Working Capital checklist conditions. */
+  gstApplicable?: boolean;
+  existingFacility?: boolean;
+  securedFacility?: boolean;
 }
 
 export interface EdieComplianceGateResult {

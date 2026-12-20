@@ -3,7 +3,8 @@ import { categoryFromMinimumRoi } from "@/lib/lender-category-gate/category";
 import { orderCustomerRecommendations } from "@/lib/customer-recommendation-order/order";
 import { cibilMarks, permissibleLtvMarks, roiCategoryMarks, standardConductMarks } from "@/lib/commercial-intelligence/bands";
 import { composeCommercialScore, matchPercentOrNull } from "@/lib/commercial-intelligence/compose";
-import { evaluateNamedFinancialCriterion } from "@/lib/commercial-intelligence/financial";
+import { assessEducationLoanFinancial } from "@/lib/governed-customer-questionnaire/education-loan-financial";
+import { applyPercentToMoney, minKnownMoney, subtractMoney } from "@/lib/published-programme-funding/exact";
 import type { StructuredProgrammePayload } from "@/types/product-programme-operations";
 import { securityPosture } from "@/lib/lender-policy-evaluation/products";
 import { compareMoney } from "@/lib/lender-policy-evaluation/funding";
@@ -52,6 +53,7 @@ export function validateEducationLoanAnswers(
   const employment = text(answers, "employmentType");
   if (employment === "salaried" && text(answers, "annualTurnover")) errors.push("SALARIED_PROFILE_CONTRADICTS_TURNOVER");
   if (employment === "self_employed" && text(answers, "netMonthlySalary")) errors.push("SELF_EMPLOYED_INCOME_NOT_AUTHORISED");
+  if (employment === "salaried" && text(answers, "assessedMonthlyIncome")) errors.push("SALARIED_PROFILE_CONTRADICTS_BUSINESS_INCOME");
   if (text(answers, "collateralChoice") === "no" && (text(answers, "propertyType") || text(answers, "propertyMarketValue"))) {
     errors.push("UNSECURED_PROFILE_CONTRADICTS_PROPERTY");
   }
@@ -153,6 +155,26 @@ export function executeEducationLoanJourney(input: {
   };
 }
 
+function educationTentativeFunding(
+  answers: AnswerBag,
+  programme: StructuredProgrammePayload | undefined,
+  profile: "secured" | "unsecured",
+): { offer: string | null; shortfall: string | null } {
+  const requested = text(answers, "fundingRequirement") || null;
+  if (!requested || !programme) return { offer: null, shortfall: null };
+  const caps = [requested, programme.maxLoanAmountExact].filter((value): value is string => Boolean(value));
+  if (profile !== "secured") return { offer: null, shortfall: null };
+  const propertyValue = text(answers, "propertyMarketValue") || null;
+  if (!propertyValue || !programme.maxLtvExact) return { offer: null, shortfall: null };
+  const ceiling = applyPercentToMoney(propertyValue, programme.maxLtvExact);
+  if (!ceiling) return { offer: null, shortfall: null };
+  caps.push(ceiling);
+  const offer = minKnownMoney(caps);
+  if (!offer) return { offer: null, shortfall: null };
+  const shortfall = compareMoney(requested, offer) === 1 ? subtractMoney(requested, offer) : "0.00";
+  return { offer, shortfall };
+}
+
 function educationBand(value: string): PublicCibilAnswer | null {
   if (
     value === "band_750_plus"
@@ -184,19 +206,18 @@ function projectEducationCards(
   return ordered.map((identity, index) => {
     const programme = programmes.find((row) => row.code === identity.programmeId);
     const category = categoryFromMinimumRoi(programme?.minRoiExact ?? null, limits);
-    const salaried = text(answers, "employmentType") === "salaried";
-    const financialCriterion = evaluateNamedFinancialCriterion({
-      id: "minimum_income",
-      actual: salaried ? text(answers, "netMonthlySalary") || null : null,
-      required: programme?.minIncomeExact ?? null,
-      security: profile,
-      kind: salaried ? "salaried" : "assessed_business",
-    }, contract);
-    // Approved absence of a universal Education Loan minimum makes the ratio not applicable.
-    // Match Percentage stays absent because the approved weights still include financial assessment.
-    const financial = financialCriterion.status === "not_applicable"
-      ? { status: "pending" as const, reason: "FINANCIAL_MINIMUM_ABSENT_APPROVED" }
-      : financialCriterion;
+    const financial = programme
+      ? assessEducationLoanFinancial({
+        employmentType: text(answers, "employmentType"),
+        salariedIncome: text(answers, "netMonthlySalary") || null,
+        assessedBusinessIncome: text(answers, "assessedMonthlyIncome") || null,
+        existingObligations: text(answers, "existingMonthlyEmi") || null,
+        programme,
+        security: profile,
+        contract,
+      })
+      : { status: "pending" as const, reason: "PROGRAMME_UNAVAILABLE" };
+    const requestedOffer = educationTentativeFunding(answers, programme, profile);
     const cibilBand = educationBand(text(answers, "cibilBand"));
     const score = composeCommercialScore([
       roiCategoryMarks(category, contract),
@@ -230,11 +251,12 @@ function projectEducationCards(
       processingTimeLabel: null,
       reasons: [exact ? "Eligible recommendation" : "Preliminary potential — not a confirmed offer"],
       benefits: [],
-      tentativeOfferLabel: null,
-      tentativeOfferRupees: null,
+      tentativeOfferLabel: requestedOffer.offer ? `₹${Number(requestedOffer.offer).toLocaleString("en-IN")}` : null,
+      tentativeOfferRupees: requestedOffer.offer ? Number(requestedOffer.offer) : null,
       ...(exact ? { matchState: exact } : {}),
       ...(integer != null ? { matchScore: integer } : {}),
       requestedAmountLabel: requested ? `₹${Number(requested).toLocaleString("en-IN")}` : null,
+      shortfallLabel: requestedOffer.shortfall ? `₹${Number(requestedOffer.shortfall).toLocaleString("en-IN")}` : null,
       offerCaption: exact ? "Eligible recommendation" : "Preliminary potential — not a confirmed offer",
       whyThisRecommendation: exact ? "Eligible recommendation" : "Preliminary potential — not a confirmed offer",
       programmeId: identity.programmeId,

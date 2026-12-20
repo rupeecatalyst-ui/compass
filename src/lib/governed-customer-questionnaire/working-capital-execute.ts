@@ -1,6 +1,9 @@
 import type { CompassRecommendationCardDto, CompassRecommendationsDto } from "@/types/compass-customer-gateway";
-import { cibilMarks, workingCapitalConductMarks } from "@/lib/commercial-intelligence/bands";
-import { resolveEffectiveCommercialScoring, type CommercialScoringConfigurationRow } from "@/lib/commercial-intelligence/scoring-configuration";
+import { categoryFromMinimumRoi } from "@/lib/lender-category-gate/category";
+import { permissibleLtvMarks, roiCategoryMarks, workingCapitalBureauMarks, workingCapitalConductMarks } from "@/lib/commercial-intelligence/bands";
+import { composeCommercialScore, matchPercentOrNull } from "@/lib/commercial-intelligence/compose";
+import { dbrCapacity, minimumRequiredCapacity, weakestFinancialMark } from "@/lib/commercial-intelligence/financial";
+import { resolveEffectiveCommercialScoring, type CommercialScoringConfigurationRow, type CommercialScoringContract } from "@/lib/commercial-intelligence/scoring-configuration";
 import { orderWorkingCapitalRecommendations } from "@/lib/customer-recommendation-order/working-capital-order";
 import { compareMoney } from "@/lib/lender-policy-evaluation/funding";
 import {
@@ -126,9 +129,13 @@ export function executeWorkingCapitalJourney(input: {
     lenderName?: string;
     minRoiExact?: string | null;
     maxLoanAmountExact?: string | null;
+    maxLtvExact?: string | null;
+    maxDbrExact?: string | null;
+    minIncomeExact?: string | null;
   }>;
   vintageYears?: string;
   productCode?: string;
+  bureauAssessment?: string | null;
   roiCategoryRows?: readonly RoiCategoryConfigurationRow[];
   scoringRows?: readonly CommercialScoringConfigurationRow[];
 }): {
@@ -236,27 +243,37 @@ export function executeWorkingCapitalJourney(input: {
     scoring.status === "effective" ? scoring.contract : null,
   );
   const result = closed([], "continue", applicable, assessed, roiCategoryConfiguration);
-  const bureauMark = cibilMarks({
-    firstTimeBorrower: false,
-    exactScore: null,
-    band: null,
-    state: "missing",
-    contract: scoring.status === "effective" ? scoring.contract : null,
-  });
+  const bureauMark = workingCapitalBureauMarks(
+    input.bureauAssessment,
+    scoring.status === "effective" ? scoring.contract : null,
+  );
   const scopedProgrammes = (input.programmes ?? []).filter((programme) =>
     !profileProduct || programme.productCode === profileProduct,
   );
-  const cards = projectWorkingCapitalCards(input.answers, scopedProgrammes);
+  const cards = projectWorkingCapitalCards(
+    input.answers,
+    scopedProgrammes,
+    roiCategoryConfiguration.status === "effective" ? roiCategoryConfiguration.limits : null,
+    scoring.status === "effective" ? scoring.contract : null,
+    input.bureauAssessment ?? null,
+    profileProduct === "WORKING_CAPITAL_SECURED",
+  );
   if (cards.length === 0 || roiCategoryConfiguration.status !== "effective") return result;
+  const matchPublished = cards.every((card) => card.matchState);
   return {
     ...result,
-    pending: conductMark.status === "pending" ? [...result.pending, conductMark.reason] : result.pending,
+    pending: [
+      ...result.pending.filter((item) => item !== "BUREAU_SCORING_PENDING" || bureauMark.status === "pending"),
+      ...(conductMark.status === "pending" ? [conductMark.reason] : []),
+    ],
     recommendations: {
       ...result.recommendations,
       status: "ready",
-      message: bureauMark.status === "pending"
-        ? "Preliminary Working Capital guidance. Bureau assessment remains pending because no universal individual CIBIL is captured and CMR is not asked, so no match percent is published."
-        : "Preliminary Working Capital guidance. Bureau assessment remains pending, so no match percent is published.",
+      message: matchPublished
+        ? "Working Capital guidance from the governed assessment."
+        : bureauMark.status === "pending"
+          ? "Preliminary Working Capital guidance. Bureau assessment remains pending because it is captured internally and CMR is not asked, so no match percent is published."
+          : "Preliminary Working Capital guidance. The governed score is not complete, so no match percent is published.",
       cards,
     },
   };
@@ -272,6 +289,40 @@ function existingFacilities(raw: string): Array<{ lenderId?: string; rateOrCommi
   }
 }
 
+function workingCapitalFinancialMark(
+  answers: AnswerBag,
+  programme: { maxDbrExact?: string | null; minIncomeExact?: string | null },
+  secured: boolean,
+  contract: CommercialScoringContract | null,
+) {
+  const income = text(answers, "assessedMonthlyIncome") || null;
+  const obligations = text(answers, "existingMonthlyObligations") || null;
+  const hasDbr = Boolean(programme.maxDbrExact);
+  const hasMinimum = Boolean(programme.minIncomeExact);
+  if (!hasDbr && !hasMinimum) return { status: "pending" as const, reason: "FINANCIAL_POLICY_UNAVAILABLE" };
+  return weakestFinancialMark([
+    hasDbr
+      ? dbrCapacity({
+        netIncome: income,
+        existingObligations: obligations,
+        permittedDbr: programme.maxDbrExact ?? null,
+        security: secured ? "secured" : "unsecured",
+        incomeKind: "assessed_business",
+        contract,
+      })
+      : { status: "not_applicable" as const },
+    hasMinimum
+      ? minimumRequiredCapacity({
+        actual: income,
+        required: programme.minIncomeExact ?? null,
+        security: secured ? "secured" : "unsecured",
+        kind: "money",
+        contract,
+      })
+      : { status: "not_applicable" as const },
+  ]);
+}
+
 function projectWorkingCapitalCards(
   answers: AnswerBag,
   programmes: Array<{
@@ -281,7 +332,14 @@ function projectWorkingCapitalCards(
     lenderName?: string;
     minRoiExact?: string | null;
     maxLoanAmountExact?: string | null;
+    maxLtvExact?: string | null;
+    maxDbrExact?: string | null;
+    minIncomeExact?: string | null;
   }>,
+  limits: { categoryAAtMost: string; categoryBAtMost: string } | null,
+  contract: CommercialScoringContract | null,
+  bureauAssessment: string | null,
+  secured: boolean,
 ): CompassRecommendationCardDto[] {
   const visible = programmes.filter((programme) => programme.lenderName && programme.minRoiExact);
   if (visible.length === 0) return [];
@@ -305,24 +363,39 @@ function projectWorkingCapitalCards(
     requestedAmount: requested || null,
     fundingPurposes: selectedValues(text(answers, "fundingPurpose")),
   });
-  return ordered.map((identity, index) => ({
-    lenderRef: `lender:${identity.programmeId}`,
-    displayName: identity.lenderName,
-    rank: index + 1,
-    tier: index === 0 ? "best" as const : "alternative" as const,
-    interestRateLabel: identity.minRoiExact ? `${identity.minRoiExact}%` : null,
-    estimatedEmiLabel: null,
-    processingTimeLabel: null,
-    reasons: ["Preliminary potential — not a confirmed offer"],
-    benefits: [],
-    tentativeOfferLabel: null,
-    tentativeOfferRupees: null,
-    requestedAmountLabel: requested ? `₹${Number(requested).toLocaleString("en-IN")}` : null,
-    offerCaption: "Preliminary potential — not a confirmed offer",
-    whyThisRecommendation: "Preliminary potential — not a confirmed offer",
-    programmeId: identity.programmeId,
-    dtoSource: "enterprise_compass_recommendations" as const,
-  }));
+  return ordered.map((identity, index) => {
+    const programme = programmes.find((row) => row.programmeId === identity.programmeId);
+    const category = limits ? categoryFromMinimumRoi(programme?.minRoiExact ?? null, limits) : null;
+    const score = composeCommercialScore([
+      roiCategoryMarks(category, contract),
+      ...(secured ? [permissibleLtvMarks(programme?.maxLtvExact ?? null, contract)] : []),
+      workingCapitalFinancialMark(answers, programme ?? {}, secured, contract),
+      workingCapitalBureauMarks(bureauAssessment, contract),
+      workingCapitalConductMarks(selectedValues(text(answers, "bankingConduct")), contract),
+    ]);
+    const exact = matchPercentOrNull(score);
+    const integer = exact?.endsWith(".000000") ? Number(exact.slice(0, exact.indexOf("."))) : null;
+    return {
+      lenderRef: `lender:${identity.programmeId}`,
+      displayName: identity.lenderName,
+      rank: index + 1,
+      tier: index === 0 ? "best" as const : "alternative" as const,
+      interestRateLabel: identity.minRoiExact ? `${identity.minRoiExact}%` : null,
+      estimatedEmiLabel: null,
+      processingTimeLabel: null,
+      reasons: [exact ? "Eligible recommendation" : "Preliminary potential — not a confirmed offer"],
+      benefits: [],
+      tentativeOfferLabel: null,
+      tentativeOfferRupees: null,
+      ...(exact ? { matchState: exact } : {}),
+      ...(integer != null ? { matchScore: integer } : {}),
+      requestedAmountLabel: requested ? `₹${Number(requested).toLocaleString("en-IN")}` : null,
+      offerCaption: exact ? "Eligible recommendation" : "Preliminary potential — not a confirmed offer",
+      whyThisRecommendation: exact ? "Eligible recommendation" : "Preliminary potential — not a confirmed offer",
+      programmeId: identity.programmeId,
+      dtoSource: "enterprise_compass_recommendations" as const,
+    };
+  });
 }
 
 function closed(

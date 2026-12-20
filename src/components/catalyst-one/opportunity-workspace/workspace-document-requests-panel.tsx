@@ -34,6 +34,7 @@ import { queueOutboxMessage } from "@/lib/enterprise-action-center";
 import { sendDocumentRequestOperationalEmail } from "@/lib/document-requests/operational-email-api";
 import { subscribeDocumentRegistryUpdated } from "@/lib/document-registry";
 import { resolveOpportunityBorrowerIdentity } from "@/lib/enterprise-borrower-identity";
+import { deriveLapWcLodContext } from "@/lib/document-requests/lap-wc-lod-context";
 import {
   addCustomDocumentRequirement,
   buildLodStructureKey,
@@ -206,8 +207,15 @@ export function WorkspaceDocumentRequestsPanel() {
     contact?.officialEmail ||
     leadCaseFile?.customerEmail ||
     "";
+  const lapWc = deriveLapWcLodContext({
+    productCode: registryOpportunity?.productCode,
+    productLabel: registryOpportunity?.productLabel || productLabel,
+    constitution: registryOpportunity?.borrowerLegalConstitution,
+    employmentType: registryOpportunity?.employmentTypeCode || contact?.employmentType || leadCaseFile?.employmentType,
+    snapshot: (registryOpportunity as { snapshot?: unknown } | null)?.snapshot,
+  });
   const employmentType =
-    contact?.employmentType || leadCaseFile?.employmentType || "";
+    lapWc.employmentType || contact?.employmentType || leadCaseFile?.employmentType || "";
   const statedDraft = useMemo(
     () => (leadCaseFile?.id ? loadStatedDraft(leadCaseFile.id) : {}),
     // Re-read when opportunity identity changes; constitutionOverride covers in-panel edits.
@@ -218,6 +226,8 @@ export function WorkspaceDocumentRequestsPanel() {
   const constitution =
     constitutionOverride ||
     statedDraft.statedConstitution ||
+    registryOpportunity?.borrowerLegalConstitution ||
+    lapWc.constitution ||
     leadCaseFile?.businessDetails?.constitution ||
     leadCaseFile?.participants?.find((p) => p.entityType === "company")?.constitution ||
     "";
@@ -377,7 +387,7 @@ export function WorkspaceDocumentRequestsPanel() {
       try {
         const next = generateAndPersistLod({
           opportunityId,
-          productLabel: productForLod || "",
+          productLabel: registryOpportunity?.productCode || productForLod || "",
           employmentType,
           constitution,
           transactionType:
@@ -388,6 +398,9 @@ export function WorkspaceDocumentRequestsPanel() {
           runtimeFile: leadCaseFile,
           actor,
           opportunityReference: oppRef,
+          gstApplicable: lapWc.gstApplicable,
+          existingFacility: lapWc.existingFacility,
+          securedFacility: lapWc.securedFacility,
         });
         if (!state.uploadSession?.token) {
           createOrRegenerateUploadSession({
@@ -435,6 +448,10 @@ export function WorkspaceDocumentRequestsPanel() {
       customerName,
       borrowerTypeLabel,
       rmName,
+      lapWc.existingFacility,
+      lapWc.gstApplicable,
+      lapWc.securedFacility,
+      registryOpportunity?.productCode,
     ],
   );
 

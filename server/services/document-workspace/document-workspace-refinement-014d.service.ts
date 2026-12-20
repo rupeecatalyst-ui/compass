@@ -25,6 +25,7 @@ import { isOperationalSmtpDeliveryEnabled } from "@/constants/enterprise-communi
 import { DOCUMENT_WORKSPACE_STATUS_QUARANTINED } from "@/constants/document-workspace-lifecycle";
 import { isUnclassifiedDocumentTypeRef } from "@/constants/document-intake";
 import { generateOpportunityLod, EdieLodCertificationError } from "@/lib/document-requests/generate-lod";
+import { deriveLapWcLodContext } from "@/lib/document-requests/lap-wc-lod-context";
 import { canCitePublishedProgramme } from "@/lib/product-programme-operations/legacy-review";
 import {
   loadLodChecklistRequest,
@@ -558,7 +559,10 @@ async function loadChecklistItems(authorised: DocumentWorkspaceAuthorisedContext
       id: true,
       opportunityNumber: true,
       productLabel: true,
+      productCode: true,
       employmentTypeCode: true,
+      borrowerLegalConstitution: true,
+      snapshot: true,
       primaryContactName: true,
       primaryContactMobile: true,
       primaryContactEmail: true,
@@ -631,13 +635,24 @@ async function loadChecklistItems(authorised: DocumentWorkspaceAuthorisedContext
     programmeVersionRef = durableRequest.programmeVersionRef;
   }
   try {
-    const generated = generateOpportunityLod({
-      productLabel: opportunity.productLabel || "Loan",
+    const lapWc = deriveLapWcLodContext({
+      productCode: opportunity.productCode,
+      productLabel: opportunity.productLabel,
+      constitution: opportunity.borrowerLegalConstitution,
       employmentType: opportunity.employmentTypeCode,
+      snapshot: opportunity.snapshot,
+    });
+    const generated = generateOpportunityLod({
+      productLabel: opportunity.productCode || opportunity.productLabel || "Loan",
+      employmentType: lapWc.employmentType,
+      constitution: lapWc.constitution,
       customerName: opportunity.primaryContactName,
       customerMobile: opportunity.primaryContactMobile,
       customerEmail: opportunity.primaryContactEmail,
       publishedProgramme,
+      gstApplicable: lapWc.gstApplicable,
+      existingFacility: lapWc.existingFacility,
+      securedFacility: lapWc.securedFacility,
     });
     if (!lodItems.length) {
       lodItems = generated.map((item) => ({ ...item, status: "pending" as const }));
