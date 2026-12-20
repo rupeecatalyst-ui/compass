@@ -83,7 +83,7 @@ Compatibility recorded on 21 December 2026:
 9. Publish Personal Loan, LAP, and Unsecured Business Loan journeys only when separately accepted. Keep Education Loan and Working Capital deferred. Do not turn on local unpublished fixtures.
 10. Grant employee product authorisation on production employees. Do not import isolated employees.
 11. Publish lender programmes only after each programme is complete, approved, and verified against its source. Do not copy isolated technical fixtures. Do not publish incomplete programmes. Do not invent unsecured Working Capital rates.
-12. Keep Quick Compare and live OpenAI inactive until separately certified and accepted.
+12. Isolated Quick Compare and live Saarathi certification are accepted. Keep production Quick Compare and live OpenAI inactive until cutover approval and the production credential arrangement are separately authorised.
 13. Run production smoke tests on the approved Hostinger hostnames. Do not create a production customer as part of preparation.
 14. Validate in production after deploy. On failure: stop, diagnose, report. No speculative production fixes and no unapproved rollback.
 
@@ -106,8 +106,8 @@ If the authorised deploy fails after Hostinger cutover, restore the previously s
 
 ## Out of scope until later approval
 
-Quick Compare, Internal Employee Chat, formal team membership, organisation-membership architecture, and Deal-task convergence remain deferred.
+Internal Employee Chat, formal team membership, organisation-membership architecture, and Deal-task convergence remain deferred. Education Loan and Working Capital remain deferred. Production Quick Compare activation remains subject to FINAL CUTOVER approval.
 
 ## Current recommendation
 
-**Do not cut over.** Isolated engineering gates passed. Isolated CHANAKYA journeys passed. Production remains frozen until separate FINAL CUTOVER approval. Remaining genuine commercial exceptions are listed in `COMMERCIAL-EXCEPTION-REPORT.md`.
+**Do not cut over.** Isolated engineering gates passed. Isolated CHANAKYA journeys passed. Isolated live Saarathi certification passed. Production remains frozen until separate FINAL CUTOVER approval. Hostinger watched branches and serving Git SHAs remain unverified. Supabase dashboard backup / PITR listing remains unverified. Remaining genuine commercial exceptions are listed in `COMMERCIAL-EXCEPTION-REPORT.md`.

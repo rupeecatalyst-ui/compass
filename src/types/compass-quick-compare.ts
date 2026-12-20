@@ -75,6 +75,11 @@ export type QuickCompareUsage = {
   modelAnalysis: string;
   promptTokens: number;
   completionTokens: number;
+  reasoningTokens: number;
+  dialoguePromptTokens: number;
+  dialogueCompletionTokens: number;
+  analysisPromptTokens: number;
+  analysisCompletionTokens: number;
   estimatedCostInr: number;
   openaiCalls: number;
   liveOpenAi: boolean;

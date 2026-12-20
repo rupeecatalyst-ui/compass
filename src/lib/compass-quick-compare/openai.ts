@@ -4,7 +4,10 @@ import type { QuickCompareUsage } from "@/types/compass-quick-compare";
 
 export type QuickCompareLlmResult = {
   text: string;
-  usage: Pick<QuickCompareUsage, "provider" | "promptTokens" | "completionTokens" | "estimatedCostInr" | "liveOpenAi">;
+  usage: Pick<
+    QuickCompareUsage,
+    "provider" | "promptTokens" | "completionTokens" | "reasoningTokens" | "estimatedCostInr" | "liveOpenAi"
+  >;
 };
 
 function liveKey(): string | null {
@@ -99,10 +102,15 @@ async function completeQuickCompareTurnOnce(input: {
           tool_calls?: { id: string; function?: { name?: string; arguments?: string } }[];
         };
       }[];
-      usage?: { prompt_tokens?: number; completion_tokens?: number };
+      usage?: {
+        prompt_tokens?: number;
+        completion_tokens?: number;
+        completion_tokens_details?: { reasoning_tokens?: number };
+      };
     };
     const promptTokens = payload.usage?.prompt_tokens ?? 0;
     const completionTokens = payload.usage?.completion_tokens ?? 0;
+    const reasoningTokens = payload.usage?.completion_tokens_details?.reasoning_tokens ?? 0;
     const toolCall = payload.choices?.[0]?.message?.tool_calls?.[0];
     let text = payload.choices?.[0]?.message?.content?.trim() || "";
     if (toolCall?.function?.name) {
@@ -121,6 +129,7 @@ async function completeQuickCompareTurnOnce(input: {
         provider: "openai",
         promptTokens,
         completionTokens,
+        reasoningTokens,
         estimatedCostInr: estimateCost(promptTokens, completionTokens, input.purpose === "analysis"),
         liveOpenAi: true,
       },
@@ -147,6 +156,7 @@ export async function completeQuickCompareTurn(input: {
         provider: "test-double",
         promptTokens: 0,
         completionTokens: 0,
+        reasoningTokens: 0,
         estimatedCostInr: 0,
         liveOpenAi: false,
       },

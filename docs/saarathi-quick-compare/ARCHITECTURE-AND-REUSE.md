@@ -58,10 +58,10 @@ Tables: `quick_compare_sessions`, `quick_compare_messages`.
 
 | Variable | Role |
 |---|---|
-| `OPENAI_API_KEY` or `QUICK_COMPARE_OPENAI_API_KEY` | Live OpenAI. Absent in isolated certification. |
+| `OPENAI_API_KEY` or `QUICK_COMPARE_OPENAI_API_KEY` | Live OpenAI. Isolated live certification used `OPENAI_API_KEY` in the Catalyst One process environment only. |
 | `QUICK_COMPARE_OPENAI_MODE` | `test` forces labelled test doubles. `outage` forces fallback. |
 | `QUICK_COMPARE_MODEL_DIALOGUE` | Dialogue model |
 | `QUICK_COMPARE_MODEL_ANALYSIS` | Analysis model |
 | `QUICK_COMPARE_DAILY_BUDGET_INR` | Organisation daily spend cap, default 300 |
 
-Live OpenAI certification remains pending until authorised credentials exist. Isolated runs used labelled test doubles. Mocked interaction is not live OpenAI certification.
+Isolated live OpenAI certification was accepted on 21 December 2026. Production OpenAI credentials remain uninstalled pending privacy and production approval.
