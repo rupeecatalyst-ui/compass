@@ -150,4 +150,36 @@ export const catalystOneGateway = {
       body: JSON.stringify({}),
     });
   },
+  startQuickCompare(body: unknown) {
+    return callCatalystOne("/api/compass/quick-compare/start", {
+      method: "POST",
+      body: JSON.stringify(body ?? {}),
+    });
+  },
+  quickCompareTurn(sessionToken: string, body: unknown) {
+    return callCatalystOne("/api/compass/quick-compare/turn", {
+      method: "POST",
+      journeyToken: sessionToken,
+      body: JSON.stringify(body ?? {}),
+    });
+  },
+  resumeQuickCompare(sessionToken: string) {
+    return callCatalystOne("/api/compass/quick-compare/turn", {
+      method: "GET",
+      journeyToken: sessionToken,
+    });
+  },
+  assistQuickCompare(sessionToken: string, body: unknown) {
+    return callCatalystOne("/api/compass/quick-compare/assist", {
+      method: "POST",
+      journeyToken: sessionToken,
+      body: JSON.stringify(body ?? {}),
+    });
+  },
+  resumeQuickCompareByOtp(body: unknown) {
+    return callCatalystOne("/api/compass/quick-compare/resume", {
+      method: "POST",
+      body: JSON.stringify(body ?? {}),
+    });
+  },
 };

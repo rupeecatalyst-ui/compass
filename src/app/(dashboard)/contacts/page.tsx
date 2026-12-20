@@ -14,6 +14,11 @@ export default function ContactsPage() {
         />
       }
     >
+      <div className="px-6 pt-4">
+        <a href="/contacts/quick-compare" className="text-sm text-primary underline-offset-4 hover:underline">
+          COMPASS Quick Compare soft leads
+        </a>
+      </div>
       <ContactsWorkspace />
     </Suspense>
   );

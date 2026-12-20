@@ -1,6 +1,7 @@
 "use client";
 
 import { PlatformHeroSection } from "@/components/homepage/platform-hero-section";
+import { QuickCompareHomeSection } from "@/components/homepage/quick-compare-home-section";
 import { IntelligenceJourneySection } from "@/components/homepage/intelligence-journey-section";
 import { BorrowSection } from "@/components/homepage/borrow-section";
 import { InvestSection } from "@/components/homepage/invest-section";
@@ -13,6 +14,7 @@ export function HomePageContent() {
   return (
     <>
       <PlatformHeroSection />
+      <QuickCompareHomeSection />
       <IntelligenceJourneySection />
       <BorrowSection />
       <InvestSection />

@@ -1,0 +1,96 @@
+export const QUICK_COMPARE_PRODUCTS = [
+  "home-loan",
+  "home-loan-balance-transfer",
+  "personal-loan",
+  "loan-against-property",
+  "business-loan",
+] as const;
+
+export type QuickCompareProductCode = (typeof QUICK_COMPARE_PRODUCTS)[number];
+
+export type QuickCompareUnknown = null;
+
+export type QuickCompareLoanObligation = {
+  lender: string | null;
+  monthlyEmi: number | null;
+  roiPercent: number | null;
+  outstanding: number | null;
+  remainingTenureMonths: number | null;
+};
+
+export type QuickCompareCardObligation = {
+  issuingBank: string | null;
+  monthlyEmi: number | null;
+};
+
+export type QuickCompareProfile = {
+  objective: string | null;
+  employmentType: "salaried" | "self-employed" | null;
+  fullName: string | null;
+  mobile: string | null;
+  email: string | null;
+  monthlyIncome: number | null;
+  monthlyExpenses: number | null;
+  hasExistingLoans: boolean | null;
+  loans: QuickCompareLoanObligation[];
+  cards: QuickCompareCardObligation[];
+  additionalFunding: number | null;
+  hasProperty: boolean | null;
+  nextStep: string;
+};
+
+export type QuickCompareMessageDto = {
+  id: string;
+  role: "customer" | "saarathi" | "banker" | "system";
+  body: string;
+  createdAt: string;
+};
+
+export type QuickCompareControl =
+  | { kind: "buttons"; field: string; options: { id: string; label: string }[] }
+  | { kind: "text"; field: string; label: string; input: "text" | "tel" | "email" | "number" }
+  | { kind: "consent"; field: "consentContact" | "consentPromo"; label: string }
+  | { kind: "none" };
+
+export type QuickCompareReport = {
+  status: "preliminary" | "indicative";
+  currentPosition: string;
+  monthlyObligations: number | null;
+  debtBurdenPercent: number | null;
+  surplusBeforeExpenses: number | null;
+  surplusAfterExpenses: number | null;
+  potentialMonthlySaving: number | null;
+  potentialInterestSaving: number | null;
+  strategies: string[];
+  scenarios: { label: string; monthlyEmi: number | null; totalRepayment: number | null; note: string }[];
+  products: { code: QuickCompareProductCode; label: string; href: string; reason: string }[];
+  assumptions: string[];
+  limitations: string[];
+  calculationRefs: string[];
+};
+
+export type QuickCompareUsage = {
+  provider: "openai" | "test-double" | "deterministic";
+  modelDialogue: string;
+  modelAnalysis: string;
+  promptTokens: number;
+  completionTokens: number;
+  estimatedCostInr: number;
+  openaiCalls: number;
+  liveOpenAi: boolean;
+};
+
+export type QuickCompareSessionDto = {
+  sessionToken: string;
+  status: string;
+  conversationStatus: string;
+  assistanceStatus: string;
+  contactId: string | null;
+  profile: QuickCompareProfile;
+  messages: QuickCompareMessageDto[];
+  control: QuickCompareControl;
+  report: QuickCompareReport | null;
+  usage: QuickCompareUsage;
+  disclosure: string;
+  bankerAvailable: boolean;
+};

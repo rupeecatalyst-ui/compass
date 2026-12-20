@@ -124,6 +124,8 @@ export async function startCompassJourney(input: {
   otpVerificationToken?: string;
 }): Promise<JourneyStartResponse> {
   const campaignToken = readOpaqueCampaignToken();
+  const quickCompareToken =
+    typeof window !== "undefined" ? window.sessionStorage.getItem("compass.quick-compare.handoff") : null;
   const response = await fetch("/api/journey/start", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -133,6 +135,7 @@ export async function startCompassJourney(input: {
       city: input.city,
       otpVerificationToken: input.otpVerificationToken,
       ...(campaignToken ? { campaignToken } : {}),
+      ...(quickCompareToken ? { quickCompareToken } : {}),
     }),
   });
   if (!response.ok) {

@@ -19,6 +19,9 @@ function governedJourneyStartBody(raw: unknown): Record<string, unknown> {
       ? { otpVerificationToken: body.otpVerificationToken }
       : {}),
     ...(campaignToken ? { campaignToken } : {}),
+    ...(typeof body.quickCompareToken === "string" && body.quickCompareToken.trim()
+      ? { quickCompareToken: body.quickCompareToken.trim() }
+      : {}),
   };
 }
 

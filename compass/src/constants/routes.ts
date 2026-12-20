@@ -1,5 +1,6 @@
 export const ROUTES = {
   HOME: "/",
+  QUICK_COMPARE: "/quick-compare",
   GET_STARTED: "/get-started",
   BORROW: "/borrow",
   INVEST: "/invest",

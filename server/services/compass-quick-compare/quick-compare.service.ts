@@ -1,0 +1,569 @@
+import { createHash, randomBytes } from "node:crypto";
+import { prisma } from "@server/lib/prisma";
+import { ecmContactRepository } from "@server/repositories/ecm/contact.repository";
+import { resolveCompassGatewayOrganizationId } from "@server/services/compass-customer-gateway/compass-organization.resolver";
+import { requestCompassCustomerOtp, verifyCompassCustomerOtp } from "@server/services/compass-customer-gateway/compass-otp.service";
+import {
+  QUICK_COMPARE_DISCLOSURE,
+  QUICK_COMPARE_LIMITS,
+  emptyQuickCompareProfile,
+  emptyQuickCompareUsage,
+} from "@/constants/compass-quick-compare";
+import {
+  applyExtractedFacts,
+  applyStructuredAnswer,
+  displayStructuredAnswer,
+  extractNaturalFacts,
+  nextControl,
+  promptForStep,
+  welcomeProfile,
+} from "@/lib/compass-quick-compare/conversation";
+import { buildQuickCompareReport, type PublishedRateHint } from "@/lib/compass-quick-compare/finance";
+import { completeQuickCompareTurn, sanitizeQuickComparePrompt } from "@/lib/compass-quick-compare/openai";
+import { normalizeEcmMobile } from "@/lib/enterprise-contact-master/contact-registry";
+import { listEteTasks, registerEteTask } from "@/lib/enterprise-task-engine/task-registry";
+import { ETE_TASK_TYPES } from "@/constants/enterprise-task-engine/lifecycle";
+import type {
+  QuickCompareProfile,
+  QuickCompareReport,
+  QuickCompareSessionDto,
+  QuickCompareUsage,
+} from "@/types/compass-quick-compare";
+import { Prisma } from "@prisma/client";
+import { logOps } from "@/lib/ops/structured-log";
+
+const bankerAvailability = new Map<string, number>();
+
+function hashToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+function asProfile(value: Prisma.JsonValue): QuickCompareProfile {
+  return { ...emptyQuickCompareProfile(), ...(value as Partial<QuickCompareProfile>) };
+}
+
+function asUsage(value: Prisma.JsonValue): QuickCompareUsage {
+  return { ...emptyQuickCompareUsage(), ...(value as Partial<QuickCompareUsage>) };
+}
+
+function bankerAvailable(organizationId: string): boolean {
+  const until = bankerAvailability.get(organizationId) ?? 0;
+  return until > Date.now();
+}
+
+function dailyBudgetInr(): number {
+  const configured = Number(process.env.QUICK_COMPARE_DAILY_BUDGET_INR);
+  return Number.isFinite(configured) && configured > 0 ? configured : QUICK_COMPARE_LIMITS.dailyBudgetInr;
+}
+
+async function organizationSpendToday(organizationId: string): Promise<number> {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const rows = await prisma.quickCompareSession.findMany({
+    where: { organizationId, lastInteractionAt: { gte: start } },
+    select: { usageJson: true },
+  });
+  return rows.reduce((sum, row) => sum + asUsage(row.usageJson).estimatedCostInr, 0);
+}
+
+function auditQuickCompare(action: string, entityId: string, userId?: string | null) {
+  logOps("info", {
+    timestamp: new Date().toISOString(),
+    correlationId: entityId,
+    userId: userId ?? null,
+    module: "Customer",
+    entityId,
+    action,
+    result: "Success",
+  });
+}
+
+async function loadPublishedRates(organizationId: string): Promise<PublishedRateHint[]> {
+  const rows = await prisma.enterpriseLenderProgram.findMany({
+    where: {
+      organizationId,
+      isLivePublished: true,
+      lifecycleStatus: "active",
+      productCode: { in: ["HOME_LOAN", "HOME_LOAN_BT", "PERSONAL_LOAN", "LAP", "BUSINESS_LOAN_UNSECURED"] },
+    },
+    select: {
+      productCode: true,
+      minRoiPercent: true,
+      roiPercent: true,
+      maxTenureMonths: true,
+      processingFeePct: true,
+    },
+  });
+  const byProduct = new Map<string, PublishedRateHint>();
+  for (const row of rows) {
+    if (!row.productCode) continue;
+    const rate = row.minRoiPercent ?? row.roiPercent;
+    const current = byProduct.get(row.productCode);
+    if (!current || (rate != null && (current.minRoiPercent == null || rate < current.minRoiPercent))) {
+      byProduct.set(row.productCode, {
+        productCode: row.productCode,
+        minRoiPercent: rate ?? null,
+        maxTenureMonths: row.maxTenureMonths,
+        processingFeePct: row.processingFeePct,
+      });
+    }
+  }
+  return [...byProduct.values()];
+}
+
+async function appendMessage(sessionId: string, role: string, body: string) {
+  await prisma.quickCompareMessage.create({ data: { sessionId, role, body } });
+}
+
+async function toDto(sessionId: string, sessionToken: string): Promise<QuickCompareSessionDto> {
+  const session = await prisma.quickCompareSession.findUniqueOrThrow({
+    where: { id: sessionId },
+    include: { messages: { orderBy: { createdAt: "asc" } } },
+  });
+  const profile = asProfile(session.profileJson);
+  return {
+    sessionToken,
+    status: session.status,
+    conversationStatus: session.conversationStatus,
+    assistanceStatus: session.assistanceStatus,
+    contactId: session.contactId,
+    profile,
+    messages: session.messages.map((row) => ({
+      id: row.id,
+      role: row.role as QuickCompareSessionDto["messages"][number]["role"],
+      body: row.body,
+      createdAt: row.createdAt.toISOString(),
+    })),
+    control: session.conversationStatus === "human" ? { kind: "none" } : nextControl(profile),
+    report: (session.reportJson as QuickCompareReport | null) ?? null,
+    usage: asUsage(session.usageJson),
+    disclosure: QUICK_COMPARE_DISCLOSURE,
+    bankerAvailable: bankerAvailable(session.organizationId),
+  };
+}
+
+async function findSessionByToken(token: string) {
+  const session = await prisma.quickCompareSession.findUnique({
+    where: { publicTokenHash: hashToken(token) },
+  });
+  if (!session) throw new Error("SESSION_NOT_FOUND");
+  return session;
+}
+
+async function reconcileContact(organizationId: string, profile: QuickCompareProfile) {
+  if (!profile.mobile || !profile.fullName) return null;
+  const mobile = normalizeEcmMobile(profile.mobile);
+  const existing = await ecmContactRepository.findIdentityByMobile(organizationId, mobile);
+  if (existing) {
+    await prisma.ecmContact.update({
+      where: { id: existing.id },
+      data: {
+        name: profile.fullName,
+        personalEmail: profile.email ?? undefined,
+        employmentType: profile.employmentType ?? undefined,
+        lastActiveAt: new Date(),
+        modifiedBy: "compass-quick-compare",
+      },
+    });
+    return existing.id;
+  }
+  const created = await ecmContactRepository.create({
+    organizationId,
+    name: profile.fullName,
+    mobilePrimary: mobile,
+    personalEmail: profile.email ?? undefined,
+    employmentType: profile.employmentType ?? undefined,
+    status: "provisional",
+    roles: ["customer"],
+    primaryRole: "customer",
+    additionalRoles: [],
+    createdBy: "compass-quick-compare",
+    modifiedBy: "compass-quick-compare",
+  });
+  return created.id;
+}
+
+export const quickCompareService = {
+  async start(input: { attribution?: Record<string, string | undefined> }) {
+    const organizationId = await resolveCompassGatewayOrganizationId();
+    const sessionToken = randomBytes(24).toString("hex");
+    const profile = welcomeProfile();
+    const session = await prisma.quickCompareSession.create({
+      data: {
+        organizationId,
+        publicTokenHash: hashToken(sessionToken),
+        profileJson: profile as unknown as Prisma.InputJsonValue,
+        attributionJson: (input.attribution ?? {}) as Prisma.InputJsonValue,
+        usageJson: emptyQuickCompareUsage() as unknown as Prisma.InputJsonValue,
+      },
+    });
+    await appendMessage(
+      session.id,
+      "saarathi",
+      "Welcome to COMPASS Quick Compare. I am Saarathi, your loan specialist. I will ask one question at a time and will not invent missing figures.",
+    );
+    await appendMessage(session.id, "saarathi", promptForStep(profile));
+    return toDto(session.id, sessionToken);
+  },
+
+  async resume(sessionToken: string) {
+    const session = await findSessionByToken(sessionToken);
+    return toDto(session.id, sessionToken);
+  },
+
+  async turn(input: {
+    sessionToken: string;
+    field?: string;
+    value?: string;
+    text?: string;
+    consentContact?: boolean;
+    consentPromo?: boolean;
+  }) {
+    const session = await findSessionByToken(input.sessionToken);
+    if (session.conversationStatus === "human") {
+      if (input.text?.trim()) await appendMessage(session.id, "customer", input.text.trim());
+      await prisma.quickCompareSession.update({
+        where: { id: session.id },
+        data: { lastInteractionAt: new Date() },
+      });
+      return toDto(session.id, input.sessionToken);
+    }
+
+    let profile = asProfile(session.profileJson);
+    let usage = asUsage(session.usageJson);
+    const rawCustomer = (input.value ?? input.text ?? "").trim();
+    const customerText = sanitizeQuickComparePrompt(
+      input.field ? displayStructuredAnswer(input.field, rawCustomer) : rawCustomer,
+    );
+    if (customerText) await appendMessage(session.id, "customer", customerText);
+    const messageCount = await prisma.quickCompareMessage.count({ where: { sessionId: session.id } });
+    if (messageCount > QUICK_COMPARE_LIMITS.maxTurns * 2) {
+      throw new Error("TURN_LIMIT");
+    }
+
+    if (input.text && !input.field) {
+      profile = applyExtractedFacts(profile, extractNaturalFacts(customerText));
+      const spendToday = await organizationSpendToday(session.organizationId);
+      if (
+        usage.openaiCalls < 8 &&
+        usage.promptTokens + usage.completionTokens < QUICK_COMPARE_LIMITS.maxSessionTokens &&
+        spendToday < dailyBudgetInr()
+      ) {
+        try {
+          const llm = await completeQuickCompareTurn({
+            purpose: "dialogue",
+            prompt: `Known profile: ${JSON.stringify({
+              objective: profile.objective,
+              employmentType: profile.employmentType,
+              monthlyIncome: profile.monthlyIncome,
+              nextStep: profile.nextStep,
+            })}. Customer said: ${customerText}. Reply briefly and do not ask for information already known.`,
+          });
+          usage = {
+            ...usage,
+            provider: llm.usage.provider,
+            promptTokens: usage.promptTokens + llm.usage.promptTokens,
+            completionTokens: usage.completionTokens + llm.usage.completionTokens,
+            estimatedCostInr: usage.estimatedCostInr + llm.usage.estimatedCostInr,
+            openaiCalls: usage.openaiCalls + (llm.usage.liveOpenAi ? 1 : 0),
+            liveOpenAi: llm.usage.liveOpenAi,
+          };
+          await appendMessage(session.id, "saarathi", llm.text);
+        } catch {
+          await appendMessage(
+            session.id,
+            "system",
+            "Saarathi could not complete a live language turn. Please continue with the structured question, or ask for a banker.",
+          );
+        }
+      }
+    } else if (input.field) {
+      if (input.field === "consentContact") {
+        await prisma.quickCompareSession.update({
+          where: { id: session.id },
+          data: { consentContact: input.consentContact === true },
+        });
+      }
+      if (input.field === "consentPromo") {
+        await prisma.quickCompareSession.update({
+          where: { id: session.id },
+          data: { consentPromo: input.consentPromo === true },
+        });
+      }
+      const applied = applyStructuredAnswer(profile, input.field, input.value ?? "");
+      if (applied.error) {
+        await appendMessage(session.id, "saarathi", applied.error);
+        return toDto(session.id, input.sessionToken);
+      }
+      profile = applied.profile;
+    }
+
+    let contactId = session.contactId;
+    if (profile.fullName && profile.mobile) {
+      contactId = await reconcileContact(session.organizationId, profile);
+      if (contactId && contactId !== session.contactId) {
+        auditQuickCompare("quick_compare_soft_lead", contactId);
+      }
+    }
+
+    let report = (session.reportJson as QuickCompareReport | null) ?? null;
+    if (profile.nextStep === "report" && !report) {
+      const published = await loadPublishedRates(session.organizationId);
+      report = buildQuickCompareReport(profile, published);
+      try {
+        const spendToday = await organizationSpendToday(session.organizationId);
+        if (spendToday >= dailyBudgetInr()) throw new Error("SPEND_LIMIT");
+        const llm = await completeQuickCompareTurn({
+          purpose: "analysis",
+          prompt: `Write a short indicative summary. Do not invent numbers. Report JSON: ${JSON.stringify(report)}`,
+        });
+        usage = {
+          ...usage,
+          provider: llm.usage.provider,
+          promptTokens: usage.promptTokens + llm.usage.promptTokens,
+          completionTokens: usage.completionTokens + llm.usage.completionTokens,
+          estimatedCostInr: usage.estimatedCostInr + llm.usage.estimatedCostInr,
+          openaiCalls: usage.openaiCalls + (llm.usage.liveOpenAi ? 1 : 0),
+          liveOpenAi: llm.usage.liveOpenAi,
+        };
+        await appendMessage(session.id, "saarathi", llm.text);
+      } catch {
+        await appendMessage(session.id, "system", "Live analysis was unavailable. The structured report remains available.");
+      }
+      await appendMessage(session.id, "saarathi", promptForStep(profile));
+    } else if (profile.nextStep !== "report") {
+      await appendMessage(session.id, "saarathi", promptForStep(profile));
+    }
+
+    await prisma.quickCompareSession.update({
+      where: { id: session.id },
+      data: {
+        contactId,
+        status: contactId ? "soft_lead" : "anonymous",
+        objective: profile.objective,
+        employmentType: profile.employmentType,
+        profileJson: profile as unknown as Prisma.InputJsonValue,
+        reportJson: report as unknown as Prisma.InputJsonValue,
+        usageJson: usage as unknown as Prisma.InputJsonValue,
+        lastInteractionAt: new Date(),
+        conversationStatus: profile.nextStep === "report" ? "assessed" : "active",
+      },
+    });
+    return toDto(session.id, input.sessionToken);
+  },
+
+  async requestAssist(input: { sessionToken: string; mode: "live" | "callback" | "message"; message?: string }) {
+    const session = await findSessionByToken(input.sessionToken);
+    if (!session.contactId) throw new Error("IDENTITY_REQUIRED");
+    const available = bankerAvailable(session.organizationId);
+    if (input.mode === "live" && !available) {
+      await prisma.quickCompareSession.update({
+        where: { id: session.id },
+        data: { assistanceStatus: "unavailable", lastInteractionAt: new Date() },
+      });
+      await appendMessage(
+        session.id,
+        "system",
+        "No investment banker is available to join live right now. You can continue with Saarathi, request a callback, or leave a message.",
+      );
+      return toDto(session.id, input.sessionToken);
+    }
+
+    const autoRuleId = `quick-compare-assist:${session.id}`;
+    const durableExisting = await prisma.enterpriseEngineTask.findFirst({
+      where: { organizationId: session.organizationId, autoRuleId, entityId: session.contactId },
+    });
+    const existing = listEteTasks().find((row) => row.autoRuleId === autoRuleId && row.status !== "cancelled");
+    if (!existing && !durableExisting) {
+      const task = registerEteTask({
+        taskType: ETE_TASK_TYPES.INDEPENDENT,
+        category: "workflow",
+        assigneeRef: "unassigned",
+        createdBy: "compass-quick-compare",
+        contactId: session.contactId,
+        entityKind: "Customer",
+        entityId: session.contactId,
+        workType: "Customer Call",
+        predefinedDescription: "Call Customer",
+        title: "COMPASS Quick Compare assistance",
+        description: "Customer requested human assistance from Quick Compare.",
+        priority: "high",
+        autoRuleId,
+        systemGenerated: true,
+      });
+      const { persistEnterpriseTasks } = await import("@server/services/enterprise-task-engine/ete-durable.store");
+      await persistEnterpriseTasks({
+        organizationId: session.organizationId,
+        tasks: [task],
+        businessEvent: "quick_compare_assist",
+      });
+    }
+    if (input.message?.trim()) await appendMessage(session.id, "customer", input.message.trim());
+    await prisma.quickCompareSession.update({
+      where: { id: session.id },
+      data: {
+        assistanceStatus: input.mode === "live" ? "requested" : input.mode,
+        lastInteractionAt: new Date(),
+      },
+    });
+    await appendMessage(
+      session.id,
+      "system",
+      input.mode === "live"
+        ? "A live assistance request is waiting for an authorised banker to accept."
+        : "Your request has been saved against this soft lead.",
+    );
+    auditQuickCompare("quick_compare_assist", session.id);
+    return toDto(session.id, input.sessionToken);
+  },
+
+  async requestResumeOtp(mobile: string) {
+    const requested = requestCompassCustomerOtp(mobile);
+    return { sent: requested.sent === true };
+  },
+
+  async resumeByMobile(input: { mobile: string; otp: string }) {
+    const verified = verifyCompassCustomerOtp({ mobile: input.mobile, otp: input.otp });
+    if (!verified.verified) throw new Error("OTP_REJECTED");
+    const organizationId = await resolveCompassGatewayOrganizationId();
+    const contact = await ecmContactRepository.findIdentityByMobile(
+      organizationId,
+      normalizeEcmMobile(input.mobile),
+    );
+    if (!contact) throw new Error("CONTACT_NOT_FOUND");
+    const session = await prisma.quickCompareSession.findFirst({
+      where: { organizationId, contactId: contact.id },
+      orderBy: { lastInteractionAt: "desc" },
+    });
+    if (!session) throw new Error("SESSION_NOT_FOUND");
+    const sessionToken = randomBytes(24).toString("hex");
+    await prisma.quickCompareSession.update({
+      where: { id: session.id },
+      data: { publicTokenHash: hashToken(sessionToken), lastInteractionAt: new Date() },
+    });
+    return toDto(session.id, sessionToken);
+  },
+
+  async listLeads(organizationId: string) {
+    return prisma.quickCompareSession.findMany({
+      where: { organizationId, contactId: { not: null } },
+      include: {
+        contact: { select: { id: true, name: true, mobilePrimary: true, personalEmail: true } },
+        messages: { orderBy: { createdAt: "asc" }, take: 50 },
+      },
+      orderBy: { lastInteractionAt: "desc" },
+      take: 100,
+    });
+  },
+
+  setBankerAvailable(organizationId: string, available: boolean) {
+    bankerAvailability.set(organizationId, available ? Date.now() + 30 * 60 * 1000 : 0);
+  },
+
+  async claim(sessionId: string, userId: string, organizationId: string) {
+    const current = await prisma.quickCompareSession.findFirst({
+      where: { id: sessionId, organizationId },
+    });
+    if (current?.claimedByUserId === userId) {
+      return prisma.quickCompareSession.findUniqueOrThrow({
+        where: { id: sessionId },
+        include: { messages: { orderBy: { createdAt: "asc" } }, contact: true },
+      });
+    }
+    const updated = await prisma.quickCompareSession.updateMany({
+      where: {
+        id: sessionId,
+        organizationId,
+        OR: [{ claimedByUserId: null }, { claimedByUserId: userId }],
+      },
+      data: {
+        claimedByUserId: userId,
+        conversationStatus: "human",
+        assistanceStatus: "claimed",
+        lastInteractionAt: new Date(),
+      },
+    });
+    if (updated.count !== 1) throw new Error("ALREADY_CLAIMED");
+    await appendMessage(sessionId, "system", "An investment banker has joined this conversation. Saarathi is paused.");
+    auditQuickCompare("quick_compare_claim", sessionId, userId);
+    return prisma.quickCompareSession.findUniqueOrThrow({
+      where: { id: sessionId },
+      include: { messages: { orderBy: { createdAt: "asc" } }, contact: true },
+    });
+  },
+
+  async bankerMessage(sessionId: string, userId: string, organizationId: string, body: string) {
+    const session = await prisma.quickCompareSession.findFirst({
+      where: { id: sessionId, organizationId, claimedByUserId: userId },
+    });
+    if (!session) throw new Error("NOT_CLAIMED");
+    await appendMessage(sessionId, "banker", body.trim());
+    await prisma.quickCompareSession.update({
+      where: { id: sessionId },
+      data: { lastInteractionAt: new Date() },
+    });
+  },
+
+  async releaseToSaarathi(sessionId: string, userId: string, organizationId: string) {
+    const session = await prisma.quickCompareSession.findFirst({
+      where: { id: sessionId, organizationId, claimedByUserId: userId },
+    });
+    if (!session) throw new Error("NOT_CLAIMED");
+    await prisma.quickCompareSession.update({
+      where: { id: sessionId },
+      data: {
+        claimedByUserId: null,
+        conversationStatus: "active",
+        assistanceStatus: "returned",
+        lastInteractionAt: new Date(),
+      },
+    });
+    await appendMessage(sessionId, "system", "The banker has returned this conversation to Saarathi.");
+  },
+
+  async linkOpportunity(sessionToken: string, opportunityId: string) {
+    const session = await findSessionByToken(sessionToken);
+    await prisma.quickCompareSession.update({
+      where: { id: session.id },
+      data: { linkedOpportunityId: opportunityId, lastInteractionAt: new Date() },
+    });
+  },
+
+  async handoffProfile(sessionToken: string) {
+    const session = await findSessionByToken(sessionToken);
+    const profile = asProfile(session.profileJson);
+    return {
+      fullName: profile.fullName,
+      mobile: profile.mobile,
+      email: profile.email,
+      employmentType: profile.employmentType,
+      monthlyIncome: profile.monthlyIncome,
+      campaign: "quick-compare",
+    };
+  },
+
+  async redactSession(sessionId: string, organizationId: string) {
+    const session = await prisma.quickCompareSession.findFirst({
+      where: { id: sessionId, organizationId },
+    });
+    if (!session) throw new Error("SESSION_NOT_FOUND");
+    const profile = asProfile(session.profileJson);
+    await prisma.quickCompareMessage.deleteMany({ where: { sessionId } });
+    await prisma.quickCompareSession.update({
+      where: { id: sessionId },
+      data: {
+        profileJson: {
+          ...emptyQuickCompareProfile(),
+          objective: profile.objective,
+          nextStep: "objective",
+        } as unknown as Prisma.InputJsonValue,
+        reportJson: Prisma.JsonNull,
+        status: "redacted",
+        conversationStatus: "closed",
+        lastInteractionAt: new Date(),
+      },
+    });
+    await appendMessage(sessionId, "system", "Conversation content was redacted under retention control.");
+    auditQuickCompare("quick_compare_redact", sessionId);
+  },
+};

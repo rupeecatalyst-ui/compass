@@ -1,0 +1,67 @@
+# Saarathi COMPASS Quick Compare — architecture and reuse
+
+Status: isolated implementation complete. Production remains frozen.
+
+Accepted five-product checkpoint preserved: `566187f7deee2cfb60defad1d1e38300c27fc17d`.
+
+## Purpose
+
+COMPASS Quick Compare is a conversational financial discovery experience. It is not a loan application form. Saarathi collects only supplied facts, creates a Customer 360 soft lead immediately after identity capture, and continues into the existing certified product journeys.
+
+## Authority
+
+| Concern | Owner |
+|---|---|
+| Customer experience | COMPASS |
+| Conversational assistant | Saarathi |
+| Natural language and personalised analysis | OpenAI, server-side, when credentials exist |
+| Calculations and published programme rates | Existing EMI calculator and published lender programmes |
+| Contacts, conversations, operations | Catalyst One |
+| Durable persistence | Existing isolated / production Supabase schema, additive tables only |
+
+## Reused capabilities
+
+- Customer 360 `EcmContact`, unique on organisation + mobile
+- COMPASS gateway authentication and rate limit
+- Existing COMPASS OTP resume
+- Existing certified apply journeys for Home Loan, Home Loan Balance Transfer, Personal Loan, LAP, and Unsecured Business Loan
+- `calculateReducingBalanceEmi`
+- Published `enterprise_lender_programs`
+- Enterprise Task Engine for pending human assistance
+- Marketing attribution query parameters
+
+No parallel CRM, task engine, document store, or chat engine was introduced. Internal Employee Chat was not found; live assistance uses Quick Compare session messages with a claim lock.
+
+## Soft lead rule
+
+Quick Compare creates or reconciles an `EcmContact` and a `QuickCompareSession`. It does not create an Opportunity or Deal. An Opportunity is created only if the visitor later starts a certified journey through the existing governed start path. That start may then link `linkedOpportunityId`.
+
+## Hybrid conversation
+
+Deterministic controls own welcome, objective, employment, identity, numeric inputs, loan facts, consent, and journey navigation. OpenAI is used only for natural language, follow-up, and final analysis. If OpenAI is unavailable, structured questions and the structured report continue.
+
+PII is not sent in the dialogue prompt. The dialogue prompt contains objective, employment, income, and next step only.
+
+## Products in scope
+
+Home Loan, Home Loan Balance Transfer, Personal Loan, LAP, Unsecured Business Loan.
+
+Education Loan and Working Capital remain published and deferred. Quick Compare does not activate them.
+
+## Persistence
+
+Additive migration: `prisma/migrations/20261220143000_compass_quick_compare`.
+
+Tables: `quick_compare_sessions`, `quick_compare_messages`.
+
+## Configuration
+
+| Variable | Role |
+|---|---|
+| `OPENAI_API_KEY` or `QUICK_COMPARE_OPENAI_API_KEY` | Live OpenAI. Absent in isolated certification. |
+| `QUICK_COMPARE_OPENAI_MODE` | `test` forces labelled test doubles. `outage` forces fallback. |
+| `QUICK_COMPARE_MODEL_DIALOGUE` | Dialogue model |
+| `QUICK_COMPARE_MODEL_ANALYSIS` | Analysis model |
+| `QUICK_COMPARE_DAILY_BUDGET_INR` | Organisation daily spend cap, default 300 |
+
+Live OpenAI certification remains pending until authorised credentials exist. Isolated runs used labelled test doubles. Mocked interaction is not live OpenAI certification.

@@ -99,6 +99,8 @@ export type CompassJourneyStartRequest = {
   consentAccepted?: boolean;
   otpVerificationToken?: string;
   campaignToken?: string;
+  /** Opaque Quick Compare session token. Links the governed Opportunity after start. */
+  quickCompareToken?: string;
 };
 
 export type CompassJourneyStartResponse = {
