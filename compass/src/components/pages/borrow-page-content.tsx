@@ -2,7 +2,10 @@
 
 import { motion, useReducedMotion } from "framer-motion";
 import { BorrowCategoryCard } from "@/components/platform/borrow-category-card";
+import { BorrowProductCardView } from "@/components/platform/borrow-product-card";
+import { SaarathiBanner } from "@/components/saarathi/saarathi-banner";
 import { borrowCategories, borrowNavigation } from "@/config/borrow-navigation";
+import { featuredBorrowProducts } from "@/config/borrow-products";
 import { smoothEase } from "@/lib/animations";
 
 /** Level 2 — Borrow navigation layer. Products only; psychology begins on product pages. */
@@ -23,18 +26,31 @@ export function BorrowPageContent() {
         >
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary/80">Borrow</p>
           <h1 className="mt-4 text-3xl font-semibold tracking-[-0.02em] text-foreground sm:text-4xl lg:text-5xl">
-            {borrowNavigation.headline}
+            Find your financial direction.
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-base text-muted-foreground sm:text-lg">
             {borrowNavigation.subtext}
           </p>
         </motion.div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          {borrowCategories.map((category, index) => (
-            <BorrowCategoryCard key={category.id} category={category} index={index} />
+        <SaarathiBanner context="home" action="compare" />
+
+        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {featuredBorrowProducts.map((product) => (
+            <BorrowProductCardView key={product.id} product={product} />
           ))}
         </div>
+
+        <section className="mt-12">
+          <h2 className="text-lg font-semibold text-foreground">Other services</h2>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            {borrowCategories
+              .filter((category) => ["vehicle", "equipment", "securities"].includes(category.id))
+              .map((category, index) => (
+                <BorrowCategoryCard key={category.id} category={category} index={index} />
+              ))}
+          </div>
+        </section>
       </div>
     </div>
   );

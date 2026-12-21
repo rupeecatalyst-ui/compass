@@ -224,7 +224,12 @@ export function PlatformHeroSection() {
             </motion.div>
 
             <motion.div variants={staggerItem} className="flex flex-col gap-3 sm:flex-row">
-              <Button size="lg" className="h-12 px-8" asChild>
+              <Button size="lg" className="h-12 bg-[#14b8a6] px-8 text-[#04211c] hover:bg-[#2dd4bf]" asChild>
+                <Link href="/quick-compare?context=home&utm_campaign=quick-compare&utm_source=home">
+                  Talk to Saarathi
+                </Link>
+              </Button>
+              <Button size="lg" variant="outline" className="h-12 px-8" asChild>
                 <Link href={ROUTES.BORROW}>
                   {hero.journeyCards.borrow.cta}
                   <ArrowRight className="h-4 w-4" />

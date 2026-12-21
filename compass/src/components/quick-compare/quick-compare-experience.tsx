@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { SaarathiPortrait } from "@/components/saarathi/saarathi-portrait";
+import { readSaarathiContext, SAARATHI_OPENERS } from "@/config/saarathi-entry";
 
 type Session = {
   sessionToken: string;
@@ -61,6 +63,11 @@ export function QuickCompareExperience() {
       utm_campaign: params.get("utm_campaign") ?? "quick-compare",
       source: "compass-quick-compare",
     };
+  }, []);
+
+  const opener = useMemo(() => {
+    if (typeof window === "undefined") return SAARATHI_OPENERS.home;
+    return SAARATHI_OPENERS[readSaarathiContext(new URLSearchParams(window.location.search).get("context"))];
   }, []);
 
   useEffect(() => {
@@ -137,11 +144,15 @@ export function QuickCompareExperience() {
   return (
     <main className="min-h-screen bg-[#07111f] text-slate-100">
       <div className="mx-auto flex min-h-screen w-full max-w-3xl flex-col px-4 py-6 sm:px-6">
-        <p className="text-xs font-semibold uppercase tracking-[0.28em] text-[#d4af6a]">COMPASS Quick Compare</p>
+        <div className="flex items-center gap-3">
+          <SaarathiPortrait className="h-14 w-14" />
+          <p className="text-xs font-semibold uppercase tracking-[0.28em] text-[#d4af6a]">COMPASS Quick Compare</p>
+        </div>
         <h1 className="mt-2 text-2xl font-semibold text-white sm:text-3xl">Meet Saarathi — Your Loan Specialist</h1>
         <p className="mt-1 text-sm text-[#d4af6a]">Guiding Every Loan Decision · Powered by Rupee Catalyst</p>
         <p className="mt-3 text-xs leading-5 text-slate-400">{session?.disclosure}</p>
 
+        <p className="mt-4 rounded-2xl bg-[#0f1c2e] px-4 py-3 text-sm leading-6 text-slate-100">{opener}</p>
         <div className="mt-6 flex-1 space-y-3">
           {session?.messages.map((message) => (
             <div

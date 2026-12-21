@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { ROUTES } from "@/constants/routes";
+import { SaarathiPortrait } from "@/components/saarathi/saarathi-portrait";
+import { SAARATHI_BRAND, saarathiHref } from "@/config/saarathi-entry";
 
 export function QuickCompareHomeSection() {
   return (
     <section className="relative overflow-hidden border-y border-white/[0.06] bg-[#07111f] px-4 py-16 sm:px-6">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(37,99,235,0.18),transparent_42%),radial-gradient(circle_at_bottom_left,rgba(212,175,106,0.12),transparent_36%)]" />
       <div className="relative mx-auto flex max-w-5xl flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
+        <SaarathiPortrait className="h-24 w-24 shrink-0" />
         <div className="max-w-2xl">
           <p className="text-xs font-semibold uppercase tracking-[0.28em] text-[#d4af6a]">COMPASS Quick Compare</p>
           <h2 className="mt-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
@@ -19,10 +21,10 @@ export function QuickCompareHomeSection() {
           </p>
         </div>
         <Link
-          href={ROUTES.QUICK_COMPARE}
-          className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#1d4ed8] px-7 text-sm font-semibold text-white shadow-[0_12px_40px_-18px_rgba(29,78,216,0.9)] transition hover:bg-[#2563eb]"
+          href={saarathiHref("home")}
+          className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#14b8a6] px-7 text-sm font-semibold text-[#04211c] transition hover:bg-[#2dd4bf]"
         >
-          Start Quick Compare
+          {SAARATHI_BRAND.cta}
           <ArrowRight className="h-4 w-4" />
         </Link>
       </div>

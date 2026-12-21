@@ -1,5 +1,6 @@
 "use client";
 
+import { SaarathiBanner } from "@/components/saarathi/saarathi-banner";
 import { ProductConversationSection } from "@/components/product-experience/product-conversation-section";
 import { ProductExperienceTheme } from "@/components/product-experience/product-experience-theme";
 import { ProductFinalCtaSection } from "@/components/product-experience/product-final-cta-section";
@@ -9,9 +10,15 @@ import { ProductQuestionsSection } from "@/components/product-experience/product
 import { ProductWhySection } from "@/components/product-experience/product-why-section";
 import type { ProductConversationConfig } from "@/config/product-conversation-types";
 import type { ProductLandingConfig } from "@/config/product-experience-types";
+import type { SaarathiContext } from "@/config/saarathi-entry";
 import type { ProductId } from "@/config/product-moods";
 import type { FloatingInsightCardProps } from "@/components/homepage/floating-insight-card";
 import type { LucideIcon } from "lucide-react";
+
+function saarathiContextForProduct(productId: ProductId): SaarathiContext {
+  if (productId === "construction-finance") return "home";
+  return productId;
+}
 
 export interface ProductExperienceProps {
   productId: ProductId;
@@ -40,6 +47,9 @@ export function ProductExperiencePage({
         floatingCards={floatingCards}
         heroBadgeIcon={heroBadgeIcon}
       />
+      <div className="mx-auto w-full max-w-6xl px-5 sm:px-8">
+        <SaarathiBanner context={saarathiContextForProduct(productId)} />
+      </div>
       <ProductMetricsSection landing={landing} />
       <ProductWhySection landing={landing} />
       <ProductQuestionsSection landing={landing} />

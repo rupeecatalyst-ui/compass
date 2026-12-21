@@ -3,6 +3,7 @@ import { SiteHeader } from "@/components/layout/site-header";
 import { SkipToContent } from "@/components/a11y/skip-to-content";
 import { PwaShell } from "@/components/pwa/pwa-shell";
 import { ProductJourneyShell } from "@/components/product-journey/product-journey-shell";
+import { SaarathiLauncher } from "@/components/saarathi/saarathi-launcher";
 
 export function SiteLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -15,6 +16,7 @@ export function SiteLayout({ children }: { children: React.ReactNode }) {
           {children}
         </main>
         <SiteFooter />
+        <SaarathiLauncher />
       </div>
     </ProductJourneyShell>
   );
