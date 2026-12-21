@@ -14,6 +14,7 @@ function contextForPath(pathname: string): SaarathiContext {
   if (pathname.startsWith("/loan-against-property")) return "loan-against-property";
   if (pathname.startsWith("/business-loan")) return "business-loan";
   if (pathname.startsWith("/working-capital")) return "working-capital";
+  if (pathname.startsWith("/education-loan")) return "education-loan";
   if (pathname.startsWith("/borrow")) return "home";
   return "home";
 }
@@ -21,15 +22,16 @@ function contextForPath(pathname: string): SaarathiContext {
 export function SaarathiLauncher() {
   const pathname = usePathname() || "/";
   const { isOpen } = useDiscovery();
-  if (isOpen || HIDDEN_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return null;
+  if (pathname === "/" || isOpen || HIDDEN_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return null;
 
   return (
     <Link
       href={saarathiHref(contextForPath(pathname))}
-      className="fixed bottom-4 right-4 z-30 flex items-center gap-2 rounded-full border border-[#d4af6a]/40 bg-[#071428]/95 py-1.5 pl-1.5 pr-4 text-sm font-semibold text-white shadow-[0_16px_40px_-24px_rgba(0,0,0,0.8)] backdrop-blur sm:bottom-6 sm:right-6"
+      className="fixed bottom-4 left-4 z-30 flex items-center gap-2 rounded-full border border-[#d4af6a]/40 bg-[#071428]/95 py-1.5 pl-1.5 pr-1.5 text-sm font-semibold text-white shadow-[0_16px_40px_-24px_rgba(0,0,0,0.8)] backdrop-blur sm:bottom-6 sm:left-auto sm:right-6 sm:pr-4"
     >
       <SaarathiPortrait className="h-10 w-10" />
-      <span>{SAARATHI_BRAND.cta}</span>
+      <span className="hidden sm:inline">{SAARATHI_BRAND.cta}</span>
+      <span className="sr-only sm:hidden">{SAARATHI_BRAND.cta}</span>
     </Link>
   );
 }

@@ -4,7 +4,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { BorrowCategoryCard } from "@/components/platform/borrow-category-card";
 import { BorrowProductCardView } from "@/components/platform/borrow-product-card";
 import { SaarathiBanner } from "@/components/saarathi/saarathi-banner";
-import { borrowCategories, borrowNavigation } from "@/config/borrow-navigation";
+import { borrowCategories } from "@/config/borrow-navigation";
 import { featuredBorrowProducts } from "@/config/borrow-products";
 import { smoothEase } from "@/lib/animations";
 
@@ -25,17 +25,14 @@ export function BorrowPageContent() {
           className="mb-10 text-center sm:mb-12"
         >
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary/80">Borrow</p>
-          <h1 className="mt-4 text-3xl font-semibold tracking-[-0.02em] text-foreground sm:text-4xl lg:text-5xl">
-            Find your financial direction.
+          <h1 className="mt-4 text-3xl font-semibold tracking-[-0.02em] text-white sm:text-4xl lg:text-5xl">
+            Find your financial <span className="text-[#2dd4bf]">direction.</span>
           </h1>
-          <p className="mx-auto mt-4 max-w-xl text-base text-muted-foreground sm:text-lg">
-            {borrowNavigation.subtext}
-          </p>
         </motion.div>
 
         <SaarathiBanner context="home" action="compare" />
 
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-6 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {featuredBorrowProducts.map((product) => (
             <BorrowProductCardView key={product.id} product={product} />
           ))}
@@ -45,7 +42,7 @@ export function BorrowPageContent() {
           <h2 className="text-lg font-semibold text-foreground">Other services</h2>
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
             {borrowCategories
-              .filter((category) => ["vehicle", "equipment", "securities"].includes(category.id))
+              .filter((category) => ["vehicle-loans", "equipment-finance", "loan-against-securities"].includes(category.id))
               .map((category, index) => (
                 <BorrowCategoryCard key={category.id} category={category} index={index} />
               ))}

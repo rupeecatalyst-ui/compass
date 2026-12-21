@@ -12,7 +12,7 @@ export function SiteLayout({ children }: { children: React.ReactNode }) {
         <PwaShell />
         <SkipToContent />
         <SiteHeader />
-        <main id="main-content" className="flex-1" tabIndex={-1}>
+        <main id="main-content" className="flex-1 pb-20" tabIndex={-1}>
           {children}
         </main>
         <SiteFooter />

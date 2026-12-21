@@ -9,6 +9,7 @@ export const ROUTES = {
   BUSINESS_LOAN: "/business-loan",
   LOAN_AGAINST_PROPERTY: "/loan-against-property",
   WORKING_CAPITAL: "/working-capital",
+  EDUCATION_LOAN: "/education-loan",
   CONSTRUCTION_FINANCE: "/construction-finance",
   LOAN_PRODUCTS: "/loan-products",
   ABOUT: "/about",
