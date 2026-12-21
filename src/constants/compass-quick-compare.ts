@@ -29,6 +29,12 @@ export const QUICK_COMPARE_PRODUCT_HREFS: Record<QuickCompareProductCode, string
   "business-loan": "/apply/business-loan",
 };
 
+/** Saarathi dialogue default. GPT-4.1 Mini shuts down on 14 January 2027. */
+export const QUICK_COMPARE_DEFAULT_DIALOGUE_MODEL = "gpt-6-luna";
+
+/** Saarathi analysis default. GPT-4.1 shuts down on 14 January 2027. */
+export const QUICK_COMPARE_DEFAULT_ANALYSIS_MODEL = "gpt-6.1-terra";
+
 export const QUICK_COMPARE_LIMITS = {
   maxTurns: 40,
   maxSessionTokens: 8000,
@@ -61,8 +67,10 @@ export function emptyQuickCompareProfile(): QuickCompareProfile {
 export function emptyQuickCompareUsage(): QuickCompareUsage {
   return {
     provider: "deterministic" as const,
-    modelDialogue: process.env.QUICK_COMPARE_MODEL_DIALOGUE?.trim() || "configurable-dialogue",
-    modelAnalysis: process.env.QUICK_COMPARE_MODEL_ANALYSIS?.trim() || "configurable-analysis",
+    modelDialogue:
+      process.env.QUICK_COMPARE_MODEL_DIALOGUE?.trim() || QUICK_COMPARE_DEFAULT_DIALOGUE_MODEL,
+    modelAnalysis:
+      process.env.QUICK_COMPARE_MODEL_ANALYSIS?.trim() || QUICK_COMPARE_DEFAULT_ANALYSIS_MODEL,
     promptTokens: 0,
     completionTokens: 0,
     reasoningTokens: 0,

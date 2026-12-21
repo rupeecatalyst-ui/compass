@@ -1,4 +1,8 @@
-import { QUICK_COMPARE_LIMITS } from "@/constants/compass-quick-compare";
+import {
+  QUICK_COMPARE_DEFAULT_ANALYSIS_MODEL,
+  QUICK_COMPARE_DEFAULT_DIALOGUE_MODEL,
+  QUICK_COMPARE_LIMITS,
+} from "@/constants/compass-quick-compare";
 import { calculateReducingBalanceEmi } from "@/lib/home-loan-recommendation/tenure";
 import type { QuickCompareUsage } from "@/types/compass-quick-compare";
 
@@ -31,6 +35,69 @@ export function sanitizeQuickComparePrompt(text: string): string {
     .slice(0, 2500);
 }
 
+const EMI_TOOL = {
+  type: "function" as const,
+  function: {
+    name: "calculate_reducing_balance_emi",
+    description: "Read-only authorised EMI calculation. Do not invent missing inputs.",
+    parameters: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        principalRupees: { type: "number" },
+        annualRoiPercent: { type: ["number", "null"] },
+        tenureMonths: { type: ["number", "null"] },
+      },
+      required: ["principalRupees", "annualRoiPercent", "tenureMonths"],
+    },
+  },
+};
+
+function selectedQuickCompareModel(purpose: "dialogue" | "analysis"): string {
+  return purpose === "analysis"
+    ? process.env.QUICK_COMPARE_MODEL_ANALYSIS?.trim() || QUICK_COMPARE_DEFAULT_ANALYSIS_MODEL
+    : process.env.QUICK_COMPARE_MODEL_DIALOGUE?.trim() || QUICK_COMPARE_DEFAULT_DIALOGUE_MODEL;
+}
+
+function gpt6RejectsReasoningNone(model: string): boolean {
+  return /^(gpt-6\.2-sol|gpt-6\.1-sol|gpt-6\.3-astra|gpt-6-astra)$/i.test(model);
+}
+
+function gpt6ChatToolsUnsupported(model: string): boolean {
+  return /^(gpt-6\.1-terra|gpt-6\.2-sol|gpt-6\.1-sol|gpt-6\.3-astra|gpt-6-astra)$/i.test(model);
+}
+
+function buildQuickCompareChatBody(
+  purpose: "dialogue" | "analysis",
+  prompt: string,
+): Record<string, unknown> {
+  const model = selectedQuickCompareModel(purpose);
+  const gpt6 = /^gpt-6/i.test(model);
+  const body: Record<string, unknown> = {
+    model,
+    max_completion_tokens: QUICK_COMPARE_LIMITS.maxOutputTokens,
+    messages: [
+      {
+        role: "system",
+        content:
+          "You are Saarathi, a Rupee Catalyst loan specialist. Ask one question at a time. Never invent rates, eligibility, balances, charges or savings. Never request PAN or Aadhaar. If a value is unknown, keep it unknown. Use calculate_reducing_balance_emi only with supplied figures.",
+      },
+      { role: "user", content: sanitizeQuickComparePrompt(prompt) },
+    ],
+  };
+  if (gpt6) {
+    const effortNone = !gpt6RejectsReasoningNone(model);
+    body.reasoning_effort = effortNone ? "none" : "low";
+    if (effortNone) body.temperature = 0.2;
+  } else {
+    body.temperature = 0.2;
+  }
+  const includeTools =
+    purpose === "dialogue" && (!gpt6 || !gpt6ChatToolsUnsupported(model));
+  if (includeTools) body.tools = [EMI_TOOL];
+  return body;
+}
+
 function runAuthorisedTool(name: string, args: Record<string, unknown>): string {
   if (name !== "calculate_reducing_balance_emi") return "Tool rejected.";
   const emi = calculateReducingBalanceEmi({
@@ -45,10 +112,6 @@ async function completeQuickCompareTurnOnce(input: {
   purpose: "dialogue" | "analysis";
   prompt: string;
 }): Promise<QuickCompareLlmResult> {
-  const model =
-    input.purpose === "analysis"
-      ? process.env.QUICK_COMPARE_MODEL_ANALYSIS?.trim() || "gpt-4.1"
-      : process.env.QUICK_COMPARE_MODEL_DIALOGUE?.trim() || "gpt-4.1-mini";
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), QUICK_COMPARE_LIMITS.timeoutMs);
   try {
@@ -59,38 +122,7 @@ async function completeQuickCompareTurnOnce(input: {
         Authorization: `Bearer ${liveKey()}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        model,
-        temperature: 0.2,
-        max_tokens: QUICK_COMPARE_LIMITS.maxOutputTokens,
-        tools: [
-          {
-            type: "function",
-            function: {
-              name: "calculate_reducing_balance_emi",
-              description: "Read-only authorised EMI calculation. Do not invent missing inputs.",
-              parameters: {
-                type: "object",
-                additionalProperties: false,
-                properties: {
-                  principalRupees: { type: "number" },
-                  annualRoiPercent: { type: ["number", "null"] },
-                  tenureMonths: { type: ["number", "null"] },
-                },
-                required: ["principalRupees", "annualRoiPercent", "tenureMonths"],
-              },
-            },
-          },
-        ],
-        messages: [
-          {
-            role: "system",
-            content:
-              "You are Saarathi, a Rupee Catalyst loan specialist. Ask one question at a time. Never invent rates, eligibility, balances, charges or savings. Never request PAN or Aadhaar. If a value is unknown, keep it unknown. Use calculate_reducing_balance_emi only with supplied figures.",
-          },
-          { role: "user", content: sanitizeQuickComparePrompt(input.prompt) },
-        ],
-      }),
+      body: JSON.stringify(buildQuickCompareChatBody(input.purpose, input.prompt)),
     });
     if (!response.ok) {
       throw new Error("OPENAI_UNAVAILABLE");
