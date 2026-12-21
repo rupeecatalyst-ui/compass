@@ -126,6 +126,6 @@ export const homepageV2 = {
     headline: "Your Financial Future Starts Here",
     subheadline: "Choose clarity over confusion.",
     primaryCta: "Start Borrowing",
-    secondaryCta: "Get Started",
+    secondaryCta: "Loan Fitness Check",
   },
 } as const;

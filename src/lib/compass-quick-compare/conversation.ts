@@ -70,17 +70,91 @@ export function applyExtractedFacts(
   return advanceKnownSteps(mergeProfile(profile, facts));
 }
 
+export function normalizeQuickCompareProfile(profile: QuickCompareProfile): QuickCompareProfile {
+  const next = { ...profile, loans: [...profile.loans], cards: [...profile.cards] };
+  if (next.nextStep === "consentPromo") {
+    next.nextStep = next.mobile ? "cardBank" : next.fullName ? "income" : "name";
+  }
+  if (next.nextStep === "mobile" && next.fullName && next.monthlyIncome == null && !next.mobile) {
+    next.nextStep = "income";
+  }
+  if (
+    (next.nextStep === "email" || next.nextStep === "consentContact") &&
+    next.monthlyIncome == null &&
+    Boolean(next.mobile)
+  ) {
+    next.nextStep = "income";
+  }
+  return advanceKnownSteps(next);
+}
+
 function advanceKnownSteps(profile: QuickCompareProfile): QuickCompareProfile {
   const next = { ...profile, loans: [...profile.loans], cards: [...profile.cards] };
-  if (next.nextStep === "objective" && next.objective) next.nextStep = "employment";
-  if (next.nextStep === "employment" && next.employmentType) next.nextStep = "name";
-  if (next.nextStep === "income" && next.monthlyIncome != null) next.nextStep = "expenses";
-  if (next.nextStep === "hasLoans" && next.hasExistingLoans != null) {
-    next.nextStep = next.hasExistingLoans ? "lender" : "cardBank";
-    if (next.hasExistingLoans && next.loans.length === 0) next.loans = [emptyLoan()];
+  for (let guard = 0; guard < 24; guard += 1) {
+    const step = next.nextStep;
+    if (step === "objective" && next.objective) {
+      next.nextStep = "employment";
+      continue;
+    }
+    if (step === "employment" && next.employmentType) {
+      next.nextStep = "name";
+      continue;
+    }
+    if (step === "name" && next.fullName) {
+      next.nextStep = "income";
+      continue;
+    }
+    if (step === "income" && next.monthlyIncome != null) {
+      next.nextStep = "expenses";
+      continue;
+    }
+    if (step === "hasLoans" && next.hasExistingLoans != null) {
+      next.nextStep = next.hasExistingLoans ? "lender" : "mobile";
+      if (next.hasExistingLoans && next.loans.length === 0) next.loans = [emptyLoan()];
+      continue;
+    }
+    if (step === "emi" && next.loans[0]?.monthlyEmi != null) {
+      next.nextStep = "roi";
+      continue;
+    }
+    if (step === "roi" && next.loans[0]?.roiPercent != null) {
+      next.nextStep = "outstanding";
+      continue;
+    }
+    if (step === "outstanding" && next.loans[0]?.outstanding != null) {
+      next.nextStep = "tenure";
+      continue;
+    }
+    if (step === "tenure" && next.loans[0]?.remainingTenureMonths != null) {
+      next.nextStep = "mobile";
+      continue;
+    }
+    if (step === "mobile" && next.mobile) {
+      next.nextStep = "consentContact";
+      continue;
+    }
+    if (step === "cardBank" && next.cards[0]?.issuingBank) {
+      next.nextStep = "cardEmi";
+      continue;
+    }
+    if (step === "cardEmi" && next.cards[0]?.monthlyEmi != null) {
+      next.nextStep = "funding";
+      continue;
+    }
+    if (step === "funding" && next.additionalFunding != null) {
+      next.nextStep = "property";
+      continue;
+    }
+    if (step === "property" && next.hasProperty != null) {
+      next.nextStep = "email";
+      continue;
+    }
+    if (step === "email" && next.email) {
+      next.nextStep = "report";
+      continue;
+    }
+    break;
   }
-  if (next.nextStep === "emi" && next.loans[0]?.monthlyEmi != null) next.nextStep = "roi";
-  if (next.nextStep === "roi" && next.loans[0]?.roiPercent != null) next.nextStep = "outstanding";
   return next;
 }
 
@@ -98,7 +172,7 @@ export function nextControl(profile: QuickCompareProfile): QuickCompareControl {
         ],
       };
     case "name":
-      return { kind: "text", field: "fullName", label: "Full name", input: "text" };
+      return { kind: "text", field: "fullName", label: "Your name", input: "text" };
     case "mobile":
       return { kind: "text", field: "mobile", label: "Mobile number", input: "tel" };
     case "email":
@@ -108,12 +182,6 @@ export function nextControl(profile: QuickCompareProfile): QuickCompareControl {
         kind: "consent",
         field: "consentContact",
         label: "I agree that Rupee Catalyst may contact me about this enquiry.",
-      };
-    case "consentPromo":
-      return {
-        kind: "consent",
-        field: "consentPromo",
-        label: "I agree to receive promotional updates. This is optional.",
       };
     case "income":
       return {
@@ -170,15 +238,13 @@ export function promptForStep(profile: QuickCompareProfile): string {
     case "employment":
       return "Are you salaried or self-employed?";
     case "name":
-      return "May I have your full name so I can save this comparison for you?";
+      return "May I know your name?";
     case "mobile":
-      return "What is your mobile number?";
+      return "So I can save this assessment for you, what is your mobile number?";
     case "email":
-      return "What is your email address?";
+      return "Before I share your detailed report, what email address should I use?";
     case "consentContact":
-      return "Please confirm contact consent for this enquiry.";
-    case "consentPromo":
-      return "Promotional updates are optional and separate from this enquiry.";
+      return "Please confirm that Rupee Catalyst may contact you about this enquiry.";
     case "income":
       return profile.employmentType === "self-employed"
         ? "What monthly business income should I use? If it varies, share a typical month."
@@ -206,9 +272,9 @@ export function promptForStep(profile: QuickCompareProfile): string {
     case "property":
       return "Is any property available as collateral, if relevant?";
     case "report":
-      return "I have prepared an indicative financial direction report from the facts available.";
+      return "I have prepared your personalised Loan Fitness Check from the facts available.";
     default:
-      return "How else can I help with this comparison?";
+      return "How else can I help with this Loan Fitness Check?";
   }
 }
 
@@ -223,114 +289,114 @@ export function applyStructuredAnswer(
     if (!QUICK_COMPARE_OBJECTIVES.some((row) => row.id === value)) return { profile, error: "Please choose one objective." };
     next.objective = value;
     next.nextStep = "employment";
-    return { profile: next };
+    return { profile: advanceKnownSteps(next) };
   }
   if (field === "employmentType") {
     if (value !== "salaried" && value !== "self-employed") return { profile, error: "Please choose salaried or self-employed." };
     next.employmentType = value;
     next.nextStep = "name";
-    return { profile: next };
+    return { profile: advanceKnownSteps(next) };
   }
   if (field === "fullName") {
-    if (value.length < 2) return { profile, error: "Please enter your full name." };
+    if (value.length < 2) return { profile, error: "Please enter your name." };
     next.fullName = value;
-    next.nextStep = "mobile";
-    return { profile: next };
+    next.nextStep = "income";
+    return { profile: advanceKnownSteps(next) };
   }
   if (field === "mobile") {
     const digits = value.replace(/\D/g, "");
     if (digits.length < 10) return { profile, error: "Please enter a valid mobile number." };
     next.mobile = digits;
-    next.nextStep = "email";
-    return { profile: next };
+    next.nextStep = "consentContact";
+    return { profile: advanceKnownSteps(next) };
   }
   if (field === "email") {
     if (!EMAIL.test(value)) return { profile, error: "Please enter a valid email address." };
     next.email = value;
-    next.nextStep = "consentContact";
-    return { profile: next };
+    next.nextStep = "report";
+    return { profile: advanceKnownSteps(next) };
   }
   if (field === "consentContact") {
-    next.nextStep = "consentPromo";
-    return { profile: next };
+    next.nextStep = "cardBank";
+    return { profile: advanceKnownSteps(next) };
   }
   if (field === "consentPromo") {
-    next.nextStep = "income";
-    return { profile: next };
+    next.nextStep = "cardBank";
+    return { profile: advanceKnownSteps(next) };
   }
   if (field === "monthlyIncome") {
     const amount = parseMoney(value);
     if (amount == null) return { profile, error: "Please enter monthly income, or continue after a valid amount." };
     next.monthlyIncome = amount;
     next.nextStep = "expenses";
-    return { profile: next };
+    return { profile: advanceKnownSteps(next) };
   }
   if (field === "monthlyExpenses") {
     next.monthlyExpenses = value.toLowerCase() === "skip" ? null : parseMoney(value);
     next.nextStep = "hasLoans";
-    return { profile: next };
+    return { profile: advanceKnownSteps(next) };
   }
   if (field === "hasExistingLoans") {
     next.hasExistingLoans = value === "yes";
-    next.nextStep = next.hasExistingLoans ? "lender" : "cardBank";
+    next.nextStep = next.hasExistingLoans ? "lender" : "mobile";
     if (next.hasExistingLoans && next.loans.length === 0) {
       next.loans = [{ lender: null, monthlyEmi: null, roiPercent: null, outstanding: null, remainingTenureMonths: null }];
     }
-    return { profile: next };
+    return { profile: advanceKnownSteps(next) };
   }
   if (field === "lender") {
     next.loans[0] = { ...(next.loans[0] ?? emptyLoan()), lender: value.toLowerCase() === "unknown" ? null : value };
     next.nextStep = "emi";
-    return { profile: next };
+    return { profile: advanceKnownSteps(next) };
   }
   if (field === "emi") {
     const amount = parseMoney(value);
     if (amount == null) return { profile, error: "Please enter the monthly EMI." };
     next.loans[0] = { ...(next.loans[0] ?? emptyLoan()), monthlyEmi: amount };
     next.nextStep = "roi";
-    return { profile: next };
+    return { profile: advanceKnownSteps(next) };
   }
   if (field === "roi") {
     next.loans[0] = { ...(next.loans[0] ?? emptyLoan()), roiPercent: value.toLowerCase() === "skip" ? null : parseMoney(value) };
     next.nextStep = "outstanding";
-    return { profile: next };
+    return { profile: advanceKnownSteps(next) };
   }
   if (field === "outstanding") {
     next.loans[0] = { ...(next.loans[0] ?? emptyLoan()), outstanding: value.toLowerCase() === "skip" ? null : parseMoney(value) };
     next.nextStep = "tenure";
-    return { profile: next };
+    return { profile: advanceKnownSteps(next) };
   }
   if (field === "tenure") {
     next.loans[0] = {
       ...(next.loans[0] ?? emptyLoan()),
       remainingTenureMonths: value.toLowerCase() === "skip" ? null : parseMoney(value),
     };
-    next.nextStep = "cardBank";
-    return { profile: next };
+    next.nextStep = "mobile";
+    return { profile: advanceKnownSteps(next) };
   }
   if (field === "cardBank") {
     if (value.toLowerCase() === "none" || value.toLowerCase() === "skip") {
       next.nextStep = "funding";
-      return { profile: next };
+      return { profile: advanceKnownSteps(next) };
     }
     next.cards = [{ issuingBank: value, monthlyEmi: null }];
     next.nextStep = "cardEmi";
-    return { profile: next };
+    return { profile: advanceKnownSteps(next) };
   }
   if (field === "cardEmi") {
     next.cards[0] = { issuingBank: next.cards[0]?.issuingBank ?? null, monthlyEmi: parseMoney(value) };
     next.nextStep = "funding";
-    return { profile: next };
+    return { profile: advanceKnownSteps(next) };
   }
   if (field === "additionalFunding") {
     next.additionalFunding = parseMoney(value) ?? 0;
     next.nextStep = "property";
-    return { profile: next };
+    return { profile: advanceKnownSteps(next) };
   }
   if (field === "hasProperty") {
     next.hasProperty = value === "yes";
-    next.nextStep = "report";
-    return { profile: next };
+    next.nextStep = "email";
+    return { profile: advanceKnownSteps(next) };
   }
   return { profile, error: "Please use the current question control." };
 }

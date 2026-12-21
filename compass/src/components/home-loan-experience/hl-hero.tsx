@@ -1,19 +1,20 @@
 "use client";
 
 import { motion, useReducedMotion } from "framer-motion";
-import { ArrowRight, MessageCircle } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useDiscovery } from "@/components/home-loan-experience/discovery/discovery-context";
 import { HeroCompass, PremiumHomeVisual } from "@/components/home-loan-experience/hl-premium-visuals";
 import { HlBody, HlHeadline } from "@/components/home-loan-experience/hl-chapter";
+import { useDiscoverClick } from "@/components/product-experience/use-discover-click";
 import { Button } from "@/components/ui/button";
 import { homeLoanExperience } from "@/config/home-loan-experience";
-import { publicWhatsAppHref } from "@/config/site";
+import { ROUTES } from "@/constants/routes";
 import { smoothEase } from "@/lib/animations";
-import { PUBLIC_WHATSAPP_LINK_REL, PUBLIC_WHATSAPP_LINK_TARGET } from "@/lib/public-whatsapp";
 
 export function HlHero() {
   const { hero } = homeLoanExperience;
-  const { launchDiscovery, isOpen } = useDiscovery();
+  const { isOpen } = useDiscovery();
+  const onDiscoverClick = useDiscoverClick(ROUTES.HOME_LOAN);
   const reduceMotion = useReducedMotion();
 
   return (
@@ -43,29 +44,10 @@ export function HlHero() {
             </div>
 
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <Button
-                type="button"
-                size="lg"
-                className="h-12 px-8 text-base"
-                onClick={() => launchDiscovery()}
-              >
-                {hero.primaryCta}
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-
-              <Button
-                size="lg"
-                variant="outline"
-                className="h-12 border-white/10 bg-white/[0.02] px-8 text-base hover:bg-white/[0.05]"
-                asChild
-              >
-                <a
-                  href={publicWhatsAppHref}
-                  target={PUBLIC_WHATSAPP_LINK_TARGET}
-                  rel={PUBLIC_WHATSAPP_LINK_REL}
-                >
-                  <MessageCircle className="h-4 w-4" />
-                  {hero.secondaryCta}
+              <Button size="lg" className="h-12 px-8 text-base" asChild>
+                <a href="?discovery=launch" onClick={onDiscoverClick}>
+                  {hero.primaryCta}
+                  <ArrowRight className="h-4 w-4" />
                 </a>
               </Button>
             </div>

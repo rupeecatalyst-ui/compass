@@ -8,17 +8,47 @@ import { CompassLogo } from "@/components/branding/compass-logo";
 import { PublicContactActions } from "@/components/contact/public-contact-actions";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { ctaCopy } from "@/config/cta";
 import { mainNavigation } from "@/config/navigation";
+import { saarathiHref } from "@/config/saarathi-entry";
 import { ROUTES } from "@/constants/routes";
 import { cn } from "@/lib/utils";
+
+function FitnessCheckActions({
+  stacked,
+  onNavigate,
+}: {
+  stacked?: boolean;
+  onNavigate?: () => void;
+}) {
+  return (
+    <div className={cn("flex gap-2", stacked ? "mt-4 flex-col" : "items-center")}>
+      <Button asChild className={stacked ? "w-full" : undefined}>
+        <Link href={saarathiHref("home")} onClick={onNavigate} aria-label="Loan Fitness Check">
+          Loan Fitness Check
+        </Link>
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        disabled
+        aria-disabled="true"
+        aria-label="Investment Fitness Check, coming soon"
+        className={cn("cursor-not-allowed border-[#d4af6a]/40 text-[#d4af6a]", stacked ? "w-full" : undefined)}
+      >
+        <span className="flex flex-col leading-tight">
+          <span>Investment Fitness Check</span>
+          <span className="text-[10px] font-medium uppercase tracking-[0.16em]">Coming Soon</span>
+        </span>
+      </Button>
+    </div>
+  );
+}
 
 export function SiteHeader() {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const isLanding = pathname === ROUTES.HOME || pathname === ROUTES.HOME_LOAN;
-  const getStartedHref = ROUTES.GET_STARTED;
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 16);
@@ -36,7 +66,7 @@ export function SiteHeader() {
           : "border-b border-transparent bg-transparent",
       )}
     >
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:gap-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-3 px-4 py-2 sm:gap-4 sm:px-6 lg:px-8">
         <CompassLogo showTagline />
 
         <nav className="hidden items-center gap-1 lg:flex" aria-label="Main navigation">
@@ -58,9 +88,7 @@ export function SiteHeader() {
         </nav>
 
         <div className="hidden lg:block">
-          <Button asChild>
-            <Link href={getStartedHref}>{ctaCopy.primary.getStarted}</Link>
-          </Button>
+          <FitnessCheckActions />
         </div>
 
         <Sheet open={open} onOpenChange={setOpen}>
@@ -93,11 +121,7 @@ export function SiteHeader() {
                   {link.label}
                 </Link>
               ))}
-              <Button className="mt-4" asChild>
-                <Link href={getStartedHref} onClick={() => setOpen(false)}>
-                  {ctaCopy.primary.getStarted}
-                </Link>
-              </Button>
+              <FitnessCheckActions stacked onNavigate={() => setOpen(false)} />
               <div className="mt-8 border-t border-border/50 pt-6">
                 <PublicContactActions className="flex-col items-start gap-3" />
               </div>

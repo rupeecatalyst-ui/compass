@@ -17,6 +17,7 @@ import {
   displayStructuredAnswer,
   extractNaturalFacts,
   nextControl,
+  normalizeQuickCompareProfile,
   promptForStep,
   welcomeProfile,
 } from "@/lib/compass-quick-compare/conversation";
@@ -41,7 +42,7 @@ function hashToken(token: string): string {
 }
 
 function asProfile(value: Prisma.JsonValue): QuickCompareProfile {
-  return { ...emptyQuickCompareProfile(), ...(value as Partial<QuickCompareProfile>) };
+  return normalizeQuickCompareProfile({ ...emptyQuickCompareProfile(), ...(value as Partial<QuickCompareProfile>) });
 }
 
 function asUsage(value: Prisma.JsonValue): QuickCompareUsage {
@@ -202,7 +203,7 @@ export const quickCompareService = {
     await appendMessage(
       session.id,
       "saarathi",
-      "Welcome to COMPASS Quick Compare. I am Saarathi, your loan specialist. I will ask one question at a time and will not invent missing figures.",
+      "Welcome to Loan Fitness Check. I am Saarathi, your loan specialist. I will ask one question at a time and will not invent missing figures.",
     );
     await appendMessage(session.id, "saarathi", promptForStep(profile));
     return toDto(session.id, sessionToken);

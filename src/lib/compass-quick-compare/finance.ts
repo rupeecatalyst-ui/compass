@@ -103,7 +103,7 @@ export function buildQuickCompareReport(
         note: "Uses the outstanding, ROI and remaining tenure you supplied.",
       });
       scenarios.push({
-        label: "Illustrative published-rate comparison",
+        label: "Illustrative published-rate Loan Fitness Check",
         monthlyEmi: proposedEmi,
         totalRepayment: proposedTotal,
         note: `Uses published minimum ROI ${compareRate}% and the same remaining tenure.`,
@@ -120,7 +120,7 @@ export function buildQuickCompareReport(
   } else {
     strategies.push("Preliminary guidance only. Outstanding balance, current ROI or remaining tenure is incomplete, so no numerical saving is shown.");
     if (compareRate == null) {
-      limitations.push("No published comparison rate was available, so no lender rate was invented.");
+      limitations.push("No published Loan Fitness Check rate was available, so no lender rate was invented.");
     }
   }
 
@@ -178,7 +178,7 @@ function recommendProducts(
   };
 
   if (profile.objective === "balance-transfer" || profile.objective === "reduce-roi" || profile.objective === "reduce-emi") {
-    add("home-loan-balance-transfer", "Existing home-loan cost is the comparison focus.");
+    add("home-loan-balance-transfer", "Existing home-loan cost is the focus of this Loan Fitness Check.");
   }
   if (profile.objective === "additional-funding" && profile.hasProperty) {
     add("loan-against-property", "Property is available and additional funding was requested.");

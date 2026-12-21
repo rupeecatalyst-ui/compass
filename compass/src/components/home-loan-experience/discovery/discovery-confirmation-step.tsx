@@ -25,10 +25,10 @@ export function DiscoveryConfirmationStep() {
   return (
     <motion.div
       key="confirmation"
-      initial={reduceMotion ? false : { opacity: 0, y: 20, filter: "blur(8px)" }}
-      animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-      exit={reduceMotion ? undefined : { opacity: 0, y: -16, filter: "blur(6px)" }}
-      transition={{ duration: 0.5, ease: smoothEase }}
+      initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={reduceMotion ? undefined : { opacity: 0, y: -8 }}
+      transition={{ duration: 0.22, ease: smoothEase }}
       className="flex flex-1 flex-col items-center justify-center text-center"
     >
       <span className="flex h-16 w-16 items-center justify-center rounded-full border border-primary/35 bg-primary/15 text-primary">

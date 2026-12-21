@@ -12,7 +12,7 @@ export function SaarathiBanner({
   action?: "talk" | "compare";
 }) {
   const href = saarathiHref(context);
-  const label = action === "compare" ? "Quick Compare" : SAARATHI_BRAND.cta;
+  const label = "Loan Fitness Check";
   const prompt = action === "compare" ? "Not sure which loan is right for you?" : SAARATHI_OPENERS[context];
 
   return (

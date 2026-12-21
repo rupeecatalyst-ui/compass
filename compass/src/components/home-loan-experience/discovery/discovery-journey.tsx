@@ -43,10 +43,10 @@ function DiscoveryScreen({
   return (
     <motion.div
       key={stepKey}
-      initial={reduceMotion ? false : { opacity: 0, y: 20, filter: "blur(8px)" }}
-      animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-      exit={reduceMotion ? undefined : { opacity: 0, y: -16, filter: "blur(6px)" }}
-      transition={{ duration: 0.5, ease: smoothEase }}
+      initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={reduceMotion ? undefined : { opacity: 0, y: -8 }}
+      transition={{ duration: 0.22, ease: smoothEase }}
       className="flex flex-1 flex-col"
     >
       {children}
@@ -1230,11 +1230,11 @@ export function DiscoveryJourney() {
 
   return (
     <motion.div
-      className="fixed inset-0 z-50 flex flex-col overflow-x-hidden bg-[#05070c]/95 backdrop-blur-2xl"
-      initial={reduceMotion ? false : { opacity: 0, scale: 0.985 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={reduceMotion ? undefined : { opacity: 0, scale: 0.99 }}
-      transition={{ duration: 0.7, ease: smoothEase }}
+      className="fixed inset-0 z-50 flex flex-col overflow-x-hidden bg-[#05070c]"
+      initial={reduceMotion ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={reduceMotion ? undefined : { opacity: 0 }}
+      transition={{ duration: 0.2, ease: smoothEase }}
       role="dialog"
       aria-modal="true"
       aria-label="COMPASS Discovery Journey"

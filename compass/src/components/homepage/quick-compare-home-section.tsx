@@ -10,11 +10,12 @@ export function QuickCompareHomeSection() {
       <div className="relative mx-auto flex max-w-5xl flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
         <SaarathiPortrait className="h-24 w-24 shrink-0" />
         <div className="max-w-2xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.28em] text-[#d4af6a]">COMPASS Quick Compare</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.28em] text-[#d4af6a]">LOAN FITNESS CHECK</p>
           <h2 className="mt-3 text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-            Meet Saarathi — Your Loan Specialist
+            {SAARATHI_BRAND.name}
           </h2>
-          <p className="mt-3 text-lg text-[#d4af6a]">Guiding Every Loan Decision</p>
+          <p className="mt-2 text-lg text-white">{SAARATHI_BRAND.title}</p>
+          <p className="mt-1 text-lg text-[#d4af6a]">{SAARATHI_BRAND.line}</p>
           <p className="mt-4 max-w-xl text-sm leading-6 text-slate-300">
             A short conversation about your current loans, cash flow and options. Saarathi uses only the figures you share
             and published programme information. Powered by Rupee Catalyst.
@@ -24,7 +25,7 @@ export function QuickCompareHomeSection() {
           href={saarathiHref("home")}
           className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#14b8a6] px-7 text-sm font-semibold text-[#04211c] transition hover:bg-[#2dd4bf]"
         >
-          {SAARATHI_BRAND.cta}
+          Loan Fitness Check
           <ArrowRight className="h-4 w-4" />
         </Link>
       </div>

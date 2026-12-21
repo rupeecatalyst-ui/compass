@@ -228,7 +228,7 @@ export function PlatformHeroSection() {
                 <Link href="/quick-compare?context=home&utm_campaign=quick-compare&utm_source=home" className="inline-flex items-center gap-2">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src="/brand/saarathi-character.png" alt="" className="h-8 w-6 object-contain object-top" />
-                  Talk to Saarathi
+                  Loan Fitness Check
                 </Link>
               </Button>
               <Button size="lg" variant="outline" className="h-12 px-8" asChild>

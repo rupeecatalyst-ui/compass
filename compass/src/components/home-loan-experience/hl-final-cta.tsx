@@ -8,7 +8,7 @@ import { motion, useReducedMotion } from "framer-motion";
 
 import { ArrowRight } from "lucide-react";
 
-import { useDiscovery } from "@/components/home-loan-experience/discovery/discovery-context";
+import { useDiscoverClick } from "@/components/product-experience/use-discover-click";
 
 import { HlChapter } from "@/components/home-loan-experience/hl-chapter";
 
@@ -26,7 +26,7 @@ export function HlFinalCta() {
 
   const { finalCta } = homeLoanExperience;
 
-  const { openDiscovery } = useDiscovery();
+  const onDiscoverClick = useDiscoverClick(ROUTES.HOME_LOAN);
 
   const reduceMotion = useReducedMotion();
 
@@ -64,11 +64,15 @@ export function HlFinalCta() {
 
           <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
 
-            <Button size="lg" className="h-12 px-10 text-base" onClick={openDiscovery}>
+            <Button size="lg" className="h-12 px-10 text-base" asChild>
 
-              {finalCta.cta}
+              <a href="?discovery=launch" onClick={onDiscoverClick}>
 
-              <ArrowRight className="h-4 w-4" />
+                {finalCta.cta}
+
+                <ArrowRight className="h-4 w-4" />
+
+              </a>
 
             </Button>
 

@@ -84,10 +84,10 @@ export function DiscoveryAnalysisStep() {
   return (
     <motion.div
       key="analysing"
-      initial={reduceMotion ? false : { opacity: 0, y: 20, filter: "blur(8px)" }}
-      animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-      exit={reduceMotion ? undefined : { opacity: 0, y: -16, filter: "blur(6px)" }}
-      transition={{ duration: 0.5, ease: smoothEase }}
+      initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={reduceMotion ? undefined : { opacity: 0, y: -8 }}
+      transition={{ duration: 0.22, ease: smoothEase }}
       className="flex flex-1 flex-col"
     >
       <div className="flex flex-1 flex-col items-center justify-center text-center">

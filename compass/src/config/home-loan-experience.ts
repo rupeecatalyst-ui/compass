@@ -3,7 +3,7 @@ export const homeLoanExperience = {
     headline: "Find your best way home.",
     supporting: "We'll guide you every step of the way.",
     primaryCta: "Discover My Advantage",
-    secondaryCta: "Talk to Sarathi",
+    secondaryCta: "Talk To Us",
   },
   intro: {
     lines: [

@@ -17,6 +17,10 @@ assert.equal(profile.nextStep, "name");
 profile = applyExtractedFacts(profile, extracted);
 assert.equal(profile.monthlyIncome, 120000);
 assert.equal(profile.nextStep, "name");
+profile = applyStructuredAnswer(profile, "fullName", "Asha Mehta").profile;
+assert.equal(profile.nextStep, "expenses");
+assert.equal(profile.mobile, null);
+assert.equal(profile.email, null);
 
 const unknownRoi = buildQuickCompareReport(
   {

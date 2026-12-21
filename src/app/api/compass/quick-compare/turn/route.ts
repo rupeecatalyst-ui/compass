@@ -11,7 +11,7 @@ export async function POST(request: NextRequest) {
   const auth = assertCompassGatewayAuthorized(request);
   if (auth instanceof Response) return auth;
   const token = readBearerJourneyToken(request);
-  if (!token) return compassGatewayError(401, "MISSING_SESSION", "Quick Compare session token is required.");
+  if (!token) return compassGatewayError(401, "MISSING_SESSION", "Loan Fitness Check session token is required.");
   try {
     const body = (await request.json()) as {
       field?: string;
@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
   const auth = assertCompassGatewayAuthorized(request);
   if (auth instanceof Response) return auth;
   const token = readBearerJourneyToken(request);
-  if (!token) return compassGatewayError(401, "MISSING_SESSION", "Quick Compare session token is required.");
+  if (!token) return compassGatewayError(401, "MISSING_SESSION", "Loan Fitness Check session token is required.");
   try {
     return compassGatewaySuccess(await quickCompareService.resume(token));
   } catch {

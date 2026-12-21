@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { SaarathiPortrait } from "@/components/saarathi/saarathi-portrait";
-import { readSaarathiContext, SAARATHI_OPENERS } from "@/config/saarathi-entry";
+import { readSaarathiContext, SAARATHI_BRAND, SAARATHI_OPENERS } from "@/config/saarathi-entry";
 
 type Session = {
   sessionToken: string;
@@ -38,6 +38,8 @@ type Session = {
 };
 
 const TOKEN_KEY = "compass.quick-compare.token";
+const MIN_REPLY_MS = 2000;
+const REVEAL_GAP_MS = 420;
 
 async function readJson(response: Response) {
   const body = await response.json().catch(() => null);
@@ -45,14 +47,26 @@ async function readJson(response: Response) {
   return body as Session;
 }
 
+function wait(ms: number) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
 export function QuickCompareExperience() {
   const [session, setSession] = useState<Session | null>(null);
+  const [visibleCount, setVisibleCount] = useState(0);
   const [draft, setDraft] = useState("");
   const [naturalDraft, setNaturalDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  const [typing, setTyping] = useState(false);
+  const [presenting, setPresenting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resumeMobile, setResumeMobile] = useState("");
   const [resumeOtp, setResumeOtp] = useState("");
+  const bootstrapped = useRef(false);
+  const presentedIds = useRef(new Set<string>());
+  const endRef = useRef<HTMLDivElement | null>(null);
+  const turnStartedAt = useRef<number | null>(null);
+  const hadStoredSession = useRef(false);
 
   const attribution = useMemo(() => {
     if (typeof window === "undefined") return {};
@@ -72,6 +86,7 @@ export function QuickCompareExperience() {
 
   useEffect(() => {
     const existing = sessionStorage.getItem(TOKEN_KEY);
+    hadStoredSession.current = Boolean(existing);
     const boot = existing
       ? fetch("/api/quick-compare/turn", { headers: { Authorization: `Bearer ${existing}` } })
       : fetch("/api/quick-compare/start", {
@@ -94,16 +109,91 @@ export function QuickCompareExperience() {
     const timer = window.setInterval(() => {
       void fetch("/api/quick-compare/turn", { headers: { Authorization: `Bearer ${session.sessionToken}` } })
         .then(readJson)
-        .then(setSession)
+        .then((data) => {
+          setSession(data);
+        })
         .catch(() => undefined);
     }, 4000);
     return () => window.clearInterval(timer);
   }, [session?.assistanceStatus, session?.conversationStatus, session?.sessionToken]);
 
-  async function turn(payload: Record<string, unknown>) {
+  useEffect(() => {
     if (!session) return;
+    const messages = session.messages;
+    if (!bootstrapped.current) {
+      if (hadStoredSession.current || session.conversationStatus === "human") {
+        messages.forEach((message) => presentedIds.current.add(message.id));
+        setVisibleCount(messages.length);
+        bootstrapped.current = true;
+        return;
+      }
+      bootstrapped.current = true;
+      void revealNewMessages(messages, Date.now(), false);
+      return;
+    }
+
+    const incoming = messages.filter((message) => !presentedIds.current.has(message.id));
+    if (incoming.length === 0) {
+      setVisibleCount(messages.length);
+      return;
+    }
+    const bankerTurn = incoming.some((message) => message.role === "banker") || session.conversationStatus === "human";
+    if (bankerTurn) {
+      incoming.forEach((message) => presentedIds.current.add(message.id));
+      setVisibleCount(messages.length);
+      setTyping(false);
+      setPresenting(false);
+      return;
+    }
+    void revealNewMessages(messages, turnStartedAt.current ?? Date.now(), true);
+    // revealNewMessages is stable for this presentation loop
+  }, [session]);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [visibleCount, typing, session?.report]);
+
+  async function revealNewMessages(messages: Session["messages"], startedAt: number, afterCustomer: boolean) {
+    setPresenting(true);
+    const pending = messages.filter((message) => !presentedIds.current.has(message.id));
+    const customerFirst = pending.filter((message) => message.role === "customer");
+    for (const message of customerFirst) {
+      presentedIds.current.add(message.id);
+      setVisibleCount(messages.findIndex((row) => row.id === message.id) + 1);
+    }
+    const remaining = messages.filter((message) => !presentedIds.current.has(message.id));
+    if (remaining.length === 0) {
+      setTyping(false);
+      setPresenting(false);
+      return;
+    }
+    setTyping(true);
+    if (afterCustomer) {
+      const elapsed = Date.now() - startedAt;
+      if (elapsed < MIN_REPLY_MS) await wait(MIN_REPLY_MS - elapsed);
+    } else {
+      await wait(700);
+    }
+    for (const message of remaining) {
+      presentedIds.current.add(message.id);
+      setVisibleCount(messages.findIndex((row) => row.id === message.id) + 1);
+      setTyping(false);
+      if (message !== remaining[remaining.length - 1]) {
+        setTyping(true);
+        await wait(REVEAL_GAP_MS);
+      }
+    }
+    setTyping(false);
+    setPresenting(false);
+    turnStartedAt.current = null;
+  }
+
+  async function turn(payload: Record<string, unknown>) {
+    if (!session || presenting) return;
     setBusy(true);
     setError(null);
+    turnStartedAt.current = Date.now();
+    setTyping(true);
     try {
       const data = await readJson(
         await fetch("/api/quick-compare/turn", {
@@ -116,6 +206,7 @@ export function QuickCompareExperience() {
       setDraft("");
       setNaturalDraft("");
     } catch (err) {
+      setTyping(false);
       setError(err instanceof Error ? err.message : "Unable to continue.");
     } finally {
       setBusy(false);
@@ -141,23 +232,30 @@ export function QuickCompareExperience() {
     }
   }
 
+  const visibleMessages = session?.messages.slice(0, visibleCount) ?? [];
+  const controlsReady = Boolean(session) && !presenting && !typing;
+  const showReport = Boolean(session?.report) && controlsReady && visibleCount >= (session?.messages.length ?? 0);
+
   return (
     <main className="min-h-screen bg-[#07111f] text-slate-100">
       <div className="mx-auto flex min-h-screen w-full max-w-3xl flex-col px-4 py-6 sm:px-6">
         <div className="flex items-center gap-3">
           <SaarathiPortrait className="h-14 w-14" />
-          <p className="text-xs font-semibold uppercase tracking-[0.28em] text-[#d4af6a]">COMPASS Quick Compare</p>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.28em] text-[#d4af6a]">LOAN FITNESS CHECK</p>
+            <p className="text-[11px] uppercase tracking-[0.22em] text-slate-400">{SAARATHI_BRAND.name}</p>
+          </div>
         </div>
-        <h1 className="mt-2 text-2xl font-semibold text-white sm:text-3xl">Meet Saarathi — Your Loan Specialist</h1>
-        <p className="mt-1 text-sm text-[#d4af6a]">Guiding Every Loan Decision · Powered by Rupee Catalyst</p>
+        <h1 className="mt-2 text-2xl font-semibold text-white sm:text-3xl">{SAARATHI_BRAND.title}</h1>
+        <p className="mt-1 text-sm text-[#d4af6a]">{SAARATHI_BRAND.line} · Powered by Rupee Catalyst</p>
         <p className="mt-3 text-xs leading-5 text-slate-400">{session?.disclosure}</p>
 
         <p className="mt-4 rounded-2xl bg-[#0f1c2e] px-4 py-3 text-sm leading-6 text-slate-100">{opener}</p>
         <div className="mt-6 flex-1 space-y-3">
-          {session?.messages.map((message) => (
+          {visibleMessages.map((message) => (
             <div
               key={message.id}
-              className={`max-w-[90%] rounded-2xl px-4 py-3 text-sm leading-6 ${
+              className={`max-w-[90%] rounded-2xl px-4 py-3 text-sm leading-6 transition-opacity duration-300 ${
                 message.role === "customer"
                   ? "ml-auto bg-[#1d4ed8] text-white"
                   : message.role === "banker"
@@ -179,11 +277,25 @@ export function QuickCompareExperience() {
               {message.body}
             </div>
           ))}
+          {typing ? (
+            <div className="max-w-[90%] rounded-2xl bg-[#0f1c2e] px-4 py-3 text-sm text-slate-300" aria-live="polite">
+              <p className="mb-1 text-[10px] uppercase tracking-[0.18em] text-[#d4af6a]">Saarathi</p>
+              <span className="inline-flex items-center gap-2">
+                Saarathi is typing...
+                <span className="inline-flex gap-1" aria-hidden="true">
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#d4af6a]" />
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#d4af6a] [animation-delay:150ms]" />
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#d4af6a] [animation-delay:300ms]" />
+                </span>
+              </span>
+            </div>
+          ) : null}
+          <div ref={endRef} />
         </div>
 
-        {session?.report ? (
+        {showReport && session?.report ? (
           <section className="mt-6 rounded-3xl border border-white/10 bg-[#0f1c2e] p-5">
-            <h2 className="text-lg font-semibold text-white">Financial direction report</h2>
+            <h2 className="text-lg font-semibold text-white">Loan Fitness Check report</h2>
             <p className="mt-2 text-sm text-slate-300">{session.report.currentPosition}</p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <SummaryCard label="Monthly obligations" value={session.report.monthlyObligations} />
@@ -271,7 +383,7 @@ export function QuickCompareExperience() {
         ) : null}
 
         <div className="mt-6 space-y-3 bg-[#07111f] py-4">
-          {session?.control.kind === "buttons" ? (
+          {controlsReady && session?.control.kind === "buttons" ? (
             <div className="flex flex-wrap gap-2">
               {session.control.options.map((option) => (
                 <button
@@ -286,9 +398,9 @@ export function QuickCompareExperience() {
               ))}
             </div>
           ) : null}
-          {session?.control.kind === "text" ? (
+          {controlsReady && session?.control.kind === "text" ? (
             <form
-              className="flex gap-2"
+              className="flex flex-col gap-2 sm:flex-row"
               onSubmit={(event) => {
                 event.preventDefault();
                 void turn({ field: session.control.kind === "text" ? session.control.field : "", value: draft });
@@ -323,47 +435,34 @@ export function QuickCompareExperience() {
               ) : null}
             </form>
           ) : null}
-          {session?.control.kind === "consent" ? (
+          {controlsReady && session?.control.kind === "consent" && session.control.field === "consentContact" ? (
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 disabled={busy}
                 onClick={() =>
                   void turn({
-                    field: session.control.kind === "consent" ? session.control.field : "",
+                    field: "consentContact",
                     value: "yes",
-                    consentContact: session.control.kind === "consent" && session.control.field === "consentContact",
-                    consentPromo: session.control.kind === "consent" && session.control.field === "consentPromo",
+                    consentContact: true,
                   })
                 }
                 className="rounded-full bg-[#1d4ed8] px-4 py-2 text-sm"
               >
                 {session.control.label}
               </button>
-              {session.control.field === "consentContact" ? (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void turn({ field: "consentContact", value: "no", consentContact: false })}
-                  className="rounded-full border border-white/10 px-4 py-2 text-sm"
-                >
-                  Do not contact me
-                </button>
-              ) : null}
-              {session.control.field === "consentPromo" ? (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void turn({ field: "consentPromo", value: "no", consentPromo: false })}
-                  className="rounded-full border border-white/10 px-4 py-2 text-sm"
-                >
-                  No promotional updates
-                </button>
-              ) : null}
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void turn({ field: "consentContact", value: "no", consentContact: false })}
+                className="rounded-full border border-white/10 px-4 py-2 text-sm"
+              >
+                Do not contact me
+              </button>
             </div>
           ) : null}
           <form
-            className="flex gap-2"
+            className="flex flex-col gap-2 sm:flex-row"
             onSubmit={(event) => {
               event.preventDefault();
               if (naturalDraft.trim()) void turn({ text: naturalDraft.trim() });
@@ -372,10 +471,15 @@ export function QuickCompareExperience() {
             <input
               value={naturalDraft}
               onChange={(event) => setNaturalDraft(event.target.value)}
-              placeholder="Or type naturally"
-              className="h-11 flex-1 rounded-full border border-white/10 bg-[#0f1c2e] px-4 text-sm outline-none"
+              placeholder="Ask me anything about your loans..."
+              aria-label="Ask me anything about your loans"
+              className="h-12 flex-1 rounded-full border border-[#d4af6a]/70 bg-[#1c160c] px-4 text-sm text-[#f6edd8] outline-none placeholder:text-[#c4a46a] focus:border-[#e6c98a] focus:ring-2 focus:ring-[#d4af6a]/40"
             />
-            <button type="submit" disabled={busy} className="h-11 rounded-full border border-white/10 px-4 text-sm">
+            <button
+              type="submit"
+              disabled={busy || presenting}
+              className="h-12 shrink-0 rounded-full bg-[#d4af6a] px-5 text-sm font-semibold text-[#1a1408] hover:bg-[#e6c98a] disabled:opacity-60"
+            >
               Ask
             </button>
           </form>
@@ -391,7 +495,9 @@ export function QuickCompareExperience() {
             </button>
           </div>
           {session && !session.usage.liveOpenAi ? (
-            <p className="text-[11px] text-slate-500">Live OpenAI certification is pending. Structured dialogue remains available.</p>
+            <p className="text-[11px] text-slate-500">
+              Live language assistance is not available in this environment. Structured dialogue remains available.
+            </p>
           ) : null}
           <form
             className="grid gap-2 sm:grid-cols-[1fr_1fr_auto_auto]"
@@ -405,6 +511,9 @@ export function QuickCompareExperience() {
                 .then(readJson)
                 .then((data) => {
                   sessionStorage.setItem(TOKEN_KEY, data.sessionToken);
+                  presentedIds.current = new Set(data.messages.map((message) => message.id));
+                  bootstrapped.current = true;
+                  setVisibleCount(data.messages.length);
                   setSession(data);
                 })
                 .catch((err: Error) => setError(err.message));

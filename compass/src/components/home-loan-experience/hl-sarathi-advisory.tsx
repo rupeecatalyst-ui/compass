@@ -6,6 +6,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, Compass, MessageCircle } from "lucide-react";
 import { useDiscovery } from "@/components/home-loan-experience/discovery/discovery-context";
 import { SectionReveal } from "@/components/homepage/shared/section-reveal";
+import { useDiscoverClick } from "@/components/product-experience/use-discover-click";
 import { Button } from "@/components/ui/button";
 import { discoveryCopy } from "@/config/home-loan-discovery";
 import { ROUTES } from "@/constants/routes";
@@ -47,7 +48,8 @@ function SarathiMessage({ children, visible }: { children: React.ReactNode; visi
 
 export function HlSarathiAdvisory() {
   const reduceMotion = useReducedMotion();
-  const { sarathiActivated, intelligence, openDiscovery } = useDiscovery();
+  const { sarathiActivated, intelligence } = useDiscovery();
+  const onDiscoverClick = useDiscoverClick(ROUTES.HOME_LOAN);
   const [visibleMessages, setVisibleMessages] = useState(0);
   const [speakingStarted, setSpeakingStarted] = useState(false);
 
@@ -85,9 +87,11 @@ export function HlSarathiAdvisory() {
               <p className="mt-2 text-sm text-muted-foreground">
                 Review your matches first — Sarathi joins when you&apos;re ready.
               </p>
-              <Button size="lg" className="mt-8 h-12" onClick={openDiscovery}>
-                Begin
-                <ArrowRight className="h-4 w-4" />
+              <Button size="lg" className="mt-8 h-12" asChild>
+                <a href="?discovery=launch" onClick={onDiscoverClick}>
+                  Begin
+                  <ArrowRight className="h-4 w-4" />
+                </a>
               </Button>
             </div>
           ) : (
@@ -143,8 +147,10 @@ export function HlSarathiAdvisory() {
                         <ArrowRight className="h-4 w-4" />
                       </Link>
                     </Button>
-                    <Button size="lg" variant="outline" className="h-12 bg-transparent" onClick={openDiscovery}>
-                      Review Advantage
+                    <Button size="lg" variant="outline" className="h-12 bg-transparent" asChild>
+                      <a href="?discovery=launch" onClick={onDiscoverClick}>
+                        Review Advantage
+                      </a>
                     </Button>
                   </div>
                 </motion.div>

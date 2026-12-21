@@ -1,6 +1,8 @@
 export const ctaCopy = {
   primary: {
-    getStarted: "Get Started",
+    getStarted: "Loan Fitness Check",
+    loanFitnessCheck: "Loan Fitness Check",
+    investmentFitnessCheck: "Investment Fitness Check",
     startJourney: "Start My Journey",
     exploreHomeLoan: "Explore Home Loans",
     discoverMyAdvantage: "Discover My Advantage",

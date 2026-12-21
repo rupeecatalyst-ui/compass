@@ -10,6 +10,6 @@ export async function POST(request: Request) {
     const data = await catalystOneGateway.startQuickCompare(body);
     return NextResponse.json(data, { status: 201 });
   } catch (error) {
-    return NextResponse.json({ error: customerSafeError(error, "Unable to start Quick Compare.") }, { status: 400 });
+    return NextResponse.json({ error: customerSafeError(error, "Unable to start Loan Fitness Check.") }, { status: 400 });
   }
 }

@@ -14,6 +14,6 @@ export async function POST(request: NextRequest) {
     const data = await quickCompareService.start({ attribution: body.attribution });
     return compassGatewaySuccess(data, 201);
   } catch {
-    return compassGatewayError(502, "QUICK_COMPARE_START_FAILED", "Unable to start Quick Compare right now.");
+    return compassGatewayError(502, "QUICK_COMPARE_START_FAILED", "Unable to start Loan Fitness Check right now.");
   }
 }
