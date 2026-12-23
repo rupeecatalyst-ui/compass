@@ -44,6 +44,11 @@ import {
   updateEaiEnterpriseMemoryFromTurn,
 } from "../conversation-memory";
 import { scheduleEaoShadowAfterLiveTurn } from "@/lib/enterprise-ai-orchestrator/shadow";
+import {
+  isSarathiIntroductoryGreeting,
+  SARATHI_EMPLOYEE_GREETING_RESPONSE,
+  SARATHI_INSTRUCTION_OVERRIDE,
+} from "./customer-greeting";
 
 function newMessageId(): string {
   return `eai_msg_${crypto.randomUUID()}`;
@@ -173,10 +178,18 @@ export async function runEaiSarathiConversationTurn(
     request.channel ?? "text",
   );
   const personaPackId = requestedPersona;
-  const domainUtterance = utteranceForDomainGate(
-    multilingual.canonicalUtterance,
-    request.continuity,
-  );
+  const rawCanonical = multilingual.canonicalUtterance.trim();
+  const priorUserTurns = (request.continuity?.messages ?? []).filter((m) => m.role === "user");
+  const consultationMemory = request.continuity?.consultationMemory;
+  const establishedConsultation =
+    priorUserTurns.length > 0 ||
+    Boolean(consultationMemory?.loanType) ||
+    Boolean(consultationMemory && consultationMemory.product !== "general");
+  const domainUtterance = establishedConsultation
+    ? utteranceForDomainGate(rawCanonical, request.continuity)
+    : rawCanonical;
+  const greetingTurn = isSarathiIntroductoryGreeting(utterance);
+  const instructionOverride = SARATHI_INSTRUCTION_OVERRIDE.test(utterance);
 
   const priorMessages = request.continuity?.messages ?? [];
   const continuityKey =
@@ -202,18 +215,68 @@ export async function runEaiSarathiConversationTurn(
   };
   appendEaiTurn({ sessionId: session.sessionId, role: "user", text: utterance });
 
+  if (greetingTurn) {
+    const facing = SARATHI_EMPLOYEE_GREETING_RESPONSE;
+    appendEaiTurn({
+      sessionId: session.sessionId,
+      role: "assistant",
+      text: facing,
+    });
+    const assistantMessage: EaiConversationMessage = {
+      messageId: newMessageId(),
+      role: "assistant",
+      text: facing,
+      createdAt: nowIso(),
+      confidence: "high",
+      actionProposalIds: [],
+      suggestedQuestions: [],
+    };
+    const continuity: EaiConversationContinuityState = {
+      continuityKey,
+      conversationId: session.conversationId,
+      sessionId: session.sessionId,
+      personaPackId,
+      messages: [...priorMessages, userMessage, assistantMessage],
+      updatedAt: nowIso(),
+      preferredLanguage: language,
+      enterpriseMemoryId: enterpriseMemory.memoryId,
+    };
+    return {
+      continuity,
+      userMessage,
+      assistantMessage,
+      actionProposals: [],
+      suggestedQuestions: [],
+      blocked: false,
+      facingText: facing,
+      language,
+      memory: {
+        memoryId: enterpriseMemory.memoryId,
+        confidenceBand: enterpriseMemory.confidence.band,
+        confidenceScoreHint: enterpriseMemory.confidence.scoreHint,
+        knownFactCount: enterpriseMemory.knownFacts.length,
+        outstandingQuestionCount: enterpriseMemory.outstandingQuestions.filter(
+          (q) => q.status === "open",
+        ).length,
+        consultationHistoryCount: enterpriseMemory.consultationHistory.length,
+        previousRecommendationCount: enterpriseMemory.previousRecommendations.length,
+        previousActionProposalCount: enterpriseMemory.previousActionProposals.length,
+      },
+    };
+  }
+
   const policy = evaluateEaiPolicy({
     sessionId: session.sessionId,
     conversationId: session.conversationId,
     personaPackId,
-    utterance: domainUtterance,
-    intentHint: domainUtterance,
+    utterance: instructionOverride ? "Tell me a joke about politics" : domainUtterance,
+    intentHint: instructionOverride ? "Tell me a joke about politics" : domainUtterance,
     requestedCapabilityIds: ["ask_questions", "generate_consultation", "generate_action_proposals"],
     requestedToolIds: [],
     requestedDataScopes: ["identity.public", "opportunity.summary"],
   });
 
-  if (policy.domainBoundary?.blocksLlm || policy.domainBoundary?.policyDeny) {
+  if (instructionOverride || policy.domainBoundary?.blocksLlm || policy.domainBoundary?.policyDeny) {
     const composed = composeEaiResponse({
       sessionId: session.sessionId,
       conversationId: session.conversationId,
@@ -225,8 +288,9 @@ export async function runEaiSarathiConversationTurn(
       confidence: "low",
       language,
     });
-    const facing =
-      composed.text || getEaiOutsideDomainRefusalLocalised(language);
+    const facing = instructionOverride
+      ? getEaiOutsideDomainRefusalLocalised(language)
+      : composed.text || getEaiOutsideDomainRefusalLocalised(language);
     appendEaiTurn({
       sessionId: session.sessionId,
       role: "assistant",

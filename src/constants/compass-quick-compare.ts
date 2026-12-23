@@ -60,6 +60,7 @@ export function emptyQuickCompareProfile(): QuickCompareProfile {
     cards: [],
     additionalFunding: null,
     hasProperty: null,
+    requestedLaunchProduct: null,
     nextStep: "objective",
   };
 }

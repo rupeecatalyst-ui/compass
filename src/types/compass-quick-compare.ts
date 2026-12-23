@@ -36,6 +36,7 @@ export type QuickCompareProfile = {
   cards: QuickCompareCardObligation[];
   additionalFunding: number | null;
   hasProperty: boolean | null;
+  requestedLaunchProduct: string | null;
   nextStep: string;
 };
 
@@ -64,6 +65,8 @@ export type QuickCompareReport = {
   strategies: string[];
   scenarios: { label: string; monthlyEmi: number | null; totalRepayment: number | null; note: string }[];
   products: { code: QuickCompareProductCode; label: string; href: string; reason: string }[];
+  lenderRecommendations?: { displayName: string; interestRateLabel: string | null; reason: string }[];
+  recommendationClarification?: string | null;
   assumptions: string[];
   limitations: string[];
   calculationRefs: string[];

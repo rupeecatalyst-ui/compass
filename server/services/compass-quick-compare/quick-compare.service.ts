@@ -23,6 +23,12 @@ import {
 } from "@/lib/compass-quick-compare/conversation";
 import { buildQuickCompareReport, type PublishedRateHint } from "@/lib/compass-quick-compare/finance";
 import { completeQuickCompareTurn, sanitizeQuickComparePrompt } from "@/lib/compass-quick-compare/openai";
+import { evaluateCustomerSarathiDomainGate } from "@/lib/compass-quick-compare/domain-gate";
+import { validateCustomerSarathiFacingText } from "@/lib/compass-quick-compare/response-validation";
+import { loadGovernedQuickCompareRecommendations } from "@server/services/compass-quick-compare/governed-recommendations";
+import { getCompassProductDefinition } from "@/constants/compass-customer-gateway/product-registry";
+import type { CompassProductCode } from "@/constants/compass-customer-gateway/product-registry";
+import { journeyPublicationState } from "@/lib/product-journey/publication";
 import { normalizeEcmMobile } from "@/lib/enterprise-contact-master/contact-registry";
 import { listEteTasks, registerEteTask } from "@/lib/enterprise-task-engine/task-registry";
 import { ETE_TASK_TYPES } from "@/constants/enterprise-task-engine/lifecycle";
@@ -112,6 +118,24 @@ async function loadPublishedRates(organizationId: string): Promise<PublishedRate
     }
   }
   return [...byProduct.values()];
+}
+
+const QUICK_COMPARE_JOURNEY_PRODUCTS = [
+  "HOME_LOAN",
+  "HOME_LOAN_BT",
+  "PERSONAL_LOAN",
+  "LAP",
+  "BUSINESS_LOAN_UNSECURED",
+] as const;
+
+async function loadPublishedJourneyProductCodes(organizationId: string): Promise<string[]> {
+  const published: string[] = [];
+  for (const productCode of QUICK_COMPARE_JOURNEY_PRODUCTS) {
+    if ((await journeyPublicationState(organizationId, productCode)) === "effective") {
+      published.push(productCode);
+    }
+  }
+  return published;
 }
 
 async function appendMessage(sessionId: string, role: string, body: string) {
@@ -244,43 +268,59 @@ export const quickCompareService = {
       throw new Error("TURN_LIMIT");
     }
 
+    let skipStructuredFollowOn = false;
     if (input.text && !input.field) {
-      profile = applyExtractedFacts(profile, extractNaturalFacts(customerText));
-      const spendToday = await organizationSpendToday(session.organizationId);
-      if (
-        usage.openaiCalls < 8 &&
-        usage.promptTokens + usage.completionTokens < QUICK_COMPARE_LIMITS.maxSessionTokens &&
-        spendToday < dailyBudgetInr()
-      ) {
-        try {
-          const llm = await completeQuickCompareTurn({
-            purpose: "dialogue",
-            prompt: `Known profile: ${JSON.stringify({
-              objective: profile.objective,
-              employmentType: profile.employmentType,
-              monthlyIncome: profile.monthlyIncome,
-              nextStep: profile.nextStep,
-            })}. Customer said: ${customerText}. Reply briefly and do not ask for information already known.`,
-          });
-          usage = {
-            ...usage,
-            provider: llm.usage.provider,
-            promptTokens: usage.promptTokens + llm.usage.promptTokens,
-            completionTokens: usage.completionTokens + llm.usage.completionTokens,
-            reasoningTokens: (usage.reasoningTokens ?? 0) + (llm.usage.reasoningTokens ?? 0),
-            dialoguePromptTokens: (usage.dialoguePromptTokens ?? 0) + llm.usage.promptTokens,
-            dialogueCompletionTokens: (usage.dialogueCompletionTokens ?? 0) + llm.usage.completionTokens,
-            estimatedCostInr: usage.estimatedCostInr + llm.usage.estimatedCostInr,
-            openaiCalls: usage.openaiCalls + (llm.usage.liveOpenAi ? 1 : 0),
-            liveOpenAi: llm.usage.liveOpenAi,
-          };
-          await appendMessage(session.id, "saarathi", llm.text);
-        } catch {
-          await appendMessage(
-            session.id,
-            "system",
-            "Saarathi could not complete a live language turn. Please continue with the structured question, or ask for a banker.",
-          );
+      const gate = evaluateCustomerSarathiDomainGate((input.text ?? "").trim());
+      if (gate.action === "refuse") {
+        await appendMessage(session.id, "saarathi", gate.facingText ?? "");
+        skipStructuredFollowOn = true;
+      } else {
+        profile = applyExtractedFacts(profile, extractNaturalFacts(customerText));
+        if (gate.facingText) {
+          await appendMessage(session.id, "saarathi", gate.facingText);
+        } else {
+          const spendToday = await organizationSpendToday(session.organizationId);
+          if (
+            usage.openaiCalls < 8 &&
+            usage.promptTokens + usage.completionTokens < QUICK_COMPARE_LIMITS.maxSessionTokens &&
+            spendToday < dailyBudgetInr()
+          ) {
+            try {
+              const llm = await completeQuickCompareTurn({
+                purpose: "dialogue",
+                prompt: `Known profile: ${JSON.stringify({
+                  objective: profile.objective,
+                  employmentType: profile.employmentType,
+                  monthlyIncome: profile.monthlyIncome,
+                  nextStep: profile.nextStep,
+                })}. Customer said: ${customerText}. Reply briefly and do not ask for information already known.`,
+              });
+              usage = {
+                ...usage,
+                provider: llm.usage.provider,
+                promptTokens: usage.promptTokens + llm.usage.promptTokens,
+                completionTokens: usage.completionTokens + llm.usage.completionTokens,
+                reasoningTokens: (usage.reasoningTokens ?? 0) + (llm.usage.reasoningTokens ?? 0),
+                dialoguePromptTokens: (usage.dialoguePromptTokens ?? 0) + llm.usage.promptTokens,
+                dialogueCompletionTokens: (usage.dialogueCompletionTokens ?? 0) + llm.usage.completionTokens,
+                estimatedCostInr: usage.estimatedCostInr + llm.usage.estimatedCostInr,
+                openaiCalls: usage.openaiCalls + (llm.usage.liveOpenAi ? 1 : 0),
+                liveOpenAi: llm.usage.liveOpenAi,
+              };
+              const publishedRates = await loadPublishedRates(session.organizationId);
+              const authorised = publishedRates
+                .map((row) => row.minRoiPercent)
+                .filter((rate): rate is number => typeof rate === "number");
+              const validated = validateCustomerSarathiFacingText(llm.text, authorised);
+              await appendMessage(session.id, "saarathi", validated.facingText);
+            } catch {
+              await appendMessage(
+                session.id,
+                "system",
+                "Saarathi could not complete a live language turn. Please continue with the structured question, or ask for a banker.",
+              );
+            }
+          }
         }
       }
     } else if (input.field) {
@@ -313,9 +353,31 @@ export const quickCompareService = {
     }
 
     let report = (session.reportJson as QuickCompareReport | null) ?? null;
-    if (profile.nextStep === "report" && !report) {
+    if (skipStructuredFollowOn) {
+      // Prohibited free-text turns stop at the exact refusal.
+    } else if (profile.nextStep === "report" && !report) {
       const published = await loadPublishedRates(session.organizationId);
-      report = buildQuickCompareReport(profile, published);
+      const publishedJourneys = await loadPublishedJourneyProductCodes(session.organizationId);
+      report = buildQuickCompareReport(profile, published, publishedJourneys);
+      try {
+        const governed = await loadGovernedQuickCompareRecommendations({
+          organizationId: session.organizationId,
+          profile,
+          publishedJourneyProductCodes: publishedJourneys,
+        });
+        report = {
+          ...report,
+          lenderRecommendations: governed.cards,
+          recommendationClarification: governed.clarification,
+        };
+      } catch {
+        report = {
+          ...report,
+          lenderRecommendations: [],
+          recommendationClarification:
+            "Published lender programme matching is unavailable. A Rupee Catalyst banker can assist.",
+        };
+      }
       try {
         const spendToday = await organizationSpendToday(session.organizationId);
         if (spendToday >= dailyBudgetInr()) throw new Error("SPEND_LIMIT");
@@ -335,7 +397,11 @@ export const quickCompareService = {
           openaiCalls: usage.openaiCalls + (llm.usage.liveOpenAi ? 1 : 0),
           liveOpenAi: llm.usage.liveOpenAi,
         };
-        await appendMessage(session.id, "saarathi", llm.text);
+        const authorised = published
+          .map((row) => row.minRoiPercent)
+          .filter((rate): rate is number => typeof rate === "number");
+        const validated = validateCustomerSarathiFacingText(llm.text, authorised);
+        await appendMessage(session.id, "saarathi", validated.facingText);
       } catch {
         await appendMessage(session.id, "system", "Live analysis was unavailable. The structured report remains available.");
       }
@@ -535,6 +601,10 @@ export const quickCompareService = {
     const label = QUICK_COMPARE_PRODUCT_LABELS[productCode as keyof typeof QUICK_COMPARE_PRODUCT_LABELS];
     if (!href || !label) throw new Error("PRODUCT_OUT_OF_SCOPE");
     const session = await findSessionByToken(sessionToken);
+    const definition = getCompassProductDefinition(productCode as CompassProductCode);
+    if ((await journeyPublicationState(session.organizationId, definition.enterpriseProductCode)) !== "effective") {
+      throw new Error("PRODUCT_JOURNEY_UNAVAILABLE");
+    }
     await appendMessage(
       session.id,
       "system",

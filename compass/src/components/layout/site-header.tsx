@@ -49,6 +49,7 @@ export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const isLanding = pathname === ROUTES.HOME || pathname === ROUTES.HOME_LOAN;
+  const conversation = Boolean(pathname?.startsWith("/quick-compare"));
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 16);
@@ -66,8 +67,13 @@ export function SiteHeader() {
           : "border-b border-transparent bg-transparent",
       )}
     >
-      <div className="mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-3 px-4 py-2 sm:gap-4 sm:px-6 lg:px-8">
-        <CompassLogo showTagline />
+      <div
+        className={cn(
+          "mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 sm:gap-4 sm:px-6 lg:px-8",
+          conversation ? "min-h-12 py-1" : "min-h-16 py-2",
+        )}
+      >
+        <CompassLogo showTagline={!conversation} />
 
         <nav className="hidden items-center gap-1 lg:flex" aria-label="Main navigation">
           {mainNavigation.map((link) => (

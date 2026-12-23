@@ -41,6 +41,7 @@ export function sumKnownObligations(profile: QuickCompareProfile): number | null
 export function buildQuickCompareReport(
   profile: QuickCompareProfile,
   published: PublishedRateHint[],
+  publishedJourneyProductCodes?: readonly string[],
 ): QuickCompareReport {
   const income = knownNumber(profile.monthlyIncome);
   const expenses = knownNumber(profile.monthlyExpenses);
@@ -134,7 +135,7 @@ export function buildQuickCompareReport(
     strategies.push("Known EMIs already consume a large share of income. Any new borrowing needs human review.");
   }
 
-  const products = recommendProducts(profile, published);
+  const products = recommendProducts(profile, published, publishedJourneyProductCodes);
 
   return {
     status: potentialMonthlySaving == null ? "preliminary" : "indicative",
@@ -160,9 +161,14 @@ export function buildQuickCompareReport(
 function recommendProducts(
   profile: QuickCompareProfile,
   published: PublishedRateHint[],
+  publishedJourneyProductCodes?: readonly string[],
 ): QuickCompareReport["products"] {
+  const publishedJourneys = publishedJourneyProductCodes
+    ? new Set(publishedJourneyProductCodes)
+    : null;
   const available = new Set(
     published
+      .filter((row) => !publishedJourneys || publishedJourneys.has(row.productCode))
       .map((row) => PRODUCT_CODE_MAP[row.productCode])
       .filter((code): code is QuickCompareProductCode => Boolean(code)),
   );
@@ -177,24 +183,51 @@ function recommendProducts(
     });
   };
 
+  const requested = profile.requestedLaunchProduct
+    ? PRODUCT_CODE_MAP[profile.requestedLaunchProduct]
+    : null;
+  if (requested) {
+    add(
+      requested,
+      `A published ${QUICK_COMPARE_PRODUCT_LABELS[requested]} journey is available. This is a preliminary pathway, not a lender decision.`,
+    );
+  }
+
   if (profile.objective === "balance-transfer" || profile.objective === "reduce-roi" || profile.objective === "reduce-emi") {
-    add("home-loan-balance-transfer", "Existing home-loan cost is the focus of this Loan Fitness Check.");
+    add(
+      "home-loan-balance-transfer",
+      "A published Home Loan Balance Transfer journey is available. This is a preliminary pathway, not a lender decision.",
+    );
   }
   if (profile.objective === "additional-funding" && profile.hasProperty) {
-    add("loan-against-property", "Property is available and additional funding was requested.");
+    add(
+      "loan-against-property",
+      "A published Loan Against Property journey is available. This is a preliminary pathway, not a lender decision.",
+    );
   }
-  if (profile.employmentType === "self-employed") {
-    add("business-loan", "Self-employed income may fit an unsecured business loan if eligible.");
+  if (profile.employmentType === "self-employed" && profile.objective === "additional-funding") {
+    add(
+      "business-loan",
+      "A published Unsecured Business Loan journey is available. This is a preliminary pathway, not a lender decision.",
+    );
   }
   if (profile.objective === "additional-funding" && profile.employmentType === "salaried") {
-    add("personal-loan", "Salaried additional funding can continue into the Personal Loan journey.");
+    add(
+      "personal-loan",
+      "A published Personal Loan journey is available. This is a preliminary pathway, not a lender decision.",
+    );
   }
   if (profile.objective === "cash-flow" || profile.objective === "consolidate") {
-    add("home-loan-balance-transfer", "Cash-flow review starts with existing home-loan obligations where relevant.");
-    if (profile.hasProperty) add("loan-against-property", "Collateral may be relevant, with secured-borrowing risk disclosed.");
-  }
-  if (picks.length === 0) {
-    add("home-loan", "Continue into the certified Home Loan journey if a fresh purchase is relevant.");
+    add(
+      "home-loan-balance-transfer",
+      "A published Home Loan Balance Transfer journey is available. This is a preliminary pathway, not a lender decision.",
+    );
+    if (profile.hasProperty) {
+      add(
+        "loan-against-property",
+        "A published Loan Against Property journey is available. This is a preliminary pathway, not a lender decision.",
+      );
+    }
   }
   return picks.slice(0, 3);
 }

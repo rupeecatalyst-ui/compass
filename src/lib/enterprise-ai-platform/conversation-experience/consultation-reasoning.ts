@@ -82,7 +82,10 @@ export function enrichUtteranceForDomainGate(
     .filter(Boolean)
     .join(" ");
 
-  if (isSarathiContextualFollowUp(u) && (prior || memory?.loanType || memory?.product !== "general")) {
+  const hasEstablishedConsultation = Boolean(
+    prior || memory?.loanType || (memory && memory.product !== "general"),
+  );
+  if (isSarathiContextualFollowUp(u) && hasEstablishedConsultation) {
     return `${prior || memHint}\n${u}\n loan process financing consultation follow-up`;
   }
 

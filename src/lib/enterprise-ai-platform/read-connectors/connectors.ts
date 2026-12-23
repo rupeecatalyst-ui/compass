@@ -4,7 +4,10 @@
  */
 
 import { getEcmContact } from "@/lib/enterprise-contact-master/contact-registry";
-import { getProductById, searchProductRegistry } from "@/lib/product-library/product-store";
+import {
+  readDurableProductRegistry,
+  readDurablePublishedProgrammePolicies,
+} from "./durable-registry-reads";
 import { resolveChanakyaGuideEntries } from "@/lib/chanakya-guide";
 import {
   listChanakyaLoanJourneyStages,
@@ -12,7 +15,6 @@ import {
 } from "@/lib/chanakya-guide/resolve-journey";
 import { getDocumentRequestState } from "@/lib/document-requests/store";
 import { deriveOpportunityDocumentReadiness } from "@/lib/document-requests/readiness";
-import { getEpdePolicyByCode, listEpdePolicies } from "@/lib/enterprise-policy-decision-engine/policy-registry";
 import { resolveLoanInitiationFinancialProfile } from "@/lib/context-aware-data-collection";
 import type {
   EaiReadConnector,
@@ -221,37 +223,13 @@ function productConnector(): EaiReadConnector {
       return withCacheAndAudit(this, request, async () => {
         try {
           const productId = request.entityRefs?.productId;
-          if (productId) {
-            const def = getProductById(productId);
-            if (def) {
-              return createProjection({
-                connectorId: "product_registry",
-                domain: "product",
-                fields: {
-                  productCode: def.productCode,
-                  productName: def.productName,
-                  description: (def.shortDescription || def.description || "").slice(0, 400),
-                  lifecycleStatus: def.lifecycleStatus,
-                },
-                refs: [
-                  {
-                    registry: "product",
-                    entityId: def.productId,
-                    label: def.productName,
-                  },
-                ],
-                summary: `Product ${def.productName} (${def.productCode})`,
-              });
-            }
-          }
-
           const hint = (request.requestHint ?? "").trim();
-          const results = hint ? searchProductRegistry(hint).slice(0, 3) : [];
+          const results = await readDurableProductRegistry(hint, productId);
           if (results.length === 0) {
             return createEmptyProjection(
               "product_registry",
               "product",
-              "No product matches for current hint",
+              "Authoritative product registry information is unavailable",
             );
           }
           const top = results[0];
@@ -259,18 +237,17 @@ function productConnector(): EaiReadConnector {
             connectorId: "product_registry",
             domain: "product",
             fields: {
-              productCode: top.productCode,
-              productName: top.productName,
-              categoryName: top.categoryName,
+              productCode: top.code,
+              productName: top.label,
               lifecycleStatus: top.lifecycleStatus,
               matchCount: String(results.length),
             },
             refs: results.map((r) => ({
               registry: "product",
-              entityId: r.productId,
-              label: r.productName,
+              entityId: r.id,
+              label: r.label,
             })),
-            summary: `Top product match: ${top.productName}`,
+            summary: `Top product match: ${top.label}`,
           });
         } catch {
           return createEmptyProjection(
@@ -405,37 +382,38 @@ function policyConnector(): EaiReadConnector {
     async read(request) {
       return withCacheAndAudit(this, request, async () => {
         try {
-          const policies = listEpdePolicies().slice(0, 5);
-          if (policies.length === 0) {
+          const programmes = await readDurablePublishedProgrammePolicies();
+          if (programmes.length === 0) {
             return createEmptyProjection(
               "policy_registry",
               "policy",
-              "No published EPDE policies in local registry",
+              "Authoritative published programme policy is unavailable",
             );
           }
           const fields: Record<string, string> = {};
-          policies.forEach((p, i) => {
-            fields[`policy_${i + 1}_code`] = p.policyCode;
-            fields[`policy_${i + 1}_name`] = p.policyName;
-          });
-          const maybeCode = (request.requestHint ?? "").match(/\b[A-Z]{2,}[-_][A-Z0-9]+\b/);
-          if (maybeCode) {
-            const found = getEpdePolicyByCode(maybeCode[0]);
-            if (found) {
-              fields.matchedPolicyCode = found.policyCode;
-              fields.matchedPolicyName = found.policyName;
+          programmes.forEach((programme, i) => {
+            fields[`programme_${i + 1}_code`] = programme.code;
+            fields[`programme_${i + 1}_name`] = programme.label;
+            if (programme.productCode) {
+              fields[`programme_${i + 1}_product`] = programme.productCode;
             }
-          }
+            if (programme.minCibil != null) {
+              fields[`programme_${i + 1}_min_cibil`] = String(programme.minCibil);
+            }
+            if (programme.maxFoirPercent != null) {
+              fields[`programme_${i + 1}_max_foir`] = String(programme.maxFoirPercent);
+            }
+          });
           return createProjection({
             connectorId: "policy_registry",
             domain: "policy",
             fields,
-            refs: policies.map((p) => ({
-              registry: "epde_policy",
-              entityId: p.id,
-              label: p.policyName,
+            refs: programmes.map((programme) => ({
+              registry: "lender_programme",
+              entityId: programme.id,
+              label: programme.label,
             })),
-            summary: `Policy catalogue (${policies.length} entries projected)`,
+            summary: `Published programme policy catalogue (${programmes.length} entries projected)`,
           });
         } catch {
           return createEmptyProjection(

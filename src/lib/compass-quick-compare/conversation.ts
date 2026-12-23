@@ -39,6 +39,17 @@ export function extractNaturalFacts(text: string): Partial<QuickCompareProfile> 
   if (income) next.monthlyIncome = parseMoney(income[1]);
   if (/self[-\s]?employed|business/i.test(text)) next.employmentType = "self-employed";
   if (/salaried|salary/i.test(text) && !next.employmentType) next.employmentType = "salaried";
+  if (/home\s*loan\s*balance\s*transfer|balance\s*transfer/i.test(text)) {
+    next.requestedLaunchProduct = "HOME_LOAN_BT";
+  } else if (/loan\s*against\s*property|\blap\b/i.test(text)) {
+    next.requestedLaunchProduct = "LAP";
+  } else if (/personal\s*loan/i.test(text)) {
+    next.requestedLaunchProduct = "PERSONAL_LOAN";
+  } else if (/business\s*loan/i.test(text)) {
+    next.requestedLaunchProduct = "BUSINESS_LOAN_UNSECURED";
+  } else if (/home\s*loan|buy(?:ing)?\s+(?:a\s+)?(?:home|house|flat)/i.test(text)) {
+    next.requestedLaunchProduct = "HOME_LOAN";
+  }
   if (emi || roi) {
     next.loans = [
       {
