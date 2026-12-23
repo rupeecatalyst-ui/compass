@@ -17,6 +17,13 @@ import type {
 export const CHANAKYA_GUIDE_WORKSPACE_META: ChanakyaGuideWorkspaceMeta[] = [
   {
     platform: "catalyst_one",
+    workspaceId: "digital_lead_workbench",
+    workspaceLabel: "Digital Lead Workbench",
+    pagePurpose:
+      "Acquire, engage, and convert digital enquiries without leaving the selected lead.",
+  },
+  {
+    platform: "catalyst_one",
     workspaceId: "strategic_workspace",
     workspaceLabel: "Strategic Workspace",
     pagePurpose:
@@ -88,6 +95,25 @@ export const CHANAKYA_GUIDE_WORKSPACE_META: ChanakyaGuideWorkspaceMeta[] = [
  * Filter by platform + workspace + section at resolve time.
  */
 export const CHANAKYA_GUIDE_REPOSITORY: ChanakyaGuideEntry[] = [
+  {
+    id: "c1-dlw-welcome",
+    platform: "catalyst_one",
+    workspaceId: "digital_lead_workbench",
+    section: "default",
+    guidanceTitle: "Work the selected digital lead",
+    mentorMessage:
+      "Select an incoming lead once. Customer intelligence and banker actions stay on this desk.",
+    detailedGuidance:
+      "Saarathi leads show the original conversation and Loan Fitness Check. COMPASS Direct leads show journey responses. Converted arrivals open the existing Opportunity. Dropping a lead requires a governed reason and written remarks.",
+    bestPractice:
+      "Do not invent attribution. If a channel or campaign was not captured, leave it Unknown / unattributed.",
+    recommendedNextStep:
+      "Open the newest unattended lead, record the first response, then convert or schedule follow-up through the existing Opportunity and Task engines.",
+    relatedWorkflow: "Digital acquisition → Opportunity",
+    relatedRegistry: "Opportunity Registry",
+    relatedEnterpriseEngine: "Enterprise Task Engine",
+    sortOrder: 10,
+  },
   {
     id: "c1-eh-welcome",
     platform: "catalyst_one",

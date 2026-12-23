@@ -35,6 +35,7 @@ import {
   Target,
   Radar,
   LayoutPanelLeft,
+  Inbox,
   LineChart,
   Gauge,
   Handshake,
@@ -203,6 +204,12 @@ export const primaryDomainNavigation: NavGroup = {
   hideTitle: true,
   items: [
     { title: "Dashboard", href: ROUTES.DASHBOARD, icon: LayoutDashboard },
+    {
+      title: "Digital Workbench",
+      href: ROUTES.DIGITAL_WORKBENCH,
+      icon: Inbox,
+      roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.MANAGER, ROLES.ANALYST],
+    },
     { title: "CHANAKYA Radar", href: ROUTES.CHANAKYA_RADAR, icon: Radar },
     { title: "Case Workbench", href: ROUTES.CASE_WORKBENCH, icon: LayoutPanelLeft },
     { title: "Contacts", href: ROUTES.CONTACTS, icon: Contact },

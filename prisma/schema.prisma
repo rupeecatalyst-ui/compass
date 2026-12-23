@@ -172,6 +172,7 @@ model Organization {
 
   contacts           EcmContact[]
   quickCompareSessions QuickCompareSession[]
+  digitalLeadDeskStates DigitalLeadDeskState[]
   engineTasks        EnterpriseEngineTask[]
   relationships      EcmContactRelationship[]
   auditRefs          EcmContactAuditReference[]
@@ -6802,5 +6803,36 @@ model QuickCompareMessage {
 
   @@index([sessionId, createdAt], map: "qcm_session_created_idx")
   @@map("quick_compare_messages")
+}
+
+/// Digital Lead Workbench desk overlay. Not a second lead, Contact, or Opportunity SSOT.
+model DigitalLeadDeskState {
+  id                     String    @id @default(cuid())
+  organizationId         String    @map("organization_id")
+  leadKey                String    @map("lead_key")
+  contactId              String?   @map("contact_id")
+  quickCompareSessionId  String?   @map("quick_compare_session_id")
+  opportunityId          String?   @map("opportunity_id")
+  workbenchStatus        String    @default("new") @map("workbench_status")
+  assignedUserId         String?   @map("assigned_user_id")
+  dropReason             String?   @map("drop_reason")
+  dropRemarks            String?   @map("drop_remarks") @db.Text
+  droppedByUserId        String?   @map("dropped_by_user_id")
+  droppedAt              DateTime? @map("dropped_at")
+  holdReason             String?   @map("hold_reason")
+  heldAt                 DateTime? @map("held_at")
+  convertedByUserId      String?   @map("converted_by_user_id")
+  convertedAt            DateTime? @map("converted_at")
+  firstRespondedAt       DateTime? @map("first_responded_at")
+  createdAt              DateTime  @default(now()) @map("created_at")
+  updatedAt              DateTime  @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, leadKey], map: "dlds_org_lead_key")
+  @@index([organizationId, workbenchStatus], map: "dlds_org_status_idx")
+  @@index([organizationId, assignedUserId], map: "dlds_org_assignee_idx")
+  @@index([organizationId, contactId], map: "dlds_org_contact_idx")
+  @@map("digital_lead_desk_states")
 }
 

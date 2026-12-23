@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { apiRequest } from "@/lib/api-client";
+import { ROUTES } from "@/constants/routes";
 import { PanelRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -46,6 +49,31 @@ export function SidebarNavItem({ item, collapsed, onNavigate }: SidebarNavItemPr
   } = useSidebarContext();
 
   const isDomain = isContextDomain(item);
+  const [liveBadge, setLiveBadge] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (item.href !== ROUTES.DIGITAL_WORKBENCH) return;
+    let cancelled = false;
+    async function loadCount() {
+      try {
+        const response = await apiRequest<{ counts?: { unattendedActionable?: number } }>({
+          url: "/api/digital-lead-workbench?countsOnly=1",
+          method: "GET",
+          timeout: 90000,
+        });
+        const count = response.data?.counts?.unattendedActionable ?? 0;
+        if (!cancelled) setLiveBadge(count > 0 ? String(count) : null);
+      } catch {
+        if (!cancelled) setLiveBadge(null);
+      }
+    }
+    void loadCount();
+    const timer = window.setInterval(() => void loadCount(), 30000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [item.href]);
   const childActive =
     item.children?.some((child) => isNavHrefActive(pathname, child.href)) ?? false;
   const contextSelected = Boolean(
@@ -161,9 +189,9 @@ export function SidebarNavItem({ item, collapsed, onNavigate }: SidebarNavItemPr
     >
       <Icon className="h-4 w-4 shrink-0" />
       <span className="flex-1">{item.title}</span>
-      {item.badge && (
+      {(liveBadge || item.badge) && (
         <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">
-          {item.badge}
+          {liveBadge || item.badge}
         </span>
       )}
     </Link>

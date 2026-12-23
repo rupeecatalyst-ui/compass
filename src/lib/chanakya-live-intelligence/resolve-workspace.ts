@@ -23,6 +23,9 @@ export function resolveChanakyaLiveIntelligenceWorkspace(
   if (path === ROUTES.CONTACTS || path.startsWith(`${ROUTES.CONTACTS}/`)) {
     return "contacts";
   }
+  if (path === ROUTES.DIGITAL_WORKBENCH || path.startsWith(`${ROUTES.DIGITAL_WORKBENCH}/`)) {
+    return "opportunities";
+  }
   if (
     path === ROUTES.MY_OPPORTUNITIES ||
     path.startsWith(`${ROUTES.MY_OPPORTUNITIES}/`) ||

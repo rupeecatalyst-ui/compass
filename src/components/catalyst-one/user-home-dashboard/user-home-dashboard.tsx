@@ -26,6 +26,7 @@ import { ROUTES } from "@/constants/routes";
 import { buildDashboardHref } from "@/lib/lead-opportunity-journey/active-context";
 import { canViewNewArrivalsKpis } from "@/lib/user-home-dashboard/new-arrivals";
 import { NewOpportunitiesSection } from "@/components/catalyst-one/user-home-dashboard/new-opportunities-section";
+import { DigitalLeadsSection } from "@/components/catalyst-one/user-home-dashboard/digital-leads-section";
 import { NewArrivalsPulseSection } from "@/components/catalyst-one/user-home-dashboard/new-arrivals-pulse-section";
 import { AttentionRequiredSection } from "@/components/catalyst-one/user-home-dashboard/attention-required-section";
 import { MyAssignedDealsSection } from "@/components/catalyst-one/user-home-dashboard/my-assigned-deals-section";
@@ -123,7 +124,7 @@ export function UserHomeDashboard() {
             ? CHANAKYA_DASHBOARD_INTELLIGENCE_SPRINT
             : "CO-C1-DASH-001"
         }
-        data-widget-slots="welcome,new_opportunities,new_arrivals_pulse,attention_required,my_assigned_deals,my_pipeline,my_performance,visual_analytics,chanakya_insights"
+        data-widget-slots="welcome,digital_leads,new_opportunities,new_arrivals_pulse,attention_required,my_assigned_deals,my_pipeline,my_performance,visual_analytics,chanakya_insights"
         data-role-packs={USER_HOME_FUTURE_ROLE_PACKS.join(",")}
       >
         <header className="flex shrink-0 flex-wrap items-end justify-between gap-3">
@@ -209,6 +210,8 @@ export function UserHomeDashboard() {
           </div>
         ) : (
           <>
+            <DigitalLeadsSection />
+
             {/* 1–3 — Dense two-column command strip (desktop); stack on tablet/mobile */}
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-stretch lg:gap-5">
               <div className="flex min-w-0 w-full flex-col lg:col-span-7 lg:min-h-[min(28rem,calc(100dvh-16rem))]">

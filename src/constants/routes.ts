@@ -21,6 +21,8 @@ export const ROUTES = {
   /** CO-ARCH-003 — Enterprise Opportunity Registry (requirement queue). */
   MY_OPPORTUNITIES: "/my-opportunities",
   CHANAKYA_RADAR: "/chanakya-radar",
+  /** Digital acquisition desk for Saarathi, COMPASS, and other governed digital enquiries. */
+  DIGITAL_WORKBENCH: "/digital-workbench",
   /** Employee daily workspace for Opportunities and active lender Deals. */
   CASE_WORKBENCH: "/case-workbench",
   /**
@@ -268,6 +270,7 @@ export const PASSWORD_GATE_ROUTES = [ROUTES.CHANGE_PASSWORD] as const;
 export const PROTECTED_ROUTES = [
   ROUTES.CHANGE_PASSWORD,
   ROUTES.DASHBOARD,
+  ROUTES.DIGITAL_WORKBENCH,
   ROUTES.CUSTOMERS,
   ROUTES.MY_OPPORTUNITIES,
   ROUTES.MY_DEALS,

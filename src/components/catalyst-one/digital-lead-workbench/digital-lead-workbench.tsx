@@ -1,0 +1,585 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { apiRequest } from "@/lib/api-client";
+import { searchAssignableUsers } from "@/lib/assigned-users";
+import { listEnterpriseActivity } from "@/lib/enterprise-activity-registry/api-client";
+import {
+  DIGITAL_LEAD_CHANNELS,
+  DIGITAL_LEAD_CHANNEL_LABELS,
+  DIGITAL_LEAD_DROP_REASONS,
+  DIGITAL_LEAD_ENTRY_POINTS,
+  DIGITAL_LEAD_ENTRY_POINT_LABELS,
+  DIGITAL_LEAD_STATUSES,
+  DIGITAL_LEAD_STATUS_LABELS,
+} from "@/constants/digital-lead-workbench";
+import type {
+  DigitalLeadCounts,
+  DigitalLeadDetail,
+  DigitalLeadListItem,
+  DigitalLeadListResponse,
+} from "@/types/digital-lead-workbench";
+import type { AssignableUserOption } from "@/types/assigned-users";
+import type { EnterpriseActivityEvent } from "@/types/enterprise-activity-registry";
+import { cn } from "@/lib/utils";
+
+const TABS = ["Overview", "Conversation", "Fitness Check", "Journey Details", "Activity"] as const;
+type TabId = (typeof TABS)[number];
+
+function statusClass(status: string): string {
+  switch (status) {
+    case "new":
+      return "bg-sky-500/15 text-sky-800 dark:text-sky-200";
+    case "in_progress":
+      return "bg-indigo-500/15 text-indigo-800 dark:text-indigo-200";
+    case "follow_up":
+      return "bg-amber-500/15 text-amber-800 dark:text-amber-200";
+    case "on_hold":
+      return "bg-orange-500/15 text-orange-800 dark:text-orange-200";
+    case "converted":
+      return "bg-emerald-500/15 text-emerald-800 dark:text-emerald-200";
+    case "dropped":
+      return "bg-rose-500/15 text-rose-800 dark:text-rose-200";
+    default:
+      return "bg-muted text-muted-foreground";
+  }
+}
+
+function dayGroup(iso: string): "Today" | "Yesterday" | "Earlier" {
+  const date = new Date(iso);
+  const today = new Date();
+  const startToday = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  const startYesterday = startToday - 86400000;
+  if (date.getTime() >= startToday) return "Today";
+  if (date.getTime() >= startYesterday) return "Yesterday";
+  return "Earlier";
+}
+
+function formatWhen(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "Not Specified";
+  return date.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+}
+
+export function DigitalLeadWorkbench() {
+  const searchParams = useSearchParams();
+  const requestedLead = searchParams.get("lead");
+  const [items, setItems] = useState<DigitalLeadListItem[]>([]);
+  const [counts, setCounts] = useState<DigitalLeadCounts | null>(null);
+  const [selectedKey, setSelectedKey] = useState<string | null>(requestedLead);
+  const [detail, setDetail] = useState<DigitalLeadDetail | null>(null);
+  const [tab, setTab] = useState<TabId>("Overview");
+  const [summary, setSummary] = useState("all");
+  const [query, setQuery] = useState("");
+  const [mobile, setMobile] = useState("");
+  const [status, setStatus] = useState("");
+  const [entryPoint, setEntryPoint] = useState("");
+  const [channel, setChannel] = useState("");
+  const [mine, setMine] = useState(false);
+  const [unassigned, setUnassigned] = useState(false);
+  const [followUps, setFollowUps] = useState(false);
+  const [product, setProduct] = useState("");
+  const [campaign, setCampaign] = useState("");
+  const [assigned, setAssigned] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [team, setTeam] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const listSeq = useRef(0);
+  const detailSeq = useRef(0);
+  const listInFlight = useRef(false);
+  const detailInFlight = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [users, setUsers] = useState<AssignableUserOption[]>([]);
+  const [assignee, setAssignee] = useState("");
+  const [note, setNote] = useState("");
+  const [followUpDue, setFollowUpDue] = useState("");
+  const [followUpNote, setFollowUpNote] = useState("");
+  const [dropOpen, setDropOpen] = useState(false);
+  const [dropReason, setDropReason] = useState("");
+  const [dropRemarks, setDropRemarks] = useState("");
+  const [convertOpen, setConvertOpen] = useState(false);
+  const [activity, setActivity] = useState<EnterpriseActivityEvent[]>([]);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const intelligenceRef = useRef<HTMLElement | null>(null);
+  const noteDirty = Boolean(note.trim() || followUpNote.trim() || dropRemarks.trim());
+
+  const loadList = useCallback(async () => {
+    const params = new URLSearchParams();
+    if (summary !== "all") params.set("summary", summary);
+    if (query.trim()) params.set("q", query.trim());
+    if (mobile.trim()) params.set("mobile", mobile.trim());
+    if (status) params.set("status", status);
+    if (entryPoint) params.set("entryPoint", entryPoint);
+    if (channel) params.set("channel", channel);
+    if (mine) params.set("mine", "1");
+    if (unassigned) params.set("unassigned", "1");
+    if (followUps) params.set("followUps", "1");
+    if (product.trim()) params.set("product", product.trim());
+    if (campaign.trim()) params.set("campaign", campaign.trim());
+    if (assigned) params.set("assigned", assigned);
+    if (from) params.set("from", from);
+    if (to) params.set("to", to);
+    if (team) params.set("team", "1");
+    const seq = ++listSeq.current;
+    listInFlight.current = true;
+    try {
+      const response = await apiRequest<DigitalLeadListResponse>({
+        url: `/api/digital-lead-workbench?${params.toString()}`,
+        method: "GET",
+        timeout: 180000,
+      });
+      if (seq !== listSeq.current) return;
+      if (!response.success || !response.data) throw new Error(response.error?.message || "Unable to load digital leads.");
+      setError(null);
+      setItems(response.data.items);
+      setCounts(response.data.counts);
+      setSelectedKey((current) => {
+        const keys = new Set((response.data?.items ?? []).map((row) => row.leadKey));
+        if (requestedLead && keys.has(requestedLead)) return requestedLead;
+        if (current && keys.has(current)) return current;
+        return response.data?.items[0]?.leadKey ?? null;
+      });
+    } finally {
+      if (seq === listSeq.current) listInFlight.current = false;
+    }
+  }, [summary, query, mobile, status, entryPoint, channel, mine, unassigned, followUps, product, campaign, assigned, from, to, team, requestedLead]);
+
+  const loadDetail = useCallback(async (leadKey: string) => {
+    const seq = ++detailSeq.current;
+    detailInFlight.current = true;
+    setDetailLoading(true);
+    try {
+      const response = await apiRequest<DigitalLeadDetail>({
+        url: `/api/digital-lead-workbench/${encodeURIComponent(leadKey)}`,
+        method: "GET",
+        timeout: 180000,
+      });
+      if (seq !== detailSeq.current) return;
+      if (!response.success || !response.data) throw new Error(response.error?.message || "Unable to load this lead.");
+      setError(null);
+      setDetail(response.data);
+      const events = await listEnterpriseActivity({
+        contactId: response.data.contactId ?? undefined,
+        opportunityId: response.data.opportunityId ?? undefined,
+        limit: 40,
+      });
+      if (seq !== detailSeq.current) return;
+      setActivity(events);
+    } finally {
+      if (seq === detailSeq.current) {
+        detailInFlight.current = false;
+        setDetailLoading(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    setLoading(true);
+    void loadList()
+      .catch((err: Error) => setError(err.message))
+      .finally(() => setLoading(false));
+  }, [loadList]);
+
+  useEffect(() => {
+    if (!selectedKey) {
+      setDetail(null);
+      return;
+    }
+    setDetail(null);
+    setActivity([]);
+    void loadDetail(selectedKey).catch((err: Error) => setError(err.message));
+  }, [selectedKey, loadDetail]);
+
+  useEffect(() => {
+    void searchAssignableUsers("").then(setUsers).catch(() => setUsers([]));
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (noteDirty || dropOpen || convertOpen) return;
+      if (listInFlight.current || detailInFlight.current) return;
+      void loadList().catch(() => undefined);
+      if (selectedKey) void loadDetail(selectedKey).catch(() => undefined);
+    }, 20000);
+    return () => window.clearInterval(timer);
+  }, [noteDirty, dropOpen, convertOpen, loadList, loadDetail, selectedKey]);
+
+  const grouped = useMemo(() => {
+    const groups: Record<string, DigitalLeadListItem[]> = { Today: [], Yesterday: [], Earlier: [] };
+    for (const item of items) groups[dayGroup(item.receivedAt)].push(item);
+    return groups;
+  }, [items]);
+
+  async function act(action: string, extra?: Record<string, unknown>) {
+    if (!selectedKey) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await apiRequest<DigitalLeadDetail>({
+        url: `/api/digital-lead-workbench/${encodeURIComponent(selectedKey)}`,
+        method: "POST",
+        data: { action, ...extra },
+        timeout: 180000,
+      });
+      if (!response.success || !response.data) throw new Error(response.error?.message || "Unable to update this lead.");
+      setDetail(response.data);
+      setSelectedKey(response.data.leadKey);
+      await loadList();
+      setNote("");
+      setFollowUpNote("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to update this lead.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const dropReady = Boolean(dropReason && dropRemarks.trim());
+
+  return (
+    <div className="flex min-w-0 flex-col gap-3 overflow-x-hidden p-3 md:p-4 lg:h-[calc(100dvh-4.5rem)] lg:min-h-0">
+      <header className="shrink-0 space-y-1">
+        <h1 className="text-xl font-semibold tracking-tight">Digital Lead Workbench</h1>
+        <p className="text-sm text-muted-foreground">Acquire · Engage · Convert</p>
+      </header>
+
+      <div className="flex shrink-0 gap-1.5 overflow-x-auto pb-1 lg:flex-wrap lg:overflow-visible lg:pb-0">
+        {[
+          ["all", "All Digital Leads", counts?.all],
+          ["saarathi", "Saarathi", counts?.saarathi],
+          ["compass", "COMPASS Direct", counts?.compassDirect],
+          ["campaign", "Campaign Leads", counts?.campaign],
+          ["other", "Other Digital Enquiries", counts?.other],
+        ].map(([id, label, value]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setSummary(String(id))}
+            className={cn(
+              "shrink-0 rounded-full border px-2.5 py-1 text-xs",
+              summary === id ? "border-primary bg-primary text-primary-foreground" : "bg-background",
+            )}
+          >
+            {label} · {value ?? "—"}
+          </button>
+        ))}
+      </div>
+      <div className="flex shrink-0 gap-1.5 overflow-x-auto pb-1 lg:flex-wrap lg:overflow-visible lg:pb-0">
+        {DIGITAL_LEAD_STATUSES.map((id) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setSummary(id)}
+            className={cn("shrink-0 rounded-full border px-2.5 py-1 text-xs", summary === id ? "border-primary bg-primary text-primary-foreground" : "bg-background")}
+          >
+            {DIGITAL_LEAD_STATUS_LABELS[id]} · {counts ? counts[id === "in_progress" ? "inProgress" : id === "follow_up" ? "followUp" : id === "on_hold" ? "onHold" : id] : "—"}
+          </button>
+        ))}
+      </div>
+
+      <button
+        type="button"
+        className="h-9 rounded-md border px-3 text-left text-xs lg:hidden"
+        onClick={() => setFiltersOpen((open) => !open)}
+        aria-expanded={filtersOpen}
+      >
+        {filtersOpen ? "Hide filters" : "Show filters"}
+      </button>
+      <div className={cn("grid shrink-0 gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8", filtersOpen ? "grid" : "hidden lg:grid")}>
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Customer name" className="h-9 min-w-0 rounded-md border px-2 text-xs" />
+        <input value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder="Authorised mobile search" className="h-9 min-w-0 rounded-md border px-2 text-xs" />
+        <select value={status} onChange={(e) => setStatus(e.target.value)} className="h-9 min-w-0 rounded-md border px-2 text-xs">
+          <option value="">Lead status</option>
+          {DIGITAL_LEAD_STATUSES.map((id) => (
+            <option key={id} value={id}>{DIGITAL_LEAD_STATUS_LABELS[id]}</option>
+          ))}
+        </select>
+        <select value={entryPoint} onChange={(e) => setEntryPoint(e.target.value)} className="h-9 min-w-0 rounded-md border px-2 text-xs">
+          <option value="">Customer entry point</option>
+          {DIGITAL_LEAD_ENTRY_POINTS.map((id) => (
+            <option key={id} value={id}>{DIGITAL_LEAD_ENTRY_POINT_LABELS[id]}</option>
+          ))}
+        </select>
+        <select value={channel} onChange={(e) => setChannel(e.target.value)} className="h-9 min-w-0 rounded-md border px-2 text-xs">
+          <option value="">Acquisition channel</option>
+          {DIGITAL_LEAD_CHANNELS.map((id) => (
+            <option key={id} value={id}>{DIGITAL_LEAD_CHANNEL_LABELS[id]}</option>
+          ))}
+        </select>
+        <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> My Assigned Leads</label>
+        <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={unassigned} onChange={(e) => setUnassigned(e.target.checked)} /> Unassigned leads</label>
+        <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={followUps} onChange={(e) => setFollowUps(e.target.checked)} /> Pending / overdue follow-ups</label>
+        <input value={product} onChange={(e) => setProduct(e.target.value)} placeholder="Product" className="h-9 min-w-0 rounded-md border px-2 text-xs" />
+        <input value={campaign} onChange={(e) => setCampaign(e.target.value)} placeholder="Campaign" className="h-9 min-w-0 rounded-md border px-2 text-xs" />
+        <select value={assigned} onChange={(e) => setAssigned(e.target.value)} className="h-9 min-w-0 rounded-md border px-2 text-xs">
+          <option value="">Assigned investment banker</option>
+          {users.map((user) => <option key={user.id} value={user.id}>{user.fullName}</option>)}
+        </select>
+        <label className="flex min-w-0 items-center gap-2 text-xs">From <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-9 min-w-0 flex-1 rounded-md border px-2 text-xs" /></label>
+        <label className="flex min-w-0 items-center gap-2 text-xs">To <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-9 min-w-0 flex-1 rounded-md border px-2 text-xs" /></label>
+        <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={team} onChange={(e) => setTeam(e.target.checked)} /> My Team Leads</label>
+      </div>
+
+      {error ? (
+        <div className="flex items-center gap-2">
+          <p className="text-sm text-destructive">{error}</p>
+          <button
+            type="button"
+            className="h-8 rounded-md border px-2 text-xs"
+            onClick={() => {
+              setLoading(true);
+              void loadList()
+                .catch((err: Error) => setError(err.message))
+                .finally(() => setLoading(false));
+            }}
+          >
+            Retry
+          </button>
+        </div>
+      ) : null}
+
+      <div className="grid min-w-0 gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[18rem_minmax(0,1fr)_18rem]">
+        <section className="min-w-0 rounded-lg border bg-card lg:min-h-0 lg:overflow-y-auto">
+          <div className="sticky top-0 border-b bg-card px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Incoming Leads</div>
+          {loading ? <p className="p-3 text-sm text-muted-foreground">Loading incoming leads…</p> : null}
+          {!loading && !error && items.length === 0 ? <p className="p-3 text-sm text-muted-foreground">No digital leads match the current filters.</p> : null}
+          {(["Today", "Yesterday", "Earlier"] as const).map((group) =>
+            grouped[group].length ? (
+              <div key={group}>
+                <p className="px-3 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{group}</p>
+                {grouped[group].map((item) => (
+                  <button
+                    key={item.leadKey}
+                    type="button"
+                    onClick={() => {
+                      setSelectedKey(item.leadKey);
+                      setTab("Overview");
+                      if (window.matchMedia("(max-width: 1023px)").matches) {
+                        window.requestAnimationFrame(() => {
+                          intelligenceRef.current?.scrollIntoView({ block: "start" });
+                        });
+                      }
+                    }}
+                    className={cn(
+                      "w-full border-b px-3 py-2 text-left transition-colors hover:bg-muted/50",
+                      selectedKey === item.leadKey && "bg-primary/10",
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="truncate text-sm font-medium">{item.customerName}</p>
+                      <span className={cn("rounded px-1.5 py-0.5 text-[10px] font-semibold", statusClass(item.status))}>{item.statusLabel}</span>
+                    </div>
+                    <p className="truncate text-[11px] text-muted-foreground">{formatWhen(item.receivedAt)}</p>
+                    <p className="truncate text-[11px]">{item.productLabel}</p>
+                    <p className="truncate text-[11px] text-muted-foreground">{item.entryPointLabel}</p>
+                    <p className="break-words text-[11px] text-muted-foreground">{item.acquisitionChannelLabel}</p>
+                    <p className="break-words text-[11px] text-muted-foreground">{item.assignedLabel}</p>
+                    {item.priorityLabel ? <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300">{item.priorityLabel}</p> : null}
+                  </button>
+                ))}
+              </div>
+            ) : null,
+          )}
+        </section>
+
+        <section ref={intelligenceRef} className="min-w-0 rounded-lg border bg-card p-3 lg:min-h-0 lg:overflow-y-auto">
+          <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Customer Intelligence</div>
+          {!detail ? <p className="text-sm text-muted-foreground">{detailLoading || selectedKey ? "Loading customer intelligence…" : "Select a lead to load customer intelligence."}</p> : (
+            <div className="space-y-3">
+              <div>
+                <h2 className="text-lg font-semibold">{detail.customerName}</h2>
+                <p className="text-xs text-muted-foreground">{formatWhen(detail.receivedAt)} · {detail.statusLabel}</p>
+              </div>
+              <dl className="grid gap-2 text-sm sm:grid-cols-2">
+                <div><dt className="text-xs text-muted-foreground">Digital entry point</dt><dd>{detail.entryPointLabel}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">Acquisition channel</dt><dd>{detail.acquisitionChannelLabel}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">Product requirement</dt><dd>{detail.productLabel}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">Loan amount</dt><dd>{detail.loanAmount == null ? "Not Specified" : detail.loanAmount}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">Customer objective</dt><dd>{detail.objective ?? "Not Specified"}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">Employment type</dt><dd>{detail.employmentType ?? "Not Specified"}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">Campaign</dt><dd>{detail.campaignLabel ?? detail.campaignId ?? "Unknown / unattributed"}</dd></div>
+                <div><dt className="text-xs text-muted-foreground">Opportunity</dt><dd>{detail.opportunityNumber ?? "Not linked"}</dd></div>
+              </dl>
+              {detail.customer360Href ? <Link href={detail.customer360Href} className="text-sm text-primary underline-offset-4 hover:underline">Open Customer 360</Link> : null}
+              <div className="flex flex-wrap gap-1">
+                {TABS.map((id) => (
+                  <button key={id} type="button" onClick={() => setTab(id)} className={cn("rounded-md border px-2 py-1 text-xs", tab === id && "bg-primary text-primary-foreground")}>{id}</button>
+                ))}
+              </div>
+              {tab === "Overview" ? (
+                <div className="space-y-2 text-sm">
+                  <p>Assignment: {detail.assignedLabel}</p>
+                  <p>Mobile: {detail.mobile ?? "Not Specified"}</p>
+                  {detail.status === "converted" ? <p>This digital arrival is already linked to an Opportunity. Continue operational work there.</p> : null}
+                  {detail.dropReason ? <p>Dropped: {detail.dropReason}. {detail.dropRemarks}</p> : null}
+                </div>
+              ) : null}
+              {tab === "Conversation" ? (
+                detail.hasSaarathiConversation ? (
+                  <div className="space-y-2">
+                    {detail.conversation.map((row) => (
+                      <div key={row.id} className="rounded-md bg-muted/40 p-2 text-sm">
+                        <p className="text-[11px] font-semibold uppercase text-muted-foreground">{row.role} · {formatWhen(row.createdAt)}</p>
+                        <p>{row.body}</p>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">This customer did not converse with Saarathi. No Saarathi conversation is shown.</p>
+                )
+              ) : null}
+              {tab === "Fitness Check" ? (
+                detail.fitnessReport ? (
+                  <dl className="space-y-1 text-sm">
+                    {Object.entries(detail.fitnessReport).filter(([key]) => !/prompt|secret|token|password/i.test(key)).map(([key, value]) => (
+                      <div key={key}><dt className="text-xs text-muted-foreground">{key}</dt><dd>{typeof value === "object" ? JSON.stringify(value) : String(value)}</dd></div>
+                    ))}
+                  </dl>
+                ) : (
+                  <p className="text-sm text-muted-foreground">No Loan Fitness Check report is available for this lead.</p>
+                )
+              ) : null}
+              {tab === "Journey Details" ? (
+                detail.hasCompassJourney ? (
+                  <div className="space-y-2 text-sm">
+                    <p>Journey progress: {detail.journeyProgress ?? "Not Specified"}</p>
+                    {detail.journeyAnswers ? (
+                      <dl className="space-y-1">
+                        {Object.entries(detail.journeyAnswers).map(([key, value]) => (
+                          <div key={key}><dt className="text-xs text-muted-foreground">{key}</dt><dd>{value == null || value === "" ? "Not Specified" : String(value)}</dd></div>
+                        ))}
+                      </dl>
+                    ) : <p className="text-muted-foreground">Journey responses have not been submitted yet.</p>}
+                    {detail.recommendations ? <p>CHANAKYA recommendations are available on the Opportunity.</p> : <p className="text-muted-foreground">No CHANAKYA recommendations are stored on this enquiry yet.</p>}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">No COMPASS product journey is linked to this lead.</p>
+                )
+              ) : null}
+              {tab === "Activity" ? (
+                activity.length ? (
+                  <div className="space-y-2">
+                    {activity.map((row) => (
+                      <div key={row.id} className="rounded-md border p-2 text-sm">
+                        <p className="font-medium">{row.title}</p>
+                        <p className="text-xs text-muted-foreground">{formatWhen(row.occurredAt)}</p>
+                        <p>{row.summary}</p>
+                      </div>
+                    ))}
+                  </div>
+                ) : <p className="text-sm text-muted-foreground">No activity has been recorded yet.</p>
+              ) : null}
+            </div>
+          )}
+        </section>
+
+        <section className="min-w-0 rounded-lg border bg-card p-3 lg:min-h-0 lg:overflow-y-auto">
+          <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Banker Workspace</div>
+          {!detail ? <p className="text-sm text-muted-foreground">{detailLoading || selectedKey ? "Loading banker workspace…" : "Select a lead to work it."}</p> : (
+            <div className="space-y-3">
+              {detail.opportunityHref ? (
+                <Link href={detail.opportunityHref} className="inline-flex h-9 items-center rounded-md bg-primary px-3 text-sm text-primary-foreground">
+                  Open Opportunity
+                </Link>
+              ) : null}
+              <div className="space-y-1">
+                <label className="text-xs text-muted-foreground">Assign or reassign banker</label>
+                <select value={assignee} onChange={(e) => setAssignee(e.target.value)} className="h-9 w-full rounded-md border px-2 text-xs">
+                  <option value="">Select banker</option>
+                  {users.map((user) => <option key={user.id} value={user.id}>{user.fullName}</option>)}
+                </select>
+                <button type="button" disabled={!assignee || busy} onClick={() => void act("assign", { assignedUserId: assignee })} className="h-8 rounded-md border px-2 text-xs">Assign</button>
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs text-muted-foreground">Record activity / discussion notes</label>
+                <textarea value={note} onChange={(e) => setNote(e.target.value)} className="min-h-20 w-full rounded-md border p-2 text-sm" />
+                <div className="flex gap-2">
+                  <button type="button" disabled={busy || !note.trim()} onClick={() => void act("activity", { remarks: note })} className="h-8 rounded-md border px-2 text-xs">Record activity</button>
+                  <button type="button" disabled={busy || !note.trim()} onClick={() => void act("note", { remarks: note })} className="h-8 rounded-md border px-2 text-xs">Record notes</button>
+                </div>
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs text-muted-foreground">Schedule follow-up</label>
+                <input type="datetime-local" value={followUpDue} onChange={(e) => setFollowUpDue(e.target.value)} className="h-9 w-full rounded-md border px-2 text-xs" />
+                <textarea value={followUpNote} onChange={(e) => setFollowUpNote(e.target.value)} className="min-h-16 w-full rounded-md border p-2 text-sm" />
+                <button type="button" disabled={busy || !followUpDue || !followUpNote.trim()} onClick={() => void act("follow_up", { dueOn: followUpDue, remarks: followUpNote })} className="h-8 rounded-md border px-2 text-xs">Schedule follow-up</button>
+              </div>
+              {detail.status !== "converted" && detail.status !== "dropped" ? (
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" disabled={busy} onClick={() => void act("status", { status: "in_progress" })} className="h-8 rounded-md border px-2 text-xs">In Progress</button>
+                  <button type="button" disabled={busy} onClick={() => void act("status", { status: "on_hold", holdReason: "Temporarily postponed" })} className="h-8 rounded-md border px-2 text-xs">Place on hold</button>
+                  <button type="button" disabled={busy} onClick={() => setDropOpen(true)} className="h-8 rounded-md border px-2 text-xs">Drop lead</button>
+                  <button type="button" disabled={busy} onClick={() => setConvertOpen(true)} className="h-8 rounded-md bg-primary px-2 text-xs text-primary-foreground">Create Opportunity</button>
+                </div>
+              ) : null}
+              {detail.status === "on_hold" || detail.status === "dropped" ? (
+                <button type="button" disabled={busy} onClick={() => void act("reactivate")} className="h-8 rounded-md border px-2 text-xs">Reactivate</button>
+              ) : null}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {dropOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-lg rounded-lg border bg-background p-4 shadow-xl">
+            <h2 className="text-base font-semibold">Drop Lead</h2>
+            <label className="mt-3 block text-xs text-muted-foreground">Reason for dropping</label>
+            <select value={dropReason} onChange={(e) => setDropReason(e.target.value)} className="mt-1 h-9 w-full rounded-md border px-2 text-sm">
+              <option value="">Select a reason</option>
+              {DIGITAL_LEAD_DROP_REASONS.map((row) => <option key={row.id} value={row.id}>{row.label}</option>)}
+            </select>
+            <label className="mt-3 block text-xs text-muted-foreground">Detailed remarks</label>
+            <textarea value={dropRemarks} onChange={(e) => setDropRemarks(e.target.value)} className="mt-1 min-h-32 w-full rounded-md border p-2 text-sm" />
+            <div className="mt-3 flex justify-end gap-2">
+              <button type="button" onClick={() => setDropOpen(false)} className="h-9 rounded-md border px-3 text-sm">Cancel</button>
+              <button
+                type="button"
+                disabled={!dropReady || busy}
+                onClick={() => {
+                  void act("drop", { reason: dropReason, remarks: dropRemarks }).then(() => {
+                    setDropOpen(false);
+                    setDropReason("");
+                    setDropRemarks("");
+                  });
+                }}
+                className="h-9 rounded-md bg-primary px-3 text-sm text-primary-foreground disabled:opacity-50"
+              >
+                Confirm Drop
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {convertOpen && detail ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-lg rounded-lg border bg-background p-4 shadow-xl">
+            <h2 className="text-base font-semibold">Create Opportunity</h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Confirm creation for {detail.customerName}. Available enquiry information will be preserved. Product and amount stay on the existing Opportunity workflow if they were not captured.
+            </p>
+            <div className="mt-3 flex justify-end gap-2">
+              <button type="button" onClick={() => setConvertOpen(false)} className="h-9 rounded-md border px-3 text-sm">Cancel</button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  void act("convert", { confirm: true }).then(() => setConvertOpen(false));
+                }}
+                className="h-9 rounded-md bg-primary px-3 text-sm text-primary-foreground"
+              >
+                Confirm Opportunity creation
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}

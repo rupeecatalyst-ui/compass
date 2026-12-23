@@ -17,6 +17,7 @@ export type ChanakyaGuideWorkspaceId =
   | "lender_pipeline"
   | "enterprise_decision_ledger"
   | "execution_hub"
+  | "digital_lead_workbench"
   | "platform_tour";
 
 /** Runtime context used to resolve repository entries. */
