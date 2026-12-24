@@ -16,7 +16,7 @@ async function measure(page) {
     const ask = document.querySelector('textarea[aria-label="Ask me anything about your loans"]');
     const send = document.querySelector('button[aria-label="Send question"]');
     const askMe = [...document.querySelectorAll("button")].find((el) => el.textContent?.includes("Ask Me"));
-    const option = [...document.querySelectorAll("section button")].find((el) =>
+    const option = [...document.querySelectorAll("button")].find((el) =>
       /Salaried|Reduce monthly EMI|Yes, I have existing loans|Obtain additional funding|Self-employed/.test(el.textContent || ""),
     );
     const header = document.querySelector("header");
@@ -43,9 +43,15 @@ async function measure(page) {
       header: box(header),
       askHeight: ask ? Math.round(ask.getBoundingClientRect().height) : 0,
       askBorder: askStyle?.borderTopColor || "",
-      conversationLabel: Boolean(
-        [...document.querySelectorAll("p")].some((el) => el.textContent?.includes("SARATHI CONVERSATION")),
-      ),
+      conversationLabel: Boolean(document.querySelector(".saarathi-workspace-scroll")),
+      nestedOptionScroll: [...document.querySelectorAll(".saarathi-workspace-scroll *")].some((el) => {
+        const style = getComputedStyle(el);
+        return (style.overflowY === "auto" || style.overflowY === "scroll") && el.scrollHeight > el.clientHeight + 1;
+      }),
+      verticalScrollers: [...document.querySelectorAll("body *")].filter((el) => {
+        const style = getComputedStyle(el);
+        return (style.overflowY === "auto" || style.overflowY === "scroll") && el.scrollHeight > el.clientHeight + 1;
+      }).length,
       optionBorder: option ? getComputedStyle(option).borderTopColor : "",
     };
   });
@@ -116,7 +122,7 @@ async function completeUiPath(page, plan) {
       await waitForReady(page);
       continue;
     }
-    const structured = page.locator('section textarea:not([aria-label="Ask me anything about your loans"])');
+    const structured = page.locator('.saarathi-workspace-scroll textarea:not([aria-label="Ask me anything about your loans"])');
     if (await structured.count()) {
       const placeholder = (await structured.getAttribute("placeholder")) || "";
       const value = /name/i.test(placeholder)
@@ -153,7 +159,7 @@ async function completeUiPath(page, plan) {
       await waitForReady(page);
       continue;
     }
-    throw new Error(`${plan.id} stuck before report: ${(await page.locator("section").innerText()).slice(0, 240)}`);
+    throw new Error(`${plan.id} stuck before report: ${(await page.locator("body").innerText()).slice(0, 240)}`);
   }
 
   await page.getByText("Loan Fitness Check report").waitFor({ timeout: 20000 });
@@ -213,7 +219,9 @@ try {
     assert(banker && banker.y + banker.height <= 740 + 2, `${width}: banker action is not visible`);
     assert(initial.askHeight >= 56, `${width}: message field is below 56px (${initial.askHeight})`);
     assert(initial.askHeight >= 72, `${width}: message field is not generously sized (${initial.askHeight})`);
-    assert(initial.conversationLabel, `${width}: SARATHI CONVERSATION label missing`);
+    assert(initial.conversationLabel, `${width}: unified conversation workspace missing`);
+    assert(!initial.nestedOptionScroll, `${width}: nested option scroller still present`);
+    assert(initial.verticalScrollers <= 1, `${width}: more than one vertical scroller (${initial.verticalScrollers})`);
     assert(initial.header?.visible, `${width}: compact header missing`);
     assert(/45,\s*212,\s*191|rgb\(45, 212, 191\)|#2dd4bf/i.test(initial.optionBorder) || initial.optionBorder.includes("45, 212, 191"), `${width}: answer button is not turquoise (${initial.optionBorder})`);
 
@@ -252,7 +260,7 @@ try {
     const afterRefusal = await measure(page);
     assert(afterRefusal.ask?.visible && afterRefusal.send?.visible, `${width}: composer hidden after refusal`);
     const refusalCard = await page.evaluate(() => {
-      const card = [...document.querySelectorAll("section p")].find((el) =>
+      const card = [...document.querySelectorAll(".saarathi-workspace-scroll p, .saarathi-workspace-scroll div")].find((el) =>
         (el.textContent || "").includes("This query falls outside my area of expertise."),
       );
       if (!card) return null;
@@ -279,9 +287,16 @@ try {
   await memoryPage.fill('textarea[aria-label="Ask me anything about your loans"]', "I am salaried");
   await memoryPage.click('button[aria-label="Send question"]');
   await waitForReady(memoryPage);
-  const memoryText = await memoryPage.locator("section").innerText();
-  assert(/May I know your name/i.test(memoryText), `memory skip did not ask for name: ${memoryText.slice(0, 200)}`);
-  assert(!/Are you salaried or self-employed/i.test(memoryText), "employment question was repeated after salaried answer");
+  const memoryState = await memoryPage.evaluate(() => {
+    const pane = document.querySelector(".saarathi-workspace-scroll");
+    const buttons = [...document.querySelectorAll(".saarathi-workspace-scroll button")].map((el) => (el.textContent || "").trim());
+    return {
+      text: pane?.innerText || "",
+      employmentActive: buttons.includes("Salaried") || buttons.includes("Self-employed"),
+    };
+  });
+  assert(/May I know your name/i.test(memoryState.text), `memory skip did not ask for name: ${memoryState.text.slice(0, 200)}`);
+  assert(!memoryState.employmentActive, "employment question was repeated after salaried answer");
   console.log("PASS memory-skip-ui name question after salaried answer");
   await memoryContext.close();
 

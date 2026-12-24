@@ -89,6 +89,7 @@ export function QuickCompareExperience() {
   const bootstrapped = useRef(false);
   const presentedIds = useRef(new Set<string>());
   const historyRef = useRef<HTMLDivElement | null>(null);
+  const activeTurnRef = useRef<HTMLDivElement | null>(null);
   const askRef = useRef<HTMLTextAreaElement | null>(null);
   const structuredRef = useRef<HTMLTextAreaElement | null>(null);
   const turnStartedAt = useRef<number | null>(null);
@@ -175,12 +176,6 @@ export function QuickCompareExperience() {
     // revealNewMessages is stable for this presentation loop
   }, [session]);
 
-  useEffect(() => {
-    const pane = historyRef.current;
-    if (!pane) return;
-    pane.scrollTo({ top: pane.scrollHeight, behavior: "smooth" });
-  }, [visibleCount, typing, session?.report, session?.profile.nextStep]);
-
   async function revealNewMessages(messages: Session["messages"], startedAt: number, afterCustomer: boolean) {
     setPresenting(true);
     const pending = messages.filter((message) => !presentedIds.current.has(message.id));
@@ -263,13 +258,27 @@ export function QuickCompareExperience() {
   const visibleMessages = session?.messages.slice(0, visibleCount) ?? [];
   const controlsReady = Boolean(session) && !presenting && !typing;
   const showReport = Boolean(session?.report) && controlsReady && visibleCount >= (session?.messages.length ?? 0);
-  const latestSaarathi = [...visibleMessages].reverse().find((message) => message.role === "saarathi");
-  const historyMessages = latestSaarathi && controlsReady
-    ? visibleMessages.filter((message) => message.id !== latestSaarathi.id)
-    : visibleMessages;
-  const activeQuestion =
-    latestSaarathi?.body ||
-    "Welcome to Loan Fitness Check. I am Saarathi, your loan specialist.";
+  const showActiveControls = controlsReady && session && session.control.kind !== "none" && !showReport;
+
+  useEffect(() => {
+    const pane = historyRef.current;
+    if (!pane) return;
+    const pinLatestTurn = () => {
+      pane.scrollTop = pane.scrollHeight;
+      const turn = activeTurnRef.current;
+      if (!turn) return;
+      const paneBox = pane.getBoundingClientRect();
+      const turnBox = turn.getBoundingClientRect();
+      if (turnBox.bottom > paneBox.bottom - 8) {
+        pane.scrollTop += turnBox.bottom - paneBox.bottom + 12;
+      }
+    };
+    const frame = window.requestAnimationFrame(() => {
+      pinLatestTurn();
+      window.requestAnimationFrame(pinLatestTurn);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [visibleCount, typing, session?.report, session?.profile.nextStep, session?.control, presenting, controlsReady]);
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col bg-[#07111f] text-slate-100">
@@ -289,12 +298,12 @@ export function QuickCompareExperience() {
 
         <div
           ref={historyRef}
-          className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pb-3"
+          className="saarathi-workspace-scroll min-h-0 flex-1 space-y-2.5 overflow-x-hidden overflow-y-auto overscroll-contain pb-3"
           aria-live="polite"
         >
           <p className="text-[11px] leading-5 text-slate-400">{session?.disclosure}</p>
           <p className="rounded-2xl bg-[#0f1c2e] px-4 py-3 text-sm leading-6 text-slate-100">{opener}</p>
-          {historyMessages.map((message) => (
+          {visibleMessages.map((message) => (
             <div
               key={message.id}
               className={`max-w-[90%] rounded-2xl px-4 py-3 text-sm leading-6 ${
@@ -425,115 +434,104 @@ export function QuickCompareExperience() {
               </ReportSection>
             </section>
           ) : null}
+
+          {showActiveControls && session ? (
+            <div ref={activeTurnRef} className="space-y-2 pt-1">
+              {session.control.kind === "buttons" ? (
+                <div className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">
+                  {session.control.options.map((option) => (
+                    <button
+                      key={option.id}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void turn({ field: session.control.kind === "buttons" ? session.control.field : "", value: option.id })}
+                      className="min-h-12 whitespace-normal break-words rounded-2xl border border-[#2dd4bf] bg-[#0b1626] px-3 py-2 text-left text-sm leading-5 text-white hover:bg-[#2dd4bf]/10 min-[380px]:text-center"
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+
+              {session.control.kind === "consent" && session.control.field === "consentContact" ? (
+                <div className="flex flex-col gap-2">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void turn({
+                        field: "consentContact",
+                        value: "yes",
+                        consentContact: true,
+                      })
+                    }
+                    className="min-h-12 rounded-2xl bg-[#1d4ed8] px-4 py-3 text-sm text-white"
+                  >
+                    {session.control.label}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void turn({ field: "consentContact", value: "no", consentContact: false })}
+                    className="min-h-12 rounded-2xl border border-[#5eead4]/50 px-4 py-3 text-sm"
+                  >
+                    Do not contact me
+                  </button>
+                </div>
+              ) : null}
+
+              {session.control.kind === "text" ? (
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (draft.trim()) void turn({ field: session.control.kind === "text" ? session.control.field : "", value: draft });
+                  }}
+                >
+                  <div className="relative">
+                    <textarea
+                      ref={structuredRef}
+                      value={draft}
+                      onChange={(event) => setDraft(event.target.value)}
+                      placeholder={session.control.label}
+                      rows={2}
+                      inputMode={session.control.input === "tel" ? "tel" : session.control.input === "email" ? "email" : session.control.input === "number" ? "decimal" : "text"}
+                      className="min-h-[4.75rem] w-full resize-none rounded-2xl border border-white/15 bg-[#101c2e] px-4 py-3 pr-14 text-base text-white outline-none placeholder:text-slate-400 focus:border-[#d4af6a]/70"
+                    />
+                    <button
+                      type="submit"
+                      disabled={busy || !draft.trim()}
+                      aria-label="Send answer"
+                      className="absolute bottom-3 right-3 flex h-11 w-11 items-center justify-center rounded-full bg-[#2dd4bf] text-[#04221e] disabled:opacity-50"
+                    >
+                      <Send className="h-4 w-4" />
+                    </button>
+                  </div>
+                  {OPTIONAL_TEXT_FIELDS.includes(session.control.field) ? (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void turn({
+                          field: session.control.kind === "text" ? session.control.field : "",
+                          value: session.control.kind === "text" && session.control.field === "cardBank" ? "none" : "skip",
+                        })
+                      }
+                      className="mt-2 rounded-full border border-white/10 px-4 py-2 text-sm"
+                    >
+                      Skip
+                    </button>
+                  ) : null}
+                </form>
+              ) : null}
+            </div>
+          ) : null}
         </div>
 
         <section
-          className="relative z-10 shrink-0 rounded-t-3xl border border-white/10 bg-[#0b1626] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 sm:px-4 sm:pt-3"
-          style={{ paddingBottom: "max(0.75rem, calc(env(safe-area-inset-bottom) + var(--qc-keyboard-inset, 0px)))" }}
+          className="relative z-10 shrink-0 border-t border-white/10 bg-[#0b1626] px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-2 sm:px-4"
+          style={{ paddingBottom: "max(0.6rem, calc(env(safe-area-inset-bottom) + var(--qc-keyboard-inset, 0px)))" }}
         >
-          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#8aa0b8]">SARATHI CONVERSATION</p>
-          {typing ? (
-            <div className="mt-2 flex min-h-10 items-center text-sm text-slate-200">
-              <TypingIndicator />
-            </div>
-          ) : (
-            <p className="mt-2 rounded-2xl bg-[#132033] px-3 py-2.5 text-sm font-medium leading-5 text-white sm:px-4 sm:py-3 sm:text-base sm:leading-6">
-              {activeQuestion}
-            </p>
-          )}
-
-          {controlsReady && session?.control.kind === "buttons" ? (
-            <div
-              className="mt-2 grid grid-cols-2 gap-2 overscroll-contain pr-1"
-              style={{ maxHeight: 128, overflowX: "hidden", overflowY: "auto", contain: "paint" }}
-            >
-              {session.control.options.map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void turn({ field: session.control.kind === "buttons" ? session.control.field : "", value: option.id })}
-                  className="min-h-12 rounded-2xl border border-[#2dd4bf] bg-[#0b1626] px-3 py-2 text-sm text-white hover:bg-[#2dd4bf]/10"
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-          ) : null}
-
-          {controlsReady && session?.control.kind === "consent" && session.control.field === "consentContact" ? (
-            <div className="mt-3 flex flex-col gap-2">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  void turn({
-                    field: "consentContact",
-                    value: "yes",
-                    consentContact: true,
-                  })
-                }
-                className="min-h-12 rounded-2xl bg-[#1d4ed8] px-4 py-3 text-sm text-white"
-              >
-                {session.control.label}
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void turn({ field: "consentContact", value: "no", consentContact: false })}
-                className="min-h-12 rounded-2xl border border-[#5eead4]/50 px-4 py-3 text-sm"
-              >
-                Do not contact me
-              </button>
-            </div>
-          ) : null}
-
-          {controlsReady && session?.control.kind === "text" ? (
-            <form
-              className="mt-3"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (draft.trim()) void turn({ field: session.control.kind === "text" ? session.control.field : "", value: draft });
-              }}
-            >
-              <div className="relative">
-                <textarea
-                  ref={structuredRef}
-                  value={draft}
-                  onChange={(event) => setDraft(event.target.value)}
-                  placeholder={session.control.label}
-                  rows={2}
-                  inputMode={session.control.input === "tel" ? "tel" : session.control.input === "email" ? "email" : session.control.input === "number" ? "decimal" : "text"}
-                  className="min-h-[4.75rem] w-full resize-none rounded-2xl border border-white/15 bg-[#101c2e] px-4 py-3 pr-14 text-base text-white outline-none placeholder:text-slate-400 focus:border-[#d4af6a]/70"
-                />
-                <button
-                  type="submit"
-                  disabled={busy || !draft.trim()}
-                  aria-label="Send answer"
-                  className="absolute bottom-3 right-3 flex h-11 w-11 items-center justify-center rounded-full bg-[#2dd4bf] text-[#04221e] disabled:opacity-50"
-                >
-                  <Send className="h-4 w-4" />
-                </button>
-              </div>
-              {session.control.kind === "text" && OPTIONAL_TEXT_FIELDS.includes(session.control.field) ? (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() =>
-                    void turn({
-                      field: session.control.kind === "text" ? session.control.field : "",
-                      value: session.control.kind === "text" && session.control.field === "cardBank" ? "none" : "skip",
-                    })
-                  }
-                  className="mt-2 rounded-full border border-white/10 px-4 py-2 text-sm"
-                >
-                  Skip
-                </button>
-              ) : null}
-            </form>
-          ) : null}
-
-          <div className="mt-2 border-t border-white/10 pt-2">
+          <div>
           <button
             type="button"
             onClick={() => askRef.current?.focus()}
@@ -573,7 +571,7 @@ export function QuickCompareExperience() {
           </form>
           </div>
 
-          <div className="mt-1.5 flex flex-nowrap gap-1.5 overflow-x-auto text-[11px]">
+          <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px]">
             <button type="button" disabled={busy || !session?.contactId} onClick={() => void assist("live")} className="rounded-full border border-[#d4af6a]/40 px-2.5 py-1.5">
               <span className="sm:hidden">Banker</span>
               <span className="hidden sm:inline">Talk to an investment banker</span>
