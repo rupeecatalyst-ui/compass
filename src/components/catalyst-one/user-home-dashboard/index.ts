@@ -2,6 +2,7 @@ export { UserHomeDashboard } from "./user-home-dashboard";
 export { ChanakyaIntelligenceMode } from "./chanakya-intelligence-mode";
 export { NewOpportunitiesSection } from "./new-opportunities-section";
 export { DigitalLeadsSection } from "./digital-leads-section";
+export { LeadAcquisitionKpiSection } from "./lead-acquisition-kpi-section";
 export { NewArrivalsPulseSection } from "./new-arrivals-pulse-section";
 export { AttentionRequiredSection } from "./attention-required-section";
 export { MyAssignedDealsSection } from "./my-assigned-deals-section";
