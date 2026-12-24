@@ -63,6 +63,26 @@ function formatWhen(iso: string): string {
   return date.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
 }
 
+function formatClock(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "Not Specified";
+  return date.toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+function customerFacingName(name: string | null | undefined): string {
+  const value = name?.trim() ?? "";
+  if (!value || /^not specified$/i.test(value) || /^unknown$/i.test(value)) return "Customer";
+  return value;
+}
+
+function isSaarathiRole(role: string): boolean {
+  return /^(saarathi|assistant)$/i.test(role.trim());
+}
+
+function isCustomerRole(role: string): boolean {
+  return /^customer$/i.test(role.trim());
+}
+
 export function DigitalLeadWorkbench() {
   const searchParams = useSearchParams();
   const requestedLead = searchParams.get("lead");
@@ -240,15 +260,46 @@ export function DigitalLeadWorkbench() {
   }
 
   const dropReady = Boolean(dropReason && dropRemarks.trim());
+  const advancedFilters = [
+    status ? `Status: ${DIGITAL_LEAD_STATUS_LABELS[status as keyof typeof DIGITAL_LEAD_STATUS_LABELS] ?? status}` : null,
+    entryPoint ? `Entry: ${DIGITAL_LEAD_ENTRY_POINT_LABELS[entryPoint as keyof typeof DIGITAL_LEAD_ENTRY_POINT_LABELS] ?? entryPoint}` : null,
+    channel ? `Channel: ${DIGITAL_LEAD_CHANNEL_LABELS[channel as keyof typeof DIGITAL_LEAD_CHANNEL_LABELS] ?? channel}` : null,
+    followUps ? "Pending / overdue follow-ups" : null,
+    product.trim() ? `Product: ${product.trim()}` : null,
+    campaign.trim() ? `Campaign: ${campaign.trim()}` : null,
+    from ? `From ${from}` : null,
+    to ? `To ${to}` : null,
+    team ? "My Team Leads" : null,
+  ].filter((value): value is string => Boolean(value));
+  const frequentFiltersActive = Boolean(query.trim() || mobile.trim() || mine || unassigned || assigned);
+  const clearAdvancedFilters = () => {
+    setStatus("");
+    setEntryPoint("");
+    setChannel("");
+    setFollowUps(false);
+    setProduct("");
+    setCampaign("");
+    setFrom("");
+    setTo("");
+    setTeam(false);
+  };
+  const clearAllFilters = () => {
+    setQuery("");
+    setMobile("");
+    setMine(false);
+    setUnassigned(false);
+    setAssigned("");
+    clearAdvancedFilters();
+  };
 
   return (
-    <div className="flex min-w-0 flex-col gap-3 overflow-x-hidden p-3 md:p-4 lg:h-[calc(100dvh-4.5rem)] lg:min-h-0">
-      <header className="shrink-0 space-y-1">
-        <h1 className="text-xl font-semibold tracking-tight">Digital Lead Workbench</h1>
-        <p className="text-sm text-muted-foreground">Acquire · Engage · Convert</p>
+    <div className="flex min-w-0 flex-col gap-2 overflow-x-hidden p-2 md:p-3 lg:h-[calc(100dvh-4.5rem)] lg:min-h-0">
+      <header className="flex shrink-0 flex-wrap items-baseline gap-x-2 gap-y-0">
+        <h1 className="text-base font-semibold tracking-tight">Digital Lead Workbench</h1>
+        <p className="text-[11px] text-muted-foreground">Acquire · Engage · Convert</p>
       </header>
 
-      <div className="flex shrink-0 gap-1.5 overflow-x-auto pb-1 lg:flex-wrap lg:overflow-visible lg:pb-0">
+      <div className="flex shrink-0 gap-1 overflow-x-auto lg:flex-wrap lg:overflow-visible">
         {[
           ["all", "All Digital Leads", counts?.all],
           ["saarathi", "Saarathi", counts?.saarathi],
@@ -261,67 +312,80 @@ export function DigitalLeadWorkbench() {
             type="button"
             onClick={() => setSummary(String(id))}
             className={cn(
-              "shrink-0 rounded-full border px-2.5 py-1 text-xs",
+              "shrink-0 rounded-full border px-2 py-0.5 text-[11px]",
               summary === id ? "border-primary bg-primary text-primary-foreground" : "bg-background",
             )}
           >
             {label} · {value ?? "—"}
           </button>
         ))}
-      </div>
-      <div className="flex shrink-0 gap-1.5 overflow-x-auto pb-1 lg:flex-wrap lg:overflow-visible lg:pb-0">
         {DIGITAL_LEAD_STATUSES.map((id) => (
           <button
             key={id}
             type="button"
             onClick={() => setSummary(id)}
-            className={cn("shrink-0 rounded-full border px-2.5 py-1 text-xs", summary === id ? "border-primary bg-primary text-primary-foreground" : "bg-background")}
+            className={cn("shrink-0 rounded-full border px-2 py-0.5 text-[11px]", summary === id ? "border-primary bg-primary text-primary-foreground" : "bg-background")}
           >
             {DIGITAL_LEAD_STATUS_LABELS[id]} · {counts ? counts[id === "in_progress" ? "inProgress" : id === "follow_up" ? "followUp" : id === "on_hold" ? "onHold" : id] : "—"}
           </button>
         ))}
       </div>
 
-      <button
-        type="button"
-        className="h-9 rounded-md border px-3 text-left text-xs lg:hidden"
-        onClick={() => setFiltersOpen((open) => !open)}
-        aria-expanded={filtersOpen}
-      >
-        {filtersOpen ? "Hide filters" : "Show filters"}
-      </button>
-      <div className={cn("grid shrink-0 gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8", filtersOpen ? "grid" : "hidden lg:grid")}>
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Customer name" className="h-9 min-w-0 rounded-md border px-2 text-xs" />
-        <input value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder="Authorised mobile search" className="h-9 min-w-0 rounded-md border px-2 text-xs" />
-        <select value={status} onChange={(e) => setStatus(e.target.value)} className="h-9 min-w-0 rounded-md border px-2 text-xs">
+      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Customer name" className="h-8 min-w-[8rem] flex-1 rounded-md border px-2 text-xs sm:max-w-[12rem]" />
+        <input value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder="Authorised mobile search" className="h-8 min-w-[8rem] flex-1 rounded-md border px-2 text-xs sm:max-w-[12rem]" />
+        <select value={assigned} onChange={(e) => setAssigned(e.target.value)} className="h-8 min-w-[10rem] rounded-md border px-2 text-xs">
+          <option value="">Assigned investment banker</option>
+          {users.map((user) => <option key={user.id} value={user.id}>{user.fullName}</option>)}
+        </select>
+        <label className="flex items-center gap-1.5 text-[11px]"><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> My Assigned Leads</label>
+        <label className="flex items-center gap-1.5 text-[11px]"><input type="checkbox" checked={unassigned} onChange={(e) => setUnassigned(e.target.checked)} /> Unassigned leads</label>
+        <button
+          type="button"
+          className="h-8 rounded-md border px-2 text-xs"
+          onClick={() => setFiltersOpen((open) => !open)}
+          aria-expanded={filtersOpen}
+        >
+          {filtersOpen ? "Hide filters" : "Show filters"}
+          {advancedFilters.length ? ` · ${advancedFilters.length}` : ""}
+        </button>
+        {frequentFiltersActive || advancedFilters.length ? (
+          <button type="button" className="h-8 rounded-md border px-2 text-xs" onClick={clearAllFilters}>
+            Clear filters
+          </button>
+        ) : null}
+      </div>
+      {advancedFilters.length ? (
+        <div className="flex shrink-0 flex-wrap gap-1">
+          {advancedFilters.map((label) => (
+            <span key={label} className="rounded-full border bg-muted/50 px-2 py-0.5 text-[11px] text-foreground">{label}</span>
+          ))}
+        </div>
+      ) : null}
+      <div className={cn("grid shrink-0 gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6", filtersOpen ? "grid" : "hidden")}>
+        <select value={status} onChange={(e) => setStatus(e.target.value)} className="h-8 min-w-0 rounded-md border px-2 text-xs">
           <option value="">Lead status</option>
           {DIGITAL_LEAD_STATUSES.map((id) => (
             <option key={id} value={id}>{DIGITAL_LEAD_STATUS_LABELS[id]}</option>
           ))}
         </select>
-        <select value={entryPoint} onChange={(e) => setEntryPoint(e.target.value)} className="h-9 min-w-0 rounded-md border px-2 text-xs">
+        <select value={entryPoint} onChange={(e) => setEntryPoint(e.target.value)} className="h-8 min-w-0 rounded-md border px-2 text-xs">
           <option value="">Customer entry point</option>
           {DIGITAL_LEAD_ENTRY_POINTS.map((id) => (
             <option key={id} value={id}>{DIGITAL_LEAD_ENTRY_POINT_LABELS[id]}</option>
           ))}
         </select>
-        <select value={channel} onChange={(e) => setChannel(e.target.value)} className="h-9 min-w-0 rounded-md border px-2 text-xs">
+        <select value={channel} onChange={(e) => setChannel(e.target.value)} className="h-8 min-w-0 rounded-md border px-2 text-xs">
           <option value="">Acquisition channel</option>
           {DIGITAL_LEAD_CHANNELS.map((id) => (
             <option key={id} value={id}>{DIGITAL_LEAD_CHANNEL_LABELS[id]}</option>
           ))}
         </select>
-        <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> My Assigned Leads</label>
-        <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={unassigned} onChange={(e) => setUnassigned(e.target.checked)} /> Unassigned leads</label>
         <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={followUps} onChange={(e) => setFollowUps(e.target.checked)} /> Pending / overdue follow-ups</label>
-        <input value={product} onChange={(e) => setProduct(e.target.value)} placeholder="Product" className="h-9 min-w-0 rounded-md border px-2 text-xs" />
-        <input value={campaign} onChange={(e) => setCampaign(e.target.value)} placeholder="Campaign" className="h-9 min-w-0 rounded-md border px-2 text-xs" />
-        <select value={assigned} onChange={(e) => setAssigned(e.target.value)} className="h-9 min-w-0 rounded-md border px-2 text-xs">
-          <option value="">Assigned investment banker</option>
-          {users.map((user) => <option key={user.id} value={user.id}>{user.fullName}</option>)}
-        </select>
-        <label className="flex min-w-0 items-center gap-2 text-xs">From <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-9 min-w-0 flex-1 rounded-md border px-2 text-xs" /></label>
-        <label className="flex min-w-0 items-center gap-2 text-xs">To <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-9 min-w-0 flex-1 rounded-md border px-2 text-xs" /></label>
+        <input value={product} onChange={(e) => setProduct(e.target.value)} placeholder="Product" className="h-8 min-w-0 rounded-md border px-2 text-xs" />
+        <input value={campaign} onChange={(e) => setCampaign(e.target.value)} placeholder="Campaign" className="h-8 min-w-0 rounded-md border px-2 text-xs" />
+        <label className="flex min-w-0 items-center gap-2 text-xs">From <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-8 min-w-0 flex-1 rounded-md border px-2 text-xs" /></label>
+        <label className="flex min-w-0 items-center gap-2 text-xs">To <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-8 min-w-0 flex-1 rounded-md border px-2 text-xs" /></label>
         <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={team} onChange={(e) => setTeam(e.target.checked)} /> My Team Leads</label>
       </div>
 
@@ -421,13 +485,42 @@ export function DigitalLeadWorkbench() {
               ) : null}
               {tab === "Conversation" ? (
                 detail.hasSaarathiConversation ? (
-                  <div className="space-y-2">
-                    {detail.conversation.map((row) => (
-                      <div key={row.id} className="rounded-md bg-muted/40 p-2 text-sm">
-                        <p className="text-[11px] font-semibold uppercase text-muted-foreground">{row.role} · {formatWhen(row.createdAt)}</p>
-                        <p>{row.body}</p>
-                      </div>
-                    ))}
+                  <div className="max-h-[min(28rem,52vh)] space-y-2 overflow-y-auto pr-1" role="log" aria-label="Saarathi conversation">
+                    {detail.conversation.map((row) => {
+                      const saarathi = isSaarathiRole(row.role);
+                      const customer = isCustomerRole(row.role);
+                      const sender = saarathi ? "Saarathi" : customer ? customerFacingName(detail.customerName) : row.role;
+                      return (
+                        <div
+                          key={row.id}
+                          className={cn("flex", customer ? "justify-end" : "justify-start")}
+                        >
+                          <div
+                            className={cn(
+                              "max-w-[85%] rounded-2xl px-2.5 py-1.5 text-sm",
+                              saarathi && "rounded-tl-sm bg-emerald-500/15 text-foreground",
+                              customer && "rounded-tr-sm bg-sky-500/15 text-foreground",
+                              !saarathi && !customer && "bg-muted/50 text-foreground",
+                            )}
+                          >
+                            <div className="mb-0.5 flex items-baseline justify-between gap-3">
+                              <p
+                                className={cn(
+                                  "text-[11px] font-semibold",
+                                  saarathi && "text-emerald-700 dark:text-emerald-300",
+                                  customer && "text-sky-700 dark:text-sky-300",
+                                  !saarathi && !customer && "text-muted-foreground",
+                                )}
+                              >
+                                {sender}
+                              </p>
+                              <p className="text-[10px] text-muted-foreground">{formatClock(row.createdAt)}</p>
+                            </div>
+                            <p className="whitespace-pre-wrap break-words">{row.body}</p>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 ) : (
                   <p className="text-sm text-muted-foreground">This customer did not converse with Saarathi. No Saarathi conversation is shown.</p>
@@ -562,7 +655,7 @@ export function DigitalLeadWorkbench() {
           <div className="w-full max-w-lg rounded-lg border bg-background p-4 shadow-xl">
             <h2 className="text-base font-semibold">Create Opportunity</h2>
             <p className="mt-2 text-sm text-muted-foreground">
-              Confirm creation for {detail.customerName}. Available enquiry information will be preserved. Product and amount stay on the existing Opportunity workflow if they were not captured.
+                Confirm creation for {detail.customerName}. Available enquiry information will be preserved. Product and amount stay on the existing Opportunity workflow if they were not captured.
             </p>
             <div className="mt-3 flex justify-end gap-2">
               <button type="button" onClick={() => setConvertOpen(false)} className="h-9 rounded-md border px-3 text-sm">Cancel</button>

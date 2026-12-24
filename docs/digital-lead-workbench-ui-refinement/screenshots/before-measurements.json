@@ -1,0 +1,15 @@
+{
+  "phase": "before",
+  "measurements": [
+    {
+      "viewport": "mobile-390",
+      "viewportWidth": 390,
+      "viewportHeight": 844,
+      "operationalTop": -8890,
+      "operationalHeight": 10756,
+      "operationalShare": 1274.4,
+      "chromeShare": -1174.4,
+      "screenshot": "C:\\c1-journey-foundation-2026-12-06\\docs\\digital-lead-workbench-ui-refinement\\screenshots\\before-mobile-390.png"
+    }
+  ]
+}

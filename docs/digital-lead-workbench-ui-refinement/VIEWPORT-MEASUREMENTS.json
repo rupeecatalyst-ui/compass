@@ -1,0 +1,20 @@
+{
+  "metric": "operational panel share of viewport height",
+  "formula": "max(panel bottoms) - min(panel tops) / window.innerHeight",
+  "before": {
+    "desktop-1440": { "operationalShare": 62.7, "height": "564/900" },
+    "desktop-1280": { "operationalShare": 56.5, "height": "452/800" },
+    "laptop-1366": { "operationalShare": 54.7, "height": "420/768" }
+  },
+  "after": {
+    "desktop-1440": { "operationalShare": 77.9, "height": "702/900" },
+    "desktop-1280": { "operationalShare": 71.9, "height": "575/800" },
+    "laptop-1366": { "operationalShare": 70.7, "height": "543/768" }
+  },
+  "improvementPoints": {
+    "desktop-1440": 15.2,
+    "desktop-1280": 15.4,
+    "laptop-1366": 16.0
+  },
+  "target": "at least 65%, targeting 70% where practical"
+}
