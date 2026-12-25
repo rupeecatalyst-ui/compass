@@ -2,6 +2,7 @@ import { successResponse, errorResponse } from "@/lib/api/auth-route-utils";
 import { isEnterprisePersistencePrisma } from "@/constants/enterprise-persistence";
 import { invitationEngineService, InvitationEngineError } from "@server/services/invitation-engine/invitation-engine.service";
 import { ensureWealthPartnerInvitationAdapterRegistered } from "@server/services/invitation-engine/wealth-partner-adapter";
+import { ensureInternalEmployeeInvitationAdapterRegistered } from "@server/services/invitation-engine/internal-employee-adapter";
 
 type RouteContext = { params: Promise<{ token: string }> };
 
@@ -20,6 +21,7 @@ export async function GET(_request: Request, context: RouteContext) {
       return errorResponse(503, "PERSISTENCE_REQUIRED", "Activation requires prisma persistence");
     }
     ensureWealthPartnerInvitationAdapterRegistered();
+    ensureInternalEmployeeInvitationAdapterRegistered();
     const { token } = await context.params;
     const preview = await invitationEngineService.previewByToken(decodeURIComponent(token));
     return successResponse(preview);
@@ -35,6 +37,7 @@ export async function POST(request: Request, context: RouteContext) {
       return errorResponse(503, "PERSISTENCE_REQUIRED", "Activation requires prisma persistence");
     }
     ensureWealthPartnerInvitationAdapterRegistered();
+    ensureInternalEmployeeInvitationAdapterRegistered();
     const { token } = await context.params;
     const body = await request.json();
     const result = await invitationEngineService.activate({

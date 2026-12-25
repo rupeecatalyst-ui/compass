@@ -7,6 +7,8 @@ import type { Role } from "@prisma/client";
 import { randomBytes } from "crypto";
 import { prisma, isDatabaseAvailable } from "../lib/prisma";
 import { hashPassword } from "../utils/password";
+import { assertAssignableRole } from "./role-assignment-guard";
+import { issueEmployeeInvitation } from "./invitation-engine/issue-employee-invitation";
 
 function requireDb() {
   if (!isDatabaseAvailable()) {
@@ -102,6 +104,9 @@ export type CreateUserAdminInput = {
   role: Role;
   reportingManagerId?: string | null;
   createdByUserId: string;
+  createdByRole: string;
+  department?: string;
+  origin?: string;
 };
 
 export type UpdateUserAdminInput = {
@@ -112,6 +117,7 @@ export type UpdateUserAdminInput = {
   role?: Role;
   reportingManagerId?: string | null;
   isActive?: boolean;
+  actorRole?: string;
 };
 
 export type AssignableUserRecord = {
@@ -278,6 +284,7 @@ export const userAdminService = {
 
   async create(input: CreateUserAdminInput) {
     requireDb();
+    assertAssignableRole(input.createdByRole, input.role);
     const email = input.email.trim().toLowerCase();
     const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) {
@@ -310,6 +317,7 @@ export const userAdminService = {
         lastName,
         employeeId,
         mobile: input.mobile?.trim() || null,
+        department: input.department?.trim() || null,
         role: input.role,
         isActive: true,
         mustChangePassword: true,
@@ -319,14 +327,35 @@ export const userAdminService = {
       include: userInclude,
     });
 
+    let invitationUrl: string | null = null;
+    let invitationExpiresAt: string | null = null;
+    try {
+      const invitation = await issueEmployeeInvitation({
+        userId: user.id,
+        actorUserId: input.createdByUserId,
+        actorLabel: input.createdByUserId,
+        origin: input.origin,
+      });
+      invitationUrl = invitation.invitationUrl;
+      invitationExpiresAt = invitation.expiresAt;
+    } catch (err) {
+      throw Object.assign(
+        new Error(err instanceof Error ? err.message : "Employee invitation could not be issued"),
+        { statusCode: 500, code: "INVITATION_ISSUE_FAILED" },
+      );
+    }
+
     return {
       user: mapUser(user),
       temporaryPassword,
+      invitationUrl,
+      invitationExpiresAt,
     };
   },
 
   async update(id: string, patch: UpdateUserAdminInput) {
     requireDb();
+    if (patch.role) assertAssignableRole(patch.actorRole || "VIEWER", patch.role);
     const existing = await prisma.user.findUnique({ where: { id } });
     if (!existing) {
       throw Object.assign(new Error("User not found"), { statusCode: 404, code: "NOT_FOUND" });
@@ -383,7 +412,7 @@ export const userAdminService = {
     return this.update(id, { isActive });
   },
 
-  async resetPassword(id: string) {
+  async resetPassword(id: string, actor?: { userId: string; origin?: string }) {
     requireDb();
     const existing = await prisma.user.findUnique({ where: { id } });
     if (!existing) {
@@ -402,9 +431,31 @@ export const userAdminService = {
       include: userInclude,
     });
 
+    let invitationUrl: string | null = null;
+    let invitationExpiresAt: string | null = null;
+    if (actor?.userId) {
+      try {
+        const invitation = await issueEmployeeInvitation({
+          userId: user.id,
+          actorUserId: actor.userId,
+          actorLabel: actor.userId,
+          origin: actor.origin,
+        });
+        invitationUrl = invitation.invitationUrl;
+        invitationExpiresAt = invitation.expiresAt;
+      } catch (err) {
+        throw Object.assign(
+          new Error(err instanceof Error ? err.message : "Employee invitation could not be issued"),
+          { statusCode: 500, code: "INVITATION_ISSUE_FAILED" },
+        );
+      }
+    }
+
     return {
       user: mapUser(user),
       temporaryPassword,
+      invitationUrl,
+      invitationExpiresAt,
     };
   },
 };

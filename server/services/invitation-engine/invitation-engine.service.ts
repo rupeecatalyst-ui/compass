@@ -200,6 +200,7 @@ export const invitationEngineService = {
     actorLabel: string;
     ttlDays?: number;
     origin?: string;
+    redirectTarget?: "catalyst_connect" | "catalyst_one" | "custom";
   }) {
     requireDb();
     const adapter = adapters.get(input.inviteeKind);
@@ -257,6 +258,9 @@ export const invitationEngineService = {
       tokenHash: hashEnterpriseInvitationToken(token),
       expiresAt,
       previousInvitationId: previous?.id ?? null,
+      redirectTarget:
+        input.redirectTarget ??
+        (input.inviteeKind === "internal_employee" ? "catalyst_one" : "catalyst_connect"),
       createdBy: input.actorUserId,
     });
 
@@ -489,7 +493,32 @@ export const invitationEngineService = {
 
     const existing = await prisma.user.findUnique({ where: { email } });
     let userId: string;
-    if (existing) {
+    if (row.inviteeKind === "internal_employee") {
+      if (!existing || !existing.isActive) {
+        throw new InvitationEngineError(
+          "Employee self-registration is not permitted",
+          "SELF_REGISTRATION_DENIED",
+          403,
+        );
+      }
+      if (existing.id !== row.entityId) {
+        throw new InvitationEngineError(
+          "Invitation is not bound to the authorised employee account",
+          "INVITATION_BINDING_MISMATCH",
+          403,
+        );
+      }
+      userId = existing.id;
+      await prisma.user.update({
+        where: { id: existing.id },
+        data: {
+          passwordHash: await hashPassword(input.password),
+          mustChangePassword: false,
+          isActive: true,
+          mobile: input.mobile?.trim() || existing.mobile,
+        },
+      });
+    } else if (existing) {
       /** Reuse identity — never create a duplicate login for the same email. */
       userId = existing.id;
       await prisma.user.update({

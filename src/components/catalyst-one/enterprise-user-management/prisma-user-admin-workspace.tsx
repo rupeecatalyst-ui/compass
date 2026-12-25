@@ -161,6 +161,8 @@ export function PrismaUserAdminWorkspace() {
         const result = await adminFetch<{
           user: UserAdminRecord;
           temporaryPassword: string;
+          invitationUrl?: string | null;
+          invitationExpiresAt?: string | null;
         }>("/api/admin/users", {
           method: "POST",
           body: JSON.stringify({
@@ -173,7 +175,9 @@ export function PrismaUserAdminWorkspace() {
           }),
         });
         setTempPasswordNotice(
-          `Temporary password for ${result.user.email}: ${result.temporaryPassword}`,
+          `Invitation issued for ${result.user.email}. Temporary password: ${result.temporaryPassword}${
+            result.invitationUrl ? ` · Invitation link expires ${result.invitationExpiresAt ?? "in 7 days"}` : ""
+          }`,
         );
       }
       setDialogOpen(false);
@@ -204,12 +208,16 @@ export function PrismaUserAdminWorkspace() {
       const result = await adminFetch<{
         user: UserAdminRecord;
         temporaryPassword: string;
+        invitationUrl?: string | null;
+        invitationExpiresAt?: string | null;
       }>(`/api/admin/users/${user.id}`, {
         method: "PATCH",
         body: JSON.stringify({ action: "resetPassword" }),
       });
       setTempPasswordNotice(
-        `Temporary password for ${result.user.email}: ${result.temporaryPassword}`,
+        `Invitation reissued for ${result.user.email}. Temporary password: ${result.temporaryPassword}${
+          result.invitationUrl ? ` · Invitation link expires ${result.invitationExpiresAt ?? "in 7 days"}` : ""
+        }`,
       );
       await load();
     } catch (err) {

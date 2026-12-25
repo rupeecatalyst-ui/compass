@@ -51,7 +51,10 @@ export async function PATCH(request: Request, context: RouteContext) {
       return successResponse({ user });
     }
     if (body.action === "resetPassword") {
-      const result = await userAdminService.resetPassword(userId);
+      const result = await userAdminService.resetPassword(userId, {
+        userId: actor.userId,
+        origin: new URL(request.url).origin,
+      });
       return successResponse(result);
     }
 
@@ -63,6 +66,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       role: body.role as Role | undefined,
       reportingManagerId: body.reportingManagerId,
       isActive: body.isActive,
+      actorRole: actor.role,
     });
     return successResponse({ user });
   } catch (err) {

@@ -85,7 +85,21 @@ export const authService = {
     return unwrapResponse(response);
   },
 
-  /** CO-SPRINT-118 — Accept invitation into existing organization */
+  async previewInvitation(token: string) {
+    const response = await apiRequest<{
+      email: string;
+      recipientName: string;
+      roleBinding: string | null;
+      expiresAt: string;
+    }>({
+      method: "GET",
+      url: `/api/auth/accept-invitation?token=${encodeURIComponent(token)}`,
+      skipAuth: true,
+    });
+    return unwrapResponse(response);
+  },
+
+  /** Accept a token-bound employee invitation into the existing organisation */
   async acceptInvitation(payload: Record<string, unknown>) {
     const response = await apiRequest<AuthSession & { joined: boolean; role: string }>({
       method: "POST",

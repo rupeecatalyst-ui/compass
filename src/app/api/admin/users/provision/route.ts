@@ -1,5 +1,7 @@
 import type { Role } from "@prisma/client";
 import { userProvisioningService } from "@server/services/user-provisioning.service";
+import { assertAssignableRole } from "@server/services/role-assignment-guard";
+import { issueEmployeeInvitation } from "@server/services/invitation-engine/issue-employee-invitation";
 import { formatAuthError, provisionUserSchema } from "@server/validators/auth.validators";
 import {
   errorResponse,
@@ -17,14 +19,36 @@ export async function POST(request: Request) {
     }
 
     const body = provisionUserSchema.parse(await request.json());
+    const role = (body.role ?? "VIEWER") as Role;
+    assertAssignableRole(actor.role, role);
     const result = await userProvisioningService.provision({
       ...body,
-      role: (body.role ?? "VIEWER") as Role,
+      role,
       createdByUserId: actor.userId,
     });
 
+    let invitationUrl: string | null = null;
+    let invitationExpiresAt: string | null = null;
+    try {
+      const invitation = await issueEmployeeInvitation({
+        userId: result.authUserId,
+        actorUserId: actor.userId,
+        actorLabel: actor.userId,
+        origin: new URL(request.url).origin,
+      });
+      invitationUrl = invitation.invitationUrl;
+      invitationExpiresAt = invitation.expiresAt;
+    } catch (err) {
+      throw Object.assign(
+        new Error(err instanceof Error ? err.message : "Employee invitation could not be issued"),
+        { statusCode: 500, code: "INVITATION_ISSUE_FAILED" },
+      );
+    }
+
     return successResponse({
       ...result,
+      invitationUrl,
+      invitationExpiresAt,
       createdBy: actor.userId,
       createdAt: new Date().toISOString(),
     });

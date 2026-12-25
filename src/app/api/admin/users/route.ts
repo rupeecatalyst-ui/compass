@@ -49,6 +49,9 @@ export async function POST(request: Request) {
       role: (body.role as Role) || "VIEWER",
       reportingManagerId: body.reportingManagerId ?? null,
       createdByUserId: actor.userId,
+      createdByRole: actor.role,
+      department: body.department ? String(body.department) : undefined,
+      origin: new URL(request.url).origin,
     });
     return successResponse(result, 201);
   } catch (err) {

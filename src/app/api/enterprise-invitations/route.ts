@@ -10,6 +10,7 @@ import {
   InvitationEngineError,
 } from "@server/services/invitation-engine/invitation-engine.service";
 import { ensureWealthPartnerInvitationAdapterRegistered } from "@server/services/invitation-engine/wealth-partner-adapter";
+import { ensureInternalEmployeeInvitationAdapterRegistered } from "@server/services/invitation-engine/internal-employee-adapter";
 import { resolveActorDisplayName } from "@/app/api/wealth-partner-registry/_lib/route-utils";
 import type { EnterpriseInvitationInviteeKind } from "@/types/enterprise-invitation-engine";
 
@@ -48,6 +49,7 @@ export async function GET(request: Request) {
   try {
     persistenceGuard();
     ensureWealthPartnerInvitationAdapterRegistered();
+    ensureInternalEmployeeInvitationAdapterRegistered();
     const actor = requireAccessToken(request);
     const url = new URL(request.url);
     const inviteeKind = (url.searchParams.get("inviteeKind") ||
@@ -55,6 +57,13 @@ export async function GET(request: Request) {
     const entityId = url.searchParams.get("entityId") || "";
     if (!entityId) {
       return errorResponse(400, "ENTITY_REQUIRED", "entityId is required");
+    }
+    if (
+      inviteeKind === "internal_employee" &&
+      actor.role !== "SUPER_ADMIN" &&
+      actor.role !== "ADMIN"
+    ) {
+      return errorResponse(403, "FORBIDDEN", "Only administrators can view employee invitations.");
     }
     const state = await invitationEngineService.getEntityInvitationState(
       inviteeKind,
@@ -71,6 +80,7 @@ export async function POST(request: Request) {
   try {
     persistenceGuard();
     ensureWealthPartnerInvitationAdapterRegistered();
+    ensureInternalEmployeeInvitationAdapterRegistered();
     const actor = requireAccessToken(request);
     const actorLabel =
       (await resolveActorDisplayName(actor.userId)) || actor.userId;
@@ -78,6 +88,13 @@ export async function POST(request: Request) {
     const action = String(body.action || "");
     const inviteeKind = (body.inviteeKind ||
       "wealth_partner") as EnterpriseInvitationInviteeKind;
+    if (
+      inviteeKind === "internal_employee" &&
+      actor.role !== "SUPER_ADMIN" &&
+      actor.role !== "ADMIN"
+    ) {
+      return errorResponse(403, "FORBIDDEN", "Only administrators can invite employees.");
+    }
     const entityId = String(body.entityId || "");
     if (!entityId) {
       return errorResponse(400, "ENTITY_REQUIRED", "entityId is required");

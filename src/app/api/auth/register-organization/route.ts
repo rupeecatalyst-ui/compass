@@ -1,7 +1,12 @@
-import { z } from "zod";
-import { organizationOnboardingService } from "@server/services/organization-onboarding.service";
 import { formatAuthError } from "@server/validators/auth.validators";
 import { fromAuthError, successResponse } from "@/lib/api/auth-route-utils";
+import {
+  PUBLIC_ORGANIZATION_REGISTRATION_DISABLED_CODE,
+  PUBLIC_ORGANIZATION_REGISTRATION_DISABLED_MESSAGE,
+  PUBLIC_ORGANIZATION_REGISTRATION_ENABLED,
+} from "@/constants/public-organization-registration";
+import { organizationOnboardingService } from "@server/services/organization-onboarding.service";
+import { z } from "zod";
 
 const registerOrganizationSchema = z
   .object({
@@ -22,8 +27,28 @@ const registerOrganizationSchema = z
     path: ["confirmPassword"],
   });
 
-/** CO-SPRINT-118 — Create Organization (new tenant + Super Admin). */
+function denyPublicRegistration() {
+  return fromAuthError({
+    status: 403,
+    body: {
+      success: false,
+      error: {
+        code: PUBLIC_ORGANIZATION_REGISTRATION_DISABLED_CODE,
+        message: PUBLIC_ORGANIZATION_REGISTRATION_DISABLED_MESSAGE,
+      },
+    },
+  });
+}
+
+/** Public organisation registration is closed. Architecture retained for Founder reactivation. */
+export async function GET() {
+  return denyPublicRegistration();
+}
+
 export async function POST(request: Request) {
+  if (!PUBLIC_ORGANIZATION_REGISTRATION_ENABLED) {
+    return denyPublicRegistration();
+  }
   try {
     const body = registerOrganizationSchema.parse(await request.json());
     const result = await organizationOnboardingService.registerOrganization(body);

@@ -346,6 +346,10 @@ export const authService = {
       where: { id: userId },
       data: { passwordHash, mustChangePassword: false },
     });
+    const { consumeEmployeeInvitationsForUser } = await import(
+      "./invitation-engine/issue-employee-invitation"
+    );
+    await consumeEmployeeInvitationsForUser(userId);
 
     return { user: formatUser(updated), message: "Password updated successfully." };
   },

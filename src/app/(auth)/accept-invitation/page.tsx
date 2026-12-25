@@ -11,7 +11,7 @@ export default function AcceptInvitationPage() {
   return (
     <AuthLayout
       title="Accept Invitation"
-      description="Join your existing organization. Your role and permissions are preserved."
+      description="Use the administrator invitation link. Your role, branch, and organisation stay as assigned."
       eyebrow="Invitation Onboarding"
     >
       <Suspense fallback={<div className="text-sm text-muted-foreground">Loading invitation…</div>}>

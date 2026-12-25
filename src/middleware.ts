@@ -23,6 +23,10 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL(destination, request.url));
   }
 
+  if (pathname === ROUTES.CREATE_ORGANIZATION || pathname.startsWith(`${ROUTES.CREATE_ORGANIZATION}/`)) {
+    return NextResponse.redirect(new URL(ROUTES.LOGIN, request.url));
+  }
+
   if (isProtectedPath(pathname) && !accessToken) {
     const loginUrl = new URL(ROUTES.LOGIN, request.url);
     loginUrl.searchParams.set("redirect", pathname);
