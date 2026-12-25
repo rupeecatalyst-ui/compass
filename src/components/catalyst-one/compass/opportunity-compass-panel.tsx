@@ -64,7 +64,8 @@ export function OpportunityCompassPanel() {
   const [overdueTaskCount, setOverdueTaskCount] = useState(0);
   const [recommendations, setRecommendations] = useState<OpportunityRecommendation[]>([]);
   const [recIndex, setRecIndex] = useState(0);
-  const { program } = useLivePublishedProgrammes();
+  // Compass has no Opportunity product context. Do not cite the globally latest programme.
+  const { program } = useLivePublishedProgrammes({ productCode: null });
 
   useEffect(() => {
     seedRecommendationsIfEmpty();

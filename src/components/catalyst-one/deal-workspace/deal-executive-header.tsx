@@ -68,7 +68,10 @@ export function DealExecutiveHeader({
   const lenderFocus =
     activeDeal.primaryCounterpartyName || activeDeal.dealNumber || "Deal";
   const [chanakyaOpen, setChanakyaOpen] = useState(false);
-  const { program: publishedProgramme } = useLivePublishedProgrammes(activeDeal.lenderId);
+  const { program: publishedProgramme } = useLivePublishedProgrammes({
+    lenderId: activeDeal.lenderId,
+    productCode: activeDeal.productLabel || context.loanProduct,
+  });
 
   const readiness = useMemo(
     () =>

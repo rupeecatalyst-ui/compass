@@ -158,9 +158,14 @@ export function DealControlPanel({
     display?: string | null;
   }>({});
   const [dealSnapshot, setDealSnapshot] = useState<unknown>(null);
-  const { program: publishedProgramme } = useLivePublishedProgrammes(
-    caseExecution?.lenderRegistryId ?? null,
-  );
+  const { program: publishedProgramme } = useLivePublishedProgrammes({
+    lenderId: caseExecution?.lenderRegistryId ?? null,
+    productCode:
+      context.productCode ??
+      caseExecution?.product ??
+      productFallback ??
+      context.loanProduct,
+  });
 
   useEffect(() => {
     if (!open || !caseExecution) return;

@@ -7,9 +7,42 @@ import { readDealProgrammeStamp } from "@/lib/product-programme-operations/deal-
 import { lenderRegistryClient } from "@/lib/enterprise-lender-registry";
 import type { EnterpriseLenderProgramRecord } from "@/types/enterprise-lender-registry";
 import { canCitePublishedProgramme } from "@/lib/product-programme-operations/legacy-review";
+import { productCodesEquivalent } from "@/lib/product-programme-operations/product-aliases";
 import { cn } from "@/lib/utils";
 
-export function useLivePublishedProgrammes(lenderId?: string | null) {
+export type LivePublishedProgrammeQuery = {
+  lenderId?: string | null;
+  productCode?: string | null;
+};
+
+function resolveLivePublishedProgrammeQuery(
+  lenderIdOrQuery?: string | null | LivePublishedProgrammeQuery,
+): LivePublishedProgrammeQuery {
+  if (lenderIdOrQuery && typeof lenderIdOrQuery === "object") return lenderIdOrQuery;
+  return { lenderId: lenderIdOrQuery ?? null };
+}
+
+/** Product-bound published programme. Never returns an unrelated latest programme. */
+export function selectLivePublishedProgramme(
+  programmes: EnterpriseLenderProgramRecord[],
+  query: LivePublishedProgrammeQuery,
+): EnterpriseLenderProgramRecord | null {
+  const productCode = query.productCode?.trim();
+  if (!productCode) return null;
+  return (
+    programmes.find((program) => {
+      if (query.lenderId && program.lenderId !== query.lenderId) return false;
+      return productCodesEquivalent(program.productCode, productCode);
+    }) ?? null
+  );
+}
+
+export function useLivePublishedProgrammes(
+  lenderIdOrQuery?: string | null | LivePublishedProgrammeQuery,
+) {
+  const query = resolveLivePublishedProgrammeQuery(lenderIdOrQuery);
+  const lenderId = query.lenderId || undefined;
+  const productCode = query.productCode || undefined;
   const [programs, setPrograms] = useState<EnterpriseLenderProgramRecord[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -18,9 +51,10 @@ export function useLivePublishedProgrammes(lenderId?: string | null) {
     setLoading(true);
     void lenderRegistryClient
       .queryPrograms({
-        lenderId: lenderId || undefined,
+        lenderId,
+        productCode,
         publishedOnly: true,
-        pageSize: 50,
+        pageSize: 500,
       })
       .then((result) => {
         if (cancelled) return;
@@ -41,9 +75,17 @@ export function useLivePublishedProgrammes(lenderId?: string | null) {
     return () => {
       cancelled = true;
     };
-  }, [lenderId]);
+  }, [lenderId, productCode]);
 
-  return { programs, loading, program: programs[0] ?? null };
+  const scoped = productCode
+    ? programs.filter((program) => productCodesEquivalent(program.productCode, productCode))
+    : [];
+
+  return {
+    programs: scoped,
+    loading,
+    program: selectLivePublishedProgramme(programs, { lenderId, productCode }),
+  };
 }
 
 export function PublishedProgrammeEvidence({
