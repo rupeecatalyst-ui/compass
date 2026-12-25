@@ -38,6 +38,7 @@ export type EarListFilter = {
   dealId?: string;
   contactId?: string;
   sourceSystem?: string;
+  sourceEventIdStartsWith?: string;
   actorUserId?: string;
   since?: Date;
   until?: Date;
@@ -421,6 +422,7 @@ export const enterpriseActivityRepository = {
     if (filter.dealId) where.dealId = filter.dealId;
     if (filter.contactId) where.contactId = filter.contactId;
     if (filter.sourceSystem) where.sourceSystem = filter.sourceSystem;
+    if (filter.sourceEventIdStartsWith) where.sourceEventId = { startsWith: filter.sourceEventIdStartsWith };
     if (filter.actorUserId) where.actorUserId = filter.actorUserId;
     if (filter.excludeSourceSystems?.length) {
       where.sourceSystem = filter.sourceSystem

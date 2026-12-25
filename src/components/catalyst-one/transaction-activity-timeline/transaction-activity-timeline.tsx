@@ -4,7 +4,7 @@
  * CO-C1-DIALOGUE-002 / 002A — Unified Transaction Activity Timeline (EAR reader UI).
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw, UserRound, Cog, X, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -97,6 +97,7 @@ export function TransactionActivityTimeline({
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(80);
   const [openInboundId, setOpenInboundId] = useState<string | null>(null);
+  const refreshSeq = useRef(0);
 
   useEffect(() => {
     if (focusInboundEmailId?.trim()) {
@@ -119,16 +120,19 @@ export function TransactionActivityTimeline({
 
   const refresh = useCallback(async () => {
     if (!active) return;
+    const seq = ++refreshSeq.current;
     setLoading(true);
     setError(null);
     try {
       const rows = await loadTransactionActivityTimeline(scope, { limit });
+      if (seq !== refreshSeq.current) return;
       setItems(rows);
     } catch (e) {
+      if (seq !== refreshSeq.current) return;
       setError(e instanceof Error ? e.message : "Unable to load activity timeline.");
       setItems([]);
     } finally {
-      setLoading(false);
+      if (seq === refreshSeq.current) setLoading(false);
     }
     // scopeKey captures entity identity; avoid depending on inline scope object identity
     // eslint-disable-next-line react-hooks/exhaustive-deps -- scopeKey is the stable identity

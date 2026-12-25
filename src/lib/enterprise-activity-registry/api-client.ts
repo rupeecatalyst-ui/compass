@@ -77,7 +77,7 @@ export async function listEnterpriseActivity(
       items?: EnterpriseActivityEvent[];
     };
     const items = payload.data?.items ?? payload.items ?? [];
-    if (items.length) rememberEarEvents(items);
+    if (items.length) rememberEarEvents(items, { notify: false });
     const session = sessionFallback(query);
     if (!items.length) return session;
     const limit = query.limit ?? 50;

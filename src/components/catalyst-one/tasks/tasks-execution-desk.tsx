@@ -4,7 +4,7 @@
  * CO-TASKS-PLANNER-001 — Tasks tab (execution desk).
  */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Check,
   Clock,
@@ -83,14 +83,19 @@ export function TasksExecutionDesk({
   onOpenTask,
   onChanged,
   onCreate,
+  initialBucket,
 }: {
   view: TasksExecutionView;
   actorRef: string;
   onOpenTask: (task: EteTask) => void;
   onChanged: () => void;
   onCreate: () => void;
+  initialBucket?: TasksExecutionBucket;
 }) {
-  const [bucket, setBucket] = useState<TasksExecutionBucket>("today");
+  const [bucket, setBucket] = useState<TasksExecutionBucket>(initialBucket ?? "today");
+  useEffect(() => {
+    if (initialBucket) setBucket(initialBucket);
+  }, [initialBucket]);
   const [query, setQuery] = useState("");
   const [priorityFilter, setPriorityFilter] = useState<string>("__all__");
   const [scheduleFilter, setScheduleFilter] = useState<EteScheduleFilterId>("all");

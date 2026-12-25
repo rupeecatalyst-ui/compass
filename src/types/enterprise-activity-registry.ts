@@ -70,6 +70,7 @@ export interface EmitEnterpriseActivityInput {
   actorUserId?: string | null;
   actorName?: string | null;
   occurredAt?: string | Date;
+  organizationId?: string | null;
 }
 
 export interface ListEnterpriseActivityQuery {
@@ -79,6 +80,7 @@ export interface ListEnterpriseActivityQuery {
   dealId?: string;
   contactId?: string;
   sourceSystem?: string;
+  sourceEventIdStartsWith?: string;
   since?: string;
   until?: string;
   actorUserId?: string;

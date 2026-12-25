@@ -80,7 +80,7 @@ export const enterpriseActivityService = {
     input: EmitEnterpriseActivityInput,
   ): Promise<EnterpriseActivityEvent | null> {
     if (!this.isDurable()) return null;
-    const organizationId = await resolveOrganizationId();
+    const organizationId = input.organizationId?.trim() || (await resolveOrganizationId());
     const occurredAt =
       input.occurredAt instanceof Date
         ? input.occurredAt
@@ -125,10 +125,12 @@ export const enterpriseActivityService = {
     dealId?: string;
     contactId?: string;
     sourceSystem?: string;
+    sourceEventIdStartsWith?: string;
     since?: string;
+    organizationId?: string;
   }): Promise<EnterpriseActivityEvent[]> {
     if (!this.isDurable()) return [];
-    const organizationId = await resolveOrganizationId();
+    const organizationId = query.organizationId?.trim() || (await resolveOrganizationId());
     const rows = await enterpriseActivityRepository.list({
       organizationId,
       limit: query.limit,
@@ -137,6 +139,7 @@ export const enterpriseActivityService = {
       dealId: query.dealId,
       contactId: query.contactId,
       sourceSystem: query.sourceSystem,
+      sourceEventIdStartsWith: query.sourceEventIdStartsWith,
       since: query.since ? new Date(query.since) : undefined,
     });
     return rows.map(toDomain);

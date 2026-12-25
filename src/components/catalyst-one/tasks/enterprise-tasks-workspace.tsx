@@ -106,6 +106,17 @@ export function EnterpriseTasksWorkspace() {
 
   const tab = resolveTab(searchParams.get("tab"));
   const plannerView = resolvePlannerView(searchParams.get("view"));
+  const bucketParam = searchParams.get("bucket");
+  const initialBucket =
+    bucketParam === "today" ||
+    bucketParam === "pending" ||
+    bucketParam === "overdue" ||
+    bucketParam === "completed" ||
+    bucketParam === "assigned" ||
+    bucketParam === "personal" ||
+    bucketParam === "workflow"
+      ? bucketParam
+      : undefined;
   const isPlanner = tab === "planner";
 
   useEffect(() => {
@@ -404,6 +415,7 @@ export function EnterpriseTasksWorkspace() {
               onOpenTask={openTask}
               onChanged={refresh}
               onCreate={openCreatePlain}
+              initialBucket={initialBucket}
             />
           ) : (
             <TasksPlannerDesk

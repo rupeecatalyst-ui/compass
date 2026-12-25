@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Plus, RefreshCw } from "lucide-react";
@@ -55,6 +55,8 @@ function ContactsRegistryInner() {
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
   const [workspaceMode, setWorkspaceMode] = useState<"create" | "edit">("edit");
   const [workspaceContact, setWorkspaceContact] = useState<EcmContact | null>(null);
+  const openedContactDeepLink = useRef<string | null>(null);
+  const openedCompanyDeepLink = useRef<string | null>(null);
 
   const refresh = useCallback(() => setTick((t) => t + 1), []);
 
@@ -105,25 +107,28 @@ function ContactsRegistryInner() {
 
   useEffect(() => {
     if (searchParams.get("create") === "1") setIntentOpen(true);
+    if (hydrating) return;
     const companyId = searchParams.get("company");
-    if (companyId) {
+    if (companyId && openedCompanyDeepLink.current !== companyId) {
       const found = listEcmCompanies().find((c) => c.id === companyId);
       if (found) {
+        openedCompanyDeepLink.current = companyId;
         setActiveCompany(found);
         setCompanyMode("edit");
         setCompanyOpen(true);
       }
     }
     const contactId = searchParams.get("contact");
-    if (contactId) {
+    if (contactId && openedContactDeepLink.current !== contactId) {
       const found = listEcmContacts().find((c) => c.id === contactId);
       if (found) {
+        openedContactDeepLink.current = contactId;
         setWorkspaceContact(found);
         setWorkspaceMode("edit");
         setWorkspaceOpen(true);
       }
     }
-  }, [searchParams]);
+  }, [searchParams, registryVersion, hydrating]);
 
   const contacts = useMemo(() => {
     void tick;

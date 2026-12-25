@@ -115,6 +115,7 @@ export function classifyDetailedTimelineEventType(
   ) {
     return "accounting";
   }
+  if (kind === "notes" || source === "business_notes") return "notes";
   if (
     hay.includes("assign") ||
     hay.includes("reassign") ||
@@ -130,7 +131,6 @@ export function classifyDetailedTimelineEventType(
   ) {
     return "communications";
   }
-  if (kind === "notes" || source === "business_notes") return "notes";
   if (kind === "documents" || source === "document" || source === "document_request" || source === "customer_portal") {
     return "documents";
   }

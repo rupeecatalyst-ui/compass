@@ -18,9 +18,12 @@ export function rememberEarEvent(row: EnterpriseActivityEvent): EnterpriseActivi
   return row;
 }
 
-export function rememberEarEvents(rows: EnterpriseActivityEvent[]): void {
+export function rememberEarEvents(
+  rows: EnterpriseActivityEvent[],
+  options?: { notify?: boolean },
+): void {
   for (const row of rows) events.set(row.id, row);
-  notify();
+  if (options?.notify !== false) notify();
 }
 
 export function listSessionEarEvents(): EnterpriseActivityEvent[] {

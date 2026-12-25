@@ -55,13 +55,12 @@ export function priorityLabel(input: {
 }): string | null {
   if (input.status === "converted" || input.status === "dropped") return null;
   if (input.overdueFollowUp) return "Overdue follow-up";
+  if (input.pendingFollowUp) return "Pending follow-up";
   if (input.assistanceStatus === "callback") return "Callback requested";
   if (input.assistanceStatus === "requested" || input.assistanceStatus === "message") {
     return "Banker assistance requested";
   }
-  if (!input.assignedUserId) return "Unassigned";
   if (input.status === "new") return "New unattended";
-  if (input.pendingFollowUp) return "Pending follow-up";
   return null;
 }
 

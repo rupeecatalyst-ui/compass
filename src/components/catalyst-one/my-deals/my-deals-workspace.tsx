@@ -180,8 +180,13 @@ export function MyDealsWorkspace() {
     [user?.id, user?.organizationId],
   );
 
+  const scopeParam = searchParams.get("scope")?.trim() || null;
   const initialScope: DealRegistryFilters["scope"] =
-    savedReturn?.filterId === "my_deals" ? "my_deals" : "my_team";
+    scopeParam === "my_deals" || scopeParam === "my_team" || scopeParam === "all"
+      ? scopeParam
+      : savedReturn?.filterId === "my_deals"
+        ? "my_deals"
+        : "my_team";
   const filterParam = searchParams.get("filter")?.trim() || null;
   const initialGrossStage =
     filterParam === "disbursed" || filterParam === "won" ? "won" : "all";

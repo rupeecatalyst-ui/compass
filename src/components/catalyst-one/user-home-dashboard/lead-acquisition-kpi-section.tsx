@@ -257,7 +257,7 @@ export function LeadAcquisitionKpiSection() {
                     <dd className="text-foreground">{row.statusLabel}</dd>
                   </div>
                   <div className="flex justify-between gap-2">
-                    <dt>Banker</dt>
+                    <dt>Assigned Team Member</dt>
                     <dd className="truncate text-foreground">{row.assignedLabel}</dd>
                   </div>
                 </dl>

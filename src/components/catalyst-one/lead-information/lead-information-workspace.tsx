@@ -58,6 +58,7 @@ import { ApproxCibilScoreField } from "@/components/catalyst-one/shared/approx-c
 import { ExistingLoanInformationSection } from "@/components/catalyst-one/shared/existing-loan-information-section";
 import { EnterpriseFinancialInput } from "@/components/catalyst-one/shared/enterprise-financial-input";
 import { BusinessSourceContactLookupField } from "@/components/catalyst-one/lead-information/business-source-contact-lookup";
+import { TransactionActivityTimeline } from "@/components/catalyst-one/transaction-activity-timeline";
 import {
   absoluteRupeesFromStoredString,
   absoluteRupeesToStoredString,
@@ -1029,6 +1030,21 @@ export function LeadInformationWorkspace() {
               </Field>
             </div>
           </div>
+        </section>
+
+        <section className="rounded-2xl border border-border/70 bg-card/90 p-4 shadow-sm" data-panel="lead-information-activity">
+          <TransactionActivityTimeline
+            scope={{ mode: "opportunity", opportunityId }}
+            notesContext={{
+              workspaceKind: "opportunity",
+              entityKind: "opportunity",
+              entityId: opportunityId,
+              opportunityId,
+              contactId: opp.primaryContactId ?? null,
+            }}
+            title="Activity Timeline"
+            description="Linked digital lead activities, notes, follow-ups, and Opportunity history."
+          />
         </section>
       </div>
     </div>

@@ -2,10 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { apiRequest } from "@/lib/api-client";
 import { searchAssignableUsers } from "@/lib/assigned-users";
-import { listEnterpriseActivity } from "@/lib/enterprise-activity-registry/api-client";
 import {
   DIGITAL_LEAD_CHANNELS,
   DIGITAL_LEAD_CHANNEL_LABELS,
@@ -24,9 +23,16 @@ import type {
 import type { AssignableUserOption } from "@/types/assigned-users";
 import type { EnterpriseActivityEvent } from "@/types/enterprise-activity-registry";
 import { cn } from "@/lib/utils";
+import { SaarathiAssessmentReport } from "@/components/catalyst-one/digital-lead-workbench/saarathi-assessment-report";
 
-const TABS = ["Overview", "Conversation", "Fitness Check", "Journey Details", "Activity"] as const;
+const TABS = ["Overview", "Conversation", "Saarathi Assessment", "Journey Details", "Activity"] as const;
 type TabId = (typeof TABS)[number];
+
+function resolveRequestedTab(value: string | null): TabId {
+  if (value === "Fitness Check") return "Saarathi Assessment";
+  if (value && (TABS as readonly string[]).includes(value)) return value as TabId;
+  return "Overview";
+}
 
 function statusClass(status: string): string {
   switch (status) {
@@ -83,14 +89,63 @@ function isCustomerRole(role: string): boolean {
   return /^customer$/i.test(role.trim());
 }
 
+function toIsoDue(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toISOString();
+}
+
 export function DigitalLeadWorkbench() {
   const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
   const requestedLead = searchParams.get("lead");
+  const requestedTab = searchParams.get("tab");
+  const rememberLead = useCallback(
+    (leadKey: string | null, tabId?: TabId) => {
+      const params = new URLSearchParams(searchParams.toString());
+      if (leadKey) params.set("lead", leadKey);
+      else params.delete("lead");
+      if (tabId && tabId !== "Overview") params.set("tab", tabId);
+      else params.delete("tab");
+      const query = params.toString();
+      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    },
+    [pathname, router, searchParams],
+  );
+  const revealActivity = useCallback(() => {
+    setMobileCaseOpen(false);
+    let attempts = 0;
+    const run = () => {
+      const panel = document.getElementById("digital-lead-activity-panel");
+      if (!panel && attempts < 16) {
+        attempts += 1;
+        window.requestAnimationFrame(run);
+        return;
+      }
+      const target = panel ?? intelligenceRef.current;
+      if (!target) return;
+      target.scrollIntoView({ block: "start", inline: "nearest" });
+      const scroller = target.closest("main");
+      if (scroller && panel) {
+        const scrollerRect = scroller.getBoundingClientRect();
+        const panelRect = panel.getBoundingClientRect();
+        if (panelRect.top < scrollerRect.top + 8 || panelRect.top > scrollerRect.bottom - 48) {
+          scroller.scrollTop += panelRect.top - scrollerRect.top - 8;
+        }
+      }
+    };
+    window.requestAnimationFrame(run);
+    window.setTimeout(run, 80);
+    window.setTimeout(run, 240);
+    window.setTimeout(run, 480);
+  }, []);
   const [items, setItems] = useState<DigitalLeadListItem[]>([]);
   const [counts, setCounts] = useState<DigitalLeadCounts | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(requestedLead);
   const [detail, setDetail] = useState<DigitalLeadDetail | null>(null);
-  const [tab, setTab] = useState<TabId>("Overview");
+  const [tab, setTab] = useState<TabId>(
+    resolveRequestedTab(requestedTab),
+  );
   const [summary, setSummary] = useState("all");
   const [query, setQuery] = useState("");
   const [mobile, setMobile] = useState("");
@@ -109,10 +164,12 @@ export function DigitalLeadWorkbench() {
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const listSeq = useRef(0);
   const detailSeq = useRef(0);
   const listInFlight = useRef(false);
   const detailInFlight = useRef(false);
+  const actionInFlight = useRef(false);
   const [busy, setBusy] = useState(false);
   const [users, setUsers] = useState<AssignableUserOption[]>([]);
   const [assignee, setAssignee] = useState("");
@@ -125,7 +182,10 @@ export function DigitalLeadWorkbench() {
   const [convertOpen, setConvertOpen] = useState(false);
   const [activity, setActivity] = useState<EnterpriseActivityEvent[]>([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [caseActionsOpen, setCaseActionsOpen] = useState(true);
+  const [mobileCaseOpen, setMobileCaseOpen] = useState(false);
   const intelligenceRef = useRef<HTMLElement | null>(null);
+  const revealedActivityFor = useRef<string | null>(null);
   const noteDirty = Boolean(note.trim() || followUpNote.trim() || dropRemarks.trim());
 
   const loadList = useCallback(async () => {
@@ -160,9 +220,9 @@ export function DigitalLeadWorkbench() {
       setCounts(response.data.counts);
       setSelectedKey((current) => {
         const keys = new Set((response.data?.items ?? []).map((row) => row.leadKey));
-        if (requestedLead && keys.has(requestedLead)) return requestedLead;
-        if (current && keys.has(current)) return current;
-        return response.data?.items[0]?.leadKey ?? null;
+        if (current) return current;
+        if (requestedLead) return requestedLead;
+        return response.data?.items[0]?.leadKey ?? (keys.size ? [...keys][0] : null);
       });
     } finally {
       if (seq === listSeq.current) listInFlight.current = false;
@@ -183,13 +243,7 @@ export function DigitalLeadWorkbench() {
       if (!response.success || !response.data) throw new Error(response.error?.message || "Unable to load this lead.");
       setError(null);
       setDetail(response.data);
-      const events = await listEnterpriseActivity({
-        contactId: response.data.contactId ?? undefined,
-        opportunityId: response.data.opportunityId ?? undefined,
-        limit: 40,
-      });
-      if (seq !== detailSeq.current) return;
-      setActivity(events);
+      setActivity(response.data.activity ?? []);
     } finally {
       if (seq === detailSeq.current) {
         detailInFlight.current = false;
@@ -216,13 +270,32 @@ export function DigitalLeadWorkbench() {
   }, [selectedKey, loadDetail]);
 
   useEffect(() => {
-    void searchAssignableUsers("").then(setUsers).catch(() => setUsers([]));
+    if (!selectedKey) return;
+    if (searchParams.get("lead") === selectedKey) return;
+    rememberLead(selectedKey);
+  }, [selectedKey, rememberLead, searchParams]);
+
+  useEffect(() => {
+    if (tab !== "Activity") {
+      revealedActivityFor.current = null;
+      return;
+    }
+    if (!detail || detailLoading) return;
+    if (!window.matchMedia("(max-width: 1023px)").matches) return;
+    const token = `${detail.leadKey}:Activity:${activity[0]?.id ?? "none"}`;
+    if (revealedActivityFor.current === token) return;
+    revealedActivityFor.current = token;
+    revealActivity();
+  }, [tab, detail, detailLoading, revealActivity, activity]);
+
+  useEffect(() => {
+    void searchAssignableUsers("", { authorised: true }).then(setUsers).catch(() => setUsers([]));
   }, []);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
       if (noteDirty || dropOpen || convertOpen) return;
-      if (listInFlight.current || detailInFlight.current) return;
+      if (listInFlight.current || detailInFlight.current || actionInFlight.current) return;
       void loadList().catch(() => undefined);
       if (selectedKey) void loadDetail(selectedKey).catch(() => undefined);
     }, 20000);
@@ -235,10 +308,12 @@ export function DigitalLeadWorkbench() {
     return groups;
   }, [items]);
 
-  async function act(action: string, extra?: Record<string, unknown>) {
-    if (!selectedKey) return;
+  async function act(action: string, extra?: Record<string, unknown>, successMessage?: string) {
+    if (!selectedKey || actionInFlight.current) return false;
+    actionInFlight.current = true;
     setBusy(true);
     setError(null);
+    setNotice(null);
     try {
       const response = await apiRequest<DigitalLeadDetail>({
         url: `/api/digital-lead-workbench/${encodeURIComponent(selectedKey)}`,
@@ -248,13 +323,26 @@ export function DigitalLeadWorkbench() {
       });
       if (!response.success || !response.data) throw new Error(response.error?.message || "Unable to update this lead.");
       setDetail(response.data);
-      setSelectedKey(response.data.leadKey);
-      await loadList();
+      setActivity(response.data.activity ?? []);
+      if (response.data.leadKey !== selectedKey) {
+        setSelectedKey(response.data.leadKey);
+        rememberLead(response.data.leadKey);
+      }
       setNote("");
       setFollowUpNote("");
+      setNotice(successMessage ?? "Lead updated.");
+      if (action === "activity" || action === "note" || action === "follow_up") {
+        setTab("Activity");
+        rememberLead(response.data.leadKey, "Activity");
+        revealActivity();
+      }
+      void loadList().catch((err: Error) => setError(err.message));
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to update this lead.");
+      return false;
     } finally {
+      actionInFlight.current = false;
       setBusy(false);
     }
   }
@@ -292,8 +380,100 @@ export function DigitalLeadWorkbench() {
     clearAdvancedFilters();
   };
 
+  const caseActions = !detail ? (
+    <p className="text-sm text-muted-foreground">{detailLoading || selectedKey ? "Loading case actions…" : "Select a lead to work it."}</p>
+  ) : (
+    <div className="space-y-2">
+      {detail.opportunityHref ? (
+        <Link href={detail.opportunityHref} className="inline-flex h-8 items-center rounded-md bg-primary px-2 text-xs text-primary-foreground">
+          Open Opportunity
+        </Link>
+      ) : null}
+      {detail.pendingFollowUp ? (
+        <p className={cn("text-[11px]", detail.pendingFollowUp.overdue ? "font-medium text-amber-700 dark:text-amber-300" : "text-muted-foreground")}>
+          {detail.pendingFollowUp.overdue ? "Overdue follow-up" : "Pending follow-up"}
+          {detail.pendingFollowUp.dueOn ? ` · ${formatWhen(detail.pendingFollowUp.dueOn)}` : ""}
+        </p>
+      ) : null}
+      <div className="space-y-1">
+        <label className="text-xs text-muted-foreground">Assign Team Member</label>
+        <select value={assignee} onChange={(e) => setAssignee(e.target.value)} className="h-8 w-full rounded-md border px-2 text-xs">
+          <option value="">Select Team Member</option>
+          {users.map((user) => <option key={user.id} value={user.id}>{user.fullName}</option>)}
+        </select>
+        <button
+          type="button"
+          disabled={!assignee || busy}
+          onClick={() => void act("assign", { assignedUserId: assignee }, "Team member assigned.")}
+          className="h-8 rounded-md border px-2 text-xs"
+        >
+          {detail.assignedUserId ? "Reassign Team Member" : "Assign Team Member"}
+        </button>
+      </div>
+      <div className="space-y-1">
+        <label className="block space-y-1 text-xs text-muted-foreground">
+          Record activity / discussion notes
+          <textarea
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Write the activity or discussion note"
+            className="min-h-16 w-full rounded-md border p-2 text-sm text-foreground"
+          />
+        </label>
+        <div className="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            disabled={busy || !note.trim()}
+            onClick={() => void act("activity", { remarks: note }, "Activity recorded.")}
+            className="h-8 rounded-md border px-2 text-xs"
+          >
+            Record activity
+          </button>
+          <button
+            type="button"
+            disabled={busy || !note.trim()}
+            onClick={() => void act("note", { remarks: note }, "Notes recorded.")}
+            className="h-8 rounded-md border px-2 text-xs"
+          >
+            Record notes
+          </button>
+        </div>
+      </div>
+      <div className="space-y-1">
+        <label className="text-xs text-muted-foreground">Schedule follow-up</label>
+        <input type="datetime-local" value={followUpDue} onChange={(e) => setFollowUpDue(e.target.value)} className="box-border h-8 w-full min-w-0 max-w-full rounded-md border px-2 text-xs" />
+        <textarea
+          value={followUpNote}
+          onChange={(e) => setFollowUpNote(e.target.value)}
+          placeholder="Follow-up remarks"
+          aria-label="Follow-up remarks"
+          className="min-h-12 w-full rounded-md border p-2 text-sm"
+        />
+        <button
+          type="button"
+          disabled={busy || !followUpDue || !followUpNote.trim()}
+          onClick={() => void act("follow_up", { dueOn: toIsoDue(followUpDue), remarks: followUpNote }, "Follow-up scheduled.")}
+          className="h-8 rounded-md border px-2 text-xs"
+        >
+          {detail.pendingFollowUp ? "Reschedule follow-up" : "Schedule follow-up"}
+        </button>
+      </div>
+      {detail.status !== "converted" && detail.status !== "dropped" ? (
+        <div className="flex flex-wrap gap-1.5">
+          <button type="button" disabled={busy} onClick={() => void act("status", { status: "in_progress" }, "Lead marked In Progress.")} className="h-8 rounded-md border px-2 text-xs">In Progress</button>
+          <button type="button" disabled={busy} onClick={() => void act("status", { status: "on_hold", holdReason: "Temporarily postponed" }, "Lead placed on hold.")} className="h-8 rounded-md border px-2 text-xs">Place on hold</button>
+          <button type="button" disabled={busy} onClick={() => setDropOpen(true)} className="h-8 rounded-md border px-2 text-xs">Drop lead</button>
+          <button type="button" disabled={busy} onClick={() => setConvertOpen(true)} className="h-8 rounded-md bg-primary px-2 text-xs text-primary-foreground">Create Opportunity</button>
+        </div>
+      ) : null}
+      {detail.status === "on_hold" || detail.status === "dropped" ? (
+        <button type="button" disabled={busy} onClick={() => void act("reactivate", undefined, "Lead reactivated.")} className="h-8 rounded-md border px-2 text-xs">Reactivate</button>
+      ) : null}
+    </div>
+  );
+
   return (
-    <div className="flex min-w-0 flex-col gap-2 overflow-x-hidden p-2 md:p-3 lg:h-[calc(100dvh-4.5rem)] lg:min-h-0">
+    <div className="flex min-w-0 flex-col gap-1.5 overflow-x-hidden p-2 md:p-2.5 lg:h-[calc(100dvh-4.5rem)] lg:min-h-0">
       <header className="flex shrink-0 flex-wrap items-baseline gap-x-2 gap-y-0">
         <h1 className="text-base font-semibold tracking-tight">Digital Lead Workbench</h1>
         <p className="text-[11px] text-muted-foreground">Acquire · Engage · Convert</p>
@@ -335,7 +515,7 @@ export function DigitalLeadWorkbench() {
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Customer name" className="h-8 min-w-[8rem] flex-1 rounded-md border px-2 text-xs sm:max-w-[12rem]" />
         <input value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder="Authorised mobile search" className="h-8 min-w-[8rem] flex-1 rounded-md border px-2 text-xs sm:max-w-[12rem]" />
         <select value={assigned} onChange={(e) => setAssigned(e.target.value)} className="h-8 min-w-[10rem] rounded-md border px-2 text-xs">
-          <option value="">Assigned investment banker</option>
+          <option value="">Assigned Team Member</option>
           {users.map((user) => <option key={user.id} value={user.id}>{user.fullName}</option>)}
         </select>
         <label className="flex items-center gap-1.5 text-[11px]"><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> My Assigned Leads</label>
@@ -354,6 +534,13 @@ export function DigitalLeadWorkbench() {
             Clear filters
           </button>
         ) : null}
+        <button
+          type="button"
+          className="h-8 rounded-md border px-2 text-xs lg:hidden"
+          onClick={() => setMobileCaseOpen(true)}
+        >
+          Case Actions
+        </button>
       </div>
       {advancedFilters.length ? (
         <div className="flex shrink-0 flex-wrap gap-1">
@@ -406,22 +593,31 @@ export function DigitalLeadWorkbench() {
           </button>
         </div>
       ) : null}
+      {notice ? <p className="text-sm text-emerald-700 dark:text-emerald-300">{notice}</p> : null}
 
-      <div className="grid min-w-0 gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[18rem_minmax(0,1fr)_18rem]">
+      <div
+        className={cn(
+          "grid min-w-0 gap-2 lg:min-h-0 lg:flex-1",
+          caseActionsOpen
+            ? "lg:grid-cols-[minmax(0,25%)_minmax(0,55%)_minmax(0,20%)]"
+            : "lg:grid-cols-[minmax(0,25%)_minmax(0,1fr)_2.25rem]",
+        )}
+      >
         <section className="min-w-0 rounded-lg border bg-card lg:min-h-0 lg:overflow-y-auto">
-          <div className="sticky top-0 border-b bg-card px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Incoming Leads</div>
+          <div className="sticky top-0 border-b bg-card px-2.5 py-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Incoming Leads</div>
           {loading ? <p className="p-3 text-sm text-muted-foreground">Loading incoming leads…</p> : null}
           {!loading && !error && items.length === 0 ? <p className="p-3 text-sm text-muted-foreground">No digital leads match the current filters.</p> : null}
           {(["Today", "Yesterday", "Earlier"] as const).map((group) =>
             grouped[group].length ? (
               <div key={group}>
-                <p className="px-3 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{group}</p>
+                <p className="px-2.5 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{group}</p>
                 {grouped[group].map((item) => (
                   <button
                     key={item.leadKey}
                     type="button"
                     onClick={() => {
                       setSelectedKey(item.leadKey);
+                      rememberLead(item.leadKey);
                       setTab("Overview");
                       if (window.matchMedia("(max-width: 1023px)").matches) {
                         window.requestAnimationFrame(() => {
@@ -430,7 +626,7 @@ export function DigitalLeadWorkbench() {
                       }
                     }}
                     className={cn(
-                      "w-full border-b px-3 py-2 text-left transition-colors hover:bg-muted/50",
+                      "w-full border-b px-2.5 py-1.5 text-left transition-colors hover:bg-muted/50",
                       selectedKey === item.leadKey && "bg-primary/10",
                     )}
                   >
@@ -451,10 +647,19 @@ export function DigitalLeadWorkbench() {
           )}
         </section>
 
-        <section ref={intelligenceRef} className="min-w-0 rounded-lg border bg-card p-3 lg:min-h-0 lg:overflow-y-auto">
-          <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Customer Intelligence</div>
+        <section ref={intelligenceRef} className="min-w-0 rounded-lg border bg-card p-2.5 lg:min-h-0 lg:overflow-y-auto">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Customer Intelligence</div>
+            <button
+              type="button"
+              className="hidden h-7 rounded-md border px-2 text-[11px] lg:inline-flex"
+              onClick={() => setCaseActionsOpen((open) => !open)}
+            >
+              {caseActionsOpen ? "Collapse Case Actions" : "Open Case Actions"}
+            </button>
+          </div>
           {!detail ? <p className="text-sm text-muted-foreground">{detailLoading || selectedKey ? "Loading customer intelligence…" : "Select a lead to load customer intelligence."}</p> : (
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               <div>
                 <h2 className="text-lg font-semibold">{detail.customerName}</h2>
                 <p className="text-xs text-muted-foreground">{formatWhen(detail.receivedAt)} · {detail.statusLabel}</p>
@@ -470,9 +675,9 @@ export function DigitalLeadWorkbench() {
                 <div><dt className="text-xs text-muted-foreground">Opportunity</dt><dd>{detail.opportunityNumber ?? "Not linked"}</dd></div>
               </dl>
               {detail.customer360Href ? <Link href={detail.customer360Href} className="text-sm text-primary underline-offset-4 hover:underline">Open Customer 360</Link> : null}
-              <div className="flex flex-wrap gap-1">
+              <div className="sticky top-0 z-10 -mx-2.5 flex flex-wrap gap-1 bg-card px-2.5 py-1">
                 {TABS.map((id) => (
-                  <button key={id} type="button" onClick={() => setTab(id)} className={cn("rounded-md border px-2 py-1 text-xs", tab === id && "bg-primary text-primary-foreground")}>{id}</button>
+                  <button key={id} type="button" onClick={() => { setTab(id); if (selectedKey) rememberLead(selectedKey, id); }} className={cn("rounded-md border px-2 py-1 text-xs", tab === id && "bg-primary text-primary-foreground")}>{id}</button>
                 ))}
               </div>
               {tab === "Overview" ? (
@@ -485,7 +690,7 @@ export function DigitalLeadWorkbench() {
               ) : null}
               {tab === "Conversation" ? (
                 detail.hasSaarathiConversation ? (
-                  <div className="max-h-[min(28rem,52vh)] space-y-2 overflow-y-auto pr-1" role="log" aria-label="Saarathi conversation">
+                  <div className="space-y-2 pr-1" role="log" aria-label="Saarathi conversation">
                     {detail.conversation.map((row) => {
                       const saarathi = isSaarathiRole(row.role);
                       const customer = isCustomerRole(row.role);
@@ -526,16 +731,14 @@ export function DigitalLeadWorkbench() {
                   <p className="text-sm text-muted-foreground">This customer did not converse with Saarathi. No Saarathi conversation is shown.</p>
                 )
               ) : null}
-              {tab === "Fitness Check" ? (
-                detail.fitnessReport ? (
-                  <dl className="space-y-1 text-sm">
-                    {Object.entries(detail.fitnessReport).filter(([key]) => !/prompt|secret|token|password/i.test(key)).map(([key, value]) => (
-                      <div key={key}><dt className="text-xs text-muted-foreground">{key}</dt><dd>{typeof value === "object" ? JSON.stringify(value) : String(value)}</dd></div>
-                    ))}
-                  </dl>
-                ) : (
-                  <p className="text-sm text-muted-foreground">No Loan Fitness Check report is available for this lead.</p>
-                )
+              {tab === "Saarathi Assessment" ? (
+                <SaarathiAssessmentReport
+                  report={detail.fitnessReport}
+                  profile={detail.assessmentProfile}
+                  fallbackObjective={detail.objective}
+                  fallbackEmployment={detail.employmentType}
+                  converted={detail.status === "converted"}
+                />
               ) : null}
               {tab === "Journey Details" ? (
                 detail.hasCompassJourney ? (
@@ -556,67 +759,59 @@ export function DigitalLeadWorkbench() {
               ) : null}
               {tab === "Activity" ? (
                 activity.length ? (
-                  <div className="space-y-2">
+                  <div id="digital-lead-activity-panel" className="space-y-2">
                     {activity.map((row) => (
                       <div key={row.id} className="rounded-md border p-2 text-sm">
                         <p className="font-medium">{row.title}</p>
-                        <p className="text-xs text-muted-foreground">{formatWhen(row.occurredAt)}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {row.actorName?.trim() || "Team member"} · {formatWhen(row.occurredAt)}
+                        </p>
                         <p>{row.summary}</p>
                       </div>
                     ))}
                   </div>
-                ) : <p className="text-sm text-muted-foreground">No activity has been recorded yet.</p>
+                ) : <p id="digital-lead-activity-panel" className="text-sm text-muted-foreground">No activity has been recorded yet.</p>
               ) : null}
             </div>
           )}
         </section>
 
-        <section className="min-w-0 rounded-lg border bg-card p-3 lg:min-h-0 lg:overflow-y-auto">
-          <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Banker Workspace</div>
-          {!detail ? <p className="text-sm text-muted-foreground">{detailLoading || selectedKey ? "Loading banker workspace…" : "Select a lead to work it."}</p> : (
-            <div className="space-y-3">
-              {detail.opportunityHref ? (
-                <Link href={detail.opportunityHref} className="inline-flex h-9 items-center rounded-md bg-primary px-3 text-sm text-primary-foreground">
-                  Open Opportunity
-                </Link>
-              ) : null}
-              <div className="space-y-1">
-                <label className="text-xs text-muted-foreground">Assign or reassign banker</label>
-                <select value={assignee} onChange={(e) => setAssignee(e.target.value)} className="h-9 w-full rounded-md border px-2 text-xs">
-                  <option value="">Select banker</option>
-                  {users.map((user) => <option key={user.id} value={user.id}>{user.fullName}</option>)}
-                </select>
-                <button type="button" disabled={!assignee || busy} onClick={() => void act("assign", { assignedUserId: assignee })} className="h-8 rounded-md border px-2 text-xs">Assign</button>
+        <section className="hidden min-w-0 rounded-lg border bg-card lg:block lg:min-h-0 lg:overflow-y-auto">
+          {caseActionsOpen ? (
+            <div className="p-2.5">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Case Actions</div>
+                <button type="button" className="h-7 rounded-md border px-2 text-[11px]" onClick={() => setCaseActionsOpen(false)}>
+                  Collapse
+                </button>
               </div>
-              <div className="space-y-1">
-                <label className="text-xs text-muted-foreground">Record activity / discussion notes</label>
-                <textarea value={note} onChange={(e) => setNote(e.target.value)} className="min-h-20 w-full rounded-md border p-2 text-sm" />
-                <div className="flex gap-2">
-                  <button type="button" disabled={busy || !note.trim()} onClick={() => void act("activity", { remarks: note })} className="h-8 rounded-md border px-2 text-xs">Record activity</button>
-                  <button type="button" disabled={busy || !note.trim()} onClick={() => void act("note", { remarks: note })} className="h-8 rounded-md border px-2 text-xs">Record notes</button>
-                </div>
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs text-muted-foreground">Schedule follow-up</label>
-                <input type="datetime-local" value={followUpDue} onChange={(e) => setFollowUpDue(e.target.value)} className="h-9 w-full rounded-md border px-2 text-xs" />
-                <textarea value={followUpNote} onChange={(e) => setFollowUpNote(e.target.value)} className="min-h-16 w-full rounded-md border p-2 text-sm" />
-                <button type="button" disabled={busy || !followUpDue || !followUpNote.trim()} onClick={() => void act("follow_up", { dueOn: followUpDue, remarks: followUpNote })} className="h-8 rounded-md border px-2 text-xs">Schedule follow-up</button>
-              </div>
-              {detail.status !== "converted" && detail.status !== "dropped" ? (
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" disabled={busy} onClick={() => void act("status", { status: "in_progress" })} className="h-8 rounded-md border px-2 text-xs">In Progress</button>
-                  <button type="button" disabled={busy} onClick={() => void act("status", { status: "on_hold", holdReason: "Temporarily postponed" })} className="h-8 rounded-md border px-2 text-xs">Place on hold</button>
-                  <button type="button" disabled={busy} onClick={() => setDropOpen(true)} className="h-8 rounded-md border px-2 text-xs">Drop lead</button>
-                  <button type="button" disabled={busy} onClick={() => setConvertOpen(true)} className="h-8 rounded-md bg-primary px-2 text-xs text-primary-foreground">Create Opportunity</button>
-                </div>
-              ) : null}
-              {detail.status === "on_hold" || detail.status === "dropped" ? (
-                <button type="button" disabled={busy} onClick={() => void act("reactivate")} className="h-8 rounded-md border px-2 text-xs">Reactivate</button>
-              ) : null}
+              {caseActions}
             </div>
+          ) : (
+            <button
+              type="button"
+              className="flex h-full w-full items-center justify-center px-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground"
+              onClick={() => setCaseActionsOpen(true)}
+              aria-label="Open Case Actions"
+            >
+              <span className="[writing-mode:vertical-rl] rotate-180">Case Actions</span>
+            </button>
           )}
         </section>
       </div>
+
+      {mobileCaseOpen ? (
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <button type="button" className="absolute inset-0 bg-black/50" aria-label="Close Case Actions" onClick={() => setMobileCaseOpen(false)} />
+          <div className="absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-x-hidden overflow-y-auto rounded-t-xl border bg-background p-3 shadow-xl">
+            <div className="mb-2 flex items-center justify-between">
+              <h2 className="text-sm font-semibold">Case Actions</h2>
+              <button type="button" className="h-8 rounded-md border px-2 text-xs" onClick={() => setMobileCaseOpen(false)}>Close</button>
+            </div>
+            {caseActions}
+          </div>
+        </div>
+      ) : null}
 
       {dropOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
@@ -635,7 +830,8 @@ export function DigitalLeadWorkbench() {
                 type="button"
                 disabled={!dropReady || busy}
                 onClick={() => {
-                  void act("drop", { reason: dropReason, remarks: dropRemarks }).then(() => {
+                  void act("drop", { reason: dropReason, remarks: dropRemarks }, "Lead dropped.").then((ok) => {
+                    if (!ok) return;
                     setDropOpen(false);
                     setDropReason("");
                     setDropRemarks("");
@@ -663,7 +859,9 @@ export function DigitalLeadWorkbench() {
                 type="button"
                 disabled={busy}
                 onClick={() => {
-                  void act("convert", { confirm: true }).then(() => setConvertOpen(false));
+                  void act("convert", { confirm: true }, "Opportunity created.").then((ok) => {
+                    if (ok) setConvertOpen(false);
+                  });
                 }}
                 className="h-9 rounded-md bg-primary px-3 text-sm text-primary-foreground"
               >

@@ -8,12 +8,12 @@ const REDACTED = "[REDACTED]" as const;
 
 /** Value-level contact patterns — emails, Indian mobiles, and telephone/landline phrases. */
 const EMAIL_VALUE_PATTERN = /\b[\w.+-]+@[\w-]+\.[\w.-]+\b/g;
-const MOBILE_VALUE_PATTERN = /(?:\+91[\s-]?)?[6-9]\d{9}\b/g;
+const MOBILE_VALUE_PATTERN = /\b(?:\+91[\s-]?)?[6-9]\d{9}\b/g;
 const TELEPHONE_PHRASE_PATTERN =
   /\b(?:tel(?:ephone)?|landline|phone(?:\s*no\.?| number)?)\s*[:#-]?\s*[\d+()\-\s]{8,}/gi;
 const LANDLINE_VALUE_PATTERN = /\b0[1-9]\d{1,3}[\s-]\d{6,8}\b/g;
 const EMAIL_VALUE_TEST = /\b[\w.+-]+@[\w-]+\.[\w.-]+\b/;
-const MOBILE_VALUE_TEST = /(?:\+91[\s-]?)?[6-9]\d{9}\b/;
+const MOBILE_VALUE_TEST = /\b(?:\+91[\s-]?)?[6-9]\d{9}\b/;
 const TELEPHONE_VALUE_TEST =
   /\b(?:tel(?:ephone)?|landline|phone(?:\s*no\.?| number)?)\s*[:#-]?\s*[\d+()\-\s]{8,}|\b0[1-9]\d{1,3}[\s-]\d{6,8}\b/;
 

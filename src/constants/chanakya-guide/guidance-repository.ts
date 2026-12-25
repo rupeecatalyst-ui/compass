@@ -104,7 +104,7 @@ export const CHANAKYA_GUIDE_REPOSITORY: ChanakyaGuideEntry[] = [
     mentorMessage:
       "Select an incoming lead once. Customer intelligence and banker actions stay on this desk.",
     detailedGuidance:
-      "Saarathi leads show the original conversation and Loan Fitness Check. COMPASS Direct leads show journey responses. Converted arrivals open the existing Opportunity. Dropping a lead requires a governed reason and written remarks.",
+      "Saarathi leads show the original conversation and Saarathi Assessment. COMPASS Direct leads show journey responses. Converted arrivals open the existing Opportunity. Dropping a lead requires a governed reason and written remarks.",
     bestPractice:
       "Do not invent attribution. If a channel or campaign was not captured, leave it Unknown / unattributed.",
     recommendedNextStep:

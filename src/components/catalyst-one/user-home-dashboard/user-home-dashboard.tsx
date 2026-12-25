@@ -57,11 +57,11 @@ function formatRoleLabel(role: string): string {
 }
 
 const SHELL_QUICK_ACTIONS = [
-  { label: "New Contact", href: ROUTES.CONTACTS, icon: Contact },
-  { label: "New Deal", href: ROUTES.MY_DEALS, icon: Briefcase },
-  { label: "Open Tasks", href: ROUTES.TASKS, icon: CheckSquare },
-  { label: "My Deals", href: ROUTES.MY_DEALS, icon: Landmark },
-  { label: "Documents", href: buildDashboardHref(ROUTES.DOCUMENT_CENTER), icon: FileStack },
+  { label: "New Contact", href: `${ROUTES.CONTACTS}?create=1`, icon: Contact },
+  { label: "New Deal", href: buildDashboardHref(ROUTES.LOAN_JOURNEY), icon: Briefcase },
+  { label: "Open Tasks", href: `${ROUTES.TASKS}?bucket=pending`, icon: CheckSquare },
+  { label: "My Deals", href: `${ROUTES.MY_DEALS}?scope=my_deals`, icon: Landmark },
+  { label: "Documents", href: ROUTES.DOCUMENT_WORKSPACE, icon: FileStack },
 ] as const;
 
 /**

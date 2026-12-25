@@ -1,8 +1,13 @@
 import { prisma } from "@server/lib/prisma";
 import { enterpriseOpportunityService } from "@server/services/enterprise-opportunity";
 import { enterpriseActivityService } from "@server/services/enterprise-activity/enterprise-activity.service";
-import { persistEnterpriseTasks } from "@server/services/enterprise-task-engine/ete-durable.store";
+import {
+  persistEnterpriseTasks,
+  saveEnterpriseTaskState,
+} from "@server/services/enterprise-task-engine/ete-durable.store";
 import { registerEteTask } from "@/lib/enterprise-task-engine/task-registry";
+import type { EteTask } from "@/types/enterprise-task-engine";
+import type { EnterpriseActivityEvent } from "@/types/enterprise-activity-registry";
 import { ETE_TASK_TYPES } from "@/constants/enterprise-task-engine/lifecycle";
 import {
   DIGITAL_COMPASS_SOURCE_CODES,
@@ -25,6 +30,7 @@ import {
   priorityLabel,
 } from "@/lib/digital-lead-workbench/lifecycle";
 import { buildContact360Href } from "@/lib/document-workspace/contact-href";
+import { projectDigitalLeadAssessmentProfile } from "@/lib/digital-lead-workbench/assessment-profile";
 import { resolveResumeJourneyHref } from "@/lib/loan-journey/adr-018-routing";
 import type {
   DigitalLeadCounts,
@@ -121,7 +127,114 @@ async function upsertOverlay(
   });
 }
 
+async function resolveActor(actor: Actor): Promise<Actor> {
+  if (actor.name?.trim()) return actor;
+  const user = await prisma.user.findUnique({
+    where: { id: actor.userId },
+    select: { firstName: true, lastName: true },
+  });
+  const name = user ? `${user.firstName} ${user.lastName}`.trim() : "";
+  return { ...actor, name: name || null };
+}
+
+function leadActivityKeys(detail: {
+  leadKey: string;
+  opportunityId?: string | null;
+  quickCompareSessionId?: string | null;
+}): Set<string> {
+  return new Set(
+    [
+      detail.leadKey,
+      detail.opportunityId ? `opp:${detail.opportunityId}` : null,
+      detail.quickCompareSessionId ? `qc:${detail.quickCompareSessionId}` : null,
+    ].filter((value): value is string => Boolean(value)),
+  );
+}
+
+function eventBelongsToLead(
+  event: EnterpriseActivityEvent,
+  detail: {
+    leadKey: string;
+    contactId?: string | null;
+    opportunityId?: string | null;
+    quickCompareSessionId?: string | null;
+  },
+): boolean {
+  const keys = leadActivityKeys(detail);
+  const payloadKey = typeof event.payload?.leadKey === "string" ? event.payload.leadKey : null;
+  if (payloadKey) return keys.has(payloadKey);
+  const sourceEventId = event.sourceEventId ?? "";
+  for (const key of keys) {
+    if (sourceEventId.startsWith(`digital-lead:${key}:`)) return true;
+  }
+  return false;
+}
+
+async function listLeadActivity(
+  organizationId: string,
+  detail: {
+    leadKey: string;
+    contactId?: string | null;
+    opportunityId?: string | null;
+    quickCompareSessionId?: string | null;
+  },
+): Promise<EnterpriseActivityEvent[]> {
+  const keys = [...leadActivityKeys(detail)];
+  const batches = await Promise.all([
+    detail.contactId
+      ? enterpriseActivityService.list({ organizationId, contactId: detail.contactId, limit: 80 })
+      : Promise.resolve([]),
+    detail.opportunityId
+      ? enterpriseActivityService.list({ organizationId, opportunityId: detail.opportunityId, limit: 80 })
+      : Promise.resolve([]),
+    ...keys.map((key) =>
+      enterpriseActivityService.list({
+        organizationId,
+        sourceEventIdStartsWith: `digital-lead:${key}:`,
+        limit: 80,
+      }),
+    ),
+  ]);
+  const byId = new Map<string, EnterpriseActivityEvent>();
+  for (const event of batches.flat()) {
+    if (eventBelongsToLead(event, detail)) byId.set(event.id, event);
+  }
+  return [...byId.values()].sort(
+    (a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime(),
+  );
+}
+
+async function pendingFollowUpFor(
+  organizationId: string,
+  detail: { leadKey: string; opportunityId?: string | null; quickCompareSessionId?: string | null },
+): Promise<DigitalLeadDetail["pendingFollowUp"]> {
+  const keys = [...leadActivityKeys(detail)].map((key) => `digital-lead-follow-up:${key}`);
+  const row = await prisma.enterpriseEngineTask.findFirst({
+    where: {
+      organizationId,
+      status: { in: ["open", "in_progress", "pending"] },
+      OR: [
+        { autoRuleId: { in: keys } },
+        ...(detail.opportunityId
+          ? [{ opportunityRef: detail.opportunityId, autoRuleId: { startsWith: "digital-lead-follow-up:" } }]
+          : []),
+      ],
+    },
+    select: { dueOn: true, taskJson: true },
+    orderBy: { dueOn: "asc" },
+  });
+  if (!row) return null;
+  const task = row.taskJson as { description?: string | null };
+  const dueOn = row.dueOn?.toISOString() ?? null;
+  return {
+    dueOn,
+    remarks: typeof task?.description === "string" ? task.description : null,
+    overdue: Boolean(row.dueOn && row.dueOn.getTime() < Date.now()),
+  };
+}
+
 async function emitActivity(input: {
+  organizationId: string;
   leadKey: string;
   title: string;
   summary: string;
@@ -130,7 +243,8 @@ async function emitActivity(input: {
   opportunityId?: string | null;
   payload?: Record<string, unknown>;
 }) {
-  await enterpriseActivityService.emitBestEffort({
+  const saved = await enterpriseActivityService.emit({
+    organizationId: input.organizationId,
     eventKind: "notes",
     sourceSystem: "manual",
     sourceEventId: `digital-lead:${input.leadKey}:${Date.now()}`,
@@ -142,6 +256,9 @@ async function emitActivity(input: {
     actorUserId: input.actor.userId,
     actorName: input.actor.name ?? null,
   });
+  if (!saved) {
+    throw httpError(503, "ACTIVITY_NOT_DURABLE", "Activity could not be persisted.");
+  }
 }
 
 function productFromObjective(objective: string | null): string {
@@ -493,7 +610,7 @@ export const digitalLeadWorkbenchService = {
         ? null
         : Number(amountRaw);
 
-    return {
+    const detail = {
       ...item,
       mobile: session?.contact?.mobilePrimary || opportunity?.primaryContactMobile || item.mobile || null,
       email: session?.contact?.personalEmail || opportunity?.primaryContactEmail || null,
@@ -514,15 +631,27 @@ export const digitalLeadWorkbenchService = {
         createdAt: row.createdAt.toISOString(),
       })),
       fitnessReport: session?.reportJson ? readJsonRecord(session.reportJson) : null,
+      assessmentProfile: session ? projectDigitalLeadAssessmentProfile(profile) : null,
       journeyAnswers: snapshot.compassAnswers ? readJsonRecord(snapshot.compassAnswers) : null,
       journeyProgress: opportunity
         ? `${opportunity.lifecycleStatus} · ${opportunity.requirementStage}`
         : null,
-      recommendations: snapshot.compassRecommendations ?? snapshot.recommendations ?? null,
+      recommendations:
+        snapshot.compassRecommendations ??
+        snapshot.recommendations ??
+        snapshot.compassRecommendationVersions ??
+        null,
       enquiryNotes: optionalText(snapshot.compassChannel) || optionalText(session?.attributionJson),
       hasSaarathiConversation: Boolean(session?.messages.length),
       hasCompassJourney: Boolean(opportunity),
+      activity: [] as EnterpriseActivityEvent[],
+      pendingFollowUp: null as DigitalLeadDetail["pendingFollowUp"],
     };
+    const [activity, pendingFollowUp] = await Promise.all([
+      listLeadActivity(organizationId, detail),
+      pendingFollowUpFor(organizationId, detail),
+    ]);
+    return { ...detail, activity, pendingFollowUp };
   },
 
   async act(
@@ -532,12 +661,18 @@ export const digitalLeadWorkbenchService = {
     body: Record<string, unknown>,
   ) {
     const detail = await this.detail(organizationId, leadKey);
+    const resolvedActor = await resolveActor(actor);
     const action = String(body.action ?? "");
     const now = new Date();
 
     if (action === "assign") {
       const assignedUserId = String(body.assignedUserId ?? "").trim();
-      if (!assignedUserId) throw httpError(400, "ASSIGNEE_REQUIRED", "Select an investment banker.");
+      if (!assignedUserId) throw httpError(400, "ASSIGNEE_REQUIRED", "Select a team member.");
+      const assignee = await prisma.user.findFirst({
+        where: { id: assignedUserId, isActive: true, role: { not: "VIEWER" } },
+        select: { id: true },
+      });
+      if (!assignee) throw httpError(400, "ASSIGNEE_INVALID", "Select an authorised internal employee.");
       await upsertOverlay(organizationId, leadKey, {
         assignedUserId,
         contactId: detail.contactId,
@@ -559,10 +694,11 @@ export const digitalLeadWorkbenchService = {
         });
       }
       await emitActivity({
+        organizationId,
         leadKey,
         title: "Digital lead assigned",
-        summary: "Investment banker assignment updated.",
-        actor,
+        summary: "Team member assignment updated.",
+        actor: resolvedActor,
         contactId: detail.contactId,
         opportunityId: detail.opportunityId,
         payload: { assignedUserId },
@@ -588,10 +724,11 @@ export const digitalLeadWorkbenchService = {
         heldAt: next === "on_hold" ? now : null,
       });
       await emitActivity({
+        organizationId,
         leadKey,
         title: "Digital lead status changed",
         summary: `Status set to ${DIGITAL_LEAD_STATUS_LABELS[next]}.`,
-        actor,
+        actor: resolvedActor,
         contactId: detail.contactId,
         opportunityId: detail.opportunityId,
         payload: { from: detail.status, to: next },
@@ -614,10 +751,11 @@ export const digitalLeadWorkbenchService = {
         firstRespondedAt: now,
       });
       await emitActivity({
+        organizationId,
         leadKey,
         title: "Digital lead reactivated",
         summary: "Governed reactivation recorded.",
-        actor,
+        actor: resolvedActor,
         contactId: detail.contactId,
         opportunityId: detail.opportunityId,
       });
@@ -635,10 +773,11 @@ export const digitalLeadWorkbenchService = {
         firstRespondedAt: now,
       });
       await emitActivity({
+        organizationId,
         leadKey,
         title: action === "note" ? "Discussion note recorded" : "Digital lead activity recorded",
         summary: remarks,
-        actor,
+        actor: resolvedActor,
         contactId: detail.contactId,
         opportunityId: detail.opportunityId,
       });
@@ -650,30 +789,56 @@ export const digitalLeadWorkbenchService = {
       const remarks = String(body.remarks ?? "").trim();
       if (!dueOn) throw httpError(400, "DUE_REQUIRED", "Follow-up date is required.");
       if (!remarks) throw httpError(400, "REMARKS_REQUIRED", "Follow-up remarks are required.");
+      const dueDate = new Date(dueOn);
+      if (Number.isNaN(dueDate.getTime())) {
+        throw httpError(400, "DUE_INVALID", "Enter a valid follow-up date and time.");
+      }
+      const dueIso = dueDate.toISOString();
       const autoRuleId = `digital-lead-follow-up:${leadKey}`;
-      const task = registerEteTask({
-        taskType: detail.opportunityId ? ETE_TASK_TYPES.OPPORTUNITY : ETE_TASK_TYPES.INDEPENDENT,
-        category: "workflow",
-        assigneeRef: detail.assignedUserId || actor.userId,
-        createdBy: actor.userId,
-        contactId: detail.contactId ?? undefined,
-        opportunityRef: detail.opportunityId ?? undefined,
-        entityKind: detail.opportunityId ? "Opportunity" : "Customer",
-        entityId: detail.opportunityId || detail.contactId || leadKey,
-        workType: "Customer Call",
-        predefinedDescription: "Call Customer",
-        title: "Digital lead follow-up",
-        description: remarks,
-        priority: "high",
-        dueOn,
-        autoRuleId,
-        systemGenerated: false,
+      const entityId = detail.opportunityId || detail.contactId || leadKey;
+      const existing = await prisma.enterpriseEngineTask.findFirst({
+        where: { organizationId, autoRuleId, entityId },
       });
-      await persistEnterpriseTasks({
-        organizationId,
-        tasks: [task],
-        businessEvent: "digital_lead_follow_up",
-      });
+      let taskId: string;
+      if (existing) {
+        const current = existing.taskJson as unknown as EteTask;
+        const updated: EteTask = {
+          ...current,
+          dueOn: dueIso,
+          description: remarks,
+          assigneeRef: detail.assignedUserId || resolvedActor.userId,
+          modifiedBy: resolvedActor.userId,
+          modifiedOn: now.toISOString(),
+          status: current.status === "completed" || current.status === "cancelled" ? "open" : current.status,
+        };
+        await saveEnterpriseTaskState(organizationId, updated);
+        taskId = existing.id;
+      } else {
+        const task = registerEteTask({
+          taskType: detail.opportunityId ? ETE_TASK_TYPES.OPPORTUNITY : ETE_TASK_TYPES.INDEPENDENT,
+          category: "workflow",
+          assigneeRef: detail.assignedUserId || resolvedActor.userId,
+          createdBy: resolvedActor.userId,
+          contactId: detail.contactId ?? undefined,
+          opportunityRef: detail.opportunityId ?? undefined,
+          entityKind: detail.opportunityId ? "Opportunity" : "Customer",
+          entityId,
+          workType: "Customer Call",
+          predefinedDescription: "Call Customer",
+          title: "Digital lead follow-up",
+          description: remarks,
+          priority: "high",
+          dueOn: dueIso,
+          autoRuleId,
+          systemGenerated: false,
+        });
+        await persistEnterpriseTasks({
+          organizationId,
+          tasks: [task],
+          businessEvent: "digital_lead_follow_up",
+        });
+        taskId = task.id;
+      }
       if (detail.status !== "converted" && detail.status !== "dropped") {
         await upsertOverlay(organizationId, leadKey, {
           workbenchStatus: "follow_up",
@@ -684,13 +849,14 @@ export const digitalLeadWorkbenchService = {
         });
       }
       await emitActivity({
+        organizationId,
         leadKey,
-        title: "Follow-up scheduled",
+        title: existing ? "Follow-up updated" : "Follow-up scheduled",
         summary: remarks,
-        actor,
+        actor: resolvedActor,
         contactId: detail.contactId,
         opportunityId: detail.opportunityId,
-        payload: { dueOn, taskId: task.id },
+        payload: { dueOn: dueIso, taskId },
       });
       return this.detail(organizationId, leadKey);
     }
@@ -728,10 +894,11 @@ export const digitalLeadWorkbenchService = {
         });
       });
       await emitActivity({
+        organizationId,
         leadKey,
         title: "Digital lead dropped",
         summary: payload.remarks,
-        actor,
+        actor: resolvedActor,
         contactId: detail.contactId,
         opportunityId: detail.opportunityId,
         payload: { reason: payload.reason },
@@ -800,10 +967,11 @@ export const digitalLeadWorkbenchService = {
           assignedUserId: detail.assignedUserId,
         });
         await emitActivity({
+          organizationId,
           leadKey: nextKey,
           title: "Digital lead converted",
           summary: "Opportunity created and linked.",
-          actor,
+          actor: resolvedActor,
           contactId: detail.contactId,
           opportunityId,
         });
