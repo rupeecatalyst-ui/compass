@@ -1,0 +1,1584 @@
+[
+  {
+    "code": "CBI_HL_SAL_001",
+    "productCode": "HOME-LOAN",
+    "label": "Central Bank of India — Home Loan — Salaried",
+    "lenderCode": "BF_CENTRAL",
+    "lenderName": "Central Bank of India",
+    "published": true,
+    "versionNumber": 1,
+    "completenessState": "complete",
+    "publicationState": "published",
+    "minRoiExact": "7",
+    "roiPercent": null,
+    "minRoiPercent": 7,
+    "rateType": "floating",
+    "benchmarkCode": "repo",
+    "minLoanAmountExact": "2500000",
+    "maxLoanAmountExact": "1000000000",
+    "minFundingAmount": 2500000,
+    "maxFundingAmount": 1000000000,
+    "maxLtvExact": null,
+    "maxLtvPercent": null,
+    "maxFoirExact": "70",
+    "maxFoirPercent": 70,
+    "maxDbrExact": "65",
+    "maxDbrPercent": 65,
+    "minCibil": 700,
+    "minAge": 21,
+    "maxAge": 75,
+    "minTenureMonths": 36,
+    "maxTenureMonths": 360,
+    "minIncomeExact": "30000",
+    "minIncomeAmount": 30000,
+    "employmentTypes": [
+      "salaried"
+    ],
+    "legalConstitutions": [
+      "individual"
+    ],
+    "residencyEligibility": [
+      "resident",
+      "nri",
+      "pio"
+    ],
+    "propertyCategories": null,
+    "propertyTypes": [
+      "not_applicable"
+    ],
+    "constructionStatuses": null,
+    "transactionTypes": [
+      "fresh",
+      "balance_transfer",
+      "top_up",
+      "bt_top_up"
+    ],
+    "incomeAssessmentMethods": [
+      "salary"
+    ],
+    "requiredDocumentTypeIds": [
+      "doc:pan",
+      "doc:aadhaar",
+      "doc:salary-slip",
+      "doc:form-16",
+      "doc:itr-optional",
+      "doc:bank-statement"
+    ],
+    "eligibleStates": [
+      "GJ",
+      "KA",
+      "MH"
+    ],
+    "policyVersionId": "cmu6urdnx000954il0e265noc",
+    "effectiveFrom": "2026-09-18T00:00:00.000Z",
+    "reviewAt": null
+  },
+  {
+    "code": "CBI_HL_SAL_001",
+    "productCode": "HOME-LOAN",
+    "label": "Central Bank of India — Home Loan — Salaried",
+    "lenderCode": "BF_CENTRAL",
+    "lenderName": "Central Bank of India",
+    "published": false,
+    "versionNumber": 2,
+    "completenessState": "incomplete",
+    "publicationState": "pending_approval",
+    "minRoiExact": "7.25",
+    "roiPercent": null,
+    "minRoiPercent": 7.25,
+    "rateType": "floating",
+    "benchmarkCode": "repo",
+    "minLoanAmountExact": "2500000",
+    "maxLoanAmountExact": "1000000000",
+    "minFundingAmount": 2500000,
+    "maxFundingAmount": 1000000000,
+    "maxLtvExact": null,
+    "maxLtvPercent": null,
+    "maxFoirExact": "70",
+    "maxFoirPercent": 70,
+    "maxDbrExact": "65",
+    "maxDbrPercent": 65,
+    "minCibil": 700,
+    "minAge": 21,
+    "maxAge": 75,
+    "minTenureMonths": 36,
+    "maxTenureMonths": 360,
+    "minIncomeExact": "30000",
+    "minIncomeAmount": 30000,
+    "employmentTypes": [
+      "salaried"
+    ],
+    "legalConstitutions": [
+      "individual"
+    ],
+    "residencyEligibility": [
+      "resident",
+      "nri",
+      "pio"
+    ],
+    "propertyCategories": [
+      "residential"
+    ],
+    "propertyTypes": [
+      "not_applicable"
+    ],
+    "constructionStatuses": [
+      "ready",
+      "under_construction"
+    ],
+    "transactionTypes": [
+      "fresh",
+      "balance_transfer",
+      "top_up",
+      "bt_top_up"
+    ],
+    "incomeAssessmentMethods": [
+      "salary"
+    ],
+    "requiredDocumentTypeIds": [
+      "doc:pan",
+      "doc:aadhaar",
+      "doc:salary-slip",
+      "doc:form-16",
+      "doc:itr-optional",
+      "doc:bank-statement"
+    ],
+    "eligibleStates": [
+      "GJ",
+      "KA",
+      "MH"
+    ],
+    "policyVersionId": "cmu6urdnx000954il0e265noc",
+    "effectiveFrom": "2026-09-18T00:00:00.000Z",
+    "reviewAt": null
+  },
+  {
+    "code": "HDFC_HL_SAL_001",
+    "productCode": "HOME-LOAN",
+    "label": "HDFC Bank — Home Loan — Salaried",
+    "lenderCode": "HDFC",
+    "lenderName": "HDFC Bank",
+    "published": true,
+    "versionNumber": 1,
+    "completenessState": "complete",
+    "publicationState": "published",
+    "minRoiExact": "7.25",
+    "roiPercent": null,
+    "minRoiPercent": 7.25,
+    "rateType": "floating",
+    "benchmarkCode": "repo",
+    "minLoanAmountExact": "2500000",
+    "maxLoanAmountExact": "1000000000",
+    "minFundingAmount": 2500000,
+    "maxFundingAmount": 1000000000,
+    "maxLtvExact": null,
+    "maxLtvPercent": null,
+    "maxFoirExact": "70",
+    "maxFoirPercent": 70,
+    "maxDbrExact": "65",
+    "maxDbrPercent": 65,
+    "minCibil": 700,
+    "minAge": 21,
+    "maxAge": 65,
+    "minTenureMonths": 36,
+    "maxTenureMonths": 300,
+    "minIncomeExact": "30000",
+    "minIncomeAmount": 30000,
+    "employmentTypes": [
+      "salaried"
+    ],
+    "legalConstitutions": [
+      "individual"
+    ],
+    "residencyEligibility": [
+      "resident",
+      "nri",
+      "pio"
+    ],
+    "propertyCategories": null,
+    "propertyTypes": [
+      "not_applicable"
+    ],
+    "constructionStatuses": null,
+    "transactionTypes": [
+      "fresh",
+      "balance_transfer",
+      "top_up",
+      "bt_top_up"
+    ],
+    "incomeAssessmentMethods": [
+      "salary"
+    ],
+    "requiredDocumentTypeIds": [
+      "doc:pan",
+      "doc:aadhaar",
+      "doc:salary-slip",
+      "doc:form-16",
+      "doc:itr-optional",
+      "doc:bank-statement"
+    ],
+    "eligibleStates": [
+      "PAN_INDIA"
+    ],
+    "policyVersionId": "cmu9nbhi6000d54i6vxmkp945",
+    "effectiveFrom": "2026-09-20T00:00:00.000Z",
+    "reviewAt": "2029-09-20T00:00:00.000Z"
+  },
+  {
+    "code": "BASE_AXIS_HOME_LOAN",
+    "productCode": "HOME_LOAN",
+    "label": "Axis Bank — Home Loan — Salaried",
+    "lenderCode": "AXIS",
+    "lenderName": "Axis Bank",
+    "published": true,
+    "versionNumber": 1,
+    "completenessState": "complete",
+    "publicationState": "published",
+    "minRoiExact": "7.45",
+    "roiPercent": null,
+    "minRoiPercent": 7.45,
+    "rateType": "floating",
+    "benchmarkCode": "repo",
+    "minLoanAmountExact": "2500000",
+    "maxLoanAmountExact": "1000000000",
+    "minFundingAmount": 2500000,
+    "maxFundingAmount": 1000000000,
+    "maxLtvExact": null,
+    "maxLtvPercent": null,
+    "maxFoirExact": "70",
+    "maxFoirPercent": 70,
+    "maxDbrExact": "65",
+    "maxDbrPercent": 65,
+    "minCibil": 700,
+    "minAge": 21,
+    "maxAge": 65,
+    "minTenureMonths": 36,
+    "maxTenureMonths": 300,
+    "minIncomeExact": "30000",
+    "minIncomeAmount": 30000,
+    "employmentTypes": [
+      "salaried"
+    ],
+    "legalConstitutions": [
+      "individual"
+    ],
+    "residencyEligibility": [
+      "resident"
+    ],
+    "propertyCategories": [
+      "residential"
+    ],
+    "propertyTypes": [],
+    "constructionStatuses": [
+      "ready",
+      "under_construction"
+    ],
+    "transactionTypes": [],
+    "incomeAssessmentMethods": [
+      "salary"
+    ],
+    "requiredDocumentTypeIds": [
+      "doc:pan",
+      "doc:aadhaar",
+      "doc:salary-slip",
+      "doc:form-16",
+      "doc:itr-optional",
+      "doc:bank-statement"
+    ],
+    "eligibleStates": [
+      "PAN_INDIA"
+    ],
+    "policyVersionId": "cmu9nbrc8001554i665gri90v",
+    "effectiveFrom": "2026-09-20T00:00:00.000Z",
+    "reviewAt": "2029-09-20T00:00:00.000Z"
+  },
+  {
+    "code": "BASE_BOI_HOME_LOAN",
+    "productCode": "HOME_LOAN",
+    "label": "Bank of India — Home Loan — Salaried",
+    "lenderCode": "BOI",
+    "lenderName": "Bank of India",
+    "published": true,
+    "versionNumber": 6,
+    "completenessState": "complete",
+    "publicationState": "published",
+    "minRoiExact": "7.25",
+    "roiPercent": 7.5,
+    "minRoiPercent": 7.25,
+    "rateType": "floating",
+    "benchmarkCode": "repo",
+    "minLoanAmountExact": "2500000",
+    "maxLoanAmountExact": "1000000000",
+    "minFundingAmount": 2500000,
+    "maxFundingAmount": 1000000000,
+    "maxLtvExact": null,
+    "maxLtvPercent": null,
+    "maxFoirExact": "70",
+    "maxFoirPercent": 70,
+    "maxDbrExact": "65",
+    "maxDbrPercent": 65,
+    "minCibil": 700,
+    "minAge": 21,
+    "maxAge": 75,
+    "minTenureMonths": 36,
+    "maxTenureMonths": 360,
+    "minIncomeExact": "30000",
+    "minIncomeAmount": 30000,
+    "employmentTypes": [
+      "salaried"
+    ],
+    "legalConstitutions": [
+      "individual"
+    ],
+    "residencyEligibility": [
+      "resident"
+    ],
+    "propertyCategories": [
+      "residential"
+    ],
+    "propertyTypes": [],
+    "constructionStatuses": [
+      "ready",
+      "under_construction"
+    ],
+    "transactionTypes": [],
+    "incomeAssessmentMethods": [
+      "salary"
+    ],
+    "requiredDocumentTypeIds": [
+      "doc:pan",
+      "doc:aadhaar",
+      "doc:salary-slip",
+      "doc:form-16",
+      "doc:itr-optional",
+      "doc:bank-statement"
+    ],
+    "eligibleStates": [
+      "PAN_INDIA"
+    ],
+    "policyVersionId": "cmu9nc65z002b54i69ns9xc5j",
+    "effectiveFrom": "2026-09-20T00:00:00.000Z",
+    "reviewAt": "2029-09-20T00:00:00.000Z"
+  },
+  {
+    "code": "BASE_BOM_HOME_LOAN",
+    "productCode": "HOME_LOAN",
+    "label": "Bank of Maharashtra — Home Loan — Salaried",
+    "lenderCode": "BOM",
+    "lenderName": "Bank of Maharashtra",
+    "published": true,
+    "versionNumber": 1,
+    "completenessState": "complete",
+    "publicationState": "published",
+    "minRoiExact": "7",
+    "roiPercent": null,
+    "minRoiPercent": 7,
+    "rateType": "floating",
+    "benchmarkCode": "repo",
+    "minLoanAmountExact": "2500000",
+    "maxLoanAmountExact": "1000000000",
+    "minFundingAmount": 2500000,
+    "maxFundingAmount": 1000000000,
+    "maxLtvExact": null,
+    "maxLtvPercent": null,
+    "maxFoirExact": "70",
+    "maxFoirPercent": 70,
+    "maxDbrExact": "65",
+    "maxDbrPercent": 65,
+    "minCibil": 700,
+    "minAge": 21,
+    "maxAge": 75,
+    "minTenureMonths": 36,
+    "maxTenureMonths": 360,
+    "minIncomeExact": "30000",
+    "minIncomeAmount": 30000,
+    "employmentTypes": [
+      "salaried"
+    ],
+    "legalConstitutions": [
+      "individual"
+    ],
+    "residencyEligibility": [
+      "resident"
+    ],
+    "propertyCategories": [
+      "residential"
+    ],
+    "propertyTypes": [],
+    "constructionStatuses": [
+      "ready",
+      "under_construction"
+    ],
+    "transactionTypes": [],
+    "incomeAssessmentMethods": [
+      "salary"
+    ],
+    "requiredDocumentTypeIds": [
+      "doc:pan",
+      "doc:aadhaar",
+      "doc:salary-slip",
+      "doc:form-16",
+      "doc:itr-optional",
+      "doc:bank-statement"
+    ],
+    "eligibleStates": [
+      "PAN_INDIA"
+    ],
+    "policyVersionId": "cmu9nc10v001x54i60wjmqmz8",
+    "effectiveFrom": "2026-09-20T00:00:00.000Z",
+    "reviewAt": "2029-09-20T00:00:00.000Z"
+  },
+  {
+    "code": "BASE_HDFC_HOME_LOAN",
+    "productCode": "HOME_LOAN",
+    "label": "HDFC — Home Loan",
+    "lenderCode": "HDFC",
+    "lenderName": "HDFC Bank",
+    "published": false,
+    "versionNumber": 1,
+    "completenessState": "incomplete",
+    "publicationState": "draft",
+    "minRoiExact": null,
+    "roiPercent": null,
+    "minRoiPercent": null,
+    "rateType": null,
+    "benchmarkCode": null,
+    "minLoanAmountExact": null,
+    "maxLoanAmountExact": null,
+    "minFundingAmount": null,
+    "maxFundingAmount": null,
+    "maxLtvExact": null,
+    "maxLtvPercent": null,
+    "maxFoirExact": null,
+    "maxFoirPercent": null,
+    "maxDbrExact": null,
+    "maxDbrPercent": null,
+    "minCibil": null,
+    "minAge": null,
+    "maxAge": null,
+    "minTenureMonths": null,
+    "maxTenureMonths": null,
+    "minIncomeExact": null,
+    "minIncomeAmount": null,
+    "employmentTypes": null,
+    "legalConstitutions": null,
+    "residencyEligibility": null,
+    "propertyCategories": null,
+    "propertyTypes": null,
+    "constructionStatuses": null,
+    "transactionTypes": null,
+    "incomeAssessmentMethods": null,
+    "requiredDocumentTypeIds": null,
+    "eligibleStates": null,
+    "policyVersionId": null,
+    "effectiveFrom": null,
+    "reviewAt": null
+  },
+  {
+    "code": "BASE_HSBC_HOME_LOAN",
+    "productCode": "HOME_LOAN",
+    "label": "HSBC Bank — Home Loan — Salaried",
+    "lenderCode": "HSBC",
+    "lenderName": "HSBC Bank",
+    "published": false,
+    "versionNumber": 1,
+    "completenessState": "complete",
+    "publicationState": "superseded",
+    "minRoiExact": "7.1",
+    "roiPercent": null,
+    "minRoiPercent": 7.1,
+    "rateType": "floating",
+    "benchmarkCode": "repo",
+    "minLoanAmountExact": "2500000",
+    "maxLoanAmountExact": "250000000",
+    "minFundingAmount": 2500000,
+    "maxFundingAmount": 250000000,
+    "maxLtvExact": null,
+    "maxLtvPercent": null,
+    "maxFoirExact": "70",
+    "maxFoirPercent": 70,
+    "maxDbrExact": "65",
+    "maxDbrPercent": 65,
+    "minCibil": 700,
+    "minAge": 21,
+    "maxAge": 65,
+    "minTenureMonths": 36,
+    "maxTenureMonths": 240,
+    "minIncomeExact": "30000",
+    "minIncomeAmount": 30000,
+    "employmentTypes": [
+      "salaried"
+    ],
+    "legalConstitutions": [
+      "individual"
+    ],
+    "residencyEligibility": [
+      "resident"
+    ],
+    "propertyCategories": [
+      "residential"
+    ],
+    "propertyTypes": [],
+    "constructionStatuses": [
+      "ready",
+      "under_construction"
+    ],
+    "transactionTypes": [],
+    "incomeAssessmentMethods": [
+      "salary"
+    ],
+    "requiredDocumentTypeIds": [
+      "doc:pan",
+      "doc:aadhaar",
+      "doc:salary-slip",
+      "doc:form-16",
+      "doc:itr-optional",
+      "doc:bank-statement"
+    ],
+    "eligibleStates": [
+      "PAN_INDIA"
+    ],
+    "policyVersionId": "cmu9nbme1000r54i64lfr99hk",
+    "effectiveFrom": "2026-09-20T00:00:00.000Z",
+    "reviewAt": "2029-09-20T00:00:00.000Z"
+  },
+  {
+    "code": "BASE_HSBC_HOME_LOAN",
+    "productCode": "HOME_LOAN",
+    "label": "HSBC Bank — Home Loan — Salaried",
+    "lenderCode": "HSBC",
+    "lenderName": "HSBC Bank",
+    "published": false,
+    "versionNumber": 2,
+    "completenessState": "complete",
+    "publicationState": "superseded",
+    "minRoiExact": "7.25",
+    "roiPercent": null,
+    "minRoiPercent": 7.25,
+    "rateType": "floating",
+    "benchmarkCode": "repo",
+    "minLoanAmountExact": "2500000",
+    "maxLoanAmountExact": "250000000",
+    "minFundingAmount": 2500000,
+    "maxFundingAmount": 250000000,
+    "maxLtvExact": null,
+    "maxLtvPercent": null,
+    "maxFoirExact": "70",
+    "maxFoirPercent": 70,
+    "maxDbrExact": "65",
+    "maxDbrPercent": 65,
+    "minCibil": 700,
+    "minAge": 21,
+    "maxAge": 65,
+    "minTenureMonths": 36,
+    "maxTenureMonths": 240,
+    "minIncomeExact": "30000",
+    "minIncomeAmount": 30000,
+    "employmentTypes": [
+      "salaried"
+    ],
+    "legalConstitutions": [
+      "individual"
+    ],
+    "residencyEligibility": [
+      "resident"
+    ],
+    "propertyCategories": [
+      "residential"
+    ],
+    "propertyTypes": [],
+    "constructionStatuses": [
+      "ready",
+      "under_construction"
+    ],
+    "transactionTypes": [],
+    "incomeAssessmentMethods": [
+      "salary"
+    ],
+    "requiredDocumentTypeIds": [
+      "doc:pan",
+      "doc:aadhaar",
+      "doc:salary-slip",
+      "doc:form-16",
+      "doc:itr-optional",
+      "doc:bank-statement"
+    ],
+    "eligibleStates": [
+      "PAN_INDIA"
+    ],
+    "policyVersionId": "cmu9nbme1000r54i64lfr99hk",
+    "effectiveFrom": "2026-09-20T00:00:00.000Z",
+    "reviewAt": "2029-09-20T00:00:00.000Z"
+  },
+  {
+    "code": "BASE_HSBC_HOME_LOAN",
+    "productCode": "HOME_LOAN",
+    "label": "HSBC Bank — Home Loan — Salaried",
+    "lenderCode": "HSBC",
+    "lenderName": "HSBC Bank",
+    "published": true,
+    "versionNumber": 3,
+    "completenessState": "complete",
+    "publicationState": "published",
+    "minRoiExact": "7.25",
+    "roiPercent": null,
+    "minRoiPercent": 7.25,
+    "rateType": "floating",
+    "benchmarkCode": "repo",
+    "minLoanAmountExact": "2500000",
+    "maxLoanAmountExact": "250000000",
+    "minFundingAmount": 2500000,
+    "maxFundingAmount": 250000000,
+    "maxLtvExact": null,
+    "maxLtvPercent": null,
+    "maxFoirExact": "70",
+    "maxFoirPercent": 70,
+    "maxDbrExact": "65",
+    "maxDbrPercent": 65,
+    "minCibil": 700,
+    "minAge": 21,
+    "maxAge": 65,
+    "minTenureMonths": 36,
+    "maxTenureMonths": 240,
+    "minIncomeExact": "30000",
+    "minIncomeAmount": 30000,
+    "employmentTypes": [
+      "salaried"
+    ],
+    "legalConstitutions": [
+      "individual"
+    ],
+    "residencyEligibility": [
+      "resident"
+    ],
+    "propertyCategories": [
+      "residential"
+    ],
+    "propertyTypes": [],
+    "constructionStatuses": [
+      "ready"
+    ],
+    "transactionTypes": [
+      "fresh"
+    ],
+    "incomeAssessmentMethods": [
+      "salary"
+    ],
+    "requiredDocumentTypeIds": [
+      "doc:pan",
+      "doc:aadhaar",
+      "doc:salary-slip",
+      "doc:form-16",
+      "doc:itr-optional",
+      "doc:bank-statement"
+    ],
+    "eligibleStates": [
+      "PAN_INDIA"
+    ],
+    "policyVersionId": "cmu9nbme1000r54i64lfr99hk",
+    "effectiveFrom": "2026-09-20T00:00:00.000Z",
+    "reviewAt": "2029-09-20T00:00:00.000Z"
+  },
+  {
+    "code": "BASE_ICICI_HOME_LOAN",
+    "productCode": "HOME_LOAN",
+    "label": "ICICI Bank — Home Loan — Salaried",
+    "lenderCode": "ICICI",
+    "lenderName": "ICICI Bank",
+    "published": true,
+    "versionNumber": 1,
+    "completenessState": "complete",
+    "publicationState": "published",
+    "minRoiExact": "7.45",
+    "roiPercent": null,
+    "minRoiPercent": 7.45,
+    "rateType": "floating",
+    "benchmarkCode": "repo",
+    "minLoanAmountExact": "2500000",
+    "maxLoanAmountExact": "1000000000",
+    "minFundingAmount": 2500000,
+    "maxFundingAmount": 1000000000,
+    "maxLtvExact": null,
+    "maxLtvPercent": null,
+    "maxFoirExact": "70",
+    "maxFoirPercent": 70,
+    "maxDbrExact": "65",
+    "maxDbrPercent": 65,
+    "minCibil": 700,
+    "minAge": 21,
+    "maxAge": 65,
+    "minTenureMonths": 36,
+    "maxTenureMonths": 300,
+    "minIncomeExact": "30000",
+    "minIncomeAmount": 30000,
+    "employmentTypes": [
+      "salaried"
+    ],
+    "legalConstitutions": [
+      "individual"
+    ],
+    "residencyEligibility": [
+      "resident"
+    ],
+    "propertyCategories": [
+      "residential"
+    ],
+    "propertyTypes": [],
+    "constructionStatuses": [
+      "ready",
+      "under_construction"
+    ],
+    "transactionTypes": [],
+    "incomeAssessmentMethods": [
+      "salary"
+    ],
+    "requiredDocumentTypeIds": [
+      "doc:pan",
+      "doc:aadhaar",
+      "doc:salary-slip",
+      "doc:form-16",
+      "doc:itr-optional",
+      "doc:bank-statement"
+    ],
+    "eligibleStates": [
+      "PAN_INDIA"
+    ],
+    "policyVersionId": "cmu9nbw60001j54i67xa1bemz",
+    "effectiveFrom": "2026-09-20T00:00:00.000Z",
+    "reviewAt": "2029-09-20T00:00:00.000Z"
+  },
+  {
+    "code": "BASE_SARASWAT_HOME_LOAN",
+    "productCode": "HOME_LOAN",
+    "label": "Saraswat Co-operative Bank — Home Loan — Salaried",
+    "lenderCode": "SARASWAT",
+    "lenderName": "Saraswat Cooperative Bank",
+    "published": true,
+    "versionNumber": 1,
+    "completenessState": "complete",
+    "publicationState": "published",
+    "minRoiExact": "7.75",
+    "roiPercent": null,
+    "minRoiPercent": 7.75,
+    "rateType": "floating",
+    "benchmarkCode": "repo",
+    "minLoanAmountExact": "2500000",
+    "maxLoanAmountExact": "100000000",
+    "minFundingAmount": 2500000,
+    "maxFundingAmount": 100000000,
+    "maxLtvExact": null,
+    "maxLtvPercent": null,
+    "maxFoirExact": "70",
+    "maxFoirPercent": 70,
+    "maxDbrExact": "65",
+    "maxDbrPercent": 65,
+    "minCibil": 650,
+    "minAge": 21,
+    "maxAge": 65,
+    "minTenureMonths": 36,
+    "maxTenureMonths": 240,
+    "minIncomeExact": "30000",
+    "minIncomeAmount": 30000,
+    "employmentTypes": [
+      "salaried"
+    ],
+    "legalConstitutions": [
+      "individual"
+    ],
+    "residencyEligibility": [
+      "resident"
+    ],
+    "propertyCategories": [
+      "residential"
+    ],
+    "propertyTypes": [],
+    "constructionStatuses": [
+      "ready",
+      "under_construction"
+    ],
+    "transactionTypes": [],
+    "incomeAssessmentMethods": [
+      "salary"
+    ],
+    "requiredDocumentTypeIds": [
+      "doc:pan",
+      "doc:aadhaar",
+      "doc:salary-slip",
+      "doc:form-16",
+      "doc:itr-optional",
+      "doc:bank-statement"
+    ],
+    "eligibleStates": [
+      "PAN_INDIA"
+    ],
+    "policyVersionId": "cmu9ncg5w003354i6njnko95y",
+    "effectiveFrom": "2026-09-20T00:00:00.000Z",
+    "reviewAt": "2029-09-20T00:00:00.000Z"
+  },
+  {
+    "code": "BASE_SBI_HOME_LOAN",
+    "productCode": "HOME_LOAN",
+    "label": "State Bank of India — Home Loan — Salaried",
+    "lenderCode": "SBI",
+    "lenderName": "State Bank of India",
+    "published": true,
+    "versionNumber": 1,
+    "completenessState": "complete",
+    "publicationState": "published",
+    "minRoiExact": "7.45",
+    "roiPercent": null,
+    "minRoiPercent": 7.45,
+    "rateType": "floating",
+    "benchmarkCode": "repo",
+    "minLoanAmountExact": "2500000",
+    "maxLoanAmountExact": "1000000000",
+    "minFundingAmount": 2500000,
+    "maxFundingAmount": 1000000000,
+    "maxLtvExact": null,
+    "maxLtvPercent": null,
+    "maxFoirExact": "70",
+    "maxFoirPercent": 70,
+    "maxDbrExact": "65",
+    "maxDbrPercent": 65,
+    "minCibil": 700,
+    "minAge": 21,
+    "maxAge": 75,
+    "minTenureMonths": 36,
+    "maxTenureMonths": 360,
+    "minIncomeExact": "30000",
+    "minIncomeAmount": 30000,
+    "employmentTypes": [
+      "salaried"
+    ],
+    "legalConstitutions": [
+      "individual"
+    ],
+    "residencyEligibility": [
+      "resident"
+    ],
+    "propertyCategories": [
+      "residential"
+    ],
+    "propertyTypes": [],
+    "constructionStatuses": [
+      "ready",
+      "under_construction"
+    ],
+    "transactionTypes": [],
+    "incomeAssessmentMethods": [
+      "salary"
+    ],
+    "requiredDocumentTypeIds": [
+      "doc:pan",
+      "doc:aadhaar",
+      "doc:salary-slip",
+      "doc:form-16",
+      "doc:itr-optional",
+      "doc:bank-statement"
+    ],
+    "eligibleStates": [
+      "PAN_INDIA"
+    ],
+    "policyVersionId": "cmu9ncazl002p54i6zfd4ubgi",
+    "effectiveFrom": "2026-09-20T00:00:00.000Z",
+    "reviewAt": "2029-09-20T00:00:00.000Z"
+  },
+  {
+    "code": "BASE_AXIS_HOME_LOAN_BT",
+    "productCode": "HOME_LOAN_BT",
+    "label": "Axis Bank — Home Loan Balance Transfer — Salaried",
+    "lenderCode": "AXIS",
+    "lenderName": "Axis Bank",
+    "published": true,
+    "versionNumber": 1,
+    "completenessState": "complete",
+    "publicationState": "published",
+    "minRoiExact": "7.45",
+    "roiPercent": null,
+    "minRoiPercent": 7.45,
+    "rateType": "floating",
+    "benchmarkCode": "repo",
+    "minLoanAmountExact": "2500000",
+    "maxLoanAmountExact": "1000000000",
+    "minFundingAmount": 2500000,
+    "maxFundingAmount": 1000000000,
+    "maxLtvExact": null,
+    "maxLtvPercent": null,
+    "maxFoirExact": "70",
+    "maxFoirPercent": 70,
+    "maxDbrExact": "65",
+    "maxDbrPercent": 65,
+    "minCibil": 700,
+    "minAge": 21,
+    "maxAge": 65,
+    "minTenureMonths": 36,
+    "maxTenureMonths": 300,
+    "minIncomeExact": "30000",
+    "minIncomeAmount": 30000,
+    "employmentTypes": [
+      "salaried"
+    ],
+    "legalConstitutions": [
+      "individual"
+    ],
+    "residencyEligibility": [
+      "resident"
+    ],
+    "propertyCategories": [
+      "residential"
+    ],
+    "propertyTypes": [],
+    "constructionStatuses": [
+      "ready",
+      "under_construction"
+    ],
+    "transactionTypes": [
+      "balance_transfer"
+    ],
+    "incomeAssessmentMethods": [
+      "salary"
+    ],
+    "requiredDocumentTypeIds": [
+      "doc:pan",
+      "doc:aadhaar",
+      "doc:salary-slip",
+      "doc:form-16",
+      "doc:itr-optional",
+      "doc:bank-statement"
+    ],
+    "eligibleStates": [
+      "PAN_INDIA"
+    ],
+    "policyVersionId": "cmu9nbrc8001554i665gri90v",
+    "effectiveFrom": "2026-09-20T00:00:00.000Z",
+    "reviewAt": "2029-09-20T00:00:00.000Z"
+  },
+  {
+    "code": "BASE_BOI_HOME_LOAN_BT",
+    "productCode": "HOME_LOAN_BT",
+    "label": "Bank of India — Home Loan Balance Transfer — Salaried",
+    "lenderCode": "BOI",
+    "lenderName": "Bank of India",
+    "published": true,
+    "versionNumber": 1,
+    "completenessState": "complete",
+    "publicationState": "published",
+    "minRoiExact": "7.1",
+    "roiPercent": null,
+    "minRoiPercent": 7.1,
+    "rateType": "floating",
+    "benchmarkCode": "repo",
+    "minLoanAmountExact": "2500000",
+    "maxLoanAmountExact": "1000000000",
+    "minFundingAmount": 2500000,
+    "maxFundingAmount": 1000000000,
+    "maxLtvExact": null,
+    "maxLtvPercent": null,
+    "maxFoirExact": "70",
+    "maxFoirPercent": 70,
+    "maxDbrExact": "65",
+    "maxDbrPercent": 65,
+    "minCibil": 700,
+    "minAge": 21,
+    "maxAge": 75,
+    "minTenureMonths": 36,
+    "maxTenureMonths": 360,
+    "minIncomeExact": "30000",
+    "minIncomeAmount": 30000,
+    "employmentTypes": [
+      "salaried"
+    ],
+    "legalConstitutions": [
+      "individual"
+    ],
+    "residencyEligibility": [
+      "resident"
+    ],
+    "propertyCategories": [
+      "residential"
+    ],
+    "propertyTypes": [],
+    "constructionStatuses": [
+      "ready",
+      "under_construction"
+    ],
+    "transactionTypes": [
+      "balance_transfer"
+    ],
+    "incomeAssessmentMethods": [
+      "salary"
+    ],
+    "requiredDocumentTypeIds": [
+      "doc:pan",
+      "doc:aadhaar",
+      "doc:salary-slip",
+      "doc:form-16",
+      "doc:itr-optional",
+      "doc:bank-statement"
+    ],
+    "eligibleStates": [
+      "PAN_INDIA"
+    ],
+    "policyVersionId": "cmu9nc65z002b54i69ns9xc5j",
+    "effectiveFrom": "2026-09-20T00:00:00.000Z",
+    "reviewAt": "2029-09-20T00:00:00.000Z"
+  },
+  {
+    "code": "BASE_BOM_HOME_LOAN_BT",
+    "productCode": "HOME_LOAN_BT",
+    "label": "Bank of Maharashtra — Home Loan Balance Transfer — Salaried",
+    "lenderCode": "BOM",
+    "lenderName": "Bank of Maharashtra",
+    "published": false,
+    "versionNumber": 1,
+    "completenessState": "complete",
+    "publicationState": "superseded",
+    "minRoiExact": "7",
+    "roiPercent": null,
+    "minRoiPercent": 7,
+    "rateType": "floating",
+    "benchmarkCode": "repo",
+    "minLoanAmountExact": "2500000",
+    "maxLoanAmountExact": "1000000000",
+    "minFundingAmount": 2500000,
+    "maxFundingAmount": 1000000000,
+    "maxLtvExact": null,
+    "maxLtvPercent": null,
+    "maxFoirExact": "70",
+    "maxFoirPercent": 70,
+    "maxDbrExact": "65",
+    "maxDbrPercent": 65,
+    "minCibil": 700,
+    "minAge": 21,
+    "maxAge": 75,
+    "minTenureMonths": 36,
+    "maxTenureMonths": 360,
+    "minIncomeExact": "30000",
+    "minIncomeAmount": 30000,
+    "employmentTypes": [
+      "salaried"
+    ],
+    "legalConstitutions": [
+      "individual"
+    ],
+    "residencyEligibility": [
+      "resident"
+    ],
+    "propertyCategories": [
+      "residential"
+    ],
+    "propertyTypes": [],
+    "constructionStatuses": [
+      "ready",
+      "under_construction"
+    ],
+    "transactionTypes": [
+      "balance_transfer"
+    ],
+    "incomeAssessmentMethods": [
+      "salary"
+    ],
+    "requiredDocumentTypeIds": [
+      "doc:pan",
+      "doc:aadhaar",
+      "doc:salary-slip",
+      "doc:form-16",
+      "doc:itr-optional",
+      "doc:bank-statement"
+    ],
+    "eligibleStates": [
+      "PAN_INDIA"
+    ],
+    "policyVersionId": "cmu9nc10v001x54i60wjmqmz8",
+    "effectiveFrom": "2026-09-20T00:00:00.000Z",
+    "reviewAt": "2029-09-20T00:00:00.000Z"
+  },
+  {
+    "code": "BASE_BOM_HOME_LOAN_BT",
+    "productCode": "HOME_LOAN_BT",
+    "label": "Bank of Maharashtra — Home Loan Balance Transfer — Salaried",
+    "lenderCode": "BOM",
+    "lenderName": "Bank of Maharashtra",
+    "published": true,
+    "versionNumber": 2,
+    "completenessState": "complete",
+    "publicationState": "published",
+    "minRoiExact": "7.25",
+    "roiPercent": null,
+    "minRoiPercent": 7.25,
+    "rateType": "floating",
+    "benchmarkCode": "repo",
+    "minLoanAmountExact": "2500000",
+    "maxLoanAmountExact": "1000000000",
+    "minFundingAmount": 2500000,
+    "maxFundingAmount": 1000000000,
+    "maxLtvExact": null,
+    "maxLtvPercent": null,
+    "maxFoirExact": "70",
+    "maxFoirPercent": 70,
+    "maxDbrExact": "65",
+    "maxDbrPercent": 65,
+    "minCibil": 700,
+    "minAge": 21,
+    "maxAge": 75,
+    "minTenureMonths": 36,
+    "maxTenureMonths": 360,
+    "minIncomeExact": "30000",
+    "minIncomeAmount": 30000,
+    "employmentTypes": [
+      "salaried"
+    ],
+    "legalConstitutions": [
+      "individual"
+    ],
+    "residencyEligibility": [
+      "resident"
+    ],
+    "propertyCategories": [
+      "residential"
+    ],
+    "propertyTypes": [],
+    "constructionStatuses": [
+      "ready",
+      "under_construction"
+    ],
+    "transactionTypes": [
+      "balance_transfer"
+    ],
+    "incomeAssessmentMethods": [
+      "salary"
+    ],
+    "requiredDocumentTypeIds": [
+      "doc:pan",
+      "doc:aadhaar",
+      "doc:salary-slip",
+      "doc:form-16",
+      "doc:itr-optional",
+      "doc:bank-statement"
+    ],
+    "eligibleStates": [
+      "PAN_INDIA"
+    ],
+    "policyVersionId": "cmu9nc10v001x54i60wjmqmz8",
+    "effectiveFrom": "2026-09-20T00:00:00.000Z",
+    "reviewAt": "2029-09-20T00:00:00.000Z"
+  },
+  {
+    "code": "BASE_HSBC_HOME_LOAN_BT",
+    "productCode": "HOME_LOAN_BT",
+    "label": "HSBC Bank — Home Loan Balance Transfer — Salaried",
+    "lenderCode": "HSBC",
+    "lenderName": "HSBC Bank",
+    "published": true,
+    "versionNumber": 1,
+    "completenessState": "complete",
+    "publicationState": "published",
+    "minRoiExact": "7.1",
+    "roiPercent": null,
+    "minRoiPercent": 7.1,
+    "rateType": "floating",
+    "benchmarkCode": "repo",
+    "minLoanAmountExact": "2500000",
+    "maxLoanAmountExact": "250000000",
+    "minFundingAmount": 2500000,
+    "maxFundingAmount": 250000000,
+    "maxLtvExact": null,
+    "maxLtvPercent": null,
+    "maxFoirExact": "70",
+    "maxFoirPercent": 70,
+    "maxDbrExact": "65",
+    "maxDbrPercent": 65,
+    "minCibil": 700,
+    "minAge": 21,
+    "maxAge": 65,
+    "minTenureMonths": 36,
+    "maxTenureMonths": 240,
+    "minIncomeExact": "30000",
+    "minIncomeAmount": 30000,
+    "employmentTypes": [
+      "salaried"
+    ],
+    "legalConstitutions": [
+      "individual"
+    ],
+    "residencyEligibility": [
+      "resident"
+    ],
+    "propertyCategories": [
+      "residential"
+    ],
+    "propertyTypes": [],
+    "constructionStatuses": [
+      "ready",
+      "under_construction"
+    ],
+    "transactionTypes": [
+      "balance_transfer"
+    ],
+    "incomeAssessmentMethods": [
+      "salary"
+    ],
+    "requiredDocumentTypeIds": [
+      "doc:pan",
+      "doc:aadhaar",
+      "doc:salary-slip",
+      "doc:form-16",
+      "doc:itr-optional",
+      "doc:bank-statement"
+    ],
+    "eligibleStates": [
+      "PAN_INDIA"
+    ],
+    "policyVersionId": "cmu9nbme1000r54i64lfr99hk",
+    "effectiveFrom": "2026-09-20T00:00:00.000Z",
+    "reviewAt": "2029-09-20T00:00:00.000Z"
+  },
+  {
+    "code": "BASE_ICICI_HOME_LOAN_BT",
+    "productCode": "HOME_LOAN_BT",
+    "label": "ICICI Bank — Home Loan Balance Transfer — Salaried",
+    "lenderCode": "ICICI",
+    "lenderName": "ICICI Bank",
+    "published": true,
+    "versionNumber": 1,
+    "completenessState": "complete",
+    "publicationState": "published",
+    "minRoiExact": "7.45",
+    "roiPercent": null,
+    "minRoiPercent": 7.45,
+    "rateType": "floating",
+    "benchmarkCode": "repo",
+    "minLoanAmountExact": "2500000",
+    "maxLoanAmountExact": "1000000000",
+    "minFundingAmount": 2500000,
+    "maxFundingAmount": 1000000000,
+    "maxLtvExact": null,
+    "maxLtvPercent": null,
+    "maxFoirExact": "70",
+    "maxFoirPercent": 70,
+    "maxDbrExact": "65",
+    "maxDbrPercent": 65,
+    "minCibil": 700,
+    "minAge": 21,
+    "maxAge": 65,
+    "minTenureMonths": 36,
+    "maxTenureMonths": 300,
+    "minIncomeExact": "30000",
+    "minIncomeAmount": 30000,
+    "employmentTypes": [
+      "salaried"
+    ],
+    "legalConstitutions": [
+      "individual"
+    ],
+    "residencyEligibility": [
+      "resident"
+    ],
+    "propertyCategories": [
+      "residential"
+    ],
+    "propertyTypes": [],
+    "constructionStatuses": [
+      "ready",
+      "under_construction"
+    ],
+    "transactionTypes": [
+      "balance_transfer"
+    ],
+    "incomeAssessmentMethods": [
+      "salary"
+    ],
+    "requiredDocumentTypeIds": [
+      "doc:pan",
+      "doc:aadhaar",
+      "doc:salary-slip",
+      "doc:form-16",
+      "doc:itr-optional",
+      "doc:bank-statement"
+    ],
+    "eligibleStates": [
+      "PAN_INDIA"
+    ],
+    "policyVersionId": "cmu9nbw60001j54i67xa1bemz",
+    "effectiveFrom": "2026-09-20T00:00:00.000Z",
+    "reviewAt": "2029-09-20T00:00:00.000Z"
+  },
+  {
+    "code": "BASE_SARASWAT_HOME_LOAN_BT",
+    "productCode": "HOME_LOAN_BT",
+    "label": "Saraswat Co-operative Bank — Home Loan Balance Transfer — Salaried",
+    "lenderCode": "SARASWAT",
+    "lenderName": "Saraswat Cooperative Bank",
+    "published": true,
+    "versionNumber": 1,
+    "completenessState": "complete",
+    "publicationState": "published",
+    "minRoiExact": "7.75",
+    "roiPercent": null,
+    "minRoiPercent": 7.75,
+    "rateType": "floating",
+    "benchmarkCode": "repo",
+    "minLoanAmountExact": "2500000",
+    "maxLoanAmountExact": "100000000",
+    "minFundingAmount": 2500000,
+    "maxFundingAmount": 100000000,
+    "maxLtvExact": null,
+    "maxLtvPercent": null,
+    "maxFoirExact": "70",
+    "maxFoirPercent": 70,
+    "maxDbrExact": "65",
+    "maxDbrPercent": 65,
+    "minCibil": 650,
+    "minAge": 21,
+    "maxAge": 65,
+    "minTenureMonths": 36,
+    "maxTenureMonths": 240,
+    "minIncomeExact": "30000",
+    "minIncomeAmount": 30000,
+    "employmentTypes": [
+      "salaried"
+    ],
+    "legalConstitutions": [
+      "individual"
+    ],
+    "residencyEligibility": [
+      "resident"
+    ],
+    "propertyCategories": [
+      "residential"
+    ],
+    "propertyTypes": [],
+    "constructionStatuses": [
+      "ready",
+      "under_construction"
+    ],
+    "transactionTypes": [
+      "balance_transfer"
+    ],
+    "incomeAssessmentMethods": [
+      "salary"
+    ],
+    "requiredDocumentTypeIds": [
+      "doc:pan",
+      "doc:aadhaar",
+      "doc:salary-slip",
+      "doc:form-16",
+      "doc:itr-optional",
+      "doc:bank-statement"
+    ],
+    "eligibleStates": [
+      "PAN_INDIA"
+    ],
+    "policyVersionId": "cmu9ncg5w003354i6njnko95y",
+    "effectiveFrom": "2026-09-20T00:00:00.000Z",
+    "reviewAt": "2029-09-20T00:00:00.000Z"
+  },
+  {
+    "code": "BASE_SBI_HOME_LOAN_BT",
+    "productCode": "HOME_LOAN_BT",
+    "label": "State Bank of India — Home Loan Balance Transfer — Salaried",
+    "lenderCode": "SBI",
+    "lenderName": "State Bank of India",
+    "published": true,
+    "versionNumber": 1,
+    "completenessState": "complete",
+    "publicationState": "published",
+    "minRoiExact": "7.45",
+    "roiPercent": null,
+    "minRoiPercent": 7.45,
+    "rateType": "floating",
+    "benchmarkCode": "repo",
+    "minLoanAmountExact": "2500000",
+    "maxLoanAmountExact": "1000000000",
+    "minFundingAmount": 2500000,
+    "maxFundingAmount": 1000000000,
+    "maxLtvExact": null,
+    "maxLtvPercent": null,
+    "maxFoirExact": "70",
+    "maxFoirPercent": 70,
+    "maxDbrExact": "65",
+    "maxDbrPercent": 65,
+    "minCibil": 700,
+    "minAge": 21,
+    "maxAge": 75,
+    "minTenureMonths": 36,
+    "maxTenureMonths": 360,
+    "minIncomeExact": "30000",
+    "minIncomeAmount": 30000,
+    "employmentTypes": [
+      "salaried"
+    ],
+    "legalConstitutions": [
+      "individual"
+    ],
+    "residencyEligibility": [
+      "resident"
+    ],
+    "propertyCategories": [
+      "residential"
+    ],
+    "propertyTypes": [],
+    "constructionStatuses": [
+      "ready",
+      "under_construction"
+    ],
+    "transactionTypes": [
+      "balance_transfer"
+    ],
+    "incomeAssessmentMethods": [
+      "salary"
+    ],
+    "requiredDocumentTypeIds": [
+      "doc:pan",
+      "doc:aadhaar",
+      "doc:salary-slip",
+      "doc:form-16",
+      "doc:itr-optional",
+      "doc:bank-statement"
+    ],
+    "eligibleStates": [
+      "PAN_INDIA"
+    ],
+    "policyVersionId": "cmu9ncazl002p54i6zfd4ubgi",
+    "effectiveFrom": "2026-09-20T00:00:00.000Z",
+    "reviewAt": "2029-09-20T00:00:00.000Z"
+  },
+  {
+    "code": "CBI_HLBT_SAL_001",
+    "productCode": "HOME_LOAN_BT",
+    "label": "Central Bank of India — Home Loan Balance Transfer — Salaried",
+    "lenderCode": "BF_CENTRAL",
+    "lenderName": "Central Bank of India",
+    "published": true,
+    "versionNumber": 1,
+    "completenessState": "complete",
+    "publicationState": "published",
+    "minRoiExact": "7",
+    "roiPercent": null,
+    "minRoiPercent": 7,
+    "rateType": "floating",
+    "benchmarkCode": "repo",
+    "minLoanAmountExact": "2500000",
+    "maxLoanAmountExact": "1000000000",
+    "minFundingAmount": 2500000,
+    "maxFundingAmount": 1000000000,
+    "maxLtvExact": null,
+    "maxLtvPercent": null,
+    "maxFoirExact": "70",
+    "maxFoirPercent": 70,
+    "maxDbrExact": "65",
+    "maxDbrPercent": 65,
+    "minCibil": 700,
+    "minAge": 21,
+    "maxAge": 75,
+    "minTenureMonths": 36,
+    "maxTenureMonths": 360,
+    "minIncomeExact": "30000",
+    "minIncomeAmount": 30000,
+    "employmentTypes": [
+      "salaried"
+    ],
+    "legalConstitutions": [
+      "individual"
+    ],
+    "residencyEligibility": [
+      "resident",
+      "nri",
+      "pio"
+    ],
+    "propertyCategories": null,
+    "propertyTypes": [
+      "not_applicable"
+    ],
+    "constructionStatuses": null,
+    "transactionTypes": [
+      "balance_transfer"
+    ],
+    "incomeAssessmentMethods": [
+      "salary"
+    ],
+    "requiredDocumentTypeIds": [
+      "doc:pan",
+      "doc:aadhaar",
+      "doc:salary-slip",
+      "doc:form-16",
+      "doc:itr-optional",
+      "doc:bank-statement"
+    ],
+    "eligibleStates": [
+      "PAN_INDIA"
+    ],
+    "policyVersionId": "cmu6urdnx000954il0e265noc",
+    "effectiveFrom": "2026-09-20T00:00:00.000Z",
+    "reviewAt": "2029-09-20T00:00:00.000Z"
+  },
+  {
+    "code": "HDFC_HLBT_SAL_001",
+    "productCode": "HOME_LOAN_BT",
+    "label": "HDFC Bank — Home Loan Balance Transfer — Salaried",
+    "lenderCode": "HDFC",
+    "lenderName": "HDFC Bank",
+    "published": true,
+    "versionNumber": 1,
+    "completenessState": "complete",
+    "publicationState": "published",
+    "minRoiExact": "7.25",
+    "roiPercent": null,
+    "minRoiPercent": 7.25,
+    "rateType": "floating",
+    "benchmarkCode": "repo",
+    "minLoanAmountExact": "2500000",
+    "maxLoanAmountExact": "1000000000",
+    "minFundingAmount": 2500000,
+    "maxFundingAmount": 1000000000,
+    "maxLtvExact": null,
+    "maxLtvPercent": null,
+    "maxFoirExact": "70",
+    "maxFoirPercent": 70,
+    "maxDbrExact": "65",
+    "maxDbrPercent": 65,
+    "minCibil": 700,
+    "minAge": 21,
+    "maxAge": 65,
+    "minTenureMonths": 36,
+    "maxTenureMonths": 300,
+    "minIncomeExact": "30000",
+    "minIncomeAmount": 30000,
+    "employmentTypes": [
+      "salaried"
+    ],
+    "legalConstitutions": [
+      "individual"
+    ],
+    "residencyEligibility": [
+      "resident",
+      "nri",
+      "pio"
+    ],
+    "propertyCategories": null,
+    "propertyTypes": [
+      "not_applicable"
+    ],
+    "constructionStatuses": null,
+    "transactionTypes": [
+      "balance_transfer"
+    ],
+    "incomeAssessmentMethods": [
+      "salary"
+    ],
+    "requiredDocumentTypeIds": [
+      "doc:pan",
+      "doc:aadhaar",
+      "doc:salary-slip",
+      "doc:form-16",
+      "doc:itr-optional",
+      "doc:bank-statement"
+    ],
+    "eligibleStates": [
+      "PAN_INDIA"
+    ],
+    "policyVersionId": "cmu9nbhi6000d54i6vxmkp945",
+    "effectiveFrom": "2026-09-20T00:00:00.000Z",
+    "reviewAt": "2029-09-20T00:00:00.000Z"
+  }
+]

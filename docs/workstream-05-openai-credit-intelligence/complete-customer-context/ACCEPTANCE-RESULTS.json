@@ -1,0 +1,190 @@
+{
+  "opportunityId": "cmy3cuywz0011txeojlja4n83",
+  "results": [
+    {
+      "id": "LOGIN",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "CONTACT",
+      "ok": true,
+      "note": "status=201"
+    },
+    {
+      "id": "CO_CONTACT",
+      "ok": true,
+      "note": "status=201"
+    },
+    {
+      "id": "OPPORTUNITY",
+      "ok": true,
+      "note": "status=201"
+    },
+    {
+      "id": "PATCH_CONTEXT",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "UPLOAD_doc:salary_slip",
+      "ok": true,
+      "note": "status=201"
+    },
+    {
+      "id": "UPLOAD_doc:bank_statement",
+      "ok": true,
+      "note": "status=201"
+    },
+    {
+      "id": "ANALYZE",
+      "ok": true,
+      "note": "status=200 mode=live_openai"
+    },
+    {
+      "id": "MAP_EMPLOYER",
+      "ok": true,
+      "note": "contact employer mapped"
+    },
+    {
+      "id": "MAP_DESIGNATION",
+      "ok": true,
+      "note": "contact designation mapped"
+    },
+    {
+      "id": "MAP_INCOME",
+      "ok": true,
+      "note": "declared or verified income mapped"
+    },
+    {
+      "id": "MAP_OBLIGATIONS",
+      "ok": true,
+      "note": "obligations mapped"
+    },
+    {
+      "id": "MAP_TENURE",
+      "ok": true,
+      "note": "tenure mapped"
+    },
+    {
+      "id": "MAP_COAPPLICANT",
+      "ok": true,
+      "note": "co-applicant mapped"
+    },
+    {
+      "id": "MAP_SOURCE_CLASS",
+      "ok": true,
+      "note": "source class labelled"
+    },
+    {
+      "id": "NO_MOBILE",
+      "ok": true,
+      "note": "proposal excludes contact channels"
+    },
+    {
+      "id": "NO_PII_INTERNAL",
+      "ok": true,
+      "note": "internal assessment excludes contact channels"
+    },
+    {
+      "id": "NO_EMPTY_FILLER",
+      "ok": true,
+      "note": "empty sections omitted"
+    },
+    {
+      "id": "READY_WHEN_ALIGNED",
+      "ok": true,
+      "note": "ready=true"
+    },
+    {
+      "id": "REPATCH_TENURE",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "REANALYZE_VERSION",
+      "ok": true,
+      "note": "versions=2"
+    },
+    {
+      "id": "REANALYZE_LATEST_TENURE",
+      "ok": true,
+      "note": "latest tenure retrieved"
+    },
+    {
+      "id": "CONFLICT_PATCH",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "CONFLICT_FLAGGED",
+      "ok": true,
+      "note": "ready=false"
+    },
+    {
+      "id": "CONFLICT_NOT_READY",
+      "ok": true,
+      "note": "ready=false"
+    },
+    {
+      "id": "CONFLICT_INCOME_OMITTED",
+      "ok": true,
+      "note": "conflicting income omitted from lender proposal"
+    },
+    {
+      "id": "CONFLICT_APPROVE_ALLOWED",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "LENDER",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "CONFLICT_SUBMIT_BLOCKED",
+      "ok": true,
+      "note": "status=409 code=PROPOSAL_NOT_READY_FOR_LENDER"
+    },
+    {
+      "id": "SE_CONTACT",
+      "ok": true,
+      "note": "status=201"
+    },
+    {
+      "id": "SE_COMPANY",
+      "ok": true,
+      "note": "status=201"
+    },
+    {
+      "id": "SE_OPPORTUNITY",
+      "ok": true,
+      "note": "status=201"
+    },
+    {
+      "id": "SE_ANALYZE",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "SE_BUSINESS_NAME",
+      "ok": true,
+      "note": "company name mapped"
+    },
+    {
+      "id": "SE_NATURE",
+      "ok": true,
+      "note": "nature of business mapped"
+    },
+    {
+      "id": "SE_TURNOVER_OR_REVENUE",
+      "ok": true,
+      "note": "turnover or revenue mapped"
+    },
+    {
+      "id": "SE_NO_PII",
+      "ok": true,
+      "note": "self-employed proposal excludes contact channels"
+    }
+  ]
+}

@@ -67,7 +67,7 @@ export type PersonalLoanAssessment = {
     organisationClassification: FoundationCustomerFacts["organisationClassification"]["state"];
     totalWorkExperienceMonths: FoundationCustomerFacts["totalWorkExperienceMonths"]["state"];
     currentOrganisationExperienceMonths: FoundationCustomerFacts["currentOrganisationExperienceMonths"]["state"];
-    residenceClassification: FoundationCustomerFacts["residency"]["state"];
+    residenceClassification: FoundationCustomerFacts["residenceClassification"]["state"];
     city: FoundationCustomerFacts["geographyCity"]["state"];
     repaymentHistory: FoundationCustomerFacts["repaymentHistory"]["state"];
   };
@@ -167,7 +167,7 @@ function consumed(facts: FoundationCustomerFacts): PersonalLoanAssessment["consu
     organisationClassification: facts.organisationClassification.state,
     totalWorkExperienceMonths: facts.totalWorkExperienceMonths.state,
     currentOrganisationExperienceMonths: facts.currentOrganisationExperienceMonths.state,
-    residenceClassification: facts.residency.state,
+    residenceClassification: facts.residenceClassification.state,
     city: facts.geographyCity.state,
     repaymentHistory: facts.repaymentHistory.state,
   };

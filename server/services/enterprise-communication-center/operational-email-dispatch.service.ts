@@ -23,6 +23,8 @@ import { enterpriseCommunicationCenterService } from "@server/services/enterpris
 import { loadAndResolveTransactionOperationalRecipients } from "@server/services/enterprise-communication-center/recipient-router.service";
 import { enforceMandatoryInitiatingSenderCc } from "@/lib/enterprise-communication-center/initiating-sender-cc";
 import { sendOperationalSmtpMessage } from "@server/services/enterprise-communication-center/smtp-transport.service";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { enterpriseNotificationService } from "@server/services/enterprise-notification/enterprise-notification.service";
 import { loadTransactionEmailAttachments } from "./transaction-email-attachments.service";
 import { resolveAuthenticatedDocumentWorkspaceActor } from "@server/services/document-workspace/document-workspace-access.service";
@@ -117,6 +119,23 @@ function buildMessageId(sourceEventId: string): string {
   return `<c1.${token}.${Date.now()}@rupeecatalyst.com>`;
 }
 
+export function isIsolatedOperationalTransport(): boolean {
+  const isolated = process.env.ECC_OPERATIONAL_ISOLATED_TRANSPORT?.trim().toLowerCase();
+  const compass = process.env.COMPASS_OTP_TEST_TRANSPORT?.trim().toLowerCase();
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "";
+  return (
+    isolated === "true" ||
+    isolated === "isolated" ||
+    compass === "isolated" ||
+    appUrl.includes("127.0.0.1") ||
+    appUrl.includes("localhost")
+  );
+}
+
+function isolatedMailDir(): string {
+  return join(process.env.LOCALAPPDATA || process.cwd(), "c1-journey-cert", "isolated-mail");
+}
+
 export async function previewOperationalTransactionEmail(input: {
   organizationId: string;
   eventType: CustomerFacingRecipientEvent;
@@ -200,7 +219,7 @@ export async function dispatchOperationalTransactionEmail(
     });
   }
 
-  if (!isOperationalSmtpDeliveryEnabled()) {
+  if (!isIsolatedOperationalTransport() && !isOperationalSmtpDeliveryEnabled()) {
     await recordOperationalEmailActivity({
       input,
       sourceEventId,
@@ -294,6 +313,64 @@ export async function dispatchOperationalTransactionEmail(
     recipients.to = senderCc.to;
     recipients.cc = senderCc.cc;
     signatureName = initiatingUser.displayName ?? "";
+  }
+
+  if (isIsolatedOperationalTransport()) {
+    mkdirSync(isolatedMailDir(), { recursive: true });
+    const file = join(
+      isolatedMailDir(),
+      `${input.eventType}-${input.opportunityId}-${sourceEventId.replace(/[^a-zA-Z0-9._-]/g, "_")}.txt`,
+    );
+    writeFileSync(
+      file,
+      [
+        "FROM: connect@rupeecatalyst.com",
+        `TO: ${recipients.to.join(", ")}`,
+        `CC: ${recipients.cc.join(", ")}`,
+        `SUBJECT: ${subject}`,
+        "",
+        appendTransactionEmailSignature(textBody, signatureName),
+      ].join("\n"),
+      "utf8",
+    );
+    await recordOperationalEmailActivity({
+      input,
+      sourceEventId,
+      dealId,
+      kind: "email_sent",
+      title: "Email Sent",
+      summary: "Isolated transport captured operational email. Live SMTP was not used.",
+      sourceSystem,
+      payload: {
+        eventType: input.eventType,
+        deliveryStatus: "sent",
+        isolated: true,
+        senderProfileCode: "CUSTOMERS",
+        senderEmail: "connect@rupeecatalyst.com",
+        toCount: recipients.to.length,
+        ccCount: recipients.cc.length,
+        subject,
+        primaryToRole,
+      },
+    });
+    return {
+      ok: true,
+      deliveryStatus: "sent",
+      eventType: input.eventType,
+      opportunityId: input.opportunityId,
+      dealId,
+      senderProfileCode: "CUSTOMERS",
+      senderEmail: "connect@rupeecatalyst.com",
+      replyToEmail: "connect@rupeecatalyst.com",
+      to: recipients.to,
+      cc: recipients.cc,
+      subject,
+      message: "Isolated transport captured operational email.",
+      smtpResponse: "ISOLATED",
+      failureCode: null,
+      sourceEventId,
+      messageId: buildMessageId(sourceEventId),
+    };
   }
 
   const profile = await loadCustomersProfile();
@@ -482,6 +559,8 @@ export async function dispatchDocumentRequestOperationalEmail(input: {
   asReminder?: boolean;
   testSubject?: string;
   documentSummary?: string;
+  initiation?: "operator" | "system";
+  sourceEventId?: string;
 }): Promise<OperationalEmailDispatchResult> {
   const subjectTemplate = input.testSubject?.trim()
     ? input.testSubject.trim()
@@ -517,6 +596,8 @@ export async function dispatchDocumentRequestOperationalEmail(input: {
     customerDisplayName: input.customerDisplayName,
     opportunityReference: input.opportunityNumber,
     sourceSystem: "document_request",
+    initiation: input.initiation,
+    sourceEventId: input.sourceEventId,
   });
 }
 

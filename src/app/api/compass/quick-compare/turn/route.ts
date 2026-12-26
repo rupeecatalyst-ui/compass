@@ -38,3 +38,16 @@ export async function GET(request: NextRequest) {
     return compassGatewayError(404, "SESSION_NOT_FOUND", "This comparison could not be resumed.");
   }
 }
+
+export async function PATCH(request: NextRequest) {
+  const auth = assertCompassGatewayAuthorized(request);
+  if (auth instanceof Response) return auth;
+  const token = readBearerJourneyToken(request);
+  if (!token) return compassGatewayError(401, "MISSING_SESSION", "Loan Fitness Check session token is required.");
+  try {
+    const body = (await request.json().catch(() => ({}))) as { attribution?: Record<string, unknown> };
+    return compassGatewaySuccess(await quickCompareService.resume(token, body.attribution ?? body));
+  } catch {
+    return compassGatewayError(404, "SESSION_NOT_FOUND", "This comparison could not be resumed.");
+  }
+}

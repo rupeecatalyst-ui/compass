@@ -17,6 +17,30 @@ export const CIBIL_BAND_OPTIONS = [
 export type KnownCibilBand = "band_750_plus" | "band_700_749" | "band_650_699" | "band_below_650";
 export type PublicCibilAnswer = KnownCibilBand | "not_known" | "missing";
 
+/**
+ * COMPASS published journeys capture Approximate CIBIL Score codes.
+ * Governed questionnaires assess Public CIBIL bands. Map only when every
+ * score in the published band sits inside one questionnaire band.
+ */
+export function toPublicCibilBand(raw: string | null | undefined): PublicCibilAnswer | null {
+  const value = String(raw ?? "").trim();
+  if (!value) return null;
+  if (
+    value === "band_750_plus" ||
+    value === "band_700_749" ||
+    value === "band_650_699" ||
+    value === "band_below_650" ||
+    value === "not_known"
+  ) {
+    return value;
+  }
+  if (value === "750_799" || value === "800_plus") return "band_750_plus";
+  if (value === "700_749") return "band_700_749";
+  if (value === "650_699") return "band_650_699";
+  if (value === "600_649" || value === "below_600") return "band_below_650";
+  return null;
+}
+
 const BAND_BOUNDS: Record<KnownCibilBand, { min: number | null; max: number | null }> = {
   band_750_plus: { min: 750, max: null },
   band_700_749: { min: 700, max: 749 },

@@ -1,0 +1,6 @@
+{
+  "login": "http://127.0.0.1:3000/login",
+  "creditWorkbench": "http://127.0.0.1:3000/credit-workbench?opportunityId=cmy3ukpx0004ltx3se1eobsul",
+  "opportunityId": "cmy3ukpx0004ltx3se1eobsul",
+  "opportunityNumber": "OPP-2026-000040"
+}

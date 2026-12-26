@@ -10,8 +10,8 @@ export const businessLoanLanding: ProductLandingConfig = {
     subheadline:
       "Answer a few strategic questions and we'll build your Business Growth Strategy, match lenders to your cash flows, and guide your expansion with confidence.",
     valueProps: ["Executive guidance. Strategic clarity.", "Cash flow insights", "Corporate-grade lender matching"],
-    primaryCta: "Discover My Strategy",
-    primaryCtaShort: "Discover Strategy",
+    primaryCta: "Let's Begin",
+    primaryCtaShort: "Let's Begin",
     secondaryCta: "Talk To Us",
     badge: "Growth focused",
   },
@@ -86,7 +86,7 @@ export const businessLoanLanding: ProductLandingConfig = {
   finalCta: {
     headline: "Ready for a strategic business loan conversation?",
     subheadline: "No long forms. Just a few questions with Sarathi.",
-    cta: "Discover My Strategy",
+    cta: "Let's Begin",
   },
 };
 

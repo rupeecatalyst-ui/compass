@@ -85,7 +85,12 @@ export type EnterpriseOpportunityApiRecord = {
   } | null;
   createdAt?: string | null;
   updatedAt?: string | null;
+  lastActivityAt?: string | null;
+  lastActivityTitle?: string | null;
+  recentActivityTitles?: string[] | null;
   rowVersion?: number;
+  /** Journey / COMPASS answers used for governed LOD conditions. */
+  snapshot?: unknown;
 };
 
 type ApiEnvelope<T> = {

@@ -1,0 +1,140 @@
+{
+  "programmeTotal": 5,
+  "livePublishedCount": 5,
+  "latestLive": {
+    "code": "M02-BUSINESS_LOAN_UNSECURED",
+    "version": 1,
+    "productCode": "BUSINESS_LOAN_UNSECURED"
+  },
+  "liveByProduct": [
+    {
+      "code": "M02-BUSINESS_LOAN_UNSECURED",
+      "version": 1,
+      "productCode": "BUSINESS_LOAN_UNSECURED",
+      "completenessState": "complete"
+    },
+    {
+      "code": "M02-LAP",
+      "version": 1,
+      "productCode": "LAP",
+      "completenessState": "complete"
+    },
+    {
+      "code": "M02-PERSONAL_LOAN",
+      "version": 1,
+      "productCode": "PERSONAL_LOAN",
+      "completenessState": "complete"
+    },
+    {
+      "code": "M02-HOME_LOAN_BT",
+      "version": 1,
+      "productCode": "HOME_LOAN_BT",
+      "completenessState": "complete"
+    },
+    {
+      "code": "M02-HOME_LOAN",
+      "version": 1,
+      "productCode": "HOME_LOAN",
+      "completenessState": "complete"
+    }
+  ],
+  "opportunityProducts": [
+    {
+      "opportunityNumber": "OPP-2026-000010",
+      "productCode": null,
+      "productLabel": null,
+      "stamp": null
+    },
+    {
+      "opportunityNumber": "OPP-ISO-000001",
+      "productCode": null,
+      "productLabel": "Home Loan",
+      "stamp": null
+    },
+    {
+      "opportunityNumber": "OPP-2026-000011",
+      "productCode": null,
+      "productLabel": null,
+      "stamp": null
+    },
+    {
+      "opportunityNumber": "OPP-2026-000012",
+      "productCode": null,
+      "productLabel": null,
+      "stamp": null
+    },
+    {
+      "opportunityNumber": "OPP-2026-000013",
+      "productCode": null,
+      "productLabel": null,
+      "stamp": null
+    },
+    {
+      "opportunityNumber": "OPP-2026-000014",
+      "productCode": null,
+      "productLabel": null,
+      "stamp": null
+    },
+    {
+      "opportunityNumber": "OPP-LAD-DIGITAL-CONV",
+      "productCode": "HOME_LOAN",
+      "productLabel": "Home Loan",
+      "stamp": null
+    },
+    {
+      "opportunityNumber": "OPP-LAD-EMPREF-WEEK",
+      "productCode": "HOME_LOAN",
+      "productLabel": "Home Loan",
+      "stamp": null
+    },
+    {
+      "opportunityNumber": "OPP-LAD-FOREIGN-OFFLINE",
+      "productCode": "HOME_LOAN",
+      "productLabel": "Home Loan",
+      "stamp": null
+    },
+    {
+      "opportunityNumber": "OPP-LAD-REF-PREV",
+      "productCode": "HOME_LOAN",
+      "productLabel": "Home Loan",
+      "stamp": null
+    },
+    {
+      "opportunityNumber": "OPP-LAD-REF-TODAY",
+      "productCode": "HOME_LOAN",
+      "productLabel": "Home Loan",
+      "stamp": null
+    },
+    {
+      "opportunityNumber": "OPP-LAD-UNATTRIB-TODAY",
+      "productCode": "HOME_LOAN",
+      "productLabel": "Home Loan",
+      "stamp": null
+    },
+    {
+      "opportunityNumber": "OPP-LAD-UNKNOWN-TODAY",
+      "productCode": "HOME_LOAN",
+      "productLabel": "Home Loan",
+      "stamp": null
+    },
+    {
+      "opportunityNumber": "OPP-LAD-WALKIN-CAPTURED",
+      "productCode": "HOME_LOAN",
+      "productLabel": "Home Loan",
+      "stamp": null
+    },
+    {
+      "opportunityNumber": "OPP-LAD-WALKIN-MONTH",
+      "productCode": "HOME_LOAN",
+      "productLabel": "Home Loan",
+      "stamp": null
+    },
+    {
+      "opportunityNumber": "OPP-LAD-WALKIN-TODAY",
+      "productCode": "HOME_LOAN",
+      "productLabel": "Home Loan",
+      "stamp": null
+    }
+  ],
+  "dealAssociations": []
+}

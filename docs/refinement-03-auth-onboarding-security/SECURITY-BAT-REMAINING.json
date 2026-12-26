@@ -1,0 +1,72 @@
+{
+  "capturedAt": "2026-12-24T18:53:48.555Z",
+  "passed": 13,
+  "failed": 0,
+  "results": [
+    {
+      "id": "API-ACCEPT-NO-TOKEN",
+      "ok": true,
+      "note": "accept without token status=403 code=INVITATION_TOKEN_REQUIRED"
+    },
+    {
+      "id": "API-SELF-REGISTER-DENIED",
+      "ok": true,
+      "note": "unauthenticated user create status=401"
+    },
+    {
+      "id": "API-VIEWER-ESCALATION-DENIED",
+      "ok": true,
+      "note": "viewer create SUPER_ADMIN status=403"
+    },
+    {
+      "id": "API-ADMIN-INVITE-ISSUED",
+      "ok": true,
+      "note": "admin create status=201; invitation issued=true; expiry present=true; message=ok"
+    },
+    {
+      "id": "API-INVITE-PREVIEW",
+      "ok": true,
+      "note": "preview status=200; role/branch bound=true"
+    },
+    {
+      "id": "API-INVITE-TTL",
+      "ok": true,
+      "note": "invitation TTL hours=168"
+    },
+    {
+      "id": "API-INVITE-EMAIL-BOUND",
+      "ok": true,
+      "note": "mismatched email status=403"
+    },
+    {
+      "id": "API-INVITE-ACCEPT",
+      "ok": true,
+      "note": "accept status=200; role preserved=true"
+    },
+    {
+      "id": "API-INVITE-SINGLE-USE",
+      "ok": true,
+      "note": "replay status=410"
+    },
+    {
+      "id": "API-INVITE-EXPIRED",
+      "ok": true,
+      "note": "expired preview status=410"
+    },
+    {
+      "id": "API-ADMIN-LOGIN",
+      "ok": true,
+      "note": "administrator sign-in still succeeds"
+    },
+    {
+      "id": "COMPASS-ONBOARDING-HOST",
+      "ok": true,
+      "note": "COMPASS host status=200"
+    },
+    {
+      "id": "REFERRAL-ACTIVATE-ROUTE",
+      "ok": true,
+      "note": "partner activation landing status=200"
+    }
+  ]
+}

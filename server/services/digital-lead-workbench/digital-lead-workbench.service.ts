@@ -440,10 +440,12 @@ export const digitalLeadWorkbenchService = {
       const campaignId =
         optionalText(opportunity.marketingCampaignId) ||
         optionalText(snapshot.compassCampaignId) ||
-        optionalText(attribution.utm_campaign);
+        optionalText(attribution.utm_campaign) ||
+        optionalText(snapshot.utmCampaign);
       const campaignLabel =
         optionalText(opportunity.sourceCampaignLabel) ||
-        optionalText(attribution.utm_campaign);
+        optionalText(attribution.utm_campaign) ||
+        optionalText(snapshot.utmCampaign);
       const assignedUserId =
         overlay?.assignedUserId || session?.claimedByUserId || opportunity.primaryOwnerUserId || null;
       const status = deriveDigitalLeadStatus({
@@ -467,11 +469,13 @@ export const digitalLeadWorkbenchService = {
         sourceCode: opportunity.sourceCode,
       });
       const channel = resolveAcquisitionChannel({
-        utmSource: attribution.utm_source ?? snapshot.utmSource,
-        utmMedium: attribution.utm_medium ?? snapshot.utmMedium,
+        utmSource: attribution.utm_source ?? snapshot.utmSource ?? snapshot.utm_source,
+        utmMedium: attribution.utm_medium ?? snapshot.utmMedium ?? snapshot.utm_medium,
         sourceCode: opportunity.sourceCode,
         compassChannel: snapshot.compassChannel,
         campaignId,
+        gclid: attribution.gclid ?? snapshot.gclid,
+        fbclid: attribution.fbclid ?? snapshot.fbclid,
       });
       items.push({
         id: leadKey,
@@ -533,6 +537,8 @@ export const digitalLeadWorkbenchService = {
         utmSource: attribution.utm_source,
         utmMedium: attribution.utm_medium,
         campaignId,
+        gclid: attribution.gclid,
+        fbclid: attribution.fbclid,
       });
       items.push({
         id: leadKey,

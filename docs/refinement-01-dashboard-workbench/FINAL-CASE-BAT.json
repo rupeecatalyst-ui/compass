@@ -1,0 +1,65 @@
+{
+  "capturedAt": "2026-12-24T19:49:37.764Z",
+  "results": [
+    {
+      "id": "LOGIN",
+      "ok": true,
+      "note": "landed=/contacts"
+    },
+    {
+      "id": "UNCONVERTED-PIN",
+      "ok": true,
+      "note": "lead restored in URL"
+    },
+    {
+      "id": "UNCONVERTED-ACTIVITY",
+      "ok": true,
+      "note": "unique activity saved and visible"
+    },
+    {
+      "id": "UNCONVERTED-NOTE",
+      "ok": true,
+      "note": "unique note saved and visible"
+    },
+    {
+      "id": "UNCONVERTED-RELOAD",
+      "ok": true,
+      "note": "activity=true; note=true; pinned=true"
+    },
+    {
+      "id": "UNCONVERTED-LINKED-360",
+      "ok": false,
+      "note": "activity=false; note=false"
+    },
+    {
+      "id": "CONVERTED-PIN",
+      "ok": true,
+      "note": "lead restored in URL"
+    },
+    {
+      "id": "CONVERTED-ACTIVITY",
+      "ok": true,
+      "note": "unique activity saved and visible"
+    },
+    {
+      "id": "CONVERTED-NOTE",
+      "ok": true,
+      "note": "unique note saved and visible"
+    },
+    {
+      "id": "CONVERTED-RELOAD",
+      "ok": true,
+      "note": "activity=true; note=true; pinned=true"
+    },
+    {
+      "id": "CONVERTED-LINKED-OPPORTUNITY",
+      "ok": true,
+      "note": "path=/lead-information; activity=true; note=true"
+    },
+    {
+      "id": "CONVERTED-LINKED-360",
+      "ok": false,
+      "note": "activity=false; note=false"
+    }
+  ]
+}

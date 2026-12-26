@@ -1,0 +1,614 @@
+{
+  "capturedAt": "2026-12-24T20:49:20.023Z",
+  "isolated": true,
+  "openaiConfigured": false,
+  "openaiMode": null,
+  "liveAiPossible": false,
+  "lenderCount": 1,
+  "activeLenders": [
+    {
+      "code": "M02LND001",
+      "label": "Cert Synthetic Bank",
+      "lifecycleStatus": "active",
+      "operationalStatus": "active"
+    }
+  ],
+  "programmeTotal": 5,
+  "publishedLaunchCount": 5,
+  "unpublishedLaunchCount": 0,
+  "excludedProgrammeCounts": {
+    "EDUCATION_LOAN": {
+      "total": 0,
+      "published": 0
+    },
+    "WORKING_CAPITAL_SECURED": {
+      "total": 0,
+      "published": 0
+    },
+    "WORKING_CAPITAL_UNSECURED": {
+      "total": 0,
+      "published": 0
+    }
+  },
+  "productInventory": [
+    {
+      "productCode": "HOME_LOAN",
+      "programmeCount": 1,
+      "publishedCount": 1,
+      "unpublishedCount": 0,
+      "published": [
+        {
+          "code": "M02-HOME_LOAN",
+          "version": 1,
+          "lenderCode": "M02LND001",
+          "lenderLabel": "Cert Synthetic Bank",
+          "completenessState": "complete",
+          "roiPercent": 8.45,
+          "minTenureMonths": null,
+          "maxTenureMonths": 240,
+          "minFundingAmount": null,
+          "maxFundingAmount": null,
+          "maxLtvPercent": null,
+          "maxFoirPercent": 55,
+          "maxDbrPercent": null,
+          "minCibil": null,
+          "salaried": true,
+          "selfEmployed": true,
+          "employmentTypes": [
+            "salaried",
+            "self-employed"
+          ],
+          "documentOverlayCount": 0,
+          "commercialGaps": [
+            "loanLimits",
+            "ltv"
+          ]
+        }
+      ],
+      "unpublished": []
+    },
+    {
+      "productCode": "HOME_LOAN_BT",
+      "programmeCount": 1,
+      "publishedCount": 1,
+      "unpublishedCount": 0,
+      "published": [
+        {
+          "code": "M02-HOME_LOAN_BT",
+          "version": 1,
+          "lenderCode": "M02LND001",
+          "lenderLabel": "Cert Synthetic Bank",
+          "completenessState": "complete",
+          "roiPercent": 8.35,
+          "minTenureMonths": null,
+          "maxTenureMonths": 240,
+          "minFundingAmount": null,
+          "maxFundingAmount": null,
+          "maxLtvPercent": null,
+          "maxFoirPercent": 55,
+          "maxDbrPercent": null,
+          "minCibil": null,
+          "salaried": true,
+          "selfEmployed": true,
+          "employmentTypes": [
+            "salaried",
+            "self-employed"
+          ],
+          "documentOverlayCount": 0,
+          "commercialGaps": [
+            "loanLimits",
+            "ltv"
+          ]
+        }
+      ],
+      "unpublished": []
+    },
+    {
+      "productCode": "LAP",
+      "programmeCount": 1,
+      "publishedCount": 1,
+      "unpublishedCount": 0,
+      "published": [
+        {
+          "code": "M02-LAP",
+          "version": 1,
+          "lenderCode": "M02LND001",
+          "lenderLabel": "Cert Synthetic Bank",
+          "completenessState": "complete",
+          "roiPercent": 9.15,
+          "minTenureMonths": null,
+          "maxTenureMonths": 180,
+          "minFundingAmount": null,
+          "maxFundingAmount": null,
+          "maxLtvPercent": null,
+          "maxFoirPercent": 55,
+          "maxDbrPercent": null,
+          "minCibil": null,
+          "salaried": true,
+          "selfEmployed": true,
+          "employmentTypes": [
+            "salaried",
+            "self-employed"
+          ],
+          "documentOverlayCount": 0,
+          "commercialGaps": [
+            "loanLimits",
+            "ltv"
+          ]
+        }
+      ],
+      "unpublished": []
+    },
+    {
+      "productCode": "PERSONAL_LOAN",
+      "programmeCount": 1,
+      "publishedCount": 1,
+      "unpublishedCount": 0,
+      "published": [
+        {
+          "code": "M02-PERSONAL_LOAN",
+          "version": 1,
+          "lenderCode": "M02LND001",
+          "lenderLabel": "Cert Synthetic Bank",
+          "completenessState": "complete",
+          "roiPercent": 11.25,
+          "minTenureMonths": null,
+          "maxTenureMonths": 60,
+          "minFundingAmount": null,
+          "maxFundingAmount": null,
+          "maxLtvPercent": null,
+          "maxFoirPercent": 55,
+          "maxDbrPercent": null,
+          "minCibil": null,
+          "salaried": true,
+          "selfEmployed": true,
+          "employmentTypes": [
+            "salaried",
+            "self-employed"
+          ],
+          "documentOverlayCount": 0,
+          "commercialGaps": [
+            "loanLimits"
+          ]
+        }
+      ],
+      "unpublished": []
+    },
+    {
+      "productCode": "BUSINESS_LOAN_UNSECURED",
+      "programmeCount": 1,
+      "publishedCount": 1,
+      "unpublishedCount": 0,
+      "published": [
+        {
+          "code": "M02-BUSINESS_LOAN_UNSECURED",
+          "version": 1,
+          "lenderCode": "M02LND001",
+          "lenderLabel": "Cert Synthetic Bank",
+          "completenessState": "complete",
+          "roiPercent": 14.5,
+          "minTenureMonths": null,
+          "maxTenureMonths": 48,
+          "minFundingAmount": null,
+          "maxFundingAmount": null,
+          "maxLtvPercent": null,
+          "maxFoirPercent": 55,
+          "maxDbrPercent": null,
+          "minCibil": null,
+          "salaried": true,
+          "selfEmployed": true,
+          "employmentTypes": [
+            "salaried",
+            "self-employed"
+          ],
+          "documentOverlayCount": 0,
+          "commercialGaps": [
+            "loanLimits"
+          ]
+        }
+      ],
+      "unpublished": []
+    }
+  ],
+  "journeyInventory": [
+    {
+      "compassProduct": "home-loan",
+      "enterpriseProduct": "HOME_LOAN",
+      "present": false,
+      "publiclyEnabled": false,
+      "effectiveVersionNumber": null,
+      "publishedVersionCount": 0,
+      "latestVersion": null,
+      "draftPresent": false,
+      "draftStatus": null
+    },
+    {
+      "compassProduct": "home-loan-balance-transfer",
+      "enterpriseProduct": "HOME_LOAN_BT",
+      "present": false,
+      "publiclyEnabled": false,
+      "effectiveVersionNumber": null,
+      "publishedVersionCount": 0,
+      "latestVersion": null,
+      "draftPresent": false,
+      "draftStatus": null
+    },
+    {
+      "compassProduct": "loan-against-property",
+      "enterpriseProduct": "LAP",
+      "present": false,
+      "publiclyEnabled": false,
+      "effectiveVersionNumber": null,
+      "publishedVersionCount": 0,
+      "latestVersion": null,
+      "draftPresent": false,
+      "draftStatus": null
+    },
+    {
+      "compassProduct": "personal-loan",
+      "enterpriseProduct": "PERSONAL_LOAN",
+      "present": false,
+      "publiclyEnabled": false,
+      "effectiveVersionNumber": null,
+      "publishedVersionCount": 0,
+      "latestVersion": null,
+      "draftPresent": false,
+      "draftStatus": null
+    },
+    {
+      "compassProduct": "business-loan",
+      "enterpriseProduct": "BUSINESS_LOAN_UNSECURED",
+      "present": false,
+      "publiclyEnabled": false,
+      "effectiveVersionNumber": null,
+      "publishedVersionCount": 0,
+      "latestVersion": null,
+      "draftPresent": false,
+      "draftStatus": null
+    }
+  ],
+  "advantage": {
+    "schedules": 0,
+    "ranges": 0
+  },
+  "quickCompare": {
+    "sessions": 207,
+    "withReport": 74,
+    "withContact": 85,
+    "linkedOpportunity": 6,
+    "deskStates": 36
+  },
+  "opportunityCounts": [
+    {
+      "productCode": null,
+      "count": 5
+    },
+    {
+      "productCode": "HOME_LOAN_BT",
+      "count": 1
+    },
+    {
+      "productCode": "BUSINESS_LOAN_UNSECURED",
+      "count": 1
+    },
+    {
+      "productCode": "PERSONAL_LOAN",
+      "count": 1
+    },
+    {
+      "productCode": "LAP",
+      "count": 1
+    },
+    {
+      "productCode": "HOME_LOAN",
+      "count": 10
+    }
+  ],
+  "http": {
+    "home-loan": {
+      "landing": {
+        "status": 200,
+        "ok": true,
+        "location": null,
+        "bytes": 84093,
+        "hasLetsBegin": false,
+        "hasOtp": false,
+        "titleHint": "Home Loan | Find Your Best Way Home | COMPASS"
+      },
+      "apply": {
+        "status": 200,
+        "ok": true,
+        "location": null,
+        "bytes": 55292,
+        "hasLetsBegin": false,
+        "hasOtp": false,
+        "titleHint": "COMPASS — Borrow Better. Invest Smarter."
+      },
+      "journeyConfig": {
+        "status": 200
+      },
+      "journeyConfigSummary": {
+        "status": 200,
+        "published": null,
+        "version": 3,
+        "questionCount": null,
+        "productCode": "home-loan",
+        "keys": [
+          "productCode",
+          "enterpriseProductCode",
+          "productLabel",
+          "transactionType",
+          "isSecured",
+          "borrowerKind",
+          "otpEnabled",
+          "mobileCapture",
+          "otpVerification",
+          "requestedAmountMax",
+          "requestedAmountMaxLabel",
+          "configVersion",
+          "fields",
+          "stages",
+          "journeyVersion",
+          "journeyStages",
+          "advantageEnabled",
+          "consentVersion",
+          "confirmation",
+          "dtoSource"
+        ]
+      }
+    },
+    "home-loan-balance-transfer": {
+      "landing": {
+        "status": 200,
+        "ok": true,
+        "location": null,
+        "bytes": 84362,
+        "hasLetsBegin": false,
+        "hasOtp": false,
+        "titleHint": "Home Loan | Find Your Best Way Home | COMPASS"
+      },
+      "apply": {
+        "status": 200,
+        "ok": true,
+        "location": null,
+        "bytes": 55360,
+        "hasLetsBegin": false,
+        "hasOtp": false,
+        "titleHint": "COMPASS — Borrow Better. Invest Smarter."
+      },
+      "journeyConfig": {
+        "status": 200
+      },
+      "journeyConfigSummary": {
+        "status": 200,
+        "published": null,
+        "version": 3,
+        "questionCount": null,
+        "productCode": "home-loan-balance-transfer",
+        "keys": [
+          "productCode",
+          "enterpriseProductCode",
+          "productLabel",
+          "transactionType",
+          "isSecured",
+          "borrowerKind",
+          "otpEnabled",
+          "mobileCapture",
+          "otpVerification",
+          "requestedAmountMax",
+          "requestedAmountMaxLabel",
+          "configVersion",
+          "fields",
+          "stages",
+          "journeyVersion",
+          "journeyStages",
+          "advantageEnabled",
+          "consentVersion",
+          "confirmation",
+          "dtoSource"
+        ]
+      }
+    },
+    "loan-against-property": {
+      "landing": {
+        "status": 200,
+        "ok": true,
+        "location": null,
+        "bytes": 146925,
+        "hasLetsBegin": false,
+        "hasOtp": false,
+        "titleHint": "Loan Against Property Coach | COMPASS"
+      },
+      "apply": {
+        "status": 200,
+        "ok": true,
+        "location": null,
+        "bytes": 55339,
+        "hasLetsBegin": false,
+        "hasOtp": false,
+        "titleHint": "COMPASS — Borrow Better. Invest Smarter."
+      },
+      "journeyConfig": {
+        "status": 200
+      },
+      "journeyConfigSummary": {
+        "status": 200,
+        "published": null,
+        "version": 3,
+        "questionCount": null,
+        "productCode": "loan-against-property",
+        "keys": [
+          "productCode",
+          "enterpriseProductCode",
+          "productLabel",
+          "transactionType",
+          "isSecured",
+          "borrowerKind",
+          "otpEnabled",
+          "mobileCapture",
+          "otpVerification",
+          "requestedAmountMax",
+          "requestedAmountMaxLabel",
+          "configVersion",
+          "fields",
+          "stages",
+          "journeyVersion",
+          "journeyStages",
+          "advantageEnabled",
+          "consentVersion",
+          "confirmation",
+          "dtoSource"
+        ]
+      }
+    },
+    "personal-loan": {
+      "landing": {
+        "status": 200,
+        "ok": true,
+        "location": null,
+        "bytes": 148702,
+        "hasLetsBegin": false,
+        "hasOtp": false,
+        "titleHint": "Personal Loan Coach | COMPASS"
+      },
+      "apply": {
+        "status": 200,
+        "ok": true,
+        "location": null,
+        "bytes": 55308,
+        "hasLetsBegin": false,
+        "hasOtp": false,
+        "titleHint": "COMPASS — Borrow Better. Invest Smarter."
+      },
+      "journeyConfig": {
+        "status": 200
+      },
+      "journeyConfigSummary": {
+        "status": 200,
+        "published": null,
+        "version": 3,
+        "questionCount": null,
+        "productCode": "personal-loan",
+        "keys": [
+          "productCode",
+          "enterpriseProductCode",
+          "productLabel",
+          "transactionType",
+          "isSecured",
+          "borrowerKind",
+          "otpEnabled",
+          "mobileCapture",
+          "otpVerification",
+          "requestedAmountMax",
+          "requestedAmountMaxLabel",
+          "configVersion",
+          "fields",
+          "stages",
+          "journeyVersion",
+          "journeyStages",
+          "advantageEnabled",
+          "consentVersion",
+          "confirmation",
+          "dtoSource"
+        ]
+      }
+    },
+    "business-loan": {
+      "landing": {
+        "status": 200,
+        "ok": true,
+        "location": null,
+        "bytes": 145405,
+        "hasLetsBegin": false,
+        "hasOtp": false,
+        "titleHint": "Unsecured Business Loan Coach | COMPASS"
+      },
+      "apply": {
+        "status": 200,
+        "ok": true,
+        "location": null,
+        "bytes": 55308,
+        "hasLetsBegin": false,
+        "hasOtp": false,
+        "titleHint": "COMPASS — Borrow Better. Invest Smarter."
+      },
+      "journeyConfig": {
+        "status": 200
+      },
+      "journeyConfigSummary": {
+        "status": 200,
+        "published": null,
+        "version": 3,
+        "questionCount": null,
+        "productCode": "business-loan",
+        "keys": [
+          "productCode",
+          "enterpriseProductCode",
+          "productLabel",
+          "transactionType",
+          "isSecured",
+          "borrowerKind",
+          "otpEnabled",
+          "mobileCapture",
+          "otpVerification",
+          "requestedAmountMax",
+          "requestedAmountMaxLabel",
+          "configVersion",
+          "fields",
+          "stages",
+          "journeyVersion",
+          "journeyStages",
+          "advantageEnabled",
+          "consentVersion",
+          "confirmation",
+          "dtoSource"
+        ]
+      }
+    },
+    "quickCompare": {
+      "status": 200,
+      "ok": true,
+      "location": null,
+      "bytes": 50455,
+      "hasLetsBegin": false,
+      "hasOtp": false,
+      "titleHint": "Loan Fitness Check | COMPASS"
+    },
+    "compassHome": {
+      "status": 200,
+      "ok": true,
+      "location": null,
+      "bytes": 96783,
+      "hasLetsBegin": false,
+      "hasOtp": false,
+      "titleHint": "Borrow Better. Invest Smarter."
+    },
+    "c1Login": {
+      "status": 200,
+      "ok": true,
+      "location": null,
+      "bytes": 30708,
+      "hasLetsBegin": false,
+      "hasOtp": false,
+      "titleHint": "Sign In · Catalyst One | Catalyst One"
+    },
+    "educationApply": {
+      "status": 200,
+      "ok": true,
+      "location": null,
+      "bytes": 55311,
+      "hasLetsBegin": false,
+      "hasOtp": false,
+      "titleHint": "COMPASS — Borrow Better. Invest Smarter."
+    },
+    "workingCapitalApply": {
+      "status": 200,
+      "ok": true,
+      "location": null,
+      "bytes": 55316,
+      "hasLetsBegin": false,
+      "hasOtp": false,
+      "titleHint": "COMPASS — Borrow Better. Invest Smarter."
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "metric": "operational three-panel share of viewport height",
+  "formula": "(max(panel bottoms) - min(panel tops)) / window.innerHeight",
+  "rowShareFormula": "panel width / sum of visible panel widths",
+  "targetOperationalShare": 70,
+  "targetRowShares": "25 / 55 / 20",
+  "after": {
+    "desktop-1280": { "operationalShare": 73.1, "height": "585/800", "rowShares": "25.4/54.2/20.3", "aligned": true },
+    "laptop-1366": { "operationalShare": 72.0, "height": "553/768", "rowShares": "25.4/54.3/20.3", "aligned": true },
+    "desktop-1440-dark": { "operationalShare": 79.1, "height": "712/900", "rowShares": "25.4/54.3/20.3", "aligned": true },
+    "desktop-1440-light": { "operationalShare": 79.1, "height": "712/900", "rowShares": "25.4/54.3/20.3", "aligned": true },
+    "desktop-1920": { "operationalShare": 82.5, "height": "892/1080", "rowShares": "25.3/54.4/20.3", "aligned": true }
+  },
+  "notes": [
+    "Desktop measurements were taken from live isolated 127.0.0.1:3000 after Case Actions layout.",
+    "Mobile stacked layout is not a three-panel row; mobile evidence is screenshots plus MOBILE_BAT_SUMMARY pass=36 fail=0."
+  ]
+}

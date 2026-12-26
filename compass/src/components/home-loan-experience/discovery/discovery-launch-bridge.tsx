@@ -34,7 +34,9 @@ export function DiscoveryLaunchBridge() {
     }
     if (!shouldAutoLaunchDiscovery()) return;
     autoLaunched.current = true;
+    const product = readProductCodeFromPathname(window.location.pathname, window.location.search);
     clearDiscoveryLaunchUrl();
+    if (!product) return;
     launchDiscovery();
   }, [launchDiscovery]);
 

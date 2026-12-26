@@ -17,11 +17,13 @@ import { deriveTeamPerformance } from "@/lib/enterprise-business-intelligence/te
 import type { EnterpriseDealApiRecord } from "@/lib/enterprise-deal/deal-api-client";
 import type { EnterpriseDealActivityTimelineEvent } from "@/lib/enterprise-deal/enterprise-deal-activity-timeline";
 import { mapEnterpriseDealToLoanFileStub } from "@/lib/enterprise-deal/map-deal-to-loan-file";
+import { buildEteOperationalReport } from "@/lib/enterprise-task-engine/reporting";
 import { deriveMissionControlEnterpriseIntelligence } from "@/lib/mission-control-enterprise-intelligence";
 import type { LoanFile } from "@/types/catalyst-one";
 import type { EbiSnapshot } from "@/types/enterprise-business-intelligence";
 import type { MissionControlEnterpriseIntelligencePack } from "@/types/mission-control-enterprise-intelligence";
-import type { EteOperationalReport } from "@/types/enterprise-task-engine";
+import type { EteTask } from "@/types/enterprise-task-engine";
+import type { MissionControlDigitalIntelligencePack } from "@/types/mission-control-digital-intelligence";
 
 export type RadarSnapshotSummary = {
   dealCount: number;
@@ -51,12 +53,23 @@ export type MissionControlExecutiveSnapshotPayload = {
   radar: ChanakyaRadarIntelligenceSnapshotPayload;
   /** CO-MC-002 — precomputed full-width executive intelligence sections. */
   intelligence?: MissionControlEnterpriseIntelligencePack;
+  digitalIntelligence?: MissionControlDigitalIntelligencePack;
   sourceModules: string[];
+  governance?: {
+    recordScope: "isolated_certification" | "governed_records";
+    eteAvailable: boolean;
+    eteTaskCount: number | null;
+    opportunityCount: number;
+    dealCount: number;
+    programmeCommercialStatus: "not_represented";
+    factsVsInterpretation: "verified_facts_plus_chanakya_interpretation";
+  };
 };
 
 export type McComposeOpportunityLite = {
   id: string;
   lifecycleStatus?: string | null;
+  requirementStage?: string | null;
   sourceCode?: string | null;
   sourceWealthPartnerId?: string | null;
   sourceContactName?: string | null;
@@ -69,18 +82,6 @@ export type McComposeOpportunityLite = {
   primaryContactName?: string | null;
   companyName?: string | null;
 };
-
-function emptyEteReport(asOf: string): EteOperationalReport {
-  return {
-    asOf,
-    completedToday: 0,
-    overdueOpen: 0,
-    averageCompletionHours: null,
-    byAssignee: [],
-    byStage: [],
-    byWorkType: [],
-  };
-}
 
 function buildRadarSummary(radar: ChanakyaRadarDashboardModel): RadarSnapshotSummary {
   const quadrantCounts: Record<string, number> = {};
@@ -111,6 +112,10 @@ export function composeMissionControlExecutiveSnapshot(input: {
   holidayCalendar?: unknown;
   /** Snapshot instant. Defaults to the time of composition. */
   asOf?: string;
+  /** Durable ETE tasks. Null means the task ledger was unavailable. */
+  eteTasks?: EteTask[] | null;
+  recordScope?: "isolated_certification" | "governed_records";
+  digitalIntelligence?: MissionControlDigitalIntelligencePack;
 }): MissionControlExecutiveSnapshotPayload {
   const asOf = input.asOf ?? new Date().toISOString();
   const timelinesByDealId = input.timelinesByDealId ?? {};
@@ -166,12 +171,24 @@ export function composeMissionControlExecutiveSnapshot(input: {
       };
     }),
   });
+  const eteAvailable = Array.isArray(input.eteTasks);
+  const eteTasks = eteAvailable ? input.eteTasks ?? [] : [];
   const ctx: EbiDataContext = {
     asOf,
     files,
     radar,
-    eteReport: emptyEteReport(asOf),
-    tasks: [],
+    eteReport: eteAvailable
+      ? buildEteOperationalReport(eteTasks)
+      : {
+          asOf,
+          completedToday: 0,
+          overdueOpen: 0,
+          averageCompletionHours: null,
+          byAssignee: [],
+          byStage: [],
+          byWorkType: [],
+        },
+    tasks: eteTasks,
     isLiveTrusted: true,
   };
 
@@ -216,6 +233,8 @@ export function composeMissionControlExecutiveSnapshot(input: {
   const intelligence = deriveMissionControlEnterpriseIntelligence({
     ebi,
     opportunities: input.opportunities ?? [],
+    eteAvailable,
+    digitalIntelligence: input.digitalIntelligence,
     deals: input.deals.map((d) => {
       const row = d as EnterpriseDealApiRecord & {
         productCode?: string | null;
@@ -253,6 +272,7 @@ export function composeMissionControlExecutiveSnapshot(input: {
     radarSummary: summary,
     radar: radarPayload,
     intelligence,
+    digitalIntelligence: input.digitalIntelligence,
     sourceModules: [
       "CO-MC-002",
       "buildChanakyaRadarDashboard",
@@ -262,7 +282,19 @@ export function composeMissionControlExecutiveSnapshot(input: {
       "EnterpriseDeal",
       "EnterpriseDealTimelineEvent",
       "EnterpriseOpportunity",
+      "Enterprise Task Engine",
+      "Digital Lead Workbench",
+      "COMPASS Journey",
       "CO-RADAR-005",
     ],
+    governance: {
+      recordScope: input.recordScope ?? "governed_records",
+      eteAvailable,
+      eteTaskCount: eteAvailable ? eteTasks.length : null,
+      opportunityCount: (input.opportunities ?? []).length,
+      dealCount: input.deals.length,
+      programmeCommercialStatus: "not_represented",
+      factsVsInterpretation: "verified_facts_plus_chanakya_interpretation",
+    },
   };
 }

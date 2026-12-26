@@ -1,6 +1,6 @@
 /**
  * CO-CHANAKYA-CREDIT-INTELLIGENCE-006 — OpenAI-compatible image vision OCR port.
- * Activates only when DOCUMENT_VISION_API_KEY or OPENAI_API_KEY is present.
+ * Activates when DOCUMENT_VISION_API_KEY, OPENAI_API_KEY, or CHANAKYA_CONVERSATION_API_KEY is present.
  * Does NOT claim scanned-PDF OCR without rasterization.
  * Never returns fabricated text.
  */

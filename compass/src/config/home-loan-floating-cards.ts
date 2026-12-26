@@ -1,7 +1,8 @@
 import { ROUTES } from "@/constants/routes";
+import { discoveryLaunchUrl } from "@/discovery-template/launch-discovery";
 
 /** Floating cards launch the COMPASS Discovery experience — not a page section. */
-export const STRATEGY_ASSESSMENT_HREF = `${ROUTES.HOME_LOAN}?discovery=launch` as const;
+export const STRATEGY_ASSESSMENT_HREF = discoveryLaunchUrl(ROUTES.HOME_LOAN);
 
 export const homeLoanFloatingCards = [
   {

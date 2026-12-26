@@ -40,6 +40,17 @@ export interface EnterpriseDocumentTypeRecord {
   modifiedBy: string;
   createdAt: string;
   updatedAt: string;
+  masterScope?: "organization" | "loan";
+  mandatory?: boolean;
+  requirementPeriod?: string | null;
+  applicableProductCodes?: string[];
+  applicableBorrowerProfiles?: string[];
+  applicableConstitutions?: string[];
+  applicabilityAllProducts?: boolean;
+  applicabilityAllBorrowerProfiles?: boolean;
+  applicabilityAllConstitutions?: boolean;
+  lodRules?: Record<string, unknown> | null;
+  customMetadata?: Record<string, unknown> | null;
 }
 
 export interface EnterpriseDocumentDefinitionRecord {
@@ -99,6 +110,17 @@ export interface CreateDocumentTypeInput {
   enabled?: boolean;
   notes?: string;
   createdBy: string;
+  masterScope?: "organization" | "loan";
+  mandatory?: boolean;
+  requirementPeriod?: string | null;
+  applicableProductCodes?: string[];
+  applicableBorrowerProfiles?: string[];
+  applicableConstitutions?: string[];
+  applicabilityAllProducts?: boolean;
+  applicabilityAllBorrowerProfiles?: boolean;
+  applicabilityAllConstitutions?: boolean;
+  lodRules?: Record<string, unknown> | null;
+  customMetadata?: Record<string, unknown> | null;
 }
 
 export interface UpdateDocumentTypeInput {
@@ -110,6 +132,17 @@ export interface UpdateDocumentTypeInput {
   enabled?: boolean;
   notes?: string | null;
   modifiedBy: string;
+  masterScope?: "organization" | "loan";
+  mandatory?: boolean;
+  requirementPeriod?: string | null;
+  applicableProductCodes?: string[];
+  applicableBorrowerProfiles?: string[];
+  applicableConstitutions?: string[];
+  applicabilityAllProducts?: boolean;
+  applicabilityAllBorrowerProfiles?: boolean;
+  applicabilityAllConstitutions?: boolean;
+  lodRules?: Record<string, unknown> | null;
+  customMetadata?: Record<string, unknown> | null;
 }
 
 export interface CreateDocumentDefinitionInput {

@@ -1,4 +1,17 @@
 import { Prisma, type RegistryStatus } from "@prisma/client";
+
+function jsonInput(value: unknown): Prisma.InputJsonValue | undefined {
+  if (value === undefined || value === null) return undefined;
+  return value as Prisma.InputJsonValue;
+}
+
+function jsonInputOrNull(
+  value: unknown,
+): Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return Prisma.JsonNull;
+  return value as Prisma.InputJsonValue;
+}
 import { prisma } from "@server/lib/prisma";
 import type {
   CreateDocumentDefinitionInput,
@@ -113,6 +126,17 @@ export class DocumentRegistryRepository {
         notes: input.notes?.trim(),
         createdBy: input.createdBy,
         modifiedBy: input.createdBy,
+        masterScope: input.masterScope ?? (code.startsWith("doc:") ? "loan" : "organization"),
+        mandatory: input.mandatory ?? false,
+        requirementPeriod: input.requirementPeriod?.trim() || null,
+        applicableProductCodes: input.applicableProductCodes ?? [],
+        applicableBorrowerProfiles: input.applicableBorrowerProfiles ?? [],
+        applicableConstitutions: input.applicableConstitutions ?? [],
+        applicabilityAllProducts: input.applicabilityAllProducts ?? false,
+        applicabilityAllBorrowerProfiles: input.applicabilityAllBorrowerProfiles ?? false,
+        applicabilityAllConstitutions: input.applicabilityAllConstitutions ?? false,
+        lodRules: jsonInput(input.lodRules),
+        customMetadata: jsonInput(input.customMetadata),
       },
     });
     return mapTypeRow(row);
@@ -130,9 +154,19 @@ export class DocumentRegistryRepository {
         enabled: input.enabled,
         notes: input.notes,
         modifiedBy: input.modifiedBy,
+        masterScope: input.masterScope,
+        mandatory: input.mandatory,
+        requirementPeriod: input.requirementPeriod,
+        applicableProductCodes: input.applicableProductCodes,
+        applicableBorrowerProfiles: input.applicableBorrowerProfiles,
+        applicableConstitutions: input.applicableConstitutions,
+        applicabilityAllProducts: input.applicabilityAllProducts,
+        applicabilityAllBorrowerProfiles: input.applicabilityAllBorrowerProfiles,
+        applicabilityAllConstitutions: input.applicabilityAllConstitutions,
+        lodRules: jsonInputOrNull(input.lodRules),
+        customMetadata: jsonInputOrNull(input.customMetadata),
         versionNumber: {
-          increment:
-            input.label || input.status || input.enabled !== undefined ? 1 : 0,
+          increment: 1,
         },
       },
     });

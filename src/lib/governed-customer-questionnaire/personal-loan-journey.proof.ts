@@ -132,7 +132,11 @@ assert.equal(assessed.recommendations.cards[1]?.matchState, "95.000000");
 assert.equal(assessed.assessments[0]?.funding.tentativeEligibleOffer, "500000.00");
 assert.equal(assessed.assessments[0]?.outcome, "fully_assessed_eligible");
 assert.equal(assessed.assessments[0]?.matchPercent, "100.000000");
-assert.equal(assessed.assessments[0]?.consumed.residenceClassification, "missing");
+assert.equal(assessed.assessments[0]?.consumed.residenceClassification, "known");
+assert.ok(
+  draft.stages.find((stage) => stage.stageId === "documents")!.sequence <
+    draft.stages.find((stage) => stage.stageId === "review")!.sequence,
+);
 
 const facts = validatePersonalLoanAnswers(base, "complete");
 assert.equal(facts.ok, true);

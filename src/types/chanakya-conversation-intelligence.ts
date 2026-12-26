@@ -65,17 +65,49 @@ export type ChanakyaGroundingBrief = {
   documentNotes: string[];
 };
 
+export type ChanakyaOpenAiFailureClass =
+  | "credential_absent"
+  | "http_error"
+  | "timeout"
+  | "empty_response"
+  | "network_error"
+  | "token_budget_exceeded";
+
+export type ChanakyaOpenAiUsage = {
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+};
+
+export type ChanakyaConversationGenerateResult = {
+  text: string | null;
+  model: string | null;
+  usage: ChanakyaOpenAiUsage | null;
+  failureClass: ChanakyaOpenAiFailureClass | null;
+  latencyMs: number;
+  httpStatus: number | null;
+};
+
 export type ChanakyaConversationModelPort = {
   generate(input: {
     systemPrompt: string;
     userPrompt: string;
     history: Array<{ role: "user" | "assistant"; text: string }>;
     signal?: AbortSignal;
+    maxTokens?: number;
   }): Promise<string | null>;
+  generateDetailed?(input: {
+    systemPrompt: string;
+    userPrompt: string;
+    history: Array<{ role: "user" | "assistant"; text: string }>;
+    signal?: AbortSignal;
+    maxTokens?: number;
+  }): Promise<ChanakyaConversationGenerateResult>;
   stream?(input: {
     systemPrompt: string;
     userPrompt: string;
     history: Array<{ role: "user" | "assistant"; text: string }>;
     signal?: AbortSignal;
+    maxTokens?: number;
   }): AsyncGenerator<string, void, void>;
 };

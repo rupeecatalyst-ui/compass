@@ -1,6 +1,7 @@
 import type { PartnerOpportunityDetailDto } from "@/types/enterprise-partner-business";
 import { normalizeEcmEmploymentTypeId } from "@/constants/enterprise-contact-master";
 import { PERSONAL_LOAN_PUBLIC_EMPLOYMENT_HIDDEN } from "@/lib/governed-customer-questionnaire/personal-loan-draft";
+import { toPublicCibilBand } from "@/lib/governed-customer-questionnaire/cibil-band";
 import { toIntegerRupees } from "@/constants/enterprise-product-master";
 
 type OpportunityRow = {
@@ -152,11 +153,20 @@ export function answersToSnapshotFields(
     if (raw == null) continue;
     const value = String(raw).trim();
     if (!value) continue;
-    if (key === "loanAmount" || key === "requestedAmountLabel") {
+    if (
+      key === "loanAmount" ||
+      key === "requestedAmountLabel" ||
+      key === "fundingRequirement" ||
+      key === "freshFunding" ||
+      key === "additionalFunding"
+    ) {
       const n = toIntegerRupees(raw);
       if (n != null) {
         requestedAmount = n;
         productFields.requestedAmountLabel = String(n);
+        if (key !== "loanAmount" && key !== "requestedAmountLabel") {
+          productFields[key] = String(n);
+        }
       } else if (key === "requestedAmountLabel") {
         productFields.requestedAmountLabel = value;
       }
@@ -187,17 +197,19 @@ export function answersToSnapshotFields(
       borrowerFields.employmentTypeCode = PERSONAL_LOAN_PUBLIC_EMPLOYMENT_HIDDEN;
       continue;
     }
-    if (key === "approxCibilScore") {
-      borrowerFields.approxCibilScore = value;
+    if (key === "approxCibilScore" || key === "cibilBand") {
+      borrowerFields.approxCibilScore = key === "approxCibilScore" ? value : borrowerFields.approxCibilScore || value;
+      borrowerFields.cibilBand = toPublicCibilBand(value) || value;
       continue;
     }
-    if (key === "monthlyIncome" || key === "monthlyIncomeLabel") {
+    if (key === "monthlyIncome" || key === "monthlyIncomeLabel" || key === "netMonthlySalary") {
       borrowerFields.monthlyIncomeLabel = value;
       continue;
     }
     if (
       key === "existingEmi" ||
       key === "existingMonthlyObligations" ||
+      key === "existingMonthlyEmi" ||
       key === "assessment:incomeAndObligations.existingMonthlyObligations"
     ) {
       borrowerFields.existingEmiLabel = value;
@@ -235,6 +247,12 @@ export function answersToSnapshotFields(
 
   if (!borrowerFields.constitution && borrowerFields.businessConstitution) {
     borrowerFields.constitution = borrowerFields.businessConstitution;
+  }
+  if (!borrowerFields.employmentTypeCode && borrowerFields.constitution) {
+    const constitution = borrowerFields.constitution.trim().toLowerCase().replace(/[\s-]+/g, "_");
+    if (constitution && constitution !== "individual") {
+      borrowerFields.employmentTypeCode = "self-employed-business";
+    }
   }
 
   if (requestedAmount == null) {

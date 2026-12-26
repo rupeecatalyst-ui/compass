@@ -120,21 +120,44 @@ export function insertGovernedPropertyCity(published: PublishedJourneyDefinition
   };
 }
 
+const HLBT_RECOMMENDATION_FIELD_IDS = new Set([
+  "occupation",
+  HOME_LOAN_AGE_FIELD_ID,
+  HOME_LOAN_RESIDENCY_FIELD_ID,
+  "repaymentTrack",
+  "delayedEmiCount",
+]);
+
+function hlbtRecommendationStage(source: PublishedJourneyDefinition): string {
+  return (
+    source.fields.find((field) => field.fieldId === "employmentTypeCode")?.stageId ??
+    source.stages.find((stage) => stage.stageId === "recommendation")?.stageId ??
+    "recommendation"
+  );
+}
+
 /** Restores the approved Home Loan age and residency questions on an HLBT book. */
 export function insertGovernedHlbtBorrowerProfile(published: PublishedJourneyDefinition): JourneyDraft {
   const source = structuredClone(published);
   const fields = source.fields.map((field) => structuredClone(field));
-  const stageId =
-    fields.find((field) => field.fieldId === "occupation")?.stageId ??
-    fields[0]?.stageId ??
-    "recommendation";
+  const stageId = hlbtRecommendationStage(source);
   const profile = v2Additions(stageId).filter((field) => field.fieldId !== HOME_LOAN_PROPERTY_CITY_FIELD_ID);
   let insertAt = fields.findIndex((field) => field.fieldId === "occupation");
   insertAt = insertAt >= 0 ? insertAt + 1 : 0;
   for (const field of profile) {
-    if (fields.some((row) => row.fieldId === field.fieldId)) continue;
+    const existing = fields.find((row) => row.fieldId === field.fieldId);
+    if (existing) {
+      existing.stageId = stageId;
+      existing.purpose = "recommendation";
+      continue;
+    }
     fields.splice(insertAt, 0, field);
     insertAt += 1;
+  }
+  for (const field of fields) {
+    if (!HLBT_RECOMMENDATION_FIELD_IDS.has(field.fieldId)) continue;
+    field.stageId = stageId;
+    field.purpose = "recommendation";
   }
   return insertGovernedPropertyCity({ ...source, fields });
 }

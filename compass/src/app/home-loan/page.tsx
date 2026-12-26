@@ -15,6 +15,16 @@ export const metadata: Metadata = {
   },
 };
 
-export default function HomeLoanPage() {
-  return <HomeLoanPageContent />;
+export default async function HomeLoanPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ product?: string | string[] }>;
+}) {
+  const params = await searchParams;
+  const product = Array.isArray(params.product) ? params.product[0] : params.product;
+  return (
+    <HomeLoanPageContent
+      launchProduct={product === "home-loan-balance-transfer" ? "home-loan-balance-transfer" : undefined}
+    />
+  );
 }

@@ -1,0 +1,131 @@
+{
+  "results": [
+    {
+      "id": "LOGIN",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "TARGETS",
+      "ok": true,
+      "note": "unconverted=true converted=true"
+    },
+    {
+      "id": "LOAD-STATE",
+      "ok": true,
+      "note": "loadingCards=0"
+    },
+    {
+      "id": "NO-HASH-LINKS",
+      "ok": true,
+      "note": "hashLinks=0"
+    },
+    {
+      "id": "QA-NEW-CONTACT",
+      "ok": true,
+      "note": "path=/contacts?create=1"
+    },
+    {
+      "id": "NEW-DEAL-NO-MINT",
+      "ok": true,
+      "note": "path=/loan-journey"
+    },
+    {
+      "id": "QA-NEW-DEAL",
+      "ok": true,
+      "note": "path=/loan-journey?entry=dashboard"
+    },
+    {
+      "id": "TASKS-PENDING",
+      "ok": true,
+      "note": "pending bucket selected"
+    },
+    {
+      "id": "QA-OPEN-TASKS",
+      "ok": true,
+      "note": "path=/tasks?bucket=pending"
+    },
+    {
+      "id": "MY-DEALS-SCOPE",
+      "ok": true,
+      "note": "scope=My Deals"
+    },
+    {
+      "id": "QA-MY-DEALS",
+      "ok": true,
+      "note": "path=/my-deals?scope=my_deals"
+    },
+    {
+      "id": "QA-DOCUMENTS",
+      "ok": true,
+      "note": "path=/document-workspace"
+    },
+    {
+      "id": "MONTH-COUNTS",
+      "ok": true,
+      "note": "digital=85 offline=5"
+    },
+    {
+      "id": "FILTER-DATE",
+      "ok": true,
+      "note": "count resolved after filter"
+    },
+    {
+      "id": "FILTER-WEEK",
+      "ok": true,
+      "note": "count resolved after filter"
+    },
+    {
+      "id": "FILTER-MONTH",
+      "ok": true,
+      "note": "count resolved after filter"
+    },
+    {
+      "id": "FILTER-CUSTOM",
+      "ok": true,
+      "note": "count resolved after filter"
+    },
+    {
+      "id": "DIGITAL-DRAWER-TERM",
+      "ok": true,
+      "note": "banker=0 assignedLabel=85 unassigned=79 rows=85"
+    },
+    {
+      "id": "DIGITAL-RECONCILE",
+      "ok": true,
+      "note": "card=85 drawer=85"
+    },
+    {
+      "id": "OFFLINE-DRAWER-TERM",
+      "ok": true,
+      "note": "banker=0 assignedLabel=5 rows=5"
+    },
+    {
+      "id": "OFFLINE-RECONCILE",
+      "ok": true,
+      "note": "card=5 drawer=5"
+    },
+    {
+      "id": "DRAWER-NAV",
+      "ok": true,
+      "note": "path=/lead-information"
+    },
+    {
+      "id": "WORKBENCH-TERM",
+      "ok": true,
+      "note": "legacyBankerLabels=0"
+    },
+    {
+      "id": "FIELD-RETAIN",
+      "ok": true,
+      "note": "retained=true"
+    },
+    {
+      "id": "CLOSURE-BAT",
+      "ok": false,
+      "note": "locator.waitFor: Timeout 180000ms exceeded.\nCall log:\n  - waiting for getByText('Activity recorded.', { exact: true }).first() to be visible\n    350 × locator resolved to hidden <p"
+    }
+  ],
+  "failed": 1,
+  "consoleErrors": 10
+}

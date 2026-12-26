@@ -1,0 +1,180 @@
+{
+  "results": [
+    {
+      "id": "COMPASS_ANSWERS_PL",
+      "ok": true,
+      "note": "status=200 code=none"
+    },
+    {
+      "id": "COMPASS_LOD_PL",
+      "ok": true,
+      "note": "count=9 missing=none unexpected=none"
+    },
+    {
+      "id": "COMPASS_ANSWERS_HL",
+      "ok": true,
+      "note": "status=200 code=none"
+    },
+    {
+      "id": "COMPASS_LOD_HL",
+      "ok": true,
+      "note": "count=8 missing=none unexpected=none"
+    },
+    {
+      "id": "COMPASS_ANSWERS_HLBT",
+      "ok": true,
+      "note": "status=200 code=none"
+    },
+    {
+      "id": "COMPASS_LOD_HLBT",
+      "ok": true,
+      "note": "count=12 missing=none unexpected=none"
+    },
+    {
+      "id": "COMPASS_ANSWERS_LAP_SALARIED",
+      "ok": true,
+      "note": "status=200 code=none"
+    },
+    {
+      "id": "COMPASS_LOD_LAP_SALARIED",
+      "ok": true,
+      "note": "count=5 missing=none unexpected=none"
+    },
+    {
+      "id": "COMPASS_ANSWERS_LAP_SE",
+      "ok": true,
+      "note": "status=200 code=none"
+    },
+    {
+      "id": "COMPASS_LOD_LAP_SE",
+      "ok": true,
+      "note": "count=7 missing=none unexpected=none"
+    },
+    {
+      "id": "COMPASS_ANSWERS_LAP_PARTNERSHIP",
+      "ok": true,
+      "note": "status=200 code=none"
+    },
+    {
+      "id": "COMPASS_LOD_LAP_PARTNERSHIP",
+      "ok": true,
+      "note": "count=8 missing=none unexpected=none"
+    },
+    {
+      "id": "COMPASS_ANSWERS_UBL",
+      "ok": true,
+      "note": "status=200 code=none"
+    },
+    {
+      "id": "COMPASS_LOD_UBL",
+      "ok": true,
+      "note": "count=7 missing=none unexpected=none"
+    },
+    {
+      "id": "COMPASS_ANSWERS_UBL_PARTNERSHIP",
+      "ok": true,
+      "note": "status=200 code=none"
+    },
+    {
+      "id": "COMPASS_LOD_UBL_PARTNERSHIP",
+      "ok": true,
+      "note": "count=6 missing=none unexpected=none"
+    },
+    {
+      "id": "COMPASS_ANSWERS_UBL_LLP",
+      "ok": true,
+      "note": "status=200 code=none"
+    },
+    {
+      "id": "COMPASS_LOD_UBL_LLP",
+      "ok": true,
+      "note": "count=7 missing=none unexpected=none"
+    },
+    {
+      "id": "COMPASS_ANSWERS_UBL_PROP",
+      "ok": true,
+      "note": "status=200 code=none"
+    },
+    {
+      "id": "COMPASS_LOD_UBL_PROP",
+      "ok": true,
+      "note": "count=5 missing=none unexpected=none"
+    },
+    {
+      "id": "COMPASS_ANSWERS_UBL_PUBLIC",
+      "ok": true,
+      "note": "status=200 code=none"
+    },
+    {
+      "id": "COMPASS_LOD_UBL_PUBLIC",
+      "ok": true,
+      "note": "count=7 missing=none unexpected=none"
+    },
+    {
+      "id": "COMPASS_SUBMIT",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "COMPASS_RESUBMIT",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "DUPLICATE_EMAIL_PREVENTION",
+      "ok": true,
+      "note": "first=1 second=0"
+    },
+    {
+      "id": "FIRST_CUT_EMAIL_STATE",
+      "ok": true,
+      "note": "status=sent isolated=true"
+    },
+    {
+      "id": "NO_FALSE_DELIVERY",
+      "ok": true,
+      "note": "sent only when isolated capture succeeded"
+    },
+    {
+      "id": "ASSIGNED_EMPLOYEE_PRESENT",
+      "ok": true,
+      "note": "assignment resolved"
+    },
+    {
+      "id": "ISOLATED_MAIL_CAPTURE",
+      "ok": true,
+      "note": "files=20"
+    },
+    {
+      "id": "EMAIL_HAS_PAN",
+      "ok": true,
+      "note": "itemised LOD present"
+    },
+    {
+      "id": "EMAIL_SENDER_CONNECT",
+      "ok": true,
+      "note": "sender connect@"
+    },
+    {
+      "id": "EMAIL_HAS_CC",
+      "ok": true,
+      "note": "CC line present"
+    },
+    {
+      "id": "EMAIL_UPLOAD_LINK",
+      "ok": true,
+      "note": "authorised COMPASS upload link"
+    },
+    {
+      "id": "PERSISTED_LOD_AFTER_SUBMIT",
+      "ok": true,
+      "note": "items=9"
+    },
+    {
+      "id": "IDENTICAL_PL_LOD",
+      "ok": true,
+      "note": "c1=9 compass=9"
+    }
+  ],
+  "failed": 0
+}

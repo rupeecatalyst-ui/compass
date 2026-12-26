@@ -270,12 +270,57 @@ assert.deepEqual(withProfile.fields.map((field) => field.fieldId), [
 ]);
 assert.equal(withProfile.fields.find((field) => field.fieldId === HOME_LOAN_AGE_FIELD_ID)?.label, "Your age");
 assert.equal(withProfile.fields.find((field) => field.fieldId === HOME_LOAN_RESIDENCY_FIELD_ID)?.label, "Residency status");
+assert.equal(withProfile.fields.find((field) => field.fieldId === HOME_LOAN_AGE_FIELD_ID)?.stageId, "recommendation");
+assert.equal(withProfile.fields.find((field) => field.fieldId === HOME_LOAN_RESIDENCY_FIELD_ID)?.stageId, "recommendation");
 assert.equal(withProfile.fields.some((field) => field.fieldId === "currentRoi"), false);
 assert.equal(withProfile.advantageEnabled, true);
 assert.deepEqual(
   insertGovernedHlbtBorrowerProfile({ ...publishedWithoutProfile, fields: withProfile.fields }).fields.map((field) => field.fieldId),
   withProfile.fields.map((field) => field.fieldId),
 );
+
+const applicationStagedHlbt: PublishedJourneyDefinition = {
+  ...publishedWithoutProfile,
+  stages: [
+    { stageId: "recommendation", kind: "questions", label: "Recommendation", sequence: 1 },
+    { stageId: "application", kind: "questions", label: "Application", sequence: 2 },
+  ],
+  fields: [
+    {
+      fieldId: "employmentTypeCode",
+      stageId: "recommendation",
+      label: "Employment Type",
+      fieldType: "single_select",
+      required: true,
+      sequence: 1,
+      purpose: "recommendation",
+    },
+    {
+      fieldId: "occupation",
+      stageId: "application",
+      label: "Occupation",
+      fieldType: "short_text",
+      required: false,
+      sequence: 2,
+      purpose: "application",
+    },
+    {
+      fieldId: "repaymentTrack",
+      stageId: "application",
+      label: "Have you repaid this home loan on time?",
+      fieldType: "single_select",
+      required: true,
+      sequence: 3,
+      purpose: "application",
+    },
+    ...publishedWithoutCity.fields,
+  ],
+};
+const restoredApplicationStage = insertGovernedHlbtBorrowerProfile(applicationStagedHlbt);
+assert.equal(restoredApplicationStage.fields.find((field) => field.fieldId === "occupation")?.stageId, "recommendation");
+assert.equal(restoredApplicationStage.fields.find((field) => field.fieldId === HOME_LOAN_AGE_FIELD_ID)?.stageId, "recommendation");
+assert.equal(restoredApplicationStage.fields.find((field) => field.fieldId === HOME_LOAN_RESIDENCY_FIELD_ID)?.stageId, "recommendation");
+assert.equal(restoredApplicationStage.fields.find((field) => field.fieldId === "repaymentTrack")?.stageId, "recommendation");
 
 assert.equal(shouldFlushRememberedWelcome("ready", true), true);
 assert.equal(shouldFlushRememberedWelcome("loading", true), false);

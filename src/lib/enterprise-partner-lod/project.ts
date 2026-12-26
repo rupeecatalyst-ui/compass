@@ -10,6 +10,7 @@ import {
   generateOpportunityLod,
 } from "@/lib/document-requests/generate-lod";
 import { deriveLapWcLodContext } from "@/lib/document-requests/lap-wc-lod-context";
+import { normalizeBorrowerProfile } from "@/lib/enterprise-document-master/applicability";
 import type { PartnerOpportunityDetailDto } from "@/types/enterprise-partner-business";
 import type {
   PartnerLodItemDto,
@@ -27,7 +28,10 @@ function mapBorrowerCategory(
   if (detail.primaryBorrowerKind === "company") {
     return {
       borrowerCategory: "company",
-      constitution: detail.borrowerFields?.constitution?.trim() || undefined,
+      constitution:
+        detail.borrowerFields?.constitution?.trim() ||
+        detail.borrowerFields?.businessConstitution?.trim() ||
+        undefined,
     };
   }
   const derived = deriveLapWcLodContext({
@@ -78,6 +82,8 @@ export type ProjectPartnerLodOptions = {
   recommendationTitle?: string | null;
   contactChannelPolicy?: "full" | "compass_public";
   publishedProgramme?: import("@/lib/document-requests/generate-lod").GenerateOpportunityLodInput["publishedProgramme"];
+  masterRecords?: import("@/types/enterprise-document-master").EnterpriseDocumentMasterRecord[];
+  persistedItems?: import("@/types/document-requests").DocumentRequestLodItem[];
 };
 
 /**
@@ -115,18 +121,36 @@ export function projectPartnerOpportunityLod(
       borrowerFields: detail.borrowerFields,
       productFields: detail.productFields,
     });
-    const lodItems = generateOpportunityLod({
-      productLabel: detail.productCode || productLabel,
-      employmentType: borrower.employmentType,
-      borrowerCategory: borrower.borrowerCategory,
-      constitution: borrower.constitution,
-      transactionType,
-      contactChannelPolicy: opts?.contactChannelPolicy ?? "full",
-      publishedProgramme: opts?.publishedProgramme ?? null,
-      gstApplicable: lapWc.gstApplicable,
-      existingFacility: lapWc.existingFacility,
-      securedFacility: lapWc.securedFacility,
-    });
+    if (!opts?.persistedItems?.length && !opts?.masterRecords?.length) {
+      throw new EdieLodCertificationError(
+        "Enterprise Document Master configuration is missing. Document requirements cannot be generated.",
+        [
+          {
+            field: "edie.documentMaster",
+            label: "Enterprise Document Master",
+            detail:
+              "Enterprise Document Master configuration is missing. Document requirements cannot be generated.",
+          },
+        ],
+      );
+    }
+    const lodItems = opts?.persistedItems?.length
+      ? opts.persistedItems
+      : generateOpportunityLod({
+          productLabel: detail.productCode || productLabel,
+          employmentType: borrower.employmentType,
+          borrowerCategory: borrower.borrowerCategory,
+          constitution:
+            borrower.constitution ||
+            (normalizeBorrowerProfile(borrower.employmentType) === "salaried" ? "individual" : null),
+          transactionType,
+          contactChannelPolicy: opts?.contactChannelPolicy ?? "full",
+          publishedProgramme: opts?.publishedProgramme ?? null,
+          gstApplicable: lapWc.gstApplicable,
+          existingFacility: lapWc.existingFacility,
+          securedFacility: lapWc.securedFacility,
+          masterRecords: opts?.masterRecords,
+        });
 
     const docs = detail.documents ?? [];
     const items: PartnerLodItemDto[] = lodItems.map((item, index) => {

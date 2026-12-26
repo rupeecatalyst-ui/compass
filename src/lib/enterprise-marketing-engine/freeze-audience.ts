@@ -109,7 +109,7 @@ export async function freezeApprovedAudienceSnapshot(input: {
     exclusion,
     eligibilityRules,
   };
-  let scan =
+  const scan =
     input.completeScan && isCompleteFreezeWorkingSet(input.completeScan)
       ? input.completeScan
       : await scanMarketingAudienceEligibility({

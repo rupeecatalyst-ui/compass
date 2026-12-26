@@ -1,0 +1,40 @@
+{
+  "capturedAt": "2026-12-24T20:16:00.048Z",
+  "results": [
+    {
+      "id": "SERVE-DASHBOARD",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "SERVE-WORKBENCH",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "LOGIN",
+      "ok": true,
+      "note": "landed=/contacts"
+    },
+    {
+      "id": "CONVERTED-LINKED-360",
+      "ok": true,
+      "note": "activity=true; note=true"
+    },
+    {
+      "id": "TERMINOLOGY-DRAWER",
+      "ok": false,
+      "note": "assigned=false; banker=false"
+    },
+    {
+      "id": "LAYOUT-RETAINED",
+      "ok": false,
+      "note": "workbench columns and filters present"
+    },
+    {
+      "id": "REVIEW-DASHBOARD",
+      "ok": true,
+      "note": "authenticated dashboard rendered"
+    }
+  ]
+}

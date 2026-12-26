@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Send } from "lucide-react";
 import { SaarathiPortrait } from "@/components/saarathi/saarathi-portrait";
 import { readSaarathiContext, SAARATHI_BRAND, SAARATHI_OPENERS } from "@/config/saarathi-entry";
+import { resolveStartAttribution } from "@/lib/digital-attribution";
 
 type Session = {
   sessionToken: string;
@@ -97,11 +98,21 @@ export function QuickCompareExperience() {
 
   const attribution = useMemo(() => {
     if (typeof window === "undefined") return {};
-    const params = new URLSearchParams(window.location.search);
+    const firstTouch = resolveStartAttribution(
+      window.sessionStorage,
+      window.location.search,
+      window.location.pathname,
+    );
     return {
-      utm_source: params.get("utm_source") ?? undefined,
-      utm_medium: params.get("utm_medium") ?? undefined,
-      utm_campaign: params.get("utm_campaign") ?? "quick-compare",
+      utm_source: firstTouch.utmSource,
+      utm_medium: firstTouch.utmMedium,
+      utm_campaign: firstTouch.utmCampaign ?? "quick-compare",
+      utm_content: firstTouch.utmContent,
+      utm_term: firstTouch.utmTerm,
+      gclid: firstTouch.gclid,
+      fbclid: firstTouch.fbclid,
+      landing_path: firstTouch.landingPath,
+      entry_path: firstTouch.entryPath,
       source: "compass-quick-compare",
     };
   }, []);
@@ -115,7 +126,11 @@ export function QuickCompareExperience() {
     const existing = sessionStorage.getItem(TOKEN_KEY);
     hadStoredSession.current = Boolean(existing);
     const boot = existing
-      ? fetch("/api/quick-compare/turn", { headers: { Authorization: `Bearer ${existing}` } })
+      ? fetch("/api/quick-compare/turn", {
+          method: "PATCH",
+          headers: { Authorization: `Bearer ${existing}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ attribution }),
+        })
       : fetch("/api/quick-compare/start", {
           method: "POST",
           headers: { "Content-Type": "application/json" },

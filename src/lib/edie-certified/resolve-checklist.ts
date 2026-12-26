@@ -3,23 +3,18 @@
  */
 
 import {
-  applyStageSeverity,
-  groupItemsByModule,
-  moduleAddressProof,
-  moduleAssetSecurityMinimal,
-  moduleBanking,
-  moduleBusinessConstitution,
-  moduleCustomerKyc,
-  moduleExistingLoan,
-  moduleFinancial,
-  moduleInitialLapAndWorkingCapital,
-  moduleProperty,
-} from "@/constants/edie-certified/modules";
-import {
   EDIE_ADDRESS_PROOF_GROUP,
   EDIE_IDENTITY_PROOF_GROUP,
 } from "@/constants/edie-certified/document-catalog";
+import {
+  applyStageSeverity,
+  groupItemsByModule,
+} from "@/constants/edie-certified/modules";
 import { resolveEdieProductFamily } from "@/constants/edie-certified/product-families";
+import { canonicalProductCodeFromEdieRef } from "@/constants/enterprise-document-master";
+import { alignChecklistToPersistedLod } from "@/lib/document-center/align-persisted-lod";
+import { getDocumentRequestState } from "@/lib/document-requests/store";
+import { resolveMasterChecklistItems } from "@/lib/enterprise-document-master/resolve-checklist";
 import type { LoanFile } from "@/types/catalyst-one";
 import type {
   EdieChecklistItem,
@@ -29,10 +24,10 @@ import type {
 } from "@/types/edie-certified-rules";
 import {
   resolveEdieConstitution,
-  resolveEdieCustomerCategory,
-  resolveEdieProductRef,
   resolveEdieTransactionType,
   resolveEdieWorkflowStage,
+  tryResolveEdieCustomerCategory,
+  tryResolveEdieProductRef,
 } from "./resolve-context";
 
 const ADDRESS_KEY = "catalyst.document-center.address-proof";
@@ -135,7 +130,7 @@ function markComplete(
   fileDocs?: LoanFile["documents"],
 ): EdieChecklistItem[] {
   return items.map((item) => {
-    let complete = Boolean(receipts[item.typeRef]);
+    let complete = Boolean(item.complete) || Boolean(receipts[item.typeRef]);
     if (!complete && item.folderId && receipts[item.folderId]) complete = true;
     if (!complete && fileDocs?.length) {
       const labelWord = item.label.toLowerCase().split(" ")[0]!;
@@ -151,68 +146,14 @@ function markComplete(
   });
 }
 
-/** Apply choice_one selections — only the selected type is mandatory for scoring. */
-function applyChoiceGroupSelections(
-  items: EdieChecklistItem[],
-  selections: Record<string, string | undefined>,
-): EdieChecklistItem[] {
-  const groupIds = [
-    ...new Set(
-      items.map((i) => i.choiceGroupId).filter((id): id is string => Boolean(id)),
-    ),
-  ];
-  let next = items;
-  for (const groupId of groupIds) {
-    const selected =
-      selections[groupId] ||
-      next.find((i) => i.choiceGroupId === groupId && !i.optional)?.typeRef ||
-      next.find((i) => i.choiceGroupId === groupId)?.typeRef;
-    next = next.map((i) => {
-      if (i.choiceGroupId !== groupId) return i;
-      const isSelected = i.typeRef === selected;
-      return {
-        ...i,
-        optional: !isSelected,
-        mandatory: isSelected,
-        severity: isSelected ? (i.critical ? "critical" : "mandatory") : "required",
-        critical: isSelected ? i.critical : false,
-      };
-    });
-  }
-  return next;
-}
-
 function isScoringItem(item: EdieChecklistItem): boolean {
   if (item.choiceGroupId && item.optional) return false;
   return true;
 }
 
-function composeCreditAssessmentItems(input: EdieResolveInput): EdieChecklistItem[] {
-  const {
-    productRef,
-    customerCategory,
-    transactionType,
-    workflowStage,
-    constitution,
-    addressProofSelection,
-    identityProofSelection,
-  } = input;
-
-  return [
-    ...moduleCustomerKyc(identityProofSelection),
-    ...moduleAddressProof(addressProofSelection),
-    ...(customerCategory === "self_employed" || customerCategory === "company"
-      ? moduleBusinessConstitution(constitution)
-      : []),
-    ...moduleFinancial(customerCategory),
-    ...moduleBanking(),
-    ...moduleProperty(productRef, workflowStage),
-    ...moduleExistingLoan(transactionType, productRef),
-  ];
-}
-
 /**
- * Resolve dynamic checklist from certified modules — never hardcoded in UI.
+ * Resolve dynamic checklist from the Enterprise Document Master.
+ * Certified EDIE modules remain as migration source only.
  */
 export function resolveEdieCertifiedChecklist(input: EdieResolveInput): EdieResolvedChecklist {
   const {
@@ -227,27 +168,40 @@ export function resolveEdieCertifiedChecklist(input: EdieResolveInput): EdieReso
   } = input;
 
   const productFamily = resolveEdieProductFamily(productRef);
+  const productCode =
+    canonicalProductCodeFromEdieRef(productRef) ||
+    (productRef === "product:working-capital" && input.securedFacility
+      ? "WORKING_CAPITAL_SECURED"
+      : productRef);
 
-  let items: EdieChecklistItem[] =
-    productRef === "product:lap" || productRef === "product:working-capital"
-      ? moduleInitialLapAndWorkingCapital({
-        productRef,
-        constitution,
-        gstApplicable: input.gstApplicable,
-        existingFacility: input.existingFacility,
-        securedFacility: input.securedFacility ?? productRef === "product:lap",
-      })
-      : productFamily === "asset_security"
-        ? moduleAssetSecurityMinimal(addressProofSelection, identityProofSelection)
-        : composeCreditAssessmentItems(input);
-
-  items = items.map((i) => applyStageSeverity(i, workflowStage));
-
-  items = applyChoiceGroupSelections(items, {
-    [EDIE_ADDRESS_PROOF_GROUP]: addressProofSelection,
-    [EDIE_IDENTITY_PROOF_GROUP]: identityProofSelection,
+  let items: EdieChecklistItem[] = resolveMasterChecklistItems(input.masterRecords, {
+    productCode:
+      productRef === "product:working-capital"
+        ? input.securedFacility === false
+          ? "WORKING_CAPITAL_UNSECURED"
+          : input.securedFacility
+            ? "WORKING_CAPITAL_SECURED"
+            : "WORKING_CAPITAL_UNSECURED"
+        : productCode,
+    productSecured:
+      productRef === "product:lap" ||
+      productRef === "product:home-loan" ||
+      productRef === "product:home-loan-bt" ||
+      Boolean(input.securedFacility),
+    borrowerProfile:
+      customerCategory === "self_employed" ? "self-employed-business" : customerCategory,
+    constitution:
+      constitution || (customerCategory === "salaried" ? "individual" : constitution),
+    transactionType,
+    workflowStage,
+    gstApplicable: input.gstApplicable,
+    existingFacility: input.existingFacility,
+    securedFacility: input.securedFacility,
+    identityProofSelection,
+    addressProofSelection,
   });
 
+  items = items.map((i) => applyStageSeverity(i, workflowStage));
   items = markComplete(items, receipts);
 
   const scoringItems = items.filter(isScoringItem);
@@ -283,13 +237,39 @@ export function resolveEdieChecklistForLoanFile(
     receipts?: Record<string, boolean>;
     addressProofSelection?: string;
     identityProofSelection?: string;
+    masterRecords?: import("@/types/enterprise-document-master").EnterpriseDocumentMasterRecord[];
+    gstApplicable?: boolean;
+    existingFacility?: boolean;
+    securedFacility?: boolean;
   },
 ): EdieResolvedChecklist {
-  const productRef = resolveEdieProductRef(file.loanProduct);
-  const customerCategory = resolveEdieCustomerCategory(
+  const productResolved = tryResolveEdieProductRef(file.loanProduct);
+  const categoryResolved = tryResolveEdieCustomerCategory(
     file.employmentType,
     file.participants?.find((p) => p.entityType === "company") ? "company" : undefined,
   );
+  if (!productResolved.ok || !categoryResolved.ok) {
+    return {
+      productRef: productResolved.ok ? productResolved.productRef : "product:home-loan",
+      productFamily: "credit_assessment",
+      customerCategory: categoryResolved.ok ? categoryResolved.customerCategory : "salaried",
+      transactionType: resolveEdieTransactionType(file),
+      workflowStage: resolveEdieWorkflowStage(file),
+      constitution: resolveEdieConstitution(file),
+      modules: [],
+      items: [],
+      counts: {
+        required: 0,
+        mandatory: 0,
+        critical: 0,
+        received: 0,
+        pending: 0,
+        criticalPending: 0,
+      },
+    };
+  }
+  const productRef = productResolved.productRef;
+  const customerCategory = categoryResolved.customerCategory;
   const receipts = options?.receipts ?? loadEdieReceipts(file.id);
   const addressProofSelection =
     options?.addressProofSelection ?? loadAddressProofSelection(file.id);
@@ -314,7 +294,7 @@ export function resolveEdieChecklistForLoanFile(
     }
   }
 
-  const checklist = resolveEdieCertifiedChecklist({
+  const resolved = resolveEdieCertifiedChecklist({
     productRef,
     customerCategory,
     transactionType: resolveEdieTransactionType(file),
@@ -323,7 +303,18 @@ export function resolveEdieChecklistForLoanFile(
     receipts: merged,
     addressProofSelection,
     identityProofSelection,
+    masterRecords: options?.masterRecords,
+    gstApplicable: options?.gstApplicable,
+    existingFacility: options?.existingFacility,
+    securedFacility: options?.securedFacility,
   });
+  const opportunityId = file.enterpriseOpportunityId?.trim() || "";
+  const persistedItems = opportunityId ? getDocumentRequestState(opportunityId).lodItems : [];
+  const checklist = alignChecklistToPersistedLod(
+    resolved,
+    persistedItems,
+    options?.masterRecords,
+  );
 
   checklist.items = markComplete(checklist.items, merged, file.documents);
   checklist.modules = groupItemsByModule(checklist.items);

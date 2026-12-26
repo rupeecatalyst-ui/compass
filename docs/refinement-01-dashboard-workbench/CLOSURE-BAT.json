@@ -1,0 +1,90 @@
+{
+  "capturedAt": "2026-12-24T19:34:53.278Z",
+  "results": [
+    {
+      "id": "SERVE-DASHBOARD",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "SERVE-WORKBENCH",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "LOGIN",
+      "ok": true,
+      "note": "landed=/contacts"
+    },
+    {
+      "id": "QA-NEW-CONTACT",
+      "ok": true,
+      "note": "path=/contacts; workflow=true"
+    },
+    {
+      "id": "QA-NEW-DEAL",
+      "ok": true,
+      "note": "path=/contacts; workflow=true"
+    },
+    {
+      "id": "QA-OPEN-TASKS",
+      "ok": true,
+      "note": "path=/tasks; workflow=true"
+    },
+    {
+      "id": "QA-MY-DEALS",
+      "ok": false,
+      "note": "path=/my-deals; workflow=false"
+    },
+    {
+      "id": "QA-DOCUMENTS",
+      "ok": false,
+      "note": "path=/document-workspace; workflow=false"
+    },
+    {
+      "id": "UNCONVERTED-ACTIVITY",
+      "ok": false,
+      "note": "unique text remained only in the Case Actions box"
+    },
+    {
+      "id": "UNCONVERTED-NOTE",
+      "ok": false,
+      "note": "locator.click: Timeout 90000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Record notes', exact: true })\n    - locator resolved to <button disabled type=\"butto"
+    },
+    {
+      "id": "UNCONVERTED-RELOAD",
+      "ok": false,
+      "note": "activity=true; note=false"
+    },
+    {
+      "id": "UNCONVERTED-LINKED-360",
+      "ok": false,
+      "note": "activity=false; note=false"
+    },
+    {
+      "id": "CONVERTED-ACTIVITY",
+      "ok": false,
+      "note": "unique text remained only in the Case Actions box"
+    },
+    {
+      "id": "CONVERTED-NOTE",
+      "ok": false,
+      "note": "locator.click: Timeout 90000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Record notes', exact: true })\n    - locator resolved to <button disabled type=\"butto"
+    },
+    {
+      "id": "CONVERTED-RELOAD",
+      "ok": false,
+      "note": "activity=true; note=false"
+    },
+    {
+      "id": "CONVERTED-LINKED-OPPORTUNITY",
+      "ok": true,
+      "note": "leftWorkbench=true; path=/lead-information; hrefPresent=true; activity=false; note=false"
+    },
+    {
+      "id": "CONVERTED-LINKED-360",
+      "ok": false,
+      "note": "activity=false; note=false"
+    }
+  ]
+}

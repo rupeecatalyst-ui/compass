@@ -80,10 +80,6 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import type { LucideIcon } from "lucide-react";
 import { Loader2, RefreshCw } from "lucide-react";
-import {
-  PublishedProgrammeEvidence,
-  useLivePublishedProgrammes,
-} from "@/components/catalyst-one/product-programme-operations/published-programme-evidence";
 
 const EMPTY_RADAR_VECTOR: ChanakyaRadarDashboardModel["vector"] = {
   bearingDeg: 0,
@@ -597,7 +593,7 @@ export function ChanakyaRadarWorkspace() {
 
   return (
     <div className="w-full bg-zinc-950/20" data-sprint="CO-ARCH-007">
-      <div className="flex w-full flex-col gap-1.5 pb-6 md:gap-2">
+      <div className="mx-auto flex w-full max-w-[min(100%,1180px)] flex-col gap-1 pb-6">
         <div className="flex flex-wrap items-start justify-between gap-2 px-0.5">
           {snapshotMeta ? <ChanakyaRadarSnapshotChrome meta={snapshotMeta} className="min-w-0 flex-1" /> : null}
           {isAdministrator ? (
@@ -622,8 +618,6 @@ export function ChanakyaRadarWorkspace() {
         {snapshotLoading && !certifiedDashboard ? (
           <p className="px-1 text-[11px] text-muted-foreground">Loading certified Radar Snapshot…</p>
         ) : null}
-
-        <RadarPublishedProgrammeEvidence />
 
         {workspaceTab === "radar" ? (
           <>
@@ -683,7 +677,7 @@ export function ChanakyaRadarWorkspace() {
                 </div>
               ) : null}
 
-              <div className="px-1.5 py-1.5 md:px-2.5 md:py-2">
+              <div className="flex justify-center px-1.5 py-1 md:px-2.5 md:py-1.5">
                 <ChanakyaRadarVisual
                   vector={model.vector}
                   rows={model.rows}
@@ -956,13 +950,3 @@ export function ChanakyaRadarWorkspace() {
   );
 }
 
-function RadarPublishedProgrammeEvidence() {
-  const { program } = useLivePublishedProgrammes();
-  return (
-    <PublishedProgrammeEvidence
-      program={program}
-      title="CHANAKYA programme evidence"
-      className="mx-0.5 border-zinc-700/80 bg-zinc-950/70"
-    />
-  );
-}

@@ -8,7 +8,6 @@ import { Card } from "@/components/ui/card";
 import {
   buildBtAssessmentDisplay,
   type AssessmentFact,
-  type BtAssessmentDisplay,
 } from "@/lib/home-loan-recommendation/bt-assessment-display";
 
 type AssessmentPayload = {
@@ -60,12 +59,6 @@ function FactList({ items }: { items: AssessmentFact[] }) {
   );
 }
 
-function isBtDisplay(value: unknown): value is BtAssessmentDisplay {
-  if (!value || typeof value !== "object") return false;
-  const row = value as Record<string, unknown>;
-  return Array.isArray(row.existingLoan) && Array.isArray(row.property);
-}
-
 export function WorkspaceCompassAssessmentPanel({ opportunityId }: { opportunityId: string }) {
   const [data, setData] = useState<AssessmentPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -105,10 +98,11 @@ export function WorkspaceCompassAssessmentPanel({ opportunityId }: { opportunity
 
   const btDisplay = useMemo(() => {
     if (!data?.journeyKind?.includes("balance_transfer")) return null;
-    const raw = data.rawAnswersJson ?? {};
-    const stored = data.normalisedAnswersJson?.display;
-    if (isBtDisplay(stored)) return stored;
-    return buildBtAssessmentDisplay(raw);
+    const customer =
+      data.normalisedAnswersJson?.customer && typeof data.normalisedAnswersJson.customer === "object"
+        ? (data.normalisedAnswersJson.customer as Record<string, unknown>)
+        : {};
+    return buildBtAssessmentDisplay({ ...customer, ...(data.rawAnswersJson ?? {}) });
   }, [data]);
 
   if (error) return <p className="text-sm text-destructive">{error}</p>;

@@ -1,0 +1,18 @@
+{
+  "capturedAt": "2026-12-24T20:23:29.434Z",
+  "homeOpportunityNumber": "OPP-LAD-UNKNOWN-TODAY",
+  "homeProductCode": "HOME_LOAN",
+  "homeProductLabel": "Home Loan",
+  "documentCenter": {
+    "overlay": true,
+    "programmeCodeVisible": "M02-BUSINESS_LOAN_UNSECURED v1",
+    "noOverlayCopy": false
+  },
+  "creditWorkbench": {
+    "proposalCard": true,
+    "programmeCodeVisible": "M02-BUSINESS_LOAN_UNSECURED v1"
+  },
+  "compass": {
+    "programmeCodeVisible": "M02-BUSINESS_LOAN_UNSECURED v1"
+  }
+}

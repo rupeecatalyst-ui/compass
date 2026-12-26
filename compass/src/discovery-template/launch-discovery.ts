@@ -15,6 +15,14 @@ export function discoveryLaunchUrl(pathname: string): string {
   return `${url.pathname}${url.search}`;
 }
 
+/** Keep product identity on the native fallback href. `?discovery=launch` alone drops `product=`. */
+export function discoveryLaunchHref(search: string): string {
+  const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  params.set("discovery", "launch");
+  const query = params.toString();
+  return query ? `?${query}` : "?discovery=launch";
+}
+
 export function shouldAutoLaunchDiscovery(): boolean {
   if (typeof window === "undefined") return false;
   const hash = window.location.hash.replace("#", "");

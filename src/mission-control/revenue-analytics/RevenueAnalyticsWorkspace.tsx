@@ -34,7 +34,6 @@ import { WorkspaceLoadingState } from "@/mission-control/shared/ui";
 import type { RevenueAnalyticsModel } from "@/types/revenue-analytics";
 import type { EnterpriseAccountingInvoiceDto } from "@/types/enterprise-accounting-invoice";
 import type { DerivedAccountingPaymentSummary } from "@/types/enterprise-accounting-payment";
-import type { EbiSnapshot } from "@/types/enterprise-business-intelligence";
 import { cn } from "../shared/cn";
 
 const CHART_COLORS = [...ENTERPRISE_CHART_CATEGORY_COLORS];
@@ -209,7 +208,7 @@ function RmContributionChart({ model }: { model: RevenueAnalyticsModel }) {
           />
           <YAxis tick={{ fill: "#a1a1aa", fontSize: 10 }} tickFormatter={(v) => formatINRCompact(v)} />
           <Tooltip content={<EnterpriseChartTooltip unit="inr" unitLabel="₹ value" period="Current accounting / EBI snapshot" />} />
-          <Bar dataKey="expected" name="Expected pipeline" fill="#a78bfa" radius={[4, 4, 0, 0]} />
+          <Bar dataKey="expected" name="Pipeline loan amount" fill="#a78bfa" radius={[4, 4, 0, 0]} />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -390,8 +389,8 @@ function RevenueAnalyticsBody({ model }: { model: RevenueAnalyticsModel }) {
 
       <McAnalyticsExpandCard
         title="Product Contribution"
-        subtitle="Expected (EBI) vs Invoiced vs Received by product"
-        meta={meta("rev-product", "Product Contribution", "Expected (EBI) vs invoiced vs received by product.", "bar")}
+        subtitle="Invoiced vs Received by product. Pipeline value is not treated as expected revenue."
+        meta={meta("rev-product", "Product Contribution", "Invoiced vs received by product. Pipeline value is not expected revenue.", "bar")}
       >
         <ProductMixChart model={model} />
       </McAnalyticsExpandCard>
@@ -406,8 +405,8 @@ function RevenueAnalyticsBody({ model }: { model: RevenueAnalyticsModel }) {
 
       <McAnalyticsExpandCard
         title="RM Pipeline Contribution"
-        subtitle="Expected revenue by relationship manager (EBI snapshot)"
-        meta={meta("rev-rm", "RM Pipeline Contribution", "Expected revenue by relationship manager from the EBI snapshot.", "bar")}
+        subtitle="Pipeline loan amount by relationship manager. This is not company revenue."
+        meta={meta("rev-rm", "RM Pipeline Contribution", "Pipeline loan amount by relationship manager from the EBI snapshot.", "bar")}
       >
         <RmContributionChart model={model} />
       </McAnalyticsExpandCard>

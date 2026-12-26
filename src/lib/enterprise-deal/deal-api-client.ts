@@ -71,6 +71,8 @@ export type EnterpriseDealApiRecord = {
   isUrgent?: boolean;
   /** Latest persisted lender-specific conversation EAR event. */
   lastActivityAt?: string | null;
+  lastActivityTitle?: string | null;
+  recentActivityTitles?: string[] | null;
   stageEnteredAt?: string | null;
   /** Immutable first entry into canonical Disbursed. Null on historical rows. */
   disbursedAt?: string | null;

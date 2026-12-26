@@ -2,7 +2,7 @@ export const homeLoanExperience = {
   hero: {
     headline: "Find your best way home.",
     supporting: "We'll guide you every step of the way.",
-    primaryCta: "Discover My Advantage",
+    primaryCta: "Let's Begin",
     secondaryCta: "Talk To Us",
   },
   intro: {
@@ -189,7 +189,7 @@ export const homeLoanExperience = {
   },
   finalCta: {
     headline: "Find your best way home.",
-    cta: "Discover My Advantage",
+    cta: "Let's Begin",
     empathy: "You've already invested so much — you deserve clarity before the next step.",
   },
 } as const;

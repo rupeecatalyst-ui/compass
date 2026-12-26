@@ -45,6 +45,7 @@ import {
   snapshotHasOperationalHandoff,
 } from "./compass-operational-handoff.service";
 import { toDocumentUploadSource } from "@/constants/document-intake";
+import { projectGovernedAnalyzeAnswers } from "@/lib/governed-customer-questionnaire/published-answer-aliases";
 import { resolveProductUniquenessKey } from "@/constants/opportunity-active-uniqueness";
 import { normalizeEcmMobile } from "@/lib/enterprise-contact-master";
 import {
@@ -58,6 +59,10 @@ import {
   campaignOpportunityAttributionFields,
   classifyCampaignRecipientRef,
 } from "@/lib/product-journey/campaign-recipient-binding";
+import {
+  mergeFirstTouchAttribution,
+  sanitizeDigitalAttribution,
+} from "@/lib/compass-customer-gateway/digital-attribution";
 import type {
   CompassAnalysisDto,
   CompassJourneyAnswersPatch,
@@ -106,6 +111,7 @@ import {
 import { ProductJourneyStoreError } from "@/lib/product-journey/store";
 import { computeCompassAdvantage } from "./compass-advantage.service";
 import { evaluateAndPersistCompassHomeLoanAssessment } from "./compass-hl-bt-assessment.service";
+import { toPublicCibilBand } from "@/lib/governed-customer-questionnaire/cibil-band";
 import { executePersonalLoanJourney } from "@/lib/governed-customer-questionnaire/personal-loan-execute";
 import { validatePersonalLoanAnswers } from "@/lib/governed-customer-questionnaire/personal-loan-answers";
 import { executeLapJourney } from "@/lib/governed-customer-questionnaire/lap-execute";
@@ -245,6 +251,14 @@ async function resolveCampaignRecipient(organizationId: string, claims: Campaign
 
 function parseLoanAmount(value: unknown): number {
   return toIntegerRupees(value) ?? 0;
+}
+
+function capturedBorrowerAgeYears(value: unknown): number | null {
+  const raw = String(value ?? "").trim();
+  if (!/^\d{1,3}$/.test(raw)) return null;
+  const age = Number(raw);
+  if (!Number.isInteger(age) || age < 1 || age > 120) return null;
+  return age;
 }
 
 async function resolveContactByMobile(input: {
@@ -710,6 +724,7 @@ export const compassJourneyService = {
         // Final compass-consent-v1 is written only by submit, after the review declarations.
         snapshot: {
           compassChannel: campaign ? "campaign" : "website",
+          ...sanitizeDigitalAttribution(input as unknown as Record<string, unknown>),
           ...(campaign
             ? campaignOpportunityAttributionFields({
                 claims: campaign.claims,
@@ -746,6 +761,48 @@ export const compassJourneyService = {
         "Unable to create your application right now. Please try again shortly.",
         502,
       );
+    }
+
+    try {
+      const openSession = await prisma.quickCompareSession.findFirst({
+        where: {
+          organizationId: organizationIdForJourney,
+          contactId: contact.id,
+          linkedOpportunityId: null,
+          status: { not: "redacted" },
+        },
+        orderBy: { lastInteractionAt: "desc" },
+      });
+      if (openSession) {
+        await prisma.quickCompareSession.update({
+          where: { id: openSession.id },
+          data: { linkedOpportunityId: row.id },
+        });
+      }
+    } catch {
+      /* Linking a Saarathi session must not block COMPASS journey start. */
+    }
+
+    const incomingAttribution = sanitizeDigitalAttribution(input as unknown as Record<string, unknown>);
+    if (Object.keys(incomingAttribution).length) {
+      const current = row.snapshot && typeof row.snapshot === "object" && !Array.isArray(row.snapshot)
+        ? (row.snapshot as Record<string, unknown>)
+        : {};
+      const merged = mergeFirstTouchAttribution({ current, incoming: incomingAttribution });
+      if (merged.wroteFirstTouch || merged.wroteSubsequent) {
+        try {
+          const snapshotJson = JSON.parse(JSON.stringify(merged.snapshot)) as typeof row.snapshot;
+          await enterpriseOpportunityRepository.updateOpportunity(organizationId, row.id, {
+            snapshot: snapshotJson,
+            updatedBy: "compass-customer-gateway",
+          });
+          row = { ...row, snapshot: snapshotJson };
+        } catch {
+          /* Attribution persistence must not block journey start. */
+        }
+      } else {
+        row = { ...row, snapshot: merged.snapshot as typeof row.snapshot };
+      }
     }
 
     if (!pinAlreadySet(row.snapshot)) {
@@ -812,7 +869,7 @@ export const compassJourneyService = {
         ),
       ).answers,
     };
-    for (const key of ["requestedAmountLabel", "loanAmount"] as const) {
+    for (const key of ["requestedAmountLabel", "loanAmount", "fundingRequirement", "freshFunding", "additionalFunding"] as const) {
       if (sanitizedAnswers[key] == null) continue;
       const limit = assertRequestedAmountWithinProductLimit({
         enterpriseProductCode: definition.enterpriseProductCode,
@@ -861,20 +918,21 @@ export const compassJourneyService = {
       }
       sanitizedAnswers[HOME_LOAN_PROPERTY_CITY_FIELD_ID] = city.id;
     }
+    const governedAnswers = projectGovernedAnalyzeAnswers(definition.enterpriseProductCode, sanitizedAnswers);
     if (definition.enterpriseProductCode === "PERSONAL_LOAN") {
-      const checked = validatePersonalLoanAnswers(sanitizedAnswers, "partial");
+      const checked = validatePersonalLoanAnswers(governedAnswers, "partial");
       if (!checked.ok) {
         throw new CompassJourneyError(checked.errors[0] ?? "INVALID_ANSWER", "Those answers cannot be saved together.", 400);
       }
     }
     if (definition.enterpriseProductCode === "LAP") {
-      const checked = validateLapAnswers(sanitizedAnswers, "partial");
+      const checked = validateLapAnswers(governedAnswers, "partial");
       if (!checked.ok) {
         throw new CompassJourneyError(checked.errors[0] ?? "INVALID_ANSWER", "Those answers cannot be saved together.", 400);
       }
     }
     if (definition.enterpriseProductCode === "BUSINESS_LOAN_UNSECURED") {
-      const checked = validateUnsecuredBusinessLoanAnswers(sanitizedAnswers, "partial");
+      const checked = validateUnsecuredBusinessLoanAnswers(governedAnswers, "partial");
       if (!checked.ok) {
         throw new CompassJourneyError(checked.errors[0] ?? "INVALID_ANSWER", "Those answers cannot be saved together.", 400);
       }
@@ -908,7 +966,10 @@ export const compassJourneyService = {
 
     const mapped = answersToSnapshotFields(sanitizedAnswers);
     if (definition.enterpriseProductCode === "LAP") {
-      const checked = validateLapAnswers(sanitizedAnswers, "partial");
+      const checked = validateLapAnswers(
+        projectGovernedAnalyzeAnswers(definition.enterpriseProductCode, sanitizedAnswers),
+        "partial",
+      );
       if (checked.ok && checked.transaction) mapped.productFields.transactionType = checked.transaction;
     }
     mapped.productFields.lendingType = definition.isSecured ? "secured" : "unsecured";
@@ -947,6 +1008,9 @@ export const compassJourneyService = {
         const requestedForSelection =
           validatedRequestedAmountRupees(sanitizedAnswers.loanAmount) ??
           validatedRequestedAmountRupees(sanitizedAnswers.requestedAmountLabel) ??
+          validatedRequestedAmountRupees(sanitizedAnswers.fundingRequirement) ??
+          validatedRequestedAmountRupees(sanitizedAnswers.freshFunding) ??
+          validatedRequestedAmountRupees(sanitizedAnswers.additionalFunding) ??
           validatedRequestedAmountRupees(row.requestedAmount);
         const eligible = await loadRegistryRecommendationCards({
           organizationId,
@@ -993,7 +1057,13 @@ export const compassJourneyService = {
     await enterpriseOpportunityRepository.updateOpportunity(organizationId, row.id, {
       snapshot: JSON.parse(JSON.stringify(snapshot)),
       requestedAmount: mapped.requestedAmount,
-      cityLabel: mapped.city,
+      ...(mapped.city ? { cityLabel: mapped.city } : {}),
+      ...(capturedBorrowerAgeYears(mapped.borrowerFields.ageYears) != null
+        ? { borrowerAgeYears: capturedBorrowerAgeYears(mapped.borrowerFields.ageYears) }
+        : {}),
+      ...(toIntegerRupees(mapped.borrowerFields.monthlyIncomeLabel) != null
+        ? { monthlyIncomeRupees: toIntegerRupees(mapped.borrowerFields.monthlyIncomeLabel) }
+        : {}),
       primaryBorrowerKind: definition.borrowerKind,
       employmentTypeCode: mapped.borrowerFields.employmentTypeCode || row.employmentTypeCode,
       ...(persistName ? { primaryContactName: displayName.value } : {}),
@@ -1008,9 +1078,28 @@ export const compassJourneyService = {
     return { saved: true, opportunityRef: row.opportunityNumber };
   },
 
-  async resume(token: string) {
+  async resume(token: string, attribution?: Record<string, unknown>) {
     const claims = verifyCompassJourneyToken(token);
     const { organizationId, row } = await verifySessionClaims(claims);
+    const incomingAttribution = sanitizeDigitalAttribution(attribution ?? {});
+    if (Object.keys(incomingAttribution).length) {
+      const current = row.snapshot && typeof row.snapshot === "object" && !Array.isArray(row.snapshot)
+        ? (row.snapshot as Record<string, unknown>)
+        : {};
+      const merged = mergeFirstTouchAttribution({ current, incoming: incomingAttribution });
+      if (merged.wroteFirstTouch || merged.wroteSubsequent) {
+        try {
+          const snapshotJson = JSON.parse(JSON.stringify(merged.snapshot)) as typeof row.snapshot;
+          await enterpriseOpportunityRepository.updateOpportunity(organizationId, row.id, {
+            snapshot: snapshotJson,
+            updatedBy: "compass-customer-gateway",
+          });
+          row.snapshot = snapshotJson;
+        } catch {
+          /* Attribution persistence must not block journey resume. */
+        }
+      }
+    }
     await requirePinnedJourney(organizationId, claims.productCode, row.snapshot);
     const stored =
       row.snapshot && typeof row.snapshot === "object" && "compassAnswers" in row.snapshot
@@ -1067,6 +1156,18 @@ export const compassJourneyService = {
       },
       config.fields,
     );
+    const publishedCibil =
+      readinessAnswers.cibilBand ?? readinessAnswers.approxCibilScore ?? storedAnswers.approxCibilScore;
+    const mappedCibil = toPublicCibilBand(
+      publishedCibil == null ? "" : String(publishedCibil),
+    );
+    if (mappedCibil) {
+      readinessAnswers.cibilBand = mappedCibil;
+    }
+    Object.assign(
+      readinessAnswers,
+      projectGovernedAnalyzeAnswers(definition.enterpriseProductCode, readinessAnswers),
+    );
     const readiness = recommendationReadiness(config.fields as PublicQuestionField[], readinessAnswers);
     if (
       definition.enterpriseProductCode === "WORKING_CAPITAL_SECURED" ||
@@ -1093,7 +1194,14 @@ export const compassJourneyService = {
       readiness.missingPublicFieldKeys.push(HOME_LOAN_PROPERTY_CITY_FIELD_ID);
       readiness.ready = false;
     }
-    const requestedAmount = parseLoanAmount(snapshotAnswers.loanAmount) || null;
+    const requestedAmount =
+      parseLoanAmount(snapshotAnswers.loanAmount) ||
+      parseLoanAmount(readinessAnswers.fundingRequirement) ||
+      parseLoanAmount(readinessAnswers.freshFunding) ||
+      parseLoanAmount(readinessAnswers.additionalFunding) ||
+      parseLoanAmount(readinessAnswers.requestedAmountLabel) ||
+      parseLoanAmount(row.requestedAmount) ||
+      null;
     const requestedAmountMax = getApprovedMaxRequestedAmountRupees(definition.enterpriseProductCode);
     if (!readiness.ready) {
       return sanitizePublicPayload({
@@ -1351,7 +1459,43 @@ export const compassJourneyService = {
     const claims = verifyCompassJourneyToken(token);
     const { organizationId, row } = await verifySessionClaims(claims);
     const detail = await buildDetail(organizationId, row.id);
-    return projectCompassLod(detail);
+    const { generateAndPersistOpportunityLod, loadPersistedOpportunityLod } = await import(
+      "@server/services/document-requests/opportunity-lod.service"
+    );
+    const { loadAuthoritativeLoanDocumentMaster } = await import(
+      "@server/services/enterprise-document-master/document-master.service"
+    );
+    let generateError: string | null = null;
+    try {
+      await generateAndPersistOpportunityLod({
+        organizationId,
+        opportunityId: row.id,
+        actorUserId: "compass-customer-gateway",
+      });
+    } catch (error) {
+      if (!(error instanceof Error) || error.name !== "EdieLodCertificationError") {
+        throw error;
+      }
+      generateError = error.message;
+    }
+    const persisted = await loadPersistedOpportunityLod({
+      organizationId,
+      opportunityId: row.id,
+    });
+    if (!persisted?.items.length && generateError) {
+      return {
+        items: [],
+        completionPercent: 0,
+        mandatoryPending: 0,
+        dtoSource: "enterprise_compass_lod",
+        warning: generateError,
+      };
+    }
+    const masterRecords = await loadAuthoritativeLoanDocumentMaster(organizationId);
+    return projectCompassLod(detail, {
+      masterRecords,
+      persistedItems: persisted?.items,
+    });
   },
 
   async uploadDocuments(
@@ -1605,6 +1749,12 @@ export const compassJourneyService = {
       requirementStage: "requirement_captured",
       requestedAmount: mapped.requestedAmount ?? undefined,
       cityLabel: mapped.city ?? undefined,
+      ...(capturedBorrowerAgeYears(mapped.borrowerFields.ageYears) != null
+        ? { borrowerAgeYears: capturedBorrowerAgeYears(mapped.borrowerFields.ageYears) }
+        : {}),
+      ...(toIntegerRupees(mapped.borrowerFields.monthlyIncomeLabel) != null
+        ? { monthlyIncomeRupees: toIntegerRupees(mapped.borrowerFields.monthlyIncomeLabel) }
+        : {}),
       ...(classifiedWorkingCapital
         ? {
             productCode: classifiedWorkingCapital,
@@ -1642,8 +1792,13 @@ export const compassJourneyService = {
         skipLifecycleEar: true,
       });
       const handedOffAt = new Date().toISOString();
+      const latest = await enterpriseOpportunityRepository.findById(organizationId, updated.id);
       const currentSnapshot =
-        typeof updated.snapshot === "object" && updated.snapshot ? updated.snapshot : {};
+        latest?.snapshot && typeof latest.snapshot === "object" && !Array.isArray(latest.snapshot)
+          ? latest.snapshot
+          : typeof updated.snapshot === "object" && updated.snapshot
+            ? updated.snapshot
+            : {};
       await enterpriseOpportunityRepository.updateOpportunity(organizationId, updated.id, {
         snapshot: {
           ...currentSnapshot,
@@ -1654,6 +1809,13 @@ export const compassJourneyService = {
     }
 
     const lod = await this.getLod(token);
+    const { issueCompassFirstCutLodEmail } = await import(
+      "@server/services/document-requests/first-cut-lod-email.service"
+    );
+    await issueCompassFirstCutLodEmail({
+      organizationId,
+      opportunityId: updated.id,
+    });
     await queueCompassApplicationConfirmation({
       organizationId,
       opportunity: updated,

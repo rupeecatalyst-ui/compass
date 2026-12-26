@@ -31,3 +31,17 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: customerSafeError(error, "Unable to resume.") }, { status: 404 });
   }
 }
+
+export async function PATCH(request: Request) {
+  const blocked = rejectCrossOrigin(request);
+  if (blocked) return blocked;
+  const token = readToken(request);
+  if (!token) return NextResponse.json({ error: "Missing session" }, { status: 401 });
+  try {
+    const body = await request.json().catch(() => ({}));
+    const data = await catalystOneGateway.resumeQuickCompare(token, body);
+    return NextResponse.json(data);
+  } catch (error) {
+    return NextResponse.json({ error: customerSafeError(error, "Unable to resume.") }, { status: 404 });
+  }
+}

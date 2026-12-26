@@ -12,6 +12,10 @@ import { projectUnsecuredBusinessLoanJourneyConfig } from "@/lib/governed-custom
 const draft = unsecuredBusinessLoanJourneyDraft();
 assert.equal(assertGovernedQuestionnairePublication(draft, UNSECURED_BUSINESS_LOAN_BINDINGS).ok, true);
 assert.equal(draft.advantageEnabled, false);
+assert.ok(
+  draft.stages.find((stage) => stage.stageId === "documents")!.sequence <
+    draft.stages.find((stage) => stage.stageId === "review")!.sequence,
+);
 assert.equal(draft.fields.some((field) => field.fieldId === "businessName" || field.fieldId === "companyName" || field.fieldId === "propertyType" || field.fieldId === "netMonthlySalary"), false);
 assert.equal(draft.stages.some((stage) => stage.stageId === "companyName"), false);
 assert.deepEqual(draft.fields.map((field) => field.label).slice(0, 8), [

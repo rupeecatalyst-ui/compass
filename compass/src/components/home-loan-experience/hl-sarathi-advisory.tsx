@@ -6,6 +6,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, Compass, MessageCircle } from "lucide-react";
 import { useDiscovery } from "@/components/home-loan-experience/discovery/discovery-context";
 import { SectionReveal } from "@/components/homepage/shared/section-reveal";
+import { DiscoverLaunchAnchor } from "@/components/product-experience/discover-launch-anchor";
 import { useDiscoverClick } from "@/components/product-experience/use-discover-click";
 import { Button } from "@/components/ui/button";
 import { discoveryCopy } from "@/config/home-loan-discovery";
@@ -46,7 +47,7 @@ function SarathiMessage({ children, visible }: { children: React.ReactNode; visi
   );
 }
 
-export function HlSarathiAdvisory() {
+export function HlSarathiAdvisory({ preservedSearch = "" }: { preservedSearch?: string }) {
   const reduceMotion = useReducedMotion();
   const { sarathiActivated, intelligence } = useDiscovery();
   const onDiscoverClick = useDiscoverClick(ROUTES.HOME_LOAN);
@@ -88,10 +89,10 @@ export function HlSarathiAdvisory() {
                 Review your matches first — Sarathi joins when you&apos;re ready.
               </p>
               <Button size="lg" className="mt-8 h-12" asChild>
-                <a href="?discovery=launch" onClick={onDiscoverClick}>
+                <DiscoverLaunchAnchor preservedSearch={preservedSearch} onClick={onDiscoverClick}>
                   Begin
                   <ArrowRight className="h-4 w-4" />
-                </a>
+                </DiscoverLaunchAnchor>
               </Button>
             </div>
           ) : (
@@ -148,9 +149,9 @@ export function HlSarathiAdvisory() {
                       </Link>
                     </Button>
                     <Button size="lg" variant="outline" className="h-12 bg-transparent" asChild>
-                      <a href="?discovery=launch" onClick={onDiscoverClick}>
+                      <DiscoverLaunchAnchor preservedSearch={preservedSearch} onClick={onDiscoverClick}>
                         Review Advantage
-                      </a>
+                      </DiscoverLaunchAnchor>
                     </Button>
                   </div>
                 </motion.div>

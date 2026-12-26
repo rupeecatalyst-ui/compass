@@ -1,16 +1,17 @@
 "use client";
 
 import { Check } from "lucide-react";
-import { DISCOVERY_STAGES, stepToStageIndex } from "@/config/home-loan-discovery";
+import { discoveryProgressStages, stepToStageIndex } from "@/config/home-loan-discovery";
 import { cn } from "@/lib/utils";
 
-export function DiscoveryProgress({ step }: { step: string }) {
-  const current = stepToStageIndex(step);
+export function DiscoveryProgress({ step, productCode }: { step: string; productCode?: string | null }) {
+  const stages = discoveryProgressStages(productCode);
+  const current = stepToStageIndex(step, productCode);
 
   return (
     <nav aria-label="Journey progress" className="min-w-0 flex-1 overflow-hidden">
       <ol className="flex items-center justify-center gap-1">
-        {DISCOVERY_STAGES.map((label, index) => {
+        {stages.map((label, index) => {
           const done = index < current;
           const active = index === current;
           return (

@@ -1,0 +1,53 @@
+{
+  "missingDocuments": [
+    "Bank Statements: Would allow assessment of average bank balance, banking turnover, EMI servicing and cheque-return behaviour once extraction is available.",
+    "ITR: Would allow cross-checking of reported income against tax filings once extraction is available.",
+    "Auditor's Report: Would allow review of qualifications, emphasis of matter, and material accounting observations."
+  ],
+  "dataInconsistencies": [],
+  "unsupportedFinancialConclusions": [
+    "FOIR, DSCR, and LTV were not calculated by a governed ratio engine and must not be stated as computed ratios."
+  ],
+  "mandatoryVerificationRequirements": [
+    "Verify borrower identity and KYC against original documents.",
+    "Verify income figures against the source documents cited in the internal evidence trail."
+  ],
+  "creditConcerns": [],
+  "recommendedNextActions": [
+    "Review the lender-facing proposal against source documents.",
+    "Collect or confirm: Bank Statements",
+    "Collect or confirm: ITR",
+    "Collect or confirm: Auditor's Report",
+    "Approve only after employee review. Lender submission remains a separate confirmed action."
+  ],
+  "sourceEvidence": [
+    {
+      "label": "GST Taxable Value / Turnover",
+      "value": "980000.",
+      "source": "GST return"
+    },
+    {
+      "label": "GST Filing Period",
+      "value": "11/2025",
+      "source": "GST return"
+    },
+    {
+      "label": "Revenue / Turnover",
+      "value": "1,20,00,000.",
+      "source": "Financial statements"
+    },
+    {
+      "label": "GST return",
+      "value": "content_read; readable characters 53",
+      "source": "doc:gst"
+    },
+    {
+      "label": "Financial statements",
+      "value": "content_read; readable characters 117",
+      "source": "doc:financials"
+    }
+  ],
+  "proposalReadiness": "ready_for_employee_review",
+  "readyForLenderSubmission": true,
+  "readinessSummary": "Proposal may proceed to employee review and approval. Lender submission still requires explicit confirmation."
+}

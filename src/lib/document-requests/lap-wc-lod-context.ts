@@ -11,16 +11,49 @@ function yes(value: string): boolean {
   return ["yes", "true", "registered"].includes(value.toLowerCase());
 }
 
-export function readCompassSnapshotAnswers(snapshot: unknown): Record<string, string> {
-  if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) return {};
-  const answers = (snapshot as { compassAnswers?: unknown }).compassAnswers;
-  if (!answers || typeof answers !== "object" || Array.isArray(answers)) return {};
+function readRecord(value: unknown): Record<string, string> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
   const out: Record<string, string> = {};
-  for (const [key, raw] of Object.entries(answers as Record<string, unknown>)) {
-    const value = text(raw);
-    if (value) out[key] = value;
+  for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
+    const next = text(raw);
+    if (next) out[key] = next;
   }
   return out;
+}
+
+export function readCompassSnapshotAnswers(snapshot: unknown): Record<string, string> {
+  if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) return {};
+  const row = snapshot as {
+    compassAnswers?: unknown;
+    compassBorrowerFields?: unknown;
+    compassProductFields?: unknown;
+  };
+  return {
+    ...readRecord(row.compassBorrowerFields),
+    ...readRecord(row.compassProductFields),
+    ...readRecord(row.compassAnswers),
+  };
+}
+
+/**
+ * Governed business-constitution → self-employed profile.
+ * Individual is not treated as self-employed; salaried Individual stays employment-driven.
+ */
+export function employmentTypeFromCapturedConstitution(constitution?: string | null): string | undefined {
+  const value = text(constitution).toLowerCase().replace(/[\s-]+/g, "_");
+  if (!value || value === "individual") return undefined;
+  if (
+    value.includes("proprietor") ||
+    value.includes("partner") ||
+    value === "llp" ||
+    value.includes("private") ||
+    value.includes("public") ||
+    value === "opc" ||
+    value === "other"
+  ) {
+    return "self-employed-business";
+  }
+  return undefined;
 }
 
 export function deriveLapWcLodContext(input: {
@@ -44,11 +77,18 @@ export function deriveLapWcLodContext(input: {
     ...(input.productFields ?? {}),
   };
   const product = `${input.productCode || ""} ${input.productLabel || ""}`.toUpperCase();
-  const constitution = text(input.constitution) || text(answers.businessConstitution) || text(answers.constitution) || undefined;
-  const businessProduct = product.includes("LAP") || product.includes("WORKING_CAPITAL") || product.includes("WORKING CAPITAL");
-  const employmentType = text(input.employmentType)
-    || text(answers.employmentType)
-    || (businessProduct && constitution ? "self-employed-business" : undefined);
+  const constitution =
+    text(input.constitution) ||
+    text(answers.businessConstitution) ||
+    text(answers.constitution) ||
+    undefined;
+  const employmentType =
+    text(input.employmentType) ||
+    text(answers.employmentTypeCode) ||
+    text(answers.incomeType) ||
+    text(answers.employmentType) ||
+    employmentTypeFromCapturedConstitution(constitution) ||
+    undefined;
   return {
     employmentType,
     constitution,

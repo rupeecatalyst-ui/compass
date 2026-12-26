@@ -10,8 +10,8 @@ export const lapLanding: ProductLandingConfig = {
     subheadline:
       "Answer a few thoughtful questions and we'll build your Property Funding Strategy, show how much equity you can unlock, and match you with the right lender.",
     valueProps: ["Responsible borrowing. Long-term thinking.", "Equity unlock guidance", "Premium lender matching"],
-    primaryCta: "Discover My Strategy",
-    primaryCtaShort: "Discover Strategy",
+    primaryCta: "Let's Begin",
+    primaryCtaShort: "Let's Begin",
     secondaryCta: "Talk To Us",
     badge: "Asset backed",
   },
@@ -86,7 +86,7 @@ export const lapLanding: ProductLandingConfig = {
   finalCta: {
     headline: "Ready for a thoughtful LAP conversation?",
     subheadline: "No long forms. Just a few questions with Sarathi.",
-    cta: "Discover My Strategy",
+    cta: "Let's Begin",
   },
 };
 

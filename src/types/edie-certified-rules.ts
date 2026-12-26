@@ -118,6 +118,8 @@ export interface EdieResolveInput {
   gstApplicable?: boolean;
   existingFacility?: boolean;
   securedFacility?: boolean;
+  /** Persisted Enterprise Document Master. Client paths load this from the registry API. */
+  masterRecords?: import("@/types/enterprise-document-master").EnterpriseDocumentMasterRecord[];
 }
 
 export interface EdieComplianceGateResult {

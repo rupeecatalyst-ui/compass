@@ -1,0 +1,436 @@
+{
+  "lendersCreated": [
+    "BF_CENTRAL",
+    "BOI",
+    "BOM",
+    "HDFC",
+    "AXIS",
+    "SBI",
+    "FEDERAL",
+    "INDUSIND",
+    "BAJAJ_FINANCE",
+    "ICICI",
+    "KOTAK",
+    "IDFC_FIRST",
+    "SARASWAT",
+    "HSBC"
+  ],
+  "lendersExisting": [],
+  "productionSnapshots": [
+    {
+      "code": "BASE_AXIS_HOME_LOAN",
+      "productCode": "HOME_LOAN",
+      "originalProductCode": "HOME_LOAN",
+      "lenderCode": "AXIS",
+      "roi": "7.45",
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "BASE_AXIS_HOME_LOAN_BT",
+      "productCode": "HOME_LOAN_BT",
+      "originalProductCode": "HOME_LOAN_BT",
+      "lenderCode": "AXIS",
+      "roi": "7.45",
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "BASE_BOI_HOME_LOAN",
+      "productCode": "HOME_LOAN",
+      "originalProductCode": "HOME_LOAN",
+      "lenderCode": "BOI",
+      "roi": "7.25",
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "BASE_BOI_HOME_LOAN_BT",
+      "productCode": "HOME_LOAN_BT",
+      "originalProductCode": "HOME_LOAN_BT",
+      "lenderCode": "BOI",
+      "roi": "7.1",
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "BASE_BOM_HOME_LOAN",
+      "productCode": "HOME_LOAN",
+      "originalProductCode": "HOME_LOAN",
+      "lenderCode": "BOM",
+      "roi": "7",
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "BASE_BOM_HOME_LOAN_BT",
+      "productCode": "HOME_LOAN_BT",
+      "originalProductCode": "HOME_LOAN_BT",
+      "lenderCode": "BOM",
+      "roi": "7.25",
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "BASE_HSBC_HOME_LOAN",
+      "productCode": "HOME_LOAN",
+      "originalProductCode": "HOME_LOAN",
+      "lenderCode": "HSBC",
+      "roi": "7.25",
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "BASE_HSBC_HOME_LOAN_BT",
+      "productCode": "HOME_LOAN_BT",
+      "originalProductCode": "HOME_LOAN_BT",
+      "lenderCode": "HSBC",
+      "roi": "7.1",
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "BASE_ICICI_HOME_LOAN",
+      "productCode": "HOME_LOAN",
+      "originalProductCode": "HOME_LOAN",
+      "lenderCode": "ICICI",
+      "roi": "7.45",
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "BASE_ICICI_HOME_LOAN_BT",
+      "productCode": "HOME_LOAN_BT",
+      "originalProductCode": "HOME_LOAN_BT",
+      "lenderCode": "ICICI",
+      "roi": "7.45",
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "BASE_SARASWAT_HOME_LOAN",
+      "productCode": "HOME_LOAN",
+      "originalProductCode": "HOME_LOAN",
+      "lenderCode": "SARASWAT",
+      "roi": "7.75",
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "BASE_SARASWAT_HOME_LOAN_BT",
+      "productCode": "HOME_LOAN_BT",
+      "originalProductCode": "HOME_LOAN_BT",
+      "lenderCode": "SARASWAT",
+      "roi": "7.75",
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "BASE_SBI_HOME_LOAN",
+      "productCode": "HOME_LOAN",
+      "originalProductCode": "HOME_LOAN",
+      "lenderCode": "SBI",
+      "roi": "7.45",
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "BASE_SBI_HOME_LOAN_BT",
+      "productCode": "HOME_LOAN_BT",
+      "originalProductCode": "HOME_LOAN_BT",
+      "lenderCode": "SBI",
+      "roi": "7.45",
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "CBI_HLBT_SAL_001",
+      "productCode": "HOME_LOAN_BT",
+      "originalProductCode": "HOME_LOAN_BT",
+      "lenderCode": "BF_CENTRAL",
+      "roi": "7",
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "CBI_HL_SAL_001",
+      "productCode": "HOME_LOAN",
+      "originalProductCode": "HOME-LOAN",
+      "lenderCode": "BF_CENTRAL",
+      "roi": "7",
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "HDFC_HLBT_SAL_001",
+      "productCode": "HOME_LOAN_BT",
+      "originalProductCode": "HOME_LOAN_BT",
+      "lenderCode": "HDFC",
+      "roi": "7.25",
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "HDFC_HL_SAL_001",
+      "productCode": "HOME_LOAN",
+      "originalProductCode": "HOME-LOAN",
+      "lenderCode": "HDFC",
+      "roi": "7.25",
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    }
+  ],
+  "reconstructed": [
+    {
+      "code": "CFG_PL_HDFC",
+      "lenderCode": "HDFC",
+      "published": false,
+      "complete": false,
+      "missing": [
+        "requiredDocumentTypeIds"
+      ],
+      "publishError": null
+    },
+    {
+      "code": "CFG_PL_ICICI",
+      "lenderCode": "ICICI",
+      "published": false,
+      "complete": false,
+      "missing": [
+        "requiredDocumentTypeIds"
+      ],
+      "publishError": null
+    },
+    {
+      "code": "CFG_PL_AXIS",
+      "lenderCode": "AXIS",
+      "published": false,
+      "complete": false,
+      "missing": [
+        "requiredDocumentTypeIds"
+      ],
+      "publishError": null
+    },
+    {
+      "code": "CFG_PL_SBI",
+      "lenderCode": "SBI",
+      "published": false,
+      "complete": false,
+      "missing": [
+        "requiredDocumentTypeIds"
+      ],
+      "publishError": null
+    },
+    {
+      "code": "CFG_PL_KOTAK",
+      "lenderCode": "KOTAK",
+      "published": false,
+      "complete": false,
+      "missing": [
+        "requiredDocumentTypeIds"
+      ],
+      "publishError": null
+    },
+    {
+      "code": "CFG_PL_BAJAJ_FINANCE",
+      "lenderCode": "BAJAJ_FINANCE",
+      "published": false,
+      "complete": false,
+      "missing": [
+        "requiredDocumentTypeIds"
+      ],
+      "publishError": null
+    },
+    {
+      "code": "CFG_PL_FEDERAL",
+      "lenderCode": "FEDERAL",
+      "published": false,
+      "complete": false,
+      "missing": [
+        "requiredDocumentTypeIds"
+      ],
+      "publishError": null
+    },
+    {
+      "code": "CFG_LAP_HDFC",
+      "lenderCode": "HDFC",
+      "published": false,
+      "complete": false,
+      "missing": [
+        "requiredDocumentTypeIds"
+      ],
+      "publishError": null
+    },
+    {
+      "code": "CFG_LAP_ICICI",
+      "lenderCode": "ICICI",
+      "published": false,
+      "complete": false,
+      "missing": [
+        "requiredDocumentTypeIds"
+      ],
+      "publishError": null
+    },
+    {
+      "code": "CFG_LAP_AXIS",
+      "lenderCode": "AXIS",
+      "published": false,
+      "complete": false,
+      "missing": [
+        "requiredDocumentTypeIds"
+      ],
+      "publishError": null
+    },
+    {
+      "code": "CFG_LAP_SBI",
+      "lenderCode": "SBI",
+      "published": false,
+      "complete": false,
+      "missing": [
+        "requiredDocumentTypeIds"
+      ],
+      "publishError": null
+    },
+    {
+      "code": "CFG_LAP_BOI",
+      "lenderCode": "BOI",
+      "published": false,
+      "complete": false,
+      "missing": [
+        "requiredDocumentTypeIds"
+      ],
+      "publishError": null
+    },
+    {
+      "code": "CFG_LAP_BOM",
+      "lenderCode": "BOM",
+      "published": false,
+      "complete": false,
+      "missing": [
+        "requiredDocumentTypeIds"
+      ],
+      "publishError": null
+    },
+    {
+      "code": "CFG_LAP_KOTAK",
+      "lenderCode": "KOTAK",
+      "published": false,
+      "complete": false,
+      "missing": [
+        "requiredDocumentTypeIds"
+      ],
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_HDFC",
+      "lenderCode": "HDFC",
+      "published": false,
+      "complete": false,
+      "missing": [
+        "requiredDocumentTypeIds"
+      ],
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_KOTAK",
+      "lenderCode": "KOTAK",
+      "published": false,
+      "complete": false,
+      "missing": [
+        "requiredDocumentTypeIds"
+      ],
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_ICICI",
+      "lenderCode": "ICICI",
+      "published": false,
+      "complete": false,
+      "missing": [
+        "requiredDocumentTypeIds"
+      ],
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_AXIS",
+      "lenderCode": "AXIS",
+      "published": false,
+      "complete": false,
+      "missing": [
+        "requiredDocumentTypeIds"
+      ],
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_IDFC_FIRST",
+      "lenderCode": "IDFC_FIRST",
+      "published": false,
+      "complete": false,
+      "missing": [
+        "requiredDocumentTypeIds"
+      ],
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_INDUSIND",
+      "lenderCode": "INDUSIND",
+      "published": false,
+      "complete": false,
+      "missing": [
+        "requiredDocumentTypeIds"
+      ],
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_BAJAJ_FINANCE",
+      "lenderCode": "BAJAJ_FINANCE",
+      "published": false,
+      "complete": false,
+      "missing": [
+        "requiredDocumentTypeIds"
+      ],
+      "publishError": null
+    }
+  ],
+  "historicalConflicts": [],
+  "errors": [
+    "CFG_HOME_LOAN_BF_CENTRAL: Another programme record already owns this lender, canonical product, and employment category. Education Loan secured and unsecured programmes are separate identities. Open that programme. Nothing was created, merged, or deleted. Existing programme: CBI_HL_SAL_001 (2240bf09-43aa-47fe-a9b3-414226448cd2, salaried, active).",
+    "BASE_HDFC_HOME_LOAN: Another programme record already owns this lender, canonical product, and employment category. Education Loan secured and unsecured programmes are separate identities. Open that programme. Nothing was created, merged, or deleted. Existing programme: HDFC_HL_SAL_001 (ab9a330a-ed16-4640-9404-9d0952efdd15, salaried, active)."
+  ]
+}

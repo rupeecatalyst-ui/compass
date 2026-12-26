@@ -1,0 +1,120 @@
+{
+  "results": [
+    {
+      "id": "LOGIN",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "UNAUTH",
+      "ok": true,
+      "note": "status=401"
+    },
+    {
+      "id": "RBAC-VIEWER",
+      "ok": true,
+      "note": "status=403"
+    },
+    {
+      "id": "TARGET",
+      "ok": true,
+      "note": "found=true"
+    },
+    {
+      "id": "INVALID-NOTE",
+      "ok": true,
+      "note": "status=400"
+    },
+    {
+      "id": "INVALID-ASSIGN",
+      "ok": true,
+      "note": "status=400"
+    },
+    {
+      "id": "INVALID-FOLLOW",
+      "ok": true,
+      "note": "status=400"
+    },
+    {
+      "id": "ASSIGNABLE",
+      "ok": true,
+      "note": "count=5"
+    },
+    {
+      "id": "ASSIGN",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "REASSIGN",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "ACTIVITY",
+      "ok": true,
+      "note": "persisted=true actor=true"
+    },
+    {
+      "id": "NOTE",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "FOLLOW",
+      "ok": true,
+      "note": "status=follow_up"
+    },
+    {
+      "id": "FOLLOW-RESCHEDULE",
+      "ok": true,
+      "note": "tasks=1"
+    },
+    {
+      "id": "FOLLOW-PENDING",
+      "ok": true,
+      "note": "pending filter"
+    },
+    {
+      "id": "FOLLOW-OVERDUE",
+      "ok": true,
+      "note": "priority=Overdue follow-up"
+    },
+    {
+      "id": "HISTORY-ORDER",
+      "ok": true,
+      "note": "count=33"
+    },
+    {
+      "id": "NO-DUPLICATE-ACTIVITY",
+      "ok": true,
+      "note": "count=1"
+    },
+    {
+      "id": "PERSIST-RELOAD",
+      "ok": true,
+      "note": "reload retrieval"
+    },
+    {
+      "id": "UI-ACTIVITY-IMMEDIATE",
+      "ok": true,
+      "note": "visible=1"
+    },
+    {
+      "id": "UI-ACTIVITY-RELOAD",
+      "ok": true,
+      "note": "visible=1"
+    },
+    {
+      "id": "UI-ACTOR",
+      "ok": true,
+      "note": "actorVisible=62"
+    },
+    {
+      "id": "UI-COLLAPSE",
+      "ok": true,
+      "note": "collapsed=2 expanded=1"
+    }
+  ],
+  "failed": 0
+}

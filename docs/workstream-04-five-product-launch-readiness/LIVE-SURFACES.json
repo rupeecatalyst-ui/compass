@@ -1,0 +1,234 @@
+{
+  "capturedAt": "2026-12-24T20:49:48.752Z",
+  "configs": {
+    "home-loan": {
+      "status": 200,
+      "productCode": "home-loan",
+      "enterpriseProductCode": "HOME_LOAN",
+      "productLabel": "Home Loan",
+      "dtoSource": "published_product_journey",
+      "configVersion": "journey-v3",
+      "journeyVersion": 3,
+      "otpEnabled": false,
+      "mobileCapture": "required",
+      "otpVerification": "off",
+      "advantageEnabled": true,
+      "fieldCount": 14,
+      "fieldIds": [
+        "employmentTypeCode",
+        "employerName",
+        "occupation",
+        "ageYears",
+        "residency",
+        "monthlyIncomeLabel",
+        "annualTurnoverLabel",
+        "existingMonthlyObligations",
+        "approxCibilScore",
+        "propertyCity",
+        "propertyCategory",
+        "constructionStatus",
+        "propertyValueLabel",
+        "requestedAmountLabel"
+      ],
+      "stageCount": 12
+    },
+    "home-loan-balance-transfer": {
+      "status": 200,
+      "productCode": "home-loan-balance-transfer",
+      "enterpriseProductCode": "HOME_LOAN_BT",
+      "productLabel": "Home Loan Balance Transfer",
+      "dtoSource": "published_product_journey",
+      "configVersion": "journey-v3",
+      "journeyVersion": 3,
+      "otpEnabled": false,
+      "mobileCapture": "required",
+      "otpVerification": "off",
+      "advantageEnabled": true,
+      "fieldCount": 17,
+      "fieldIds": [
+        "employmentTypeCode",
+        "employerName",
+        "occupation",
+        "ageYears",
+        "residency",
+        "monthlyIncomeLabel",
+        "annualTurnoverLabel",
+        "existingMonthlyObligations",
+        "approxCibilScore",
+        "propertyCity",
+        "propertyCategory",
+        "constructionStatus",
+        "propertyValueLabel",
+        "currentLendingInstitution",
+        "outstandingLoanAmountLabel",
+        "repaymentTrack",
+        "delayedEmiCount"
+      ],
+      "stageCount": 12
+    },
+    "loan-against-property": {
+      "status": 200,
+      "productCode": "loan-against-property",
+      "enterpriseProductCode": "LAP",
+      "productLabel": "Loan Against Property (LAP)",
+      "dtoSource": "published_product_journey",
+      "configVersion": "journey-v3",
+      "journeyVersion": 3,
+      "otpEnabled": false,
+      "mobileCapture": "required",
+      "otpVerification": "off",
+      "advantageEnabled": false,
+      "fieldCount": 13,
+      "fieldIds": [
+        "employmentTypeCode",
+        "employerName",
+        "occupation",
+        "monthlyIncomeLabel",
+        "approxCibilScore",
+        "propertyCity",
+        "propertyUsage",
+        "propertyValueLabel",
+        "requestedAmountLabel",
+        "lendingType",
+        "transactionType",
+        "delayedEmiCount",
+        "remarks"
+      ],
+      "stageCount": 11
+    },
+    "personal-loan": {
+      "status": 200,
+      "productCode": "personal-loan",
+      "enterpriseProductCode": "PERSONAL_LOAN",
+      "productLabel": "Personal Loan",
+      "dtoSource": "published_product_journey",
+      "configVersion": "journey-v3",
+      "journeyVersion": 3,
+      "otpEnabled": false,
+      "mobileCapture": "required",
+      "otpVerification": "off",
+      "advantageEnabled": false,
+      "fieldCount": 11,
+      "fieldIds": [
+        "employmentTypeCode",
+        "employerName",
+        "occupation",
+        "monthlyIncomeLabel",
+        "approxCibilScore",
+        "requestedAmountLabel",
+        "lendingType",
+        "transactionType",
+        "delayedEmiCount",
+        "loanPurpose",
+        "remarks"
+      ],
+      "stageCount": 11
+    },
+    "business-loan": {
+      "status": 200,
+      "productCode": "business-loan",
+      "enterpriseProductCode": "BUSINESS_LOAN_UNSECURED",
+      "productLabel": "Unsecured Business Loan",
+      "dtoSource": "published_product_journey",
+      "configVersion": "journey-v3",
+      "journeyVersion": 3,
+      "otpEnabled": false,
+      "mobileCapture": "required",
+      "otpVerification": "off",
+      "advantageEnabled": false,
+      "fieldCount": 13,
+      "fieldIds": [
+        "constitution",
+        "companyName",
+        "businessVintageYears",
+        "industry",
+        "gstin",
+        "annualTurnoverLabel",
+        "approxCibilScore",
+        "requestedAmountLabel",
+        "lendingType",
+        "transactionType",
+        "delayedEmiCount",
+        "loanPurpose",
+        "remarks"
+      ],
+      "stageCount": 11
+    }
+  },
+  "pages": {
+    "home-loan": {
+      "landingLetsBegin": false,
+      "landingProductVisible": true,
+      "applyLetsBegin": true,
+      "applyOtpOrMobile": false,
+      "applyIdentity": true
+    },
+    "home-loan-balance-transfer": {
+      "landingLetsBegin": false,
+      "landingProductVisible": true,
+      "applyLetsBegin": true,
+      "applyOtpOrMobile": false,
+      "applyIdentity": true
+    },
+    "loan-against-property": {
+      "landingLetsBegin": true,
+      "landingProductVisible": true,
+      "applyLetsBegin": true,
+      "applyOtpOrMobile": false,
+      "applyIdentity": true
+    },
+    "personal-loan": {
+      "landingLetsBegin": true,
+      "landingProductVisible": true,
+      "applyLetsBegin": true,
+      "applyOtpOrMobile": false,
+      "applyIdentity": true
+    },
+    "business-loan": {
+      "landingLetsBegin": true,
+      "landingProductVisible": true,
+      "applyLetsBegin": true,
+      "applyOtpOrMobile": false,
+      "applyIdentity": true
+    },
+    "quickCompare": {
+      "loaded": true,
+      "employmentPrompt": false
+    }
+  },
+  "documentCenter": {},
+  "workbench": {},
+  "db": {
+    "enterpriseJourneys": [
+      {
+        "productCode": "home_loan",
+        "publiclyEnabled": true,
+        "effectiveVersionNumber": 3
+      },
+      {
+        "productCode": "home_loan_bt",
+        "publiclyEnabled": true,
+        "effectiveVersionNumber": 3
+      },
+      {
+        "productCode": "personal_loan",
+        "publiclyEnabled": true,
+        "effectiveVersionNumber": 3
+      },
+      {
+        "productCode": "lap",
+        "publiclyEnabled": true,
+        "effectiveVersionNumber": 3
+      },
+      {
+        "productCode": "business_loan_unsecured",
+        "publiclyEnabled": true,
+        "effectiveVersionNumber": 3
+      }
+    ],
+    "productJourneyDefinitions": [],
+    "lenderCount": 1,
+    "advantageSchedules": 0
+  },
+  "error": "page.waitForURL: Timeout 120000ms exceeded.\n=========================== logs ===========================\nwaiting for navigation until \"domcontentloaded\"\n  navigated to \"http://localhost:3000/login\"\n=========================================="
+}

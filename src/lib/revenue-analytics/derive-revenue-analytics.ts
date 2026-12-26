@@ -96,7 +96,6 @@ function buildPeriodTrend(
 
 function groupByProduct(
   invoices: EnterpriseAccountingInvoiceDto[],
-  ebi: EbiSnapshot | null,
 ): RevenueNamedAmount[] {
   const map = new Map<string, RevenueNamedAmount>();
   for (const inv of invoices) {
@@ -105,12 +104,6 @@ function groupByProduct(
     const row = map.get(name) ?? { name, invoiced: 0, received: 0, expected: 0 };
     row.invoiced += inv.netReceivable;
     row.received += inv.amountReceived;
-    map.set(name, row);
-  }
-  for (const p of ebi?.executive.dealsByProduct ?? []) {
-    const name = p.name?.trim() || "Unspecified Product";
-    const row = map.get(name) ?? { name, invoiced: 0, received: 0, expected: 0 };
-    row.expected += p.value ?? 0;
     map.set(name, row);
   }
   return [...map.values()]
@@ -158,7 +151,7 @@ export function deriveRevenueAnalytics(input: {
   const expectedRevenue = ebi?.executive.expectedRevenue ?? 0;
   const pipelineValue = ebi?.executive.pipelineValue ?? 0;
 
-  const byProduct = groupByProduct(activeInvoices, ebi);
+  const byProduct = groupByProduct(activeInvoices);
   const byLenderParty = groupByLenderParty(activeInvoices);
   const byRm = (ebi?.executive.dealsByRm ?? []).map((r) => ({
     name: r.name,

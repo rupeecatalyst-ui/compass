@@ -1,0 +1,66 @@
+{
+  "passed": 12,
+  "failed": 0,
+  "results": [
+    {
+      "id": "LOGIN",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "CONTACT",
+      "ok": true,
+      "note": "status=201"
+    },
+    {
+      "id": "OPPORTUNITY",
+      "ok": true,
+      "note": "status=201"
+    },
+    {
+      "id": "ANALYZE",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "APPROVE",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "LENDER",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "ISOLATED_SUBMIT",
+      "ok": true,
+      "note": "status=200 deal=true"
+    },
+    {
+      "id": "INBOUND_INTERPRETED",
+      "ok": true,
+      "note": "status=200 liveAi=true task=true notify=true"
+    },
+    {
+      "id": "REPLY_AI_TRACE",
+      "ok": true,
+      "note": "tokens=370 failure=none"
+    },
+    {
+      "id": "REPLY_USAGE_ACCUMULATED",
+      "ok": true,
+      "note": "calls=2 tokens=1022"
+    },
+    {
+      "id": "FOLLOW_UP_TASK",
+      "ok": true,
+      "note": "task=true"
+    },
+    {
+      "id": "OPPORTUNITY_NOT_CLOSED",
+      "ok": true,
+      "note": "matched=true"
+    }
+  ]
+}

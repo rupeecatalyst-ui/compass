@@ -1,0 +1,91 @@
+{
+  "passed": 17,
+  "failed": 0,
+  "results": [
+    {
+      "id": "VISION_WIRED_TO_CHANAKYA_KEY",
+      "ok": true,
+      "note": "conversationKey=true vision=true ocr=true"
+    },
+    {
+      "id": "TOKEN_BUDGET",
+      "ok": true,
+      "note": "budget=100000"
+    },
+    {
+      "id": "MODEL_PORT_USAGE",
+      "ok": true,
+      "note": "tokens=18"
+    },
+    {
+      "id": "C1_UP",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "UNAUTH",
+      "ok": true,
+      "note": "status=401"
+    },
+    {
+      "id": "LOGIN",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "CONTACT",
+      "ok": true,
+      "note": "status=201"
+    },
+    {
+      "id": "OPPORTUNITY",
+      "ok": true,
+      "note": "status=201"
+    },
+    {
+      "id": "PATCH_CONTEXT",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "UPLOAD",
+      "ok": true,
+      "note": "status=201"
+    },
+    {
+      "id": "ANALYZE",
+      "ok": true,
+      "note": "status=200 mode=live_openai"
+    },
+    {
+      "id": "LIVE_OR_HONEST_FALLBACK",
+      "ok": true,
+      "note": "mode=live_openai"
+    },
+    {
+      "id": "AI_TRACE",
+      "ok": true,
+      "note": "tokens=1096 failure=none latencyMs=8864"
+    },
+    {
+      "id": "TOKEN_USAGE_PERSISTED",
+      "ok": true,
+      "note": "usageTokens=1096 calls=1 budget=100000"
+    },
+    {
+      "id": "NO_INVENTED_RATIOS",
+      "ok": true,
+      "note": "lender draft has no computed ratio figures"
+    },
+    {
+      "id": "EMPLOYEE_APPROVAL",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "CONFIRMATION_REQUIRED",
+      "ok": true,
+      "note": "status=400"
+    }
+  ]
+}

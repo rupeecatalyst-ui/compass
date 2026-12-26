@@ -43,7 +43,8 @@ import {
   deriveOpportunityDocumentReadiness,
   EdieLodCertificationError,
   evaluateDocumentRequestLodReadiness,
-  generateAndPersistLod,
+  generateAndPersistLodAuthoritative,
+  hydrateOpportunityLodFromServer,
   getActiveLodVersion,
   getDocumentRequestRef,
   getDocumentRequestState,
@@ -336,13 +337,18 @@ export function WorkspaceDocumentRequestsPanel() {
 
   useEffect(() => {
     reload();
+    if (opportunityId) {
+      void hydrateOpportunityLodFromServer(opportunityId).then((next) => {
+        if (next) setState(next);
+      });
+    }
     const unsubDr = subscribeDocumentRequestsUpdated(reload);
     const unsubReg = subscribeDocumentRegistryUpdated(reload);
     return () => {
       unsubDr();
       unsubReg();
     };
-  }, [reload]);
+  }, [reload, opportunityId]);
 
   const activeVersion = useMemo(() => getActiveLodVersion(state), [state]);
   const dimensionDrift = useMemo(() => {
@@ -384,23 +390,11 @@ export function WorkspaceDocumentRequestsPanel() {
         return;
       }
       setBusy(true);
+      void (async () => {
       try {
-        const next = generateAndPersistLod({
+        const next = await generateAndPersistLodAuthoritative({
           opportunityId,
-          productLabel: registryOpportunity?.productCode || productForLod || "",
-          employmentType,
-          constitution,
-          transactionType:
-            leadCaseFile?.transactionType === "balance_transfer" ||
-            /balance.?transfer|home.?loan.?bt|HOME_LOAN_BT/i.test(productForLod)
-              ? "balance_transfer"
-              : "fresh",
-          runtimeFile: leadCaseFile,
-          actor,
-          opportunityReference: oppRef,
-          gstApplicable: lapWc.gstApplicable,
-          existingFacility: lapWc.existingFacility,
-          securedFacility: lapWc.securedFacility,
+          regenerate: reason === "dimension_change" || Boolean(state.lodItems.length),
         });
         if (!state.uploadSession?.token) {
           createOrRegenerateUploadSession({
@@ -432,6 +426,7 @@ export function WorkspaceDocumentRequestsPanel() {
       } finally {
         setBusy(false);
       }
+      })();
     },
     [
       opportunityId,

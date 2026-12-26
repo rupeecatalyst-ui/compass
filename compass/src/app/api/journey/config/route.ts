@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
-import { catalystOneGateway } from "@/lib/catalyst-one-gateway/server";
+import {
+  CatalystOneGatewayError,
+  catalystOneGateway,
+} from "@/lib/catalyst-one-gateway/server";
 
 export async function GET(request: Request) {
   try {
@@ -19,6 +22,17 @@ export async function GET(request: Request) {
     return NextResponse.json(data, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Configuration unavailable.";
+    if (error instanceof CatalystOneGatewayError) {
+      if (error.status === 404 || error.code === "JOURNEY_UNAVAILABLE") {
+        return NextResponse.json(
+          { error: "This product journey is not published." },
+          { status: 404 },
+        );
+      }
+      if (error.status >= 400 && error.status < 500) {
+        return NextResponse.json({ error: message }, { status: error.status });
+      }
+    }
     return NextResponse.json({ error: message }, { status: 503 });
   }
 }

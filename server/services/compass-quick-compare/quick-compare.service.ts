@@ -23,6 +23,11 @@ import {
 } from "@/lib/compass-quick-compare/conversation";
 import { buildQuickCompareReport, type PublishedRateHint } from "@/lib/compass-quick-compare/finance";
 import { completeQuickCompareTurn, sanitizeQuickComparePrompt } from "@/lib/compass-quick-compare/openai";
+import {
+  mergeFirstTouchAttribution,
+  sanitizeDigitalAttribution,
+  toQuickCompareAttributionJson,
+} from "@/lib/compass-customer-gateway/digital-attribution";
 import { evaluateCustomerSarathiDomainGate } from "@/lib/compass-quick-compare/domain-gate";
 import { validateCustomerSarathiFacingText } from "@/lib/compass-quick-compare/response-validation";
 import { loadGovernedQuickCompareRecommendations } from "@server/services/compass-quick-compare/governed-recommendations";
@@ -220,7 +225,12 @@ export const quickCompareService = {
         organizationId,
         publicTokenHash: hashToken(sessionToken),
         profileJson: profile as unknown as Prisma.InputJsonValue,
-        attributionJson: (input.attribution ?? {}) as Prisma.InputJsonValue,
+        attributionJson: {
+          ...(typeof input.attribution?.source === "string" && input.attribution.source.trim()
+            ? { source: input.attribution.source.trim().slice(0, 80) }
+            : { source: "compass-quick-compare" }),
+          ...toQuickCompareAttributionJson(sanitizeDigitalAttribution(input.attribution ?? {})),
+        } as Prisma.InputJsonValue,
         usageJson: emptyQuickCompareUsage() as unknown as Prisma.InputJsonValue,
       },
     });
@@ -233,8 +243,48 @@ export const quickCompareService = {
     return toDto(session.id, sessionToken);
   },
 
-  async resume(sessionToken: string) {
+  async resume(sessionToken: string, attribution?: Record<string, unknown>) {
     const session = await findSessionByToken(sessionToken);
+    const incoming = sanitizeDigitalAttribution(attribution ?? {});
+    if (Object.keys(incoming).length) {
+      const current =
+        session.attributionJson && typeof session.attributionJson === "object" && !Array.isArray(session.attributionJson)
+          ? (session.attributionJson as Record<string, unknown>)
+          : {};
+      const merged = mergeFirstTouchAttribution({
+        current: {
+          utmSource: current.utm_source ?? current.utmSource,
+          utmMedium: current.utm_medium ?? current.utmMedium,
+          utmCampaign: current.utm_campaign ?? current.utmCampaign,
+          utmContent: current.utm_content ?? current.utmContent,
+          utmTerm: current.utm_term ?? current.utmTerm,
+          gclid: current.gclid,
+          fbclid: current.fbclid,
+          landingPath: current.landing_path ?? current.landingPath,
+          entryPath: current.entry_path ?? current.entryPath,
+          subsequentAttribution: current.subsequentAttribution,
+        },
+        incoming,
+      });
+      if (merged.wroteFirstTouch || merged.wroteSubsequent) {
+        try {
+          await prisma.quickCompareSession.update({
+            where: { id: session.id },
+            data: {
+              attributionJson: {
+                ...current,
+                ...toQuickCompareAttributionJson(sanitizeDigitalAttribution(merged.snapshot)),
+                ...(Array.isArray(merged.snapshot.subsequentAttribution)
+                  ? { subsequentAttribution: merged.snapshot.subsequentAttribution }
+                  : {}),
+              } as Prisma.InputJsonValue,
+            },
+          });
+        } catch {
+          /* Attribution persistence must not block Quick Compare resume. */
+        }
+      }
+    }
     return toDto(session.id, sessionToken);
   },
 

@@ -5,13 +5,14 @@ import { ArrowRight } from "lucide-react";
 import { useDiscovery } from "@/components/home-loan-experience/discovery/discovery-context";
 import { HeroCompass, PremiumHomeVisual } from "@/components/home-loan-experience/hl-premium-visuals";
 import { HlBody, HlHeadline } from "@/components/home-loan-experience/hl-chapter";
+import { DiscoverLaunchAnchor } from "@/components/product-experience/discover-launch-anchor";
 import { useDiscoverClick } from "@/components/product-experience/use-discover-click";
 import { Button } from "@/components/ui/button";
 import { homeLoanExperience } from "@/config/home-loan-experience";
 import { ROUTES } from "@/constants/routes";
 import { smoothEase } from "@/lib/animations";
 
-export function HlHero() {
+export function HlHero({ preservedSearch = "" }: { preservedSearch?: string }) {
   const { hero } = homeLoanExperience;
   const { isOpen } = useDiscovery();
   const onDiscoverClick = useDiscoverClick(ROUTES.HOME_LOAN);
@@ -45,10 +46,10 @@ export function HlHero() {
 
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <Button size="lg" className="h-12 px-8 text-base" asChild>
-                <a href="?discovery=launch" onClick={onDiscoverClick}>
+                <DiscoverLaunchAnchor preservedSearch={preservedSearch} onClick={onDiscoverClick}>
                   {hero.primaryCta}
                   <ArrowRight className="h-4 w-4" />
-                </a>
+                </DiscoverLaunchAnchor>
               </Button>
             </div>
           </motion.div>

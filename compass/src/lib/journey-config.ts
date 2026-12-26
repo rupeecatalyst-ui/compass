@@ -17,9 +17,22 @@ export function governedConditionMatches(condition: GovernedCondition | undefine
   if (condition.op === "and") return (condition.conditions ?? []).every((child) => governedConditionMatches(child, answers));
   if (condition.op === "or") return (condition.conditions ?? []).some((child) => governedConditionMatches(child, answers));
   const current = answers[condition.fieldId ?? ""] ?? "";
-  if (condition.op === "equals") return current === String(condition.value ?? "");
-  if (condition.op === "contains") return current.includes(String(condition.value ?? ""));
-  return true;
+  const present = current.trim() !== "";
+  if (condition.op === "answered") return present;
+  if (condition.op === "not_answered") return !present;
+  if (!present && condition.op !== "not_equals") return false;
+  const expected = condition.value == null ? "" : String(condition.value);
+  if (condition.op === "equals") return current === expected;
+  if (condition.op === "not_equals") return current !== expected;
+  if (condition.op === "contains") return current.toLowerCase().includes(expected.toLowerCase());
+  const leftNumber = Number(current);
+  const rightNumber = Number(expected);
+  if (!Number.isFinite(leftNumber) || !Number.isFinite(rightNumber)) return false;
+  if (condition.op === "gt") return leftNumber > rightNumber;
+  if (condition.op === "gte") return leftNumber >= rightNumber;
+  if (condition.op === "lt") return leftNumber < rightNumber;
+  if (condition.op === "lte") return leftNumber <= rightNumber;
+  return false;
 }
 
 export function governedFieldVisible(
@@ -37,7 +50,7 @@ export type CompassJourneyConfigField = {
   helpText?: string;
   fieldType: string;
   required: boolean;
-  options?: { value: string; label: string; exclusive?: boolean; applicableFacilityTypes?: string[] }[];
+  options?: { value: string; label: string; parentId?: string; exclusive?: boolean; applicableFacilityTypes?: string[] }[];
   selection?: "single" | "multiple";
   visibleWhen?: GovernedCondition;
   requiredWhen?: GovernedCondition;
@@ -127,6 +140,93 @@ export function governedJourneyFieldIds(
   }
   return config.fields.map((field) => field.fieldId);
 }
+export function isOccupationFieldId(fieldId: string): boolean {
+  return fieldId === "occupation" || fieldId === "idc:occupation";
+}
+
+const GROUPED_SELF_EMPLOYED = "self-employed";
+
+function rawEmploymentType(value: string | undefined): string {
+  return (value ?? "").trim().toLowerCase();
+}
+
+function isGroupedSelfEmployed(value: string | undefined): boolean {
+  const raw = rawEmploymentType(value);
+  return raw === "self-employed" || raw === "self_employed" || raw === "self employed";
+}
+
+/** Align customer employment answers with Catalyst One occupation parents. */
+export function normalizeJourneyEmploymentType(value: string | undefined): string {
+  const raw = rawEmploymentType(value);
+  if (!raw) return "";
+  if (isGroupedSelfEmployed(value)) return GROUPED_SELF_EMPLOYED;
+  if (raw === "professional") return "self-employed-professional";
+  return (value ?? "").trim();
+}
+
+function uniqueOccupationLabels(
+  options: NonNullable<CompassJourneyConfigField["options"]>,
+): NonNullable<CompassJourneyConfigField["options"]> {
+  const seen = new Set<string>();
+  return options.filter((option) => {
+    const key = option.label.trim().toLowerCase();
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+export function occupationOptionsForEmployment(
+  options: CompassJourneyConfigField["options"],
+  employmentType: string | undefined,
+): NonNullable<CompassJourneyConfigField["options"]> {
+  const parent = normalizeJourneyEmploymentType(employmentType);
+  const list = options ?? [];
+  if (!parent) return [];
+  const parented = list.filter((option) => Boolean(option.parentId));
+  if (parented.length === 0) return [];
+  if (parent === GROUPED_SELF_EMPLOYED) {
+    return uniqueOccupationLabels(
+      parented.filter(
+        (option) =>
+          option.parentId === "self-employed-business" || option.parentId === "self-employed-professional",
+      ),
+    );
+  }
+  return parented.filter((option) => option.parentId === parent);
+}
+
+export function occupationQuestionLabel(
+  field: CompassJourneyConfigField,
+  employmentType: string | undefined,
+): string {
+  if (!isOccupationFieldId(field.fieldId)) return field.label;
+  const parent = normalizeJourneyEmploymentType(employmentType);
+  if (
+    parent === "self-employed-professional" ||
+    parent === "self-employed-business" ||
+    parent === GROUPED_SELF_EMPLOYED
+  ) {
+    return "Nature of Business / Profession";
+  }
+  return field.label;
+}
+
+export function clearIncompatibleOccupationAnswer(
+  fields: readonly CompassJourneyConfigField[],
+  bag: Record<string, string>,
+): Record<string, string> {
+  const occupation = fields.find((field) => isOccupationFieldId(field.fieldId));
+  if (!occupation) return bag;
+  const selected = (bag[occupation.fieldId] ?? "").trim();
+  if (!selected) return bag;
+  const allowed = occupationOptionsForEmployment(occupation.options, bag.employmentTypeCode);
+  if (allowed.some((option) => option.value === selected)) return bag;
+  const next = { ...bag };
+  delete next[occupation.fieldId];
+  return next;
+}
+
 export function clearInapplicablePublishedAnswers(
   fields: readonly CompassJourneyConfigField[],
   bag: Record<string, string>,
@@ -143,7 +243,7 @@ export function clearInapplicablePublishedAnswers(
       }
     }
   }
-  return next;
+  return clearIncompatibleOccupationAnswer(fields, next);
 }
 
 /** A required published field whose stage is absent is still asked. It is not dropped. */

@@ -8,11 +8,29 @@ function toIso(d: Date): string {
 }
 
 export function normalizeDocumentRegistryCode(code: string): string {
-  return code
-    .trim()
+  const trimmed = code.trim();
+  if (/^doc:/i.test(trimmed)) {
+    return `doc:${trimmed
+      .slice(4)
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, "-")
+      .replace(/[^a-z0-9_-]/g, "")}`;
+  }
+  return trimmed
     .toUpperCase()
     .replace(/\s+/g, "_")
     .replace(/[^A-Z0-9_-]/g, "");
+}
+
+function asStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => String(item).trim()).filter(Boolean);
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
 }
 
 export function mapTypeRow(row: {
@@ -40,6 +58,17 @@ export function mapTypeRow(row: {
   modifiedBy: string;
   createdAt: Date;
   updatedAt: Date;
+  masterScope?: string | null;
+  mandatory?: boolean | null;
+  requirementPeriod?: string | null;
+  applicableProductCodes?: unknown;
+  applicableBorrowerProfiles?: unknown;
+  applicableConstitutions?: unknown;
+  applicabilityAllProducts?: boolean | null;
+  applicabilityAllBorrowerProfiles?: boolean | null;
+  applicabilityAllConstitutions?: boolean | null;
+  lodRules?: unknown;
+  customMetadata?: unknown;
 }): EnterpriseDocumentTypeRecord {
   return {
     id: row.id,
@@ -66,6 +95,17 @@ export function mapTypeRow(row: {
     modifiedBy: row.modifiedBy,
     createdAt: toIso(row.createdAt),
     updatedAt: toIso(row.updatedAt),
+    masterScope: row.masterScope === "loan" ? "loan" : "organization",
+    mandatory: Boolean(row.mandatory),
+    requirementPeriod: row.requirementPeriod ?? null,
+    applicableProductCodes: asStringArray(row.applicableProductCodes),
+    applicableBorrowerProfiles: asStringArray(row.applicableBorrowerProfiles),
+    applicableConstitutions: asStringArray(row.applicableConstitutions),
+    applicabilityAllProducts: Boolean(row.applicabilityAllProducts),
+    applicabilityAllBorrowerProfiles: Boolean(row.applicabilityAllBorrowerProfiles),
+    applicabilityAllConstitutions: Boolean(row.applicabilityAllConstitutions),
+    lodRules: asRecord(row.lodRules),
+    customMetadata: asRecord(row.customMetadata),
   };
 }
 

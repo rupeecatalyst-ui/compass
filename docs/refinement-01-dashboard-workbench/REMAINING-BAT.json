@@ -1,0 +1,40 @@
+{
+  "capturedAt": "2026-12-24T19:47:18.147Z",
+  "results": [
+    {
+      "id": "LOGIN",
+      "ok": true,
+      "note": "landed=/contacts"
+    },
+    {
+      "id": "QA-MY-DEALS",
+      "ok": true,
+      "note": "ready=true; loading=false"
+    },
+    {
+      "id": "QA-DOCUMENTS",
+      "ok": true,
+      "note": "docsReady=true"
+    },
+    {
+      "id": "UNCONVERTED-ACTIVITY",
+      "ok": false,
+      "note": "locator.waitFor: Timeout 180000ms exceeded.\nCall log:\n  - waiting for getByText('Activity recorded.', { exact: true }).first() to be visible\n    350 × locator resolved to hidden <p"
+    },
+    {
+      "id": "UNCONVERTED-NOTE",
+      "ok": false,
+      "note": "locator.waitFor: Timeout 180000ms exceeded.\nCall log:\n  - waiting for getByText('Notes recorded.', { exact: true }).first() to be visible\n    348 × locator resolved to hidden <p cl"
+    },
+    {
+      "id": "UNCONVERTED-RELOAD",
+      "ok": false,
+      "note": "activity=false; note=false"
+    },
+    {
+      "id": "REMAINING-RUNTIME",
+      "ok": false,
+      "note": "locator.waitFor: Timeout 90000ms exceeded.\nCall log:\n  - waiting for getByRole('tab', { name: 'Activity' }) to be visible\n; path=/contacts"
+    }
+  ]
+}

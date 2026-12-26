@@ -642,9 +642,13 @@ async function loadChecklistItems(authorised: DocumentWorkspaceAuthorisedContext
       employmentType: opportunity.employmentTypeCode,
       snapshot: opportunity.snapshot,
     });
+    const { loadAuthoritativeLoanDocumentMaster } = await import(
+      "@server/services/enterprise-document-master/document-master.service"
+    );
+    const masterRecords = await loadAuthoritativeLoanDocumentMaster(authorised.organizationId);
     const generated = generateOpportunityLod({
       productLabel: opportunity.productCode || opportunity.productLabel || "Loan",
-      employmentType: lapWc.employmentType,
+      employmentType: opportunity.employmentTypeCode || lapWc.employmentType,
       constitution: lapWc.constitution,
       customerName: opportunity.primaryContactName,
       customerMobile: opportunity.primaryContactMobile,
@@ -653,6 +657,7 @@ async function loadChecklistItems(authorised: DocumentWorkspaceAuthorisedContext
       gstApplicable: lapWc.gstApplicable,
       existingFacility: lapWc.existingFacility,
       securedFacility: lapWc.securedFacility,
+      masterRecords,
     });
     if (!lodItems.length) {
       lodItems = generated.map((item) => ({ ...item, status: "pending" as const }));

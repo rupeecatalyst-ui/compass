@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, Zap } from "lucide-react";
+import { DiscoverLaunchAnchor } from "@/components/product-experience/discover-launch-anchor";
 import { useDiscoverClick } from "@/components/product-experience/use-discover-click";
 import { Button } from "@/components/ui/button";
 import { PersonalLoanInsightStage } from "@/components/personal-loan/personal-loan-insight-stage";
@@ -58,11 +59,11 @@ export function PersonalLoanHeroSection() {
 
             <motion.div variants={staggerItem} className="flex flex-col gap-3 sm:flex-row">
               <Button size="lg" className="h-12 px-6 sm:px-8" asChild>
-                <a href="?discovery=launch" onClick={onDiscoverClick}>
+                <DiscoverLaunchAnchor onClick={onDiscoverClick}>
                   <span className="sm:hidden">{hero.primaryCtaShort}</span>
                   <span className="hidden sm:inline">{hero.primaryCta}</span>
                   <ArrowRight className="h-4 w-4" />
-                </a>
+                </DiscoverLaunchAnchor>
               </Button>
               <Button
                 size="lg"

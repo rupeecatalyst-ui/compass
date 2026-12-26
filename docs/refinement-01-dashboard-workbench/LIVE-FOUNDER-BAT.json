@@ -1,0 +1,95 @@
+{
+  "capturedAt": "2026-12-24T19:10:46.231Z",
+  "results": [
+    {
+      "id": "SERVE-DASHBOARD",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "SERVE-WORKBENCH",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "LOGIN",
+      "ok": true,
+      "note": "landed=/contacts"
+    },
+    {
+      "id": "QA-HREFS",
+      "ok": true,
+      "note": "authorised hrefs present"
+    },
+    {
+      "id": "QA-NEW-CONTACT",
+      "ok": true,
+      "note": "path=/contacts?create=1; workflow=true"
+    },
+    {
+      "id": "QA-NEW-DEAL",
+      "ok": false,
+      "note": "path=/loan-journey?entry=dashboard; workflow=false"
+    },
+    {
+      "id": "QA-OPEN-TASKS",
+      "ok": true,
+      "note": "path=/tasks?bucket=pending; workflow=true"
+    },
+    {
+      "id": "QA-MY-DEALS",
+      "ok": true,
+      "note": "path=/my-deals?scope=my_deals; workflow=true"
+    },
+    {
+      "id": "QA-DOCUMENTS",
+      "ok": true,
+      "note": "path=/document-workspace; workflow=true"
+    },
+    {
+      "id": "UNCONVERTED-ACTIVITY",
+      "ok": false,
+      "note": "locator.waitFor: Timeout 60000ms exceeded.\nCall log:\n  - waiting for locator('section').filter({ has: getByText('CASE ACTIONS', { exact: true }) }).last().getByText('Record activit"
+    },
+    {
+      "id": "UNCONVERTED-NOTE",
+      "ok": false,
+      "note": "locator.waitFor: Timeout 60000ms exceeded.\nCall log:\n  - waiting for locator('section').filter({ has: getByText('CASE ACTIONS', { exact: true }) }).last().getByText('Record activit"
+    },
+    {
+      "id": "UNCONVERTED-RELOAD",
+      "ok": false,
+      "note": "activity=false; note=false"
+    },
+    {
+      "id": "UNCONVERTED-LINKED-360",
+      "ok": false,
+      "note": "linkedVisible=false"
+    },
+    {
+      "id": "CONVERTED-ACTIVITY",
+      "ok": false,
+      "note": "locator.waitFor: Timeout 60000ms exceeded.\nCall log:\n  - waiting for locator('section').filter({ has: getByText('CASE ACTIONS', { exact: true }) }).last().getByText('Record activit"
+    },
+    {
+      "id": "CONVERTED-NOTE",
+      "ok": false,
+      "note": "locator.waitFor: Timeout 60000ms exceeded.\nCall log:\n  - waiting for locator('section').filter({ has: getByText('CASE ACTIONS', { exact: true }) }).last().getByText('Record activit"
+    },
+    {
+      "id": "CONVERTED-RELOAD",
+      "ok": false,
+      "note": "activity=false; note=false"
+    },
+    {
+      "id": "CONVERTED-LINKED-OPPORTUNITY",
+      "ok": false,
+      "note": "path=/digital-workbench; linkedVisible=false"
+    },
+    {
+      "id": "CONVERTED-LINKED-360",
+      "ok": false,
+      "note": "linkedVisible=false"
+    }
+  ]
+}

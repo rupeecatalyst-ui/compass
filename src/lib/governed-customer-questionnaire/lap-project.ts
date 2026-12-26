@@ -67,6 +67,8 @@ export function projectLapJourneyConfig(input: {
         purpose: field.purpose || "application",
         purposeSource: "configured" as const,
         stageId: field.stageId,
+        visibleWhen: field.visibleWhen,
+        requiredWhen: field.requiredWhen,
         visibleWhenField: visible.field,
         visibleWhenValues: visible.values,
         requiredWhenField: required.field,

@@ -133,7 +133,7 @@ export function ChanakyaRadarVisual({
   const ny = CY + needleLen * Math.sin(needleRad);
 
   const dialSizeClass =
-    "size-[min(100%,min(calc(100vh-12rem),760px))] md:size-[min(calc(100vw-26rem),min(calc(100vh-12rem),760px))]";
+    "size-[min(100%,min(calc(100vh-9rem),760px))] md:size-[min(calc(100vw-26rem),min(calc(100vh-9rem),760px))]";
 
   const openDeal = (row: ChanakyaRadarDealRow) => {
     onDealOpen?.(row);

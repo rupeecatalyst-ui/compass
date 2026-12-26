@@ -4,6 +4,7 @@
  * A missing original card list stays missing.
  */
 import { isApproxCibilScoreBand, getApproxCibilScoreLabel } from "@/constants/cibil-score-master";
+import { CIBIL_BAND_OPTIONS } from "@/lib/governed-customer-questionnaire/cibil-band";
 import { normalizeEcmEmploymentTypeId } from "@/constants/enterprise-contact-master";
 import { validatedRequestedAmountRupees } from "@/lib/compass-customer-gateway/public-programme-commercials";
 import {
@@ -114,11 +115,11 @@ type StoredVersion = {
 
 const ANSWER_LINES: ReadonlyArray<{ keys: readonly string[]; label: string }> = [
   { keys: ["incomeType", "employmentTypeCode"], label: "Employment" },
-  { keys: ["loanAmount", "requestedAmountLabel"], label: "Requested amount" },
-  { keys: ["monthlyIncome", "monthlyIncomeLabel"], label: "Monthly income" },
-  { keys: ["existingEmi", "existingEmiLabel"], label: "Existing monthly obligations" },
+  { keys: ["loanAmount", "requestedAmountLabel", "fundingRequirement", "freshFunding", "additionalFunding", "outstandingLoanAmountLabel", "outstandingLoanAmount"], label: "Requested amount" },
+  { keys: ["monthlyIncome", "monthlyIncomeLabel", "netMonthlySalary"], label: "Monthly income" },
+  { keys: ["existingEmi", "existingEmiLabel", "existingMonthlyEmi", "existingMonthlyObligations"], label: "Existing monthly obligations" },
   { keys: ["propertyValue", "propertyValueLabel"], label: "Property value" },
-  { keys: ["propertyCity", "city"], label: "Property city" },
+  { keys: ["propertyCity", "city", "residenceCity", "businessCity"], label: "Property city" },
   { keys: ["propertyType"], label: "Property type" },
   { keys: ["propertyUsage"], label: "Property use" },
   { keys: ["loanPurpose"], label: "Purpose" },
@@ -126,7 +127,7 @@ const ANSWER_LINES: ReadonlyArray<{ keys: readonly string[]; label: string }> = 
   { keys: ["constructionStatus"], label: "Construction status" },
   { keys: ["residency", "assessment:borrower.residency"], label: "Residency" },
   { keys: ["ageYears", "assessment:borrower.ageYears"], label: "Age" },
-  { keys: ["approxCibilScore"], label: "CIBIL" },
+  { keys: ["approxCibilScore", "cibilBand"], label: "CIBIL" },
   { keys: ["tenureMonths", "requestedTenure", "tenure"], label: "Requested tenure" },
   { keys: ["currentLender", "currentLendingInstitution"], label: "Current lender" },
 ];
@@ -181,7 +182,21 @@ function displayValue(label: string, raw: string): string {
     const city = resolveCityMasterIdentity(raw);
     return city ? `${city.city}, ${city.state}` : raw;
   }
-  if (label === "CIBIL" && isApproxCibilScoreBand(raw)) return getApproxCibilScoreLabel(raw);
+  if (label === "CIBIL") {
+    if (isApproxCibilScoreBand(raw)) return getApproxCibilScoreLabel(raw);
+    const band = CIBIL_BAND_OPTIONS.find((option) => option.value === raw);
+    if (band) return band.label;
+  }
+  if (label === "Requested amount" || label === "Monthly income" || label === "Property value") {
+    const amount = rupees(raw);
+    return amount == null ? "" : inr(amount) ?? "";
+  }
+  if (label === "Existing monthly obligations") {
+    const obligations = obligationRupees(raw);
+    if (obligations == null) return "";
+    return obligations === 0 ? "₹0" : inr(obligations) ?? "";
+  }
+  if (label === "Current lender" && /^c[a-z0-9]{20,}$/i.test(raw)) return "";
   if (raw.includes("@")) return "";
   return raw;
 }
@@ -192,7 +207,13 @@ export function assessmentLinesFromAnswers(
   if (!answers) return [];
   const lines: Array<{ label: string; value: string }> = [];
   for (const row of ANSWER_LINES) {
-    const raw = row.keys.map((key) => text(answers[key])).find(Boolean);
+    const raw = row.keys.map((key) => text(answers[key])).find((value) => {
+      if (!value) return false;
+      if (row.label === "Requested amount" || row.label === "Property value" || row.label === "Monthly income") {
+        return rupees(value) != null;
+      }
+      return true;
+    });
     if (!raw) continue;
     const value = displayValue(row.label, raw);
     if (!value) continue;
@@ -359,11 +380,11 @@ export function compassRecalculatePatch(
   if (employment) columns.employmentTypeCode = employment;
   const family = resolveContextCustomerFamily(employment ?? sources.employmentTypeCode);
   if (family === "salaried" && blank(sources.monthlyIncomeRupees)) {
-    const income = rupees(firstAnswer(answers, ["monthlyIncome", "monthlyIncomeLabel"]));
+    const income = rupees(firstAnswer(answers, ["monthlyIncome", "monthlyIncomeLabel", "netMonthlySalary"]));
     if (income != null) columns.monthlyIncomeRupees = income;
   }
   if (sources.existingMonthlyObligationsRupees == null) {
-    const obligations = obligationRupees(firstAnswer(answers, ["existingEmi", "existingEmiLabel"]));
+    const obligations = obligationRupees(firstAnswer(answers, ["existingEmi", "existingEmiLabel", "existingMonthlyEmi", "existingMonthlyObligations"]));
     if (obligations != null) columns.existingMonthlyObligationsRupees = obligations;
   }
   if (blank(sources.propertyValueRupees)) {
@@ -371,7 +392,17 @@ export function compassRecalculatePatch(
     if (propertyValue != null) columns.propertyValueRupees = propertyValue;
   }
   if (blank(sources.requestedAmount)) {
-    const requested = rupees(firstAnswer(answers, ["loanAmount", "requestedAmountLabel"]));
+    const requested = rupees(
+      firstAnswer(answers, [
+        "loanAmount",
+        "requestedAmountLabel",
+        "fundingRequirement",
+        "freshFunding",
+        "additionalFunding",
+        "outstandingLoanAmountLabel",
+        "outstandingLoanAmount",
+      ]),
+    );
     if (requested != null) columns.requestedAmount = requested;
   }
   if (blank(sources.propertyCategory)) {
@@ -391,14 +422,14 @@ export function compassRecalculatePatch(
     if (age != null) columns.borrowerAgeYears = age;
   }
   if (blank(sources.cityLabel)) {
-    const city = resolveCityMasterIdentity(firstAnswer(answers, ["propertyCity", "city"]));
+    const city = resolveCityMasterIdentity(firstAnswer(answers, ["propertyCity", "city", "residenceCity", "businessCity"]));
     if (city) {
       columns.cityLabel = city.city;
       if (blank(sources.stateLabel)) columns.stateLabel = city.state;
     }
   }
   if (blank(sources.approxCibilScore)) {
-    const cibil = firstAnswer(answers, ["approxCibilScore"]);
+    const cibil = firstAnswer(answers, ["approxCibilScore", "cibilBand"]);
     if (isApproxCibilScoreBand(cibil)) lending.approxCibilScore = cibil;
   }
   return { columns, lending };
@@ -553,7 +584,11 @@ export function projectCompassRecommendationHistory(
   );
   const versions: CompassRecommendationHistoryVersion[] = [];
   if (original) {
-    versions.push(toDisplay(original, selected));
+    const liveAssessment = assessmentLinesFromAnswers(answerRecord(row));
+    versions.push(toDisplay({
+      ...original,
+      assessment: liveAssessment.length > 0 ? liveAssessment : original.assessment,
+    }, selected));
   } else {
     versions.push({
       versionNumber: 1,

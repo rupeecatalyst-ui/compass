@@ -46,3 +46,9 @@ export const CHANAKYA_CONVERSATION_API_KEY_ENVS = [
 export const CHANAKYA_CONVERSATION_BASE_URL_ENV = "CHANAKYA_CONVERSATION_BASE_URL" as const;
 export const CHANAKYA_CONVERSATION_MODEL_ENV = "CHANAKYA_CONVERSATION_MODEL" as const;
 export const CHANAKYA_CONVERSATION_DEFAULT_MODEL = "gpt-4o-mini" as const;
+
+/** Operational ceiling for live OpenAI tokens on one Opportunity credit-intelligence workspace. */
+export const CHANAKYA_OPENAI_OPPORTUNITY_TOKEN_BUDGET_ENV =
+  "CHANAKYA_OPENAI_OPPORTUNITY_TOKEN_BUDGET" as const;
+export const CHANAKYA_OPENAI_OPPORTUNITY_TOKEN_BUDGET_DEFAULT = 100_000 as const;
+export const CHANAKYA_OPENAI_GENERATE_TIMEOUT_MS = 45_000 as const;

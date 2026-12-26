@@ -1,0 +1,50 @@
+{
+  "capturedAt": "2026-12-24T19:58:54.212Z",
+  "results": [
+    {
+      "id": "SERVE-DASHBOARD",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "SERVE-WORKBENCH",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "LOGIN",
+      "ok": true,
+      "note": "landed=/contacts"
+    },
+    {
+      "id": "TERMINOLOGY",
+      "ok": true,
+      "note": "lead acquisition drawers retained"
+    },
+    {
+      "id": "QA-NEW-CONTACT",
+      "ok": true,
+      "note": "path=/contacts?create=1"
+    },
+    {
+      "id": "QA-NEW-DEAL",
+      "ok": true,
+      "note": "path=/contacts"
+    },
+    {
+      "id": "QA-OPEN-TASKS",
+      "ok": true,
+      "note": "path=/tasks?bucket=pending"
+    },
+    {
+      "id": "QA-MY-DEALS",
+      "ok": true,
+      "note": "path=/my-deals?scope=my_deals"
+    },
+    {
+      "id": "CLOSEOUT-RUNTIME",
+      "ok": false,
+      "note": "locator.waitFor: Timeout 180000ms exceeded.\nCall log:\n  - waiting for locator('[data-dashboard=\\'user-home\\']').getByRole('link', { name: 'New Contact', exact: true }) to be visibl; path=/dashboard"
+    }
+  ]
+}

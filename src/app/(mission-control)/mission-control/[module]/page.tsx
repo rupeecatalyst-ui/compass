@@ -6,7 +6,9 @@ import { listMissionControlNavModules } from "@/mission-control/feature-registry
 const DEDICATED_SLUGS = new Set([
   "executive-briefing",
   "enterprise-intelligence",
+  "digital-intelligence",
   "revenue-analytics",
+  "reports",
   "situation-room",
   "alert-center",
   "chanakya-intelligence",

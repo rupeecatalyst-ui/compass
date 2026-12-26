@@ -17,6 +17,7 @@ export type DocumentRequestItemStatus =
   | "requested"
   | "uploaded"
   | "under_verification"
+  | "under_review"
   | "verified"
   | "rejected"
   | "re_upload_required";

@@ -41,8 +41,8 @@ export const MY_DEALS_VIEWS = [
 export type MyDealsViewId = (typeof MY_DEALS_VIEWS)[number]["id"];
 
 export const MY_DEALS_FILTERS = [
-  { id: "my_deals", label: "My Deals" },
-  { id: "my_team", label: "My Team" },
+  { id: "my_deals", label: "My Assigned Deals" },
+  { id: "my_team", label: "My Team Deals" },
   { id: "today", label: "Today" },
   { id: "pending", label: "Pending" },
   { id: "overdue", label: "Overdue" },

@@ -13,12 +13,18 @@ export function ControlledMultiSelect({
   options,
   onChange,
   disabled,
+  allowSelectAll,
+  allSelected,
+  onSelectAllChange,
 }: {
   label: string;
   values: string[];
   options: readonly Option[] | Option[];
   onChange: (next: string[]) => void;
   disabled?: boolean;
+  allowSelectAll?: boolean;
+  allSelected?: boolean;
+  onSelectAllChange?: (next: boolean) => void;
 }) {
   const [query, setQuery] = useState("");
   const filtered = useMemo(() => {
@@ -32,12 +38,30 @@ export function ControlledMultiSelect({
 
   function toggle(id: string) {
     if (disabled) return;
+    if (allSelected) onSelectAllChange?.(false);
     onChange(values.includes(id) ? values.filter((item) => item !== id) : [...values, id]);
   }
 
   return (
     <div className="space-y-2" data-testid={`multi-select-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}>
-      <p className="text-sm font-medium">{label}</p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-medium">{label}</p>
+        {allowSelectAll ? (
+          <Button
+            type="button"
+            size="sm"
+            variant={allSelected ? "default" : "outline"}
+            disabled={disabled}
+            onClick={() => {
+              const next = !allSelected;
+              onSelectAllChange?.(next);
+              onChange(next ? options.map((option) => option.id) : []);
+            }}
+          >
+            {allSelected ? "All selected" : "Select All"}
+          </Button>
+        ) : null}
+      </div>
       <Input
         value={query}
         onChange={(event) => setQuery(event.target.value)}

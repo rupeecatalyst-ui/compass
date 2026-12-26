@@ -28,6 +28,9 @@ import {
 } from "@/constants/chanakya-operating-model";
 import { composeMissionControlExecutiveSnapshot } from "@server/services/enterprise-metrics-engine/compose-mission-control-snapshot";
 import { loadRadarAssociatedRecords, loadRadarHolidayCalendar } from "@server/services/enterprise-metrics-engine/radar-associated-activity";
+import { listEnterpriseTasks } from "@server/services/enterprise-task-engine/ete-durable.store";
+import { composeMissionControlDigitalSnapshot } from "@server/services/mission-control-digital-intelligence/compose.service";
+import type { MissionControlDigitalIntelligencePack } from "@/types/mission-control-digital-intelligence";
 import { FRESH_LOGIN_DEAL_STAGES } from "@/constants/opportunity-business-source";
 import { deriveDashboardVisualAnalytics } from "@/lib/user-home-dashboard/visual-analytics/derive-dashboard-visual-analytics";
 import { serializeOpportunity } from "@server/services/enterprise-opportunity/opportunity-serialize";
@@ -626,18 +629,38 @@ export class EnterpriseMetricsEngineService {
             // CO-RADAR-005 — batch-load Enterprise Deal Timeline SSOT into Radar projection.
             const radarDealApi = await this.listDealsForOperationalRadar(orgId);
             const radarDealIds = radarDealApi.map((deal) => deal.id);
+            const isolated =
+              (process.env.DATABASE_URL ?? "").includes("127.0.0.1") ||
+              (process.env.DATABASE_URL ?? "").includes("localhost");
+            let eteTasks: Awaited<ReturnType<typeof listEnterpriseTasks>> | null = null;
+            try {
+              eteTasks = await listEnterpriseTasks(orgId);
+            } catch {
+              eteTasks = null;
+            }
             const [timelinesByDealId, associatedRecords, holidayCalendar] = await Promise.all([
               enterpriseDealService.listTimelinesForDeals(radarDealIds, 50),
               loadRadarAssociatedRecords(orgId, radarDealIds),
               loadRadarHolidayCalendar(orgId),
             ]);
+            let digitalIntelligence: MissionControlDigitalIntelligencePack | undefined;
+            try {
+              digitalIntelligence = await composeMissionControlDigitalSnapshot({
+                organizationId: orgId,
+              });
+            } catch {
+              digitalIntelligence = undefined;
+            }
             const mc = composeMissionControlExecutiveSnapshot({
               deals: radarDealApi as never,
               associatedRecords,
               holidayCalendar,
+              eteTasks,
+              recordScope: isolated ? "isolated_certification" : "governed_records",
               opportunities: oppApi.map((o) => ({
                 id: o.id,
                 lifecycleStatus: o.lifecycleStatus,
+                requirementStage: o.requirementStage,
                 sourceCode: o.sourceCode,
                 sourceWealthPartnerId: o.sourceWealthPartnerId,
                 sourceContactName: o.sourceContactName,
@@ -651,6 +674,7 @@ export class EnterpriseMetricsEngineService {
                 companyName: o.companyName,
               })),
               timelinesByDealId: timelinesByDealId as never,
+              digitalIntelligence,
             });
             let commercialAccounting: unknown = null;
             try {

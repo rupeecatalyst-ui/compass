@@ -1,6 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { loadLoanDocumentMasterFromRegistry } from "@/lib/enterprise-document-master/client-load";
+import { alignChecklistToPersistedLod } from "@/lib/document-center/align-persisted-lod";
+import { hydrateOpportunityLodFromServer } from "@/lib/document-requests/store";
+import type { DocumentRequestItemState } from "@/types/document-requests";
+import type { EnterpriseDocumentMasterRecord } from "@/types/enterprise-document-master";
 import {
   Eye,
   FilePlus2,
@@ -44,15 +49,43 @@ export function EcwDocumentCategories({
   onView: (doc: EcwViewerDocument | null, categoryLabel: string) => void;
 }) {
   const [focusByKey, setFocusByKey] = useState<Record<string, string>>({});
+  const [masterRecords, setMasterRecords] = useState<EnterpriseDocumentMasterRecord[]>([]);
+  const [persistedLodItems, setPersistedLodItems] = useState<DocumentRequestItemState[] | null>(null);
+
+  useEffect(() => {
+    void loadLoanDocumentMasterFromRegistry().then(setMasterRecords);
+  }, []);
+
+  useEffect(() => {
+    const opportunityId = file.enterpriseOpportunityId || file.id;
+    if (!opportunityId) {
+      setPersistedLodItems(null);
+      return;
+    }
+    let cancelled = false;
+    void hydrateOpportunityLodFromServer(opportunityId).then((state) => {
+      if (cancelled) return;
+      setPersistedLodItems(state?.lodItems?.length ? state.lodItems : null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [file.enterpriseOpportunityId, file.id]);
 
   const checklist = useMemo(() => {
     seedEdieCertifiedRulesIfNeeded();
-    return resolveEdieChecklistForLoanFile(file, {
+    const resolved = resolveEdieChecklistForLoanFile(file, {
       receipts: loadEdieReceipts(file.id),
       addressProofSelection: loadAddressProofSelection(file.id),
       identityProofSelection: loadIdentityProofSelection(file.id),
+      masterRecords,
     });
-  }, [file]);
+    return alignChecklistToPersistedLod(
+      resolved,
+      persistedLodItems,
+      masterRecords.length ? masterRecords : undefined,
+    );
+  }, [file, masterRecords, persistedLodItems]);
 
   const rows = useMemo(() => {
     return deriveDocumentCategoryRows(checklist, {

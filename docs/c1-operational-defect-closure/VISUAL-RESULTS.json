@@ -1,0 +1,9 @@
+{
+  "results": [
+    {
+      "id": "visual-capture",
+      "ok": false,
+      "note": "page.waitForURL: Timeout 180000ms exceeded.\n=========================== logs ===========================\nwaiting for navigation until \"domcontentloaded\"\n  navigated to \"http://127."
+    }
+  ]
+}

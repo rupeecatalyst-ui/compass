@@ -51,6 +51,11 @@ export type DocumentRequestContextInput = {
    * Document Center remains full-channel. Skipping does not invent LOD types.
    */
   skipContactChannelGaps?: boolean;
+  /**
+   * Authoritative Document Master matching treats unknown constitution as not applicable.
+   * First-cut LOD may still generate documents whose constitution dimension is Select All.
+   */
+  skipUnknownConstitutionGap?: boolean;
 };
 
 function requiresConstitution(category: "salaried" | "self_employed" | "company"): boolean {
@@ -251,7 +256,7 @@ export function evaluateDocumentRequestLodReadiness(
         category.code === "missing" ? "Borrower Type" : "Certified Borrower Type (EDIE)",
       detail: category.message,
     });
-  } else if (requiresConstitution(category.customerCategory)) {
+  } else if (requiresConstitution(category.customerCategory) && !input.skipUnknownConstitutionGap) {
     const constitution = tryResolveEdieConstitutionKind(input.constitution);
     if (!constitution.ok) {
       gaps.push({

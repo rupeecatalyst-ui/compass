@@ -91,6 +91,10 @@ export async function PATCH(request: Request, context: RouteContext) {
           officialEmail: body.officialEmail,
           city: body.city,
           state: body.state,
+          country: body.country,
+          address: body.address,
+          dateOfBirth: body.dateOfBirth,
+          employmentType: body.employmentType,
           roles: body.roles as EcmContactRole[] | undefined,
           primaryRole: body.primaryRole as EcmContactRole | undefined,
           roleProfiles: body.roleProfiles as

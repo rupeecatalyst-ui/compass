@@ -1,0 +1,33 @@
+{
+  "results": {
+    "refreshOk": true,
+    "opportunityCount": 209,
+    "dealCount": 9,
+    "eteTaskCount": 57,
+    "eteOverdueOpen": 11,
+    "unattendedOpportunities": 152,
+    "snapshotOpportunityCount": 209,
+    "snapshotDealCount": 9,
+    "snapshotEteAvailable": true,
+    "snapshotEteTaskCount": 57,
+    "snapshotRecordScope": "isolated_certification",
+    "snapshotOverdueKpi": "11",
+    "snapshotUnattendedKpi": "152",
+    "snapshotInactiveLabel": "Deal inactivity ≥5d",
+    "programmesPreserved": true,
+    "programmeCount": 44,
+    "m02": 5,
+    "recovered": 39,
+    "sourceModulesIncludeEte": true
+  },
+  "checks": {
+    "eteWired": true,
+    "overdueMatchesEte": true,
+    "unattendedMatchesRegistry": true,
+    "opportunityCountMatches": true,
+    "isolatedScope": true,
+    "m07Preserved": true,
+    "eteInSources": true
+  },
+  "pass": true
+}

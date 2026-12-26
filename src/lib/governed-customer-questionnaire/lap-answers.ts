@@ -14,6 +14,7 @@ import type { PublicCibilAnswer } from "@/lib/governed-customer-questionnaire/ci
 import { lapJourneyDraft } from "@/lib/governed-customer-questionnaire/lap-draft";
 import type { AnswerBag } from "@/lib/governed-customer-questionnaire/personal-loan-answers";
 import { applyInitialResidentScope } from "@/lib/governed-customer-questionnaire/initial-programme-scope";
+import { evaluateJourneyCondition } from "@/lib/product-journey/publication";
 
 export type { AnswerBag };
 
@@ -49,15 +50,7 @@ function exactRupees(raw: string): string | null {
 
 export function lapFieldVisible(fieldId: string, bag: AnswerBag): boolean {
   const field = lapJourneyDraft().fields.find((item) => item.fieldId === fieldId);
-  const condition = field?.visibleWhen;
-  if (!condition) return true;
-  if (condition.op === "equals") return text(bag, condition.fieldId ?? "") === String(condition.value ?? "");
-  if (condition.op === "or") {
-    return condition.conditions.some(
-      (child) => child.op === "equals" && text(bag, child.fieldId ?? "") === String(child.value ?? ""),
-    );
-  }
-  return false;
+  return evaluateJourneyCondition(field?.visibleWhen, bag);
 }
 
 export function clearLapConditionalAnswers(bag: AnswerBag): AnswerBag {
@@ -127,8 +120,12 @@ export function validateLapAnswers(bag: AnswerBag, mode: "partial" | "complete")
 
   if (mode === "complete") {
     for (const field of draft.fields) {
-      if (!field.required || field.purpose === "identity") continue;
+      if (field.purpose === "identity") continue;
       if (!lapFieldVisible(field.fieldId, bag)) continue;
+      const required =
+        Boolean(field.required) ||
+        (field.requiredWhen ? evaluateJourneyCondition(field.requiredWhen, bag) : false);
+      if (!required) continue;
       if (!text(bag, field.fieldId)) errors.push(`MISSING_REQUIRED:${field.fieldId}`);
     }
     if (!text(bag, "mobile") || !text(bag, "displayName")) errors.push("MISSING_IDENTITY");
@@ -149,10 +146,16 @@ export function validateLapAnswers(bag: AnswerBag, mode: "partial" | "complete")
       : "missing";
 
   const facts = emptyFoundationFacts();
-  const constitution = text(bag, "businessConstitution");
-  if (constitution === "individual") facts.employmentType = knownFact("self-employed-professional");
-  else if (constitution) facts.employmentType = knownFact("self-employed-business");
+  const employment = text(bag, "employmentTypeCode");
+  const constitution = text(bag, "businessConstitution") || text(bag, "constitution");
+  if (employment === "salaried") facts.employmentType = knownFact("salaried");
+  else if (employment === "self-employed-professional" || constitution === "individual") {
+    facts.employmentType = knownFact("self-employed-professional");
+  } else if (employment === "self-employed-business" || constitution) {
+    facts.employmentType = knownFact("self-employed-business");
+  }
   if (constitution) facts.legalConstitution = knownFact(constitution);
+  else if (employment === "salaried") facts.legalConstitution = knownFact("individual");
   const nature = text(bag, "natureOfBusiness");
   if (nature) facts.natureOfBusiness = knownFact(nature);
   if (vintage != null) facts.businessVintageMonths = knownFact(vintage * 12);

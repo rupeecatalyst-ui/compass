@@ -1,0 +1,150 @@
+{
+  "results": [
+    {
+      "id": "UI_LOGIN",
+      "ok": true,
+      "note": "signed in"
+    },
+    {
+      "id": "ADMIN_TITLE",
+      "ok": true,
+      "note": "master workspace visible"
+    },
+    {
+      "id": "ADMIN_PAN_ROW",
+      "ok": true,
+      "note": "PAN listed"
+    },
+    {
+      "id": "ADMIN_NO_DOCUMENT_CODE_COLUMN",
+      "ok": true,
+      "note": "document code not shown in the business table"
+    },
+    {
+      "id": "ADMIN_TABLE_COLUMNS",
+      "ok": true,
+      "note": "business table columns visible"
+    },
+    {
+      "id": "ADMIN_SELECT_ALL",
+      "ok": true,
+      "note": "Select All control visible"
+    },
+    {
+      "id": "ADMIN_NO_JSON",
+      "ok": true,
+      "note": "JSON metadata editor is not shown"
+    },
+    {
+      "id": "ADMIN_PAN_SELECT_ALL",
+      "ok": true,
+      "note": "PAN mapping editor open"
+    },
+    {
+      "id": "DOCUMENT_CENTER_PAN",
+      "ok": true,
+      "note": "PAN requirement present on Document Center"
+    },
+    {
+      "id": "DOCUMENT_CENTER_LLP_CONSTITUTION",
+      "ok": true,
+      "note": "constitution documents present on LLP Document Center (PAN Card | LLP Agreement | Certificate of Incorporation | Board Resolution | Financial Documents Folder | GST Returns — latest 12 months | Primary Bank Statement)"
+    },
+    {
+      "id": "OPPORTUNITY_OPEN",
+      "ok": true,
+      "note": "workspace opened"
+    },
+    {
+      "id": "OPPORTUNITY_URL",
+      "ok": true,
+      "note": "/opportunities?opportunityId=cmy424cuy00antx8cqsq7zrqy"
+    },
+    {
+      "id": "COMPASS_APPLY_home-loan",
+      "ok": true,
+      "note": "application page rendered"
+    },
+    {
+      "id": "COMPASS_NO_HARDCODE_home-loan",
+      "ok": true,
+      "note": "no hardcoded application checklist"
+    },
+    {
+      "id": "COMPASS_URL_home-loan",
+      "ok": true,
+      "note": "http://127.0.0.1:3011/apply/home-loan"
+    },
+    {
+      "id": "COMPASS_APPLY_home-loan-balance-transfer",
+      "ok": true,
+      "note": "application page rendered"
+    },
+    {
+      "id": "COMPASS_NO_HARDCODE_home-loan-balance-transfer",
+      "ok": true,
+      "note": "no hardcoded application checklist"
+    },
+    {
+      "id": "COMPASS_URL_home-loan-balance-transfer",
+      "ok": true,
+      "note": "http://127.0.0.1:3011/apply/home-loan-balance-transfer"
+    },
+    {
+      "id": "COMPASS_APPLY_personal-loan",
+      "ok": true,
+      "note": "application page rendered"
+    },
+    {
+      "id": "COMPASS_NO_HARDCODE_personal-loan",
+      "ok": true,
+      "note": "no hardcoded application checklist"
+    },
+    {
+      "id": "COMPASS_URL_personal-loan",
+      "ok": true,
+      "note": "http://127.0.0.1:3011/apply/personal-loan"
+    },
+    {
+      "id": "COMPASS_APPLY_loan-against-property",
+      "ok": true,
+      "note": "application page rendered"
+    },
+    {
+      "id": "COMPASS_NO_HARDCODE_loan-against-property",
+      "ok": true,
+      "note": "no hardcoded application checklist"
+    },
+    {
+      "id": "COMPASS_URL_loan-against-property",
+      "ok": true,
+      "note": "http://127.0.0.1:3011/apply/loan-against-property"
+    },
+    {
+      "id": "COMPASS_APPLY_business-loan",
+      "ok": true,
+      "note": "application page rendered"
+    },
+    {
+      "id": "COMPASS_NO_HARDCODE_business-loan",
+      "ok": true,
+      "note": "no hardcoded application checklist"
+    },
+    {
+      "id": "COMPASS_URL_business-loan",
+      "ok": true,
+      "note": "http://127.0.0.1:3011/apply/business-loan"
+    },
+    {
+      "id": "ADMIN_SEARCH",
+      "ok": true,
+      "note": "document search visible on desktop"
+    },
+    {
+      "id": "ADMIN_MOBILE",
+      "ok": true,
+      "note": "admin master usable on mobile viewport"
+    }
+  ],
+  "failed": 0
+}

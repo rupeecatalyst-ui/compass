@@ -36,6 +36,9 @@ export async function GET(request: Request) {
     const visiblePayload = hasOrgWideCaseVisibility(actor.role) || !payload
       ? payload
       : { ...payload, commercialAccounting: { restricted: true, code: "COMMERCIAL_METRICS_RESTRICTED" } };
+    const asOf = snapshot.asOf || snapshot.payload?.asOf || null;
+    const staleAfterMs = 26 * 60 * 60 * 1000;
+    const stale = asOf ? Date.now() - new Date(asOf).getTime() > staleAfterMs : true;
     return successResponse({
       snapshot: visiblePayload,
       metadata: {
@@ -45,6 +48,10 @@ export async function GET(request: Request) {
         metricKey: snapshot.metricKey,
         score: snapshot.score,
         band: snapshot.band,
+        stale,
+        recordScope: snapshot.payload?.governance?.recordScope ?? null,
+        eteAvailable: snapshot.payload?.governance?.eteAvailable ?? null,
+        sourceModules: snapshot.payload?.sourceModules ?? [],
       },
     });
   } catch (err) {

@@ -1,0 +1,23 @@
+{
+  "capturedAt": "2026-12-24T20:59:08.535Z",
+  "api": {
+    "status": 200,
+    "itemCount": 85,
+    "statuses": {
+      "converted": 7,
+      "dropped": 3,
+      "follow_up": 3,
+      "in_progress": 8,
+      "new": 64
+    },
+    "keys": [
+      "items",
+      "counts"
+    ],
+    "durationMs": 199
+  },
+  "ui": {
+    "stillLoading": false,
+    "leadCards": 0
+  }
+}

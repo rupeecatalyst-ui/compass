@@ -10,7 +10,7 @@ import { SaarathiLauncher } from "@/components/saarathi/saarathi-launcher";
 
 export function ConversationSiteChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || "";
-  const conversation = pathname.startsWith("/quick-compare");
+  const conversation = pathname.startsWith("/quick-compare") || pathname.startsWith("/apply");
   const [viewportHeight, setViewportHeight] = useState<number | null>(null);
 
   useEffect(() => {

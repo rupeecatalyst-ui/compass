@@ -19,10 +19,15 @@ export function resolveAcquisitionChannel(input: {
   sourceCode?: unknown;
   compassChannel?: unknown;
   campaignId?: unknown;
+  gclid?: unknown;
+  fbclid?: unknown;
 }): DigitalLeadChannel {
   const source = lower(input.utmSource);
   const medium = lower(input.utmMedium);
   const blob = `${source} ${medium}`;
+
+  if (text(input.gclid)) return "google_ads";
+  if (text(input.fbclid) && !source.includes("instagram")) return "facebook";
 
   if (!source && !medium) {
     if (text(input.campaignId) || lower(input.compassChannel) === "campaign") {
@@ -41,6 +46,7 @@ export function resolveAcquisitionChannel(input: {
   if (source.includes("instagram") || source === "ig") return "instagram";
   if (source.includes("whatsapp") || medium.includes("whatsapp")) return "whatsapp_campaign";
   if (source.includes("email") || medium === "email" || medium === "newsletter") return "email_campaign";
+  if (source.includes("chatgpt") || medium.includes("chatgpt")) return "chatgpt_ads";
   if (medium === "organic" || source === "organic" || blob.includes("organic")) return "organic_search";
   if (medium === "referral" || source === "referral" || source.includes("referr")) return "referral";
   if (source === "direct" || medium === "direct" || source === "(direct)") return "direct_website";

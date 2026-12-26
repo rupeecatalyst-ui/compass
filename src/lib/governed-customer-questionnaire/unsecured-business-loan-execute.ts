@@ -18,6 +18,7 @@ import {
   assessUnsecuredBusinessLoan,
   type UnsecuredBusinessLoanAssessment,
 } from "@/lib/unsecured-business-loan-assessment/calculate";
+import { projectGovernedCardCommercials } from "@/lib/governed-customer-questionnaire/published-card-commercials";
 import type { StructuredProgrammePayload } from "@/types/product-programme-operations";
 
 const ASSISTED = {
@@ -126,6 +127,7 @@ export function executeUnsecuredBusinessLoanJourney(input: {
     tentativeEligibleOffer: null,
   })));
   const byProgramme = new Map(visible.map((row) => [row.assessment.programmeId, row]));
+  const publishedByCode = new Map(programmes.map((row) => [row.programme.code, row.programme]));
   const cards: CompassRecommendationCardDto[] = ordered.flatMap((row) => {
     const source = byProgramme.get(row.programmeId);
     if (!source) return [];
@@ -133,14 +135,19 @@ export function executeUnsecuredBusinessLoanJourney(input: {
     const caption = unverified
       ? "Preliminary potential — this CIBIL band does not establish the lender minimum"
       : "Preliminary potential — not a confirmed offer";
+    const commercials = projectGovernedCardCommercials({
+      programme: publishedByCode.get(source.assessment.programmeId),
+      requestedAmount: source.assessment.funding.requestedAmount,
+    });
     return [{
       lenderRef: `lender:${source.assessment.programmeId}`,
       displayName: source.lenderName,
       rank: 0,
       tier: "alternative" as const,
       interestRateLabel: source.assessment.publishedMinRoi ? `${source.assessment.publishedMinRoi}%` : null,
-      estimatedEmiLabel: null,
-      processingTimeLabel: null,
+      estimatedEmiLabel: commercials.estimatedEmiLabel,
+      tenureLabel: commercials.tenureLabel,
+      processingTimeLabel: commercials.processingTimeLabel,
       reasons: [caption],
       benefits: [],
       tentativeOfferLabel: null,

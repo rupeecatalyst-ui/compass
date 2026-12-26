@@ -1,0 +1,16 @@
+{
+  "capturedAt": "2026-12-24T18:46:00.000Z",
+  "environment": "isolated localhost",
+  "loginUrl": "http://localhost:3000/login",
+  "ui": {
+    "createOrganizationVisible": true,
+    "acceptInvitationVisible": true,
+    "createOrganizationPage": 200,
+    "acceptInvitationPage": 200
+  },
+  "api": {
+    "POST /api/auth/register-organization empty body": 400,
+    "POST /api/auth/accept-invitation empty body": 400
+  },
+  "notes": "Empty-body probes returned validation 400, proving the public endpoints were live. A complete registration payload was not submitted."
+}

@@ -47,12 +47,25 @@ export function ExecutiveBriefingPage({
         asOf={model.snapshotMeta?.asOf ?? model.brief.generatedAt}
         version={model.snapshotMeta?.version}
         source={model.snapshotMeta?.source}
+        stale={model.snapshotMeta?.stale}
+        recordScope={model.snapshotMeta?.recordScope}
       />
-      <ExecutiveGreeting greeting={model.greeting} />
-      <ExecutiveBriefCard brief={model.brief} />
-      <EnterpriseIntelligencePlatform
-        pack={model.enterpriseIntelligence ?? null}
-      />
+      {model.snapshotMeta?.source === "awaiting_snapshot" ? (
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-950/70 p-5">
+          <p className="text-sm font-medium text-zinc-200">Certified snapshot unavailable</p>
+          <p className="mt-1 text-[12px] text-zinc-500">
+            Management indicators are withheld until an Administrator Force Recalculate writes the Mission Control Snapshot. Missing values are not shown as zero.
+          </p>
+        </div>
+      ) : (
+        <>
+          <ExecutiveGreeting greeting={model.greeting} />
+          <ExecutiveBriefCard brief={model.brief} />
+          <EnterpriseIntelligencePlatform
+            pack={model.enterpriseIntelligence ?? null}
+          />
+        </>
+      )}
       <QuickActions actions={model.quickActions} />
       <ExecutiveDecisionWorkspace />
     </div>

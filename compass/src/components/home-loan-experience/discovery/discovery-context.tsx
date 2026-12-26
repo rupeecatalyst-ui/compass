@@ -269,6 +269,7 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
   const [journeyConfigPhase, setJourneyConfigPhase] = useState<WelcomeConfigPhase>("loading");
   const rememberedWelcome = useRef(false);
   const welcomeAdvanceInFlight = useRef(false);
+  const goNextInFlight = useRef(false);
   const launchStateRef = useRef<{
     isOpen: boolean;
     productCode: string;
@@ -394,18 +395,20 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
       setConfigUnavailable(false);
       rememberedWelcome.current = false;
       welcomeAdvanceInFlight.current = false;
+      goNextInFlight.current = false;
     }
     setProductCode(resolved);
     setJourneyConfigPhase("loading");
-    rememberedWelcome.current = false;
+    const resumedToken =
+      typeof window !== "undefined" ? restoreJourneyToken(window.sessionStorage, resolved) : null;
+    rememberedWelcome.current = !resumedToken;
     welcomeAdvanceInFlight.current = false;
+    goNextInFlight.current = false;
     setLaunchKey((k) => k + 1);
     setIsOpen(true);
     setStep("welcome");
     setCompassNudge((n) => n + 1);
     document.body.style.overflow = "hidden";
-    const resumedToken =
-      typeof window !== "undefined" ? restoreJourneyToken(window.sessionStorage, resolved) : null;
     if (resumedToken) {
       setJourneySessionToken(resumedToken);
       void fetchCompassResume(resumedToken)
@@ -594,13 +597,20 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
       arg != null &&
       typeof arg === "object" &&
       ("nativeEvent" in arg || "currentTarget" in arg || "target" in arg);
+    if (goNextInFlight.current) return;
+    goNextInFlight.current = true;
+    window.setTimeout(() => {
+      goNextInFlight.current = false;
+    }, 800);
     const merged =
       arg && typeof arg === "object" && !isClickEvent
         ? { ...answers, ...(arg as Partial<DiscoveryAnswers>) }
         : answers;
     setStep((current) => {
       const order = resolveStepOrder(productCode, journeyConfig, configUnavailable);
-      if (!order) return current;
+      if (!order) {
+        return current;
+      }
       const idx = order.indexOf(current);
       for (let i = idx + 1; i < order.length; i += 1) {
         const candidate = order[i];
@@ -622,6 +632,10 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
     });
     nudgeCompass();
   }, [configUnavailable, nudgeCompass, productCode, journeyConfig, answers, mobileVerified, openAssessmentFields]);
+
+  useEffect(() => {
+    goNextInFlight.current = false;
+  }, [step]);
 
   const goBack = useCallback(() => {
     setStep((current) => {
@@ -692,7 +706,11 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
   }, [beginFromWelcome, journeyConfigPhase]);
 
   const retryJourneyConfig = useCallback(() => {
-    if (!productCode) return;
+    if (!productCode) {
+      const resolved = readProductCodeFromLocation();
+      if (resolved) launchDiscovery(resolved);
+      return;
+    }
     setJourneyConfig(null);
     setConfigUnavailable(false);
     setJourneyConfigPhase("loading");
@@ -713,7 +731,7 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
         setConfigUnavailable(true);
         setJourneyConfigPhase("unavailable");
       });
-  }, [productCode]);
+  }, [launchDiscovery, productCode]);
 
   const completeJourney = useCallback(() => {
     setJourneyComplete(true);
@@ -837,6 +855,9 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
     try {
       const result = await fetchCompassLod(journeySessionToken);
       setLod(result);
+      if (result.warning && result.items.length === 0) {
+        setLodError(result.warning);
+      }
     } catch {
       setLodError("We could not load your document checklist right now. Please try again shortly.");
     } finally {

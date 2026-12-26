@@ -1,0 +1,59 @@
+{
+  "capturedAt": "2026-12-24T18:51:35.614Z",
+  "base": "http://127.0.0.1:3000",
+  "compass": "http://127.0.0.1:3001",
+  "passed": 9,
+  "failed": 1,
+  "results": [
+    {
+      "id": "UI-LOGIN-NO-CREATE",
+      "ok": true,
+      "note": "Create Organization removed"
+    },
+    {
+      "id": "UI-LOGIN-NO-INVITE",
+      "ok": true,
+      "note": "Accept Invitation removed"
+    },
+    {
+      "id": "UI-LOGIN-RETAINED",
+      "ok": true,
+      "note": "Work Email, Password, Show/Hide, Remember Me, Forgot Password, Sign In retained"
+    },
+    {
+      "id": "UI-CREATE-ORG-URL",
+      "ok": true,
+      "note": "direct URL landed on http://localhost:3000/login; http=200"
+    },
+    {
+      "id": "UI-ACCEPT-NO-TOKEN",
+      "ok": true,
+      "note": "public invitation form requires an administrator token"
+    },
+    {
+      "id": "UI-FORGOT-PASSWORD",
+      "ok": true,
+      "note": "Forgot Password page remains available"
+    },
+    {
+      "id": "API-REGISTER-POST-DENIED",
+      "ok": true,
+      "note": "POST register-organization status=403 code=PUBLIC_ORGANIZATION_REGISTRATION_DISABLED"
+    },
+    {
+      "id": "API-REGISTER-GET-DENIED",
+      "ok": true,
+      "note": "GET register-organization status=403"
+    },
+    {
+      "id": "API-REGISTER-NO-WRITE",
+      "ok": true,
+      "note": "organisation count 3->3; probe user created=false"
+    },
+    {
+      "id": "BAT-RUNTIME",
+      "ok": false,
+      "note": "fetch failed"
+    }
+  ]
+}

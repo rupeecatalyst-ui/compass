@@ -1,0 +1,61 @@
+{
+  "missingDocuments": [
+    "GST Returns: Would allow validation of reported turnover against GST-reported sales once extraction is available.",
+    "Bank Statements: Would allow assessment of average bank balance, banking turnover, EMI servicing and cheque-return behaviour once extraction is available.",
+    "Additional Financial Year / Statements: Would allow a stronger revenue and profitability trend analysis once statement extraction is available.",
+    "ITR: Would allow cross-checking of reported income against tax filings once extraction is available."
+  ],
+  "dataInconsistencies": [],
+  "unsupportedFinancialConclusions": [
+    "FOIR, DSCR, and LTV were not calculated by a governed ratio engine and must not be stated as computed ratios."
+  ],
+  "mandatoryVerificationRequirements": [
+    "Verify borrower identity and KYC against original documents.",
+    "Verify income figures against the source documents cited in the internal evidence trail.",
+    "Verify declared obligations and EMI amounts against statements or sanction letters."
+  ],
+  "creditConcerns": [],
+  "recommendedNextActions": [
+    "Review the lender-facing proposal against source documents.",
+    "Collect or confirm: GST Returns",
+    "Collect or confirm: Bank Statements",
+    "Collect or confirm: Additional Financial Year / Statements",
+    "Collect or confirm: ITR",
+    "Approve only after employee review. Lender submission remains a separate confirmed action."
+  ],
+  "sourceEvidence": [
+    {
+      "label": "Employer",
+      "value": "Isolated Cert Employer",
+      "source": "Salary slip"
+    },
+    {
+      "label": "Gross Salary",
+      "value": "85000.",
+      "source": "Salary slip"
+    },
+    {
+      "label": "Net Salary",
+      "value": "78000.",
+      "source": "Salary slip"
+    },
+    {
+      "label": "Monthly Salary Credit",
+      "value": "85000.",
+      "source": "Salary slip"
+    },
+    {
+      "label": "Existing EMI",
+      "value": "12000.",
+      "source": "Salary slip"
+    },
+    {
+      "label": "Salary slip",
+      "value": "content_read; readable characters 132",
+      "source": "doc:salary_slip"
+    }
+  ],
+  "proposalReadiness": "ready_for_employee_review",
+  "readyForLenderSubmission": true,
+  "readinessSummary": "Proposal may proceed to employee review and approval. Lender submission still requires explicit confirmation."
+}

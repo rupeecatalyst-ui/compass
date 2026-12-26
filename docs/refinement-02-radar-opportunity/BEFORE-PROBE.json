@@ -1,0 +1,244 @@
+{
+  "capturedAt": "2026-12-24T20:22:12.535Z",
+  "radar": {
+    "programmeEvidence": true,
+    "lastRefreshCard": true,
+    "quotePresent": true,
+    "programmeCodeVisible": null,
+    "refreshButton": true,
+    "snapshotChrome": 1,
+    "loadingStill": false,
+    "healthScore": null
+  },
+  "api": {
+    "programs": {
+      "status": 200,
+      "count": 5
+    },
+    "opportunities": {
+      "status": 200,
+      "count": 15
+    },
+    "deals": {
+      "status": 200,
+      "count": 0
+    }
+  },
+  "programmes": [
+    {
+      "code": "M02-BUSINESS_LOAN_UNSECURED",
+      "version": 1,
+      "productCode": "BUSINESS_LOAN_UNSECURED",
+      "isLivePublished": true,
+      "completenessState": "complete"
+    },
+    {
+      "code": "M02-LAP",
+      "version": 1,
+      "productCode": "LAP",
+      "isLivePublished": true,
+      "completenessState": "complete"
+    },
+    {
+      "code": "M02-PERSONAL_LOAN",
+      "version": 1,
+      "productCode": "PERSONAL_LOAN",
+      "isLivePublished": true,
+      "completenessState": "complete"
+    },
+    {
+      "code": "M02-HOME_LOAN_BT",
+      "version": 1,
+      "productCode": "HOME_LOAN_BT",
+      "isLivePublished": true,
+      "completenessState": "complete"
+    },
+    {
+      "code": "M02-HOME_LOAN",
+      "version": 1,
+      "productCode": "HOME_LOAN",
+      "isLivePublished": true,
+      "completenessState": "complete"
+    }
+  ],
+  "latestPublished": {
+    "code": "M02-BUSINESS_LOAN_UNSECURED",
+    "version": 1,
+    "productCode": "BUSINESS_LOAN_UNSECURED"
+  },
+  "opportunities": [
+    {
+      "idPresent": true,
+      "opportunityNumber": "OPP-2026-000014",
+      "productCode": null,
+      "productLabel": null,
+      "bucket": "_",
+      "stampCode": null,
+      "stampVersion": null,
+      "stampProductImplied": null
+    },
+    {
+      "idPresent": true,
+      "opportunityNumber": "OPP-2026-000013",
+      "productCode": null,
+      "productLabel": null,
+      "bucket": "_",
+      "stampCode": null,
+      "stampVersion": null,
+      "stampProductImplied": null
+    },
+    {
+      "idPresent": true,
+      "opportunityNumber": "OPP-2026-000012",
+      "productCode": null,
+      "productLabel": null,
+      "bucket": "_",
+      "stampCode": null,
+      "stampVersion": null,
+      "stampProductImplied": null
+    },
+    {
+      "idPresent": true,
+      "opportunityNumber": "OPP-2026-000011",
+      "productCode": null,
+      "productLabel": null,
+      "bucket": "_",
+      "stampCode": null,
+      "stampVersion": null,
+      "stampProductImplied": null
+    },
+    {
+      "idPresent": true,
+      "opportunityNumber": "OPP-LAD-UNKNOWN-TODAY",
+      "productCode": "HOME_LOAN",
+      "productLabel": "Home Loan",
+      "bucket": "HOME_LOAN",
+      "stampCode": null,
+      "stampVersion": null,
+      "stampProductImplied": null
+    },
+    {
+      "idPresent": true,
+      "opportunityNumber": "OPP-LAD-WALKIN-TODAY",
+      "productCode": "HOME_LOAN",
+      "productLabel": "Home Loan",
+      "bucket": "HOME_LOAN",
+      "stampCode": null,
+      "stampVersion": null,
+      "stampProductImplied": null
+    },
+    {
+      "idPresent": true,
+      "opportunityNumber": "OPP-LAD-REF-TODAY",
+      "productCode": "HOME_LOAN",
+      "productLabel": "Home Loan",
+      "bucket": "HOME_LOAN",
+      "stampCode": null,
+      "stampVersion": null,
+      "stampProductImplied": null
+    },
+    {
+      "idPresent": true,
+      "opportunityNumber": "OPP-LAD-UNATTRIB-TODAY",
+      "productCode": "HOME_LOAN",
+      "productLabel": "Home Loan",
+      "bucket": "HOME_LOAN",
+      "stampCode": null,
+      "stampVersion": null,
+      "stampProductImplied": null
+    },
+    {
+      "idPresent": true,
+      "opportunityNumber": "OPP-LAD-DIGITAL-CONV",
+      "productCode": "HOME_LOAN",
+      "productLabel": "Home Loan",
+      "bucket": "HOME_LOAN",
+      "stampCode": null,
+      "stampVersion": null,
+      "stampProductImplied": null
+    },
+    {
+      "idPresent": true,
+      "opportunityNumber": "OPP-LAD-WALKIN-CAPTURED",
+      "productCode": "HOME_LOAN",
+      "productLabel": "Home Loan",
+      "bucket": "HOME_LOAN",
+      "stampCode": null,
+      "stampVersion": null,
+      "stampProductImplied": null
+    },
+    {
+      "idPresent": true,
+      "opportunityNumber": "OPP-ISO-000001",
+      "productCode": null,
+      "productLabel": "Home Loan",
+      "bucket": "HOME_LOAN",
+      "stampCode": null,
+      "stampVersion": null,
+      "stampProductImplied": null
+    },
+    {
+      "idPresent": true,
+      "opportunityNumber": "OPP-2026-000010",
+      "productCode": null,
+      "productLabel": null,
+      "bucket": "_",
+      "stampCode": null,
+      "stampVersion": null,
+      "stampProductImplied": null
+    },
+    {
+      "idPresent": true,
+      "opportunityNumber": "OPP-LAD-EMPREF-WEEK",
+      "productCode": "HOME_LOAN",
+      "productLabel": "Home Loan",
+      "bucket": "HOME_LOAN",
+      "stampCode": null,
+      "stampVersion": null,
+      "stampProductImplied": null
+    },
+    {
+      "idPresent": true,
+      "opportunityNumber": "OPP-LAD-WALKIN-MONTH",
+      "productCode": "HOME_LOAN",
+      "productLabel": "Home Loan",
+      "bucket": "HOME_LOAN",
+      "stampCode": null,
+      "stampVersion": null,
+      "stampProductImplied": null
+    },
+    {
+      "idPresent": true,
+      "opportunityNumber": "OPP-LAD-REF-PREV",
+      "productCode": "HOME_LOAN",
+      "productLabel": "Home Loan",
+      "bucket": "HOME_LOAN",
+      "stampCode": null,
+      "stampVersion": null,
+      "stampProductImplied": null
+    }
+  ],
+  "deals": [],
+  "ubl": null,
+  "programmesByLaunchProduct": {
+    "HOME_LOAN": [
+      "M02-HOME_LOAN v1"
+    ],
+    "HOME_LOAN_BT": [
+      "M02-HOME_LOAN_BT v1"
+    ],
+    "PERSONAL_LOAN": [
+      "M02-PERSONAL_LOAN v1"
+    ],
+    "LAP": [
+      "M02-LAP v1"
+    ],
+    "BUSINESS_LOAN_UNSECURED": [
+      "M02-BUSINESS_LOAN_UNSECURED v1"
+    ]
+  },
+  "compass": {
+    "programmeCodeVisible": null,
+    "publishedProgrammeCopy": false
+  }
+}

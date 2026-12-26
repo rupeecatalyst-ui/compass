@@ -1,0 +1,50 @@
+{
+  "results": [
+    {
+      "id": "PL_DOCUMENTS",
+      "ok": true,
+      "note": "checklist reached"
+    },
+    {
+      "id": "PL_UPLOAD",
+      "ok": true,
+      "note": "synthetic upload confirmed"
+    },
+    {
+      "id": "PL_REFERENCE",
+      "ok": true,
+      "note": "application reference issued"
+    },
+    {
+      "id": "PL_TERMINOLOGY",
+      "ok": true,
+      "note": "product label present"
+    },
+    {
+      "id": "C1_LOGIN",
+      "ok": false,
+      "note": "page.waitForURL: Timeout 180000ms exceeded.\n=========================== logs ==="
+    },
+    {
+      "id": "C1_API_LOGIN",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "PL_C1_RETRIEVAL",
+      "ok": true,
+      "note": "docs=1 binary=true"
+    }
+  ],
+  "failed": 1,
+  "journeys": [
+    {
+      "id": "PL",
+      "reachedDocuments": true,
+      "uploaded": true,
+      "hasReference": true,
+      "constitutionAsked": false,
+      "lastHeading": "Application received"
+    }
+  ]
+}

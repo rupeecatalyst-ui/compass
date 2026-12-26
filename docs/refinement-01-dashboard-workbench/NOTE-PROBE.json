@@ -1,0 +1,13 @@
+{
+  "capturedAt": "2026-12-24T19:22:20.771Z",
+  "api": {
+    "postHas": true
+  },
+  "ui": {
+    "filled": true,
+    "disabled": false,
+    "notice": true,
+    "activityHas": true,
+    "stillInBox": false
+  }
+}

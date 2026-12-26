@@ -5,6 +5,13 @@
  */
 
 const HOME_LOAN_PRODUCTS = new Set(["home-loan", "home-loan-balance-transfer"]);
+const LAUNCH_PRODUCTS = new Set([
+  "home-loan",
+  "home-loan-balance-transfer",
+  "personal-loan",
+  "loan-against-property",
+  "business-loan",
+]);
 
 /**
  * After the published assessment and identity stages: Advantage, then lender matches.
@@ -24,12 +31,27 @@ const HELD_FOR_RESULT_PATH = new Set<string>(["analysing", ...RESULT_ORDER]);
 
 export const COMMERCIAL_UNAVAILABLE = "Not available";
 
+function presentDocumentsBeforeReview(stages: readonly string[]): string[] {
+  const documentsAt = stages.indexOf("documents");
+  const reviewAt = stages.indexOf("review");
+  if (documentsAt < 0 || reviewAt < 0 || documentsAt < reviewAt) return [...stages];
+  const next = [...stages];
+  next[reviewAt] = "documents";
+  next[documentsAt] = "review";
+  return next;
+}
+
 export function presentCustomerJourneyStages(productCode: string, stages: readonly string[]): string[] {
-  if (!HOME_LOAN_PRODUCTS.has(productCode)) return [...stages];
-  const present = new Set(stages);
-  const prefix = stages.filter((stage) => !HELD_FOR_RESULT_PATH.has(stage));
-  const tail = RESULT_ORDER.filter((stage) => present.has(stage));
-  return [...prefix, ...tail];
+  const arranged = HOME_LOAN_PRODUCTS.has(productCode)
+    ? (() => {
+        const present = new Set(stages);
+        const prefix = stages.filter((stage) => !HELD_FOR_RESULT_PATH.has(stage));
+        const tail = RESULT_ORDER.filter((stage) => present.has(stage));
+        return [...prefix, ...tail];
+      })()
+    : [...stages];
+  if (!LAUNCH_PRODUCTS.has(productCode)) return arranged;
+  return presentDocumentsBeforeReview(arranged);
 }
 
 /** Pass through an API label. Absent source data stays unavailable. */

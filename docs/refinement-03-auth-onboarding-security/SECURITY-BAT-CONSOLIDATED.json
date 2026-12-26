@@ -1,0 +1,15 @@
+{
+  "capturedAt": "2026-12-24T18:55:00.000Z",
+  "environment": "isolated localhost",
+  "reviewUrl": "http://localhost:3000/login",
+  "note": "The first pack completed UI and public-registration denial, then the review server restarted on the memory threshold. Remaining invitation, privilege, and host checks were executed after restart and passed. Passed checks were not repeated.",
+  "passed": 23,
+  "failed": 0,
+  "packs": [
+    "SECURITY-BAT.json UI and registration denial",
+    "SECURITY-BAT-REMAINING.json invitation and privilege closure"
+  ],
+  "additional": {
+    "ADMIN assign SUPER_ADMIN": "403 PRIVILEGE_ESCALATION_DENIED"
+  }
+}

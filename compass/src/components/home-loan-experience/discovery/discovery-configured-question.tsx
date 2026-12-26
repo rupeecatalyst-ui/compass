@@ -13,8 +13,12 @@ import { assessmentOutcomeFromExistingFields } from "@/lib/advantage-navigation"
 import { isGovernedMonetaryField } from "@/lib/governed-monetary-answer";
 import { unsupportedRequiredFieldDiagnostic } from "@/lib/published-field-diagnostic";
 import {
+  clearIncompatibleOccupationAnswer,
   governedConditionMatches,
   governedFieldVisible,
+  isOccupationFieldId,
+  occupationOptionsForEmployment,
+  occupationQuestionLabel,
   resolveMonthlyIncomeBounds,
   resolveRequestedAmountBounds,
   type CompassJourneyConfigField,
@@ -27,11 +31,14 @@ function visible(field: CompassJourneyConfigField, answers: Record<string, strin
 
 function presentedLabel(
   field: CompassJourneyConfigField,
-  answers: { fieldLabels?: Record<string, string> },
+  answers: { fieldLabels?: Record<string, string>; fieldAnswers?: Record<string, string> },
 ): string {
   if (field.fieldId === "outstandingLoanAmount") {
     const lender = answers.fieldLabels?.currentLendingInstitution?.trim();
     if (lender) return `What is your outstanding loan amount with ${lender}?`;
+  }
+  if (isOccupationFieldId(field.fieldId)) {
+    return occupationQuestionLabel(field, answers.fieldAnswers?.employmentTypeCode);
   }
   return field.label;
 }
@@ -40,7 +47,10 @@ function presentedOptions(
   field: CompassJourneyConfigField,
   bag: Record<string, string>,
 ): CompassJourneyConfigField["options"] {
-  const options = (field.options ?? []).filter((option) => {
+  const source = isOccupationFieldId(field.fieldId)
+    ? occupationOptionsForEmployment(field.options, bag.employmentTypeCode)
+    : (field.options ?? []);
+  const options = source.filter((option) => {
     if (!option.applicableFacilityTypes?.length) return true;
     if ((bag.hasExistingFacilities ?? "") !== "yes") return false;
     const facilities = bag.existingFacilities ?? "";
@@ -248,6 +258,7 @@ export function DiscoveryConfiguredQuestions({
   }, [fieldId, journeyConfig?.fields, purpose, stageId]);
 
   const advancedEmptyStage = useRef<string | null>(null);
+  const saveInFlight = useRef(false);
   const questionStillOpen = (
     item: CompassJourneyConfigField,
     bagAnswers: Record<string, string>,
@@ -281,6 +292,7 @@ export function DiscoveryConfiguredQuestions({
   }, [purpose, stageId]);
 
   useEffect(() => {
+    saveInFlight.current = false;
     setDraft("");
     setMultiDraft(null);
     setOptionQuery("");
@@ -357,11 +369,17 @@ export function DiscoveryConfiguredQuestions({
   };
 
   const save = (value: string, displayLabel?: string) => {
+    if (saveInFlight.current) return;
     if (!withinBounds(value)) return;
-    const nextBag = { ...bag, [field.fieldId]: value };
+    saveInFlight.current = true;
+    const nextBag = clearIncompatibleOccupationAnswer(fields, { ...bag, [field.fieldId]: value });
     for (const item of fields) {
-      if (item.fieldId === field.fieldId || visible(item, nextBag)) continue;
-      if (!(nextBag[item.fieldId] ?? "").trim()) continue;
+      const wasFilled = Boolean((bag[item.fieldId] ?? "").trim());
+      const stillFilled = Boolean((nextBag[item.fieldId] ?? "").trim());
+      if (item.fieldId === field.fieldId) continue;
+      if (visible(item, nextBag) && stillFilled) continue;
+      if (!wasFilled && !stillFilled) continue;
+      if (stillFilled) continue;
       nextBag[item.fieldId] = "";
       setFieldAnswer(item.fieldId, "");
     }

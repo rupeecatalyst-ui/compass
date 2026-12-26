@@ -1,0 +1,55 @@
+{
+  "capturedAt": "2026-12-24T19:00:52.265Z",
+  "results": [
+    {
+      "id": "LOGIN",
+      "ok": true,
+      "note": "landed=/contacts"
+    },
+    {
+      "id": "QA-New Contact",
+      "ok": false,
+      "note": "quick action not visible"
+    },
+    {
+      "id": "QA-New Deal",
+      "ok": false,
+      "note": "quick action not visible"
+    },
+    {
+      "id": "QA-Open Tasks",
+      "ok": false,
+      "note": "quick action not visible"
+    },
+    {
+      "id": "QA-My Deals",
+      "ok": false,
+      "note": "quick action not visible"
+    },
+    {
+      "id": "QA-Documents",
+      "ok": false,
+      "note": "quick action not visible"
+    },
+    {
+      "id": "WB-OPEN",
+      "ok": true,
+      "note": "workbench opened"
+    },
+    {
+      "id": "WB-LIST",
+      "ok": true,
+      "note": "interactiveButtons=24"
+    },
+    {
+      "id": "CASE-ACTIVITY-VISIBLE",
+      "ok": false,
+      "note": "activity textarea not visible"
+    },
+    {
+      "id": "CASE-NOTE-VISIBLE",
+      "ok": false,
+      "note": "note textarea not visible"
+    }
+  ]
+}

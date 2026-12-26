@@ -1,0 +1,71 @@
+{
+  "at": "2026-12-26T07:24:21.758Z",
+  "results": [
+    {
+      "id": "LOGIN",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "MASTER_SEEDED",
+      "ok": true,
+      "note": "loanTypes=49"
+    },
+    {
+      "id": "PAN_UNIVERSAL",
+      "ok": true,
+      "note": "PAN Select All mandatory"
+    },
+    {
+      "id": "SALARY_SLIPS_SALARIED",
+      "ok": true,
+      "note": "Salary slips salaried only"
+    },
+    {
+      "id": "PARTNERSHIP_DEED",
+      "ok": true,
+      "note": "Partnership deed constitution-scoped"
+    },
+    {
+      "id": "PROPERTY_LAP_ONLY",
+      "ok": true,
+      "note": "Property ownership not on Personal Loan"
+    },
+    {
+      "id": "CUSTOM_CREATE",
+      "ok": true,
+      "note": "already present"
+    },
+    {
+      "id": "CUSTOM_MAPPED",
+      "ok": true,
+      "note": "Contract Letter mapped without code change"
+    },
+    {
+      "id": "LOD_GENERATE",
+      "ok": true,
+      "note": "items=9"
+    },
+    {
+      "id": "LOD_PERSIST_RELOAD",
+      "ok": true,
+      "note": "items=9"
+    },
+    {
+      "id": "LOGOUT",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "LOGIN_AGAIN",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "LOD_AFTER_REAUTH",
+      "ok": true,
+      "note": "items=9"
+    }
+  ],
+  "failed": 0
+}

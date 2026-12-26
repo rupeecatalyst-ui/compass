@@ -95,8 +95,8 @@ export function personalLoanJourneyDraft(): JourneyDraft {
       { stageId: "questions", kind: "questions", label: "Your details", sequence: 50 },
       { stageId: "lenders", kind: "lenders", label: "Recommendations", sequence: 60 },
       { stageId: "email", kind: "email", label: "Email", sequence: 70 },
-      { stageId: "review", kind: "review", label: "Review", sequence: 80 },
-      { stageId: "documents", kind: "documents", label: "Documents", sequence: 90 },
+      { stageId: "documents", kind: "documents", label: "Documents", sequence: 80 },
+      { stageId: "review", kind: "review", label: "Review", sequence: 90 },
       { stageId: "confirmation", kind: "confirmation", label: "Confirmation", sequence: 100 },
     ],
     fields: [

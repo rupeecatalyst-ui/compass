@@ -75,16 +75,22 @@ export const MISSION_CONTROL_EI_SECTIONS = [
     order: 10,
   },
   {
+    id: "digital_acquisition",
+    title: "Digital Acquisition Intelligence",
+    subtitle: "Captured digital enquiries, sources, eligibility, and conversion",
+    order: 11,
+  },
+  {
     id: "operational",
     title: "Operational Intelligence",
     subtitle: "Tasks, SLA pressure, and execution health",
-    order: 11,
+    order: 12,
   },
   {
     id: "ai_executive",
     title: "AI Executive Intelligence",
     subtitle: "CHANAKYA observations and recommended actions",
-    order: 12,
+    order: 13,
   },
 ] as const;
 

@@ -99,11 +99,11 @@ async function loadSnapshotModel(): Promise<ExecutiveDecisionWorkspaceModel> {
       ? [
           {
             id: "watch-inactive-opps",
-            title: `${ebi.operational.inactiveOpportunities} inactive Opportunities`,
-            category: "Opportunity Registry",
-            description: "No activity recorded for five or more days.",
+            title: `${ebi.operational.inactiveOpportunities} Deals inactive for five or more days`,
+            category: "Deal Registry",
+            description: "Radar idle days on active Deals, excluding Healthy Waiting.",
             severity: "medium" as const,
-            sourceModule: "CO-ARCH-003 · Opportunity Registry",
+            sourceModule: "CO-MC-001 · Chanakya Radar",
             lastUpdated: asOf,
             viewDetailsAction: {
               label: "My Opportunities",

@@ -612,6 +612,23 @@ async function processMatchedInbound(args: {
 }
 
 export const inboundEmailIngestionService = {
+  async ingestSyntheticEmail(email: ParsedInboundEmail): Promise<{ status: string; messageId: string }> {
+    const url = process.env.DATABASE_URL || "";
+    if (!url.includes("127.0.0.1:51081") || !url.includes("c1_journey_cert")) {
+      throw Object.assign(new Error("Synthetic inbound email is restricted to the isolated certification database."), {
+        statusCode: 403,
+        code: "ISOLATED_RUNTIME_REQUIRED",
+      });
+    }
+    const organizationId = await resolveOrganizationId();
+    return ingestOneEmail({
+      organizationId,
+      email,
+      sourceMailbox: "isolated-credit-intelligence",
+      internalDomains: ["isolated.local"],
+    });
+  },
+
   async isEnabled(): Promise<boolean> {
     const runtime = await inboundEmailServerConfigService.resolveRuntimeImapConfig();
     return runtime.enabled;

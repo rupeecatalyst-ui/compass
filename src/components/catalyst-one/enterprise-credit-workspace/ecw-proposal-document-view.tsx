@@ -193,7 +193,23 @@ export function EcwProposalDocumentView({
   borrowerName?: string | null;
   className?: string;
 }) {
-  const sections = draft?.sections ?? [];
+  const sections =
+    streamText && draft?.fullText && streamText.trim() !== draft.fullText.trim()
+      ? streamText
+          .split(/^##\s+/m)
+          .map((chunk) => chunk.trim())
+          .filter(Boolean)
+          .map((chunk, index) => {
+            const [titleLine, ...rest] = chunk.split("\n");
+            return {
+              id: draft.sections[index]?.id ?? "executive_summary",
+              title: (titleLine || `Section ${index + 1}`).replace(/^#+\s*/, "").trim(),
+              body: rest.join("\n").trim() || chunk,
+              evidenceSources: draft.sections[index]?.evidenceSources ?? ["chanakya_inference"],
+              included: true,
+            };
+          })
+      : (draft?.sections ?? []);
 
   return (
     <article

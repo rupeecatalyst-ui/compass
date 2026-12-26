@@ -13,6 +13,7 @@ import type {
 import { buildCompassAnswersPayload, compassSubmitDeclarationBody } from "@/lib/declarable-journey-answers";
 import { enqueueJourneyAnswerSave } from "@/services/catalyst-one/answer-save-queue";
 import { recallCampaignToken, rememberCampaignToken } from "@/lib/campaign-entry";
+import { resolveStartAttribution } from "@/lib/digital-attribution";
 import { readProductCodeFromPathname } from "@/config/compass-lending-products";
 import type { CompassJourneyConfig } from "@/lib/journey-config";
 import { compassJourneyConfigQuery } from "@/lib/launch-product-code";
@@ -95,9 +96,15 @@ export async function fetchCompassResume(token: string): Promise<{
   answers: Record<string, string | number | boolean | null>;
   journeyVersion?: number | null;
 }> {
+  const attribution =
+    typeof window === "undefined"
+      ? {}
+      : resolveStartAttribution(window.sessionStorage, window.location.search, window.location.pathname);
   const response = await fetch("/api/journey/resume", {
-    headers: { Authorization: `Bearer ${token}` },
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     cache: "no-store",
+    body: JSON.stringify(attribution),
   });
   if (!response.ok) {
     throw new Error("We could not restore your application.");
@@ -124,6 +131,11 @@ export async function startCompassJourney(input: {
   otpVerificationToken?: string;
 }): Promise<JourneyStartResponse> {
   const campaignToken = readOpaqueCampaignToken();
+  const firstTouch = resolveStartAttribution(
+    window.sessionStorage,
+    window.location.search,
+    window.location.pathname,
+  );
   const response = await fetch("/api/journey/start", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -133,6 +145,7 @@ export async function startCompassJourney(input: {
       city: input.city,
       otpVerificationToken: input.otpVerificationToken,
       ...(campaignToken ? { campaignToken } : {}),
+      ...firstTouch,
     }),
   });
   if (!response.ok) {
@@ -160,6 +173,10 @@ export async function fetchCompassJourneyConfig(
     { cache: "no-store" },
   );
   if (!response.ok) {
+    const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+    if (response.status === 404) {
+      throw new Error(payload?.error || "This product journey is not published.");
+    }
     throw new Error("Journey configuration is temporarily unavailable.");
   }
   return response.json() as Promise<CompassJourneyConfig>;

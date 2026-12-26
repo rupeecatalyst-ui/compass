@@ -1,0 +1,105 @@
+{
+  "PL": [
+    "doc:address-electricity",
+    "doc:bank-statement",
+    "doc:contract-letter",
+    "doc:form-16",
+    "doc:other-bank-statement",
+    "doc:pan",
+    "doc:photograph",
+    "doc:salary-slip",
+    "doc:signature"
+  ],
+  "HL": [
+    "doc:address-electricity",
+    "doc:bank-statement",
+    "doc:form-16",
+    "doc:other-bank-statement",
+    "doc:pan",
+    "doc:photograph",
+    "doc:salary-slip",
+    "doc:signature"
+  ],
+  "HLBT": [
+    "doc:address-electricity",
+    "doc:bank-statement",
+    "doc:bt-foreclosure",
+    "doc:bt-loan-statement",
+    "doc:bt-rtr",
+    "doc:bt-sanction-letter",
+    "doc:form-16",
+    "doc:other-bank-statement",
+    "doc:pan",
+    "doc:photograph",
+    "doc:salary-slip",
+    "doc:signature"
+  ],
+  "LAP_SALARIED": [
+    "doc:aadhaar",
+    "doc:bank-statement-12m",
+    "doc:pan",
+    "doc:property-ownership",
+    "doc:salary-slip"
+  ],
+  "LAP_SE": [
+    "doc:aadhaar",
+    "doc:bank-statement-12m",
+    "doc:financials-2y",
+    "doc:itr-computation-2y",
+    "doc:pan",
+    "doc:property-ownership",
+    "doc:shop-act"
+  ],
+  "LAP_PARTNERSHIP": [
+    "doc:aadhaar",
+    "doc:bank-statement-12m",
+    "doc:financials-2y",
+    "doc:itr-computation-2y",
+    "doc:pan",
+    "doc:partnership-deed",
+    "doc:property-ownership",
+    "doc:shop-act"
+  ],
+  "UBL": [
+    "doc:bank-statement",
+    "doc:board-resolution",
+    "doc:coi",
+    "doc:financial-folder",
+    "doc:gst-returns-12m",
+    "doc:moa",
+    "doc:pan"
+  ],
+  "UBL_PARTNERSHIP": [
+    "doc:bank-statement",
+    "doc:financial-folder",
+    "doc:gst-returns-12m",
+    "doc:pan",
+    "doc:partnership-deed",
+    "doc:shop-act"
+  ],
+  "UBL_LLP": [
+    "doc:bank-statement",
+    "doc:board-resolution",
+    "doc:coi",
+    "doc:financial-folder",
+    "doc:gst-returns-12m",
+    "doc:llp-agreement",
+    "doc:pan"
+  ],
+  "UBL_PROP": [
+    "doc:bank-statement",
+    "doc:financial-folder",
+    "doc:gst-returns-12m",
+    "doc:pan",
+    "doc:shop-act"
+  ],
+  "UBL_PUBLIC": [
+    "doc:bank-statement",
+    "doc:board-resolution",
+    "doc:coi",
+    "doc:financial-folder",
+    "doc:gst-returns-12m",
+    "doc:moa",
+    "doc:pan"
+  ]
+}

@@ -132,6 +132,9 @@ export interface MissionControlSnapshotMeta {
   /** certified_snapshot = EME write; awaiting_snapshot = no row yet (never live-derive). */
   source: "certified_snapshot" | "awaiting_snapshot";
   refreshScheduleLabel?: string;
+  stale?: boolean;
+  recordScope?: "isolated_certification" | "governed_records" | null;
+  eteAvailable?: boolean | null;
 }
 
 export interface ExecutiveBriefingPageModel {

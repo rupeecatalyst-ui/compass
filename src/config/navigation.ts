@@ -429,6 +429,7 @@ export const adminConsoleNavigation: NavGroup = {
     { title: "Shadow Mode Dashboard", href: ROUTES.ADMIN_SHADOW_MODE_DASHBOARD, icon: Radar },
     { title: "Enterprise Communication", href: ROUTES.ADMIN_ENTERPRISE_COMMUNICATION, icon: Mail },
     { title: "Enterprise Intelligence", href: ROUTES.MISSION_CONTROL_ENTERPRISE_INTELLIGENCE, icon: BarChart3 },
+  { title: "Digital Intelligence", href: ROUTES.MISSION_CONTROL_DIGITAL_INTELLIGENCE, icon: BarChart3 },
   ],
 };
 
@@ -512,6 +513,7 @@ export const systemAdministrationCommandPaletteRoutes = [
   { title: "Customers", href: ROUTES.CUSTOMERS, icon: Users },
   { title: "Opportunity Compass", href: ROUTES.OPPORTUNITY_COMPASS, icon: Compass },
   { title: "Enterprise Intelligence", href: ROUTES.MISSION_CONTROL_ENTERPRISE_INTELLIGENCE, icon: BarChart3 },
+  { title: "Digital Intelligence", href: ROUTES.MISSION_CONTROL_DIGITAL_INTELLIGENCE, icon: BarChart3 },
   { title: "Communication", href: ROUTES.COMMUNICATION, icon: Megaphone },
   { title: "Workflow (EWOE)", href: ROUTES.WORKFLOW, icon: Workflow },
   { title: "Experience Console (EEI)", href: ROUTES.DECISIONS, icon: Brain },

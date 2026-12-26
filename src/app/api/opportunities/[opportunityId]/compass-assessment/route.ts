@@ -20,10 +20,41 @@ export async function GET(
     if (!assessment) {
       return NextResponse.json({ assessment: null });
     }
+    const opportunity = await prisma.enterpriseOpportunity.findFirst({
+      where: { id: opportunityId, organizationId },
+      select: { snapshot: true },
+    });
+    const snapshot =
+      opportunity?.snapshot && typeof opportunity.snapshot === "object" && !Array.isArray(opportunity.snapshot)
+        ? (opportunity.snapshot as Record<string, unknown>)
+        : {};
+    const mobileVerifiedAt =
+      assessment.mobileVerifiedAt ??
+      (snapshot.compassMobileVerified === true ? assessment.assessedAt : null);
+    const rawAnswers =
+      assessment.rawAnswersJson && typeof assessment.rawAnswersJson === "object" && !Array.isArray(assessment.rawAnswersJson)
+        ? { ...(assessment.rawAnswersJson as Record<string, unknown>) }
+        : {};
+    const lenderId =
+      typeof rawAnswers.currentLendingInstitution === "string"
+        ? rawAnswers.currentLendingInstitution
+        : typeof rawAnswers.currentLender === "string"
+          ? rawAnswers.currentLender
+          : null;
+    if (lenderId && /^c[a-z0-9]{20,}$/i.test(lenderId)) {
+      const lender = await prisma.enterpriseLender.findFirst({
+        where: { id: lenderId, organizationId },
+        select: { displayName: true, label: true },
+      });
+      const lenderName = lender?.displayName || lender?.label || null;
+      if (lenderName) rawAnswers.currentLender = lenderName;
+    }
     const sla = await projectExpertSla(opportunityId);
     return NextResponse.json({
       assessment: {
         ...assessment,
+        rawAnswersJson: rawAnswers,
+        mobileVerifiedAt,
         expertSla: sla,
         borrowerCopy: sla ? borrowerSlaCopy(sla.state, sla.queuedUntilOpen) : null,
       },

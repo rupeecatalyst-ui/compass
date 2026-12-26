@@ -1,0 +1,66 @@
+{
+  "results": [
+    {
+      "id": "REMAINING-LOGIN",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "REMAINING-TARGET",
+      "ok": true,
+      "note": "unconverted=true"
+    },
+    {
+      "id": "MOBILE-DASHBOARD",
+      "ok": true,
+      "note": "newContact=true"
+    },
+    {
+      "id": "MOBILE-NEW-CONTACT",
+      "ok": true,
+      "note": "mobile new contact workflow opened"
+    },
+    {
+      "id": "MOBILE-CASE",
+      "ok": true,
+      "note": "mobile case actions reachable and activity saved"
+    },
+    {
+      "id": "CONSOLE-OPERATIONAL",
+      "ok": true,
+      "note": "errors=0 sample="
+    },
+    {
+      "id": "PERSIST-REAUTH",
+      "ok": true,
+      "note": "visible=1"
+    },
+    {
+      "id": "RBAC-VIEWER",
+      "ok": true,
+      "note": "status=403"
+    },
+    {
+      "id": "RBAC-VIEWER-POST",
+      "ok": true,
+      "note": "status=403"
+    },
+    {
+      "id": "RBAC-VIEWER-UI",
+      "ok": true,
+      "note": "path=/contacts heading=0"
+    },
+    {
+      "id": "UNAUTH",
+      "ok": true,
+      "note": "status=401"
+    },
+    {
+      "id": "CONSOLE",
+      "ok": true,
+      "note": "errors=2 operational=0 sample=Failed to load resource: the server responded with a status of 401 (Unauthorized) | Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+    }
+  ],
+  "failed": 0,
+  "consoleErrors": 3
+}

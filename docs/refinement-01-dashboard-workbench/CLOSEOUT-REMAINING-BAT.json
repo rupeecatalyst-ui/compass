@@ -1,0 +1,60 @@
+{
+  "capturedAt": "2026-12-24T20:13:59.517Z",
+  "results": [
+    {
+      "id": "LOGIN",
+      "ok": true,
+      "note": "landed=/contacts"
+    },
+    {
+      "id": "QA-DOCUMENTS",
+      "ok": true,
+      "note": "path=/document-workspace; ready=true"
+    },
+    {
+      "id": "UNCONVERTED-ACTIVITY",
+      "ok": true,
+      "note": "unique activity visible on Activity tab"
+    },
+    {
+      "id": "UNCONVERTED-NOTE",
+      "ok": true,
+      "note": "unique note visible on Activity tab"
+    },
+    {
+      "id": "UNCONVERTED-RELOAD",
+      "ok": true,
+      "note": "activity=true; note=true; pinned=true"
+    },
+    {
+      "id": "UNCONVERTED-LINKED-360",
+      "ok": true,
+      "note": "activity=true; note=true"
+    },
+    {
+      "id": "CONVERTED-ACTIVITY",
+      "ok": true,
+      "note": "unique activity visible on Activity tab"
+    },
+    {
+      "id": "CONVERTED-NOTE",
+      "ok": true,
+      "note": "unique note visible on Activity tab"
+    },
+    {
+      "id": "CONVERTED-RELOAD",
+      "ok": true,
+      "note": "activity=true; note=true; pinned=true"
+    },
+    {
+      "id": "CONVERTED-LINKED-OPPORTUNITY",
+      "ok": true,
+      "note": "path=/lead-information; activity=true; note=true"
+    },
+    {
+      "id": "CLOSEOUT-REMAINING-RUNTIME",
+      "ok": false,
+      "note": "locator.waitFor: Timeout 180000ms exceeded.\nCall log:\n  - waiting for getByRole('heading', { name: 'Digital Lead Workbench' }) to be visible\n; path=/digital-workbench"
+    }
+  ]
+}

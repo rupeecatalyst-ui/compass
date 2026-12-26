@@ -29,6 +29,8 @@ export interface DocumentCategoryRow {
   status: DocumentCategoryStatus;
   /** Mandatory children that must be satisfied for Complete. */
   requiredItems: EdieChecklistItem[];
+  /** Optional-only rows stay uploadable and do not reduce mandatory completeness. */
+  optionalOnly?: boolean;
 }
 
 export interface CategoryReadinessSnapshot {
@@ -105,7 +107,7 @@ export function deriveDocumentCategoryRows(
       });
     }
 
-    const actionable = remainder.filter((i) => !i.optional || i.mandatory || i.critical);
+    const actionable = remainder;
     const folderItems = actionable.filter((i) => i.uploadMode === "folder");
     const individualItems = actionable.filter((i) => i.uploadMode !== "folder");
 
@@ -123,35 +125,42 @@ export function deriveDocumentCategoryRows(
       });
     }
 
-    if (individualItems.length > 0) {
-      // Avoid duplicating a category when choice_one already represents this module.
-      if (choiceGroups.size > 0 && individualItems.every((i) => i.optional)) {
-        continue;
-      }
+    const mandatoryItems = individualItems.filter((i) => i.mandatory || i.critical);
+    const optionalItems = individualItems.filter((i) => !i.mandatory && !i.critical);
+
+    if (mandatoryItems.length > 0) {
       const focusKey = mod.id;
       const selectedTypeRef =
         focusByKey[focusKey] ||
-        individualItems.find((i) => i.mandatory && !i.complete)?.typeRef ||
-        individualItems.find((i) => i.mandatory)?.typeRef ||
-        individualItems[0]!.typeRef;
+        mandatoryItems.find((i) => !i.complete)?.typeRef ||
+        mandatoryItems[0]!.typeRef;
       const activeItem =
-        individualItems.find((i) => i.typeRef === selectedTypeRef) ?? individualItems[0]!;
-      const requiredItems = individualItems.filter((i) => i.mandatory || i.critical);
-      const fulfillment: DocumentCategoryFulfillment =
-        requiredItems.length > 1 ? "all_required" : "all_required";
+        mandatoryItems.find((i) => i.typeRef === selectedTypeRef) ?? mandatoryItems[0]!;
       rows.push({
         key: `module:${mod.id}`,
         moduleId: mod.id,
         label: mod.label,
-        fulfillment,
-        options: individualItems,
+        fulfillment: "all_required",
+        options: mandatoryItems,
         selectedTypeRef,
         activeItem,
-        status: statusForRequired(
-          requiredItems.length > 0 ? requiredItems : [activeItem],
-          fileCountByType,
-        ),
-        requiredItems: requiredItems.length > 0 ? requiredItems : [activeItem],
+        status: statusForRequired(mandatoryItems, fileCountByType),
+        requiredItems: mandatoryItems,
+      });
+    }
+
+    for (const optional of optionalItems) {
+      rows.push({
+        key: `optional:${optional.typeRef}`,
+        moduleId: mod.id,
+        label: optional.label,
+        fulfillment: "all_required",
+        options: [optional],
+        selectedTypeRef: optional.typeRef,
+        activeItem: optional,
+        status: statusForRequired([optional], fileCountByType),
+        requiredItems: [],
+        optionalOnly: true,
       });
     }
   }
@@ -163,7 +172,8 @@ export function deriveDocumentCategoryRows(
 export function computeCategoryReadiness(
   rows: DocumentCategoryRow[],
 ): CategoryReadinessSnapshot {
-  const totalCount = rows.length;
+  const scored = rows.filter((row) => !row.optionalOnly);
+  const totalCount = scored.length;
   if (totalCount === 0) {
     return {
       overallPct: 0,
@@ -174,10 +184,10 @@ export function computeCategoryReadiness(
       categories: [],
     };
   }
-  const completeCount = rows.filter((r) => r.status === "complete").length;
-  const partialCount = rows.filter((r) => r.status === "partial").length;
-  const pendingCount = rows.filter((r) => r.status === "pending").length;
-  const earned = rows.reduce((sum, r) => {
+  const completeCount = scored.filter((r) => r.status === "complete").length;
+  const partialCount = scored.filter((r) => r.status === "partial").length;
+  const pendingCount = scored.filter((r) => r.status === "pending").length;
+  const earned = scored.reduce((sum, r) => {
     if (r.status === "complete") return sum + 1;
     if (r.status === "partial") return sum + 0.5;
     return sum;
@@ -188,7 +198,7 @@ export function computeCategoryReadiness(
     partialCount,
     pendingCount,
     totalCount,
-    categories: rows.map((r) => ({ label: r.label, status: r.status })),
+    categories: scored.map((r) => ({ label: r.label, status: r.status })),
   };
 }
 

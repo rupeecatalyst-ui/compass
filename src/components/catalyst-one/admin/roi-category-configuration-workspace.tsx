@@ -5,6 +5,7 @@ import { authenticatedJsonFetch } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { ROI_CATEGORY_CONFIGURATION_PROFILES } from "@/lib/lender-category-gate/roi-category-configuration";
 
 type Profile = {
   productCode: string;
@@ -30,12 +31,21 @@ type Effective = {
   statement: string;
 };
 
-const PROFILES: Profile[] = [
-  { productCode: "WORKING_CAPITAL_SECURED", securityProfile: "secured", label: "Working Capital Secured" },
-  { productCode: "WORKING_CAPITAL_UNSECURED", securityProfile: "unsecured", label: "Working Capital Unsecured" },
-  { productCode: "EDUCATION_LOAN", securityProfile: "secured", label: "Education Loan Secured" },
-  { productCode: "EDUCATION_LOAN", securityProfile: "unsecured", label: "Education Loan Unsecured" },
-];
+const PROFILE_LABELS: Record<string, string> = {
+  "PERSONAL_LOAN:unsecured": "Personal Loan",
+  "LAP:secured": "Loan Against Property",
+  "BUSINESS_LOAN_UNSECURED:unsecured": "Unsecured Business Loan",
+  "WORKING_CAPITAL_SECURED:secured": "Working Capital Secured",
+  "WORKING_CAPITAL_UNSECURED:unsecured": "Working Capital Unsecured",
+  "EDUCATION_LOAN:secured": "Education Loan Secured",
+  "EDUCATION_LOAN:unsecured": "Education Loan Unsecured",
+};
+
+const PROFILES: Profile[] = ROI_CATEGORY_CONFIGURATION_PROFILES.map((profile) => ({
+  productCode: profile.productCode,
+  securityProfile: profile.securityProfile,
+  label: PROFILE_LABELS[`${profile.productCode}:${profile.securityProfile}`] ?? profile.productCode,
+}));
 
 export function RoiCategoryConfigurationWorkspace() {
   const [rows, setRows] = useState<StoredRow[]>([]);

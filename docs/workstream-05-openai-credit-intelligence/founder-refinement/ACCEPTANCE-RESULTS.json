@@ -1,0 +1,248 @@
+{
+  "passed": 41,
+  "failed": 0,
+  "results": [
+    {
+      "id": "LOGIN",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "limited-salaried-unsecured_CREATE",
+      "ok": true,
+      "note": "status=201"
+    },
+    {
+      "id": "limited-salaried-unsecured_LIVE",
+      "ok": true,
+      "note": "status=200 mode=live_openai"
+    },
+    {
+      "id": "limited-salaried-unsecured_NO_FILLER",
+      "ok": true,
+      "note": "filler=false"
+    },
+    {
+      "id": "limited-salaried-unsecured_NO_TECH",
+      "ok": true,
+      "note": "tech=false"
+    },
+    {
+      "id": "limited-salaried-unsecured_SECTIONS",
+      "ok": true,
+      "note": "sections=8"
+    },
+    {
+      "id": "complete-salaried-unsecured_CREATE",
+      "ok": true,
+      "note": "status=201"
+    },
+    {
+      "id": "complete-salaried-unsecured_LIVE",
+      "ok": true,
+      "note": "status=200 mode=live_openai"
+    },
+    {
+      "id": "complete-salaried-unsecured_NO_FILLER",
+      "ok": true,
+      "note": "filler=false"
+    },
+    {
+      "id": "complete-salaried-unsecured_NO_TECH",
+      "ok": true,
+      "note": "tech=false"
+    },
+    {
+      "id": "complete-salaried-unsecured_SECTIONS",
+      "ok": true,
+      "note": "sections=9"
+    },
+    {
+      "id": "self-employed-unsecured_CREATE",
+      "ok": true,
+      "note": "status=201"
+    },
+    {
+      "id": "self-employed-unsecured_LIVE",
+      "ok": true,
+      "note": "status=200 mode=live_openai"
+    },
+    {
+      "id": "self-employed-unsecured_NO_FILLER",
+      "ok": true,
+      "note": "filler=false"
+    },
+    {
+      "id": "self-employed-unsecured_NO_TECH",
+      "ok": true,
+      "note": "tech=false"
+    },
+    {
+      "id": "self-employed-unsecured_SECTIONS",
+      "ok": true,
+      "note": "sections=7"
+    },
+    {
+      "id": "salaried-secured-home_CREATE",
+      "ok": true,
+      "note": "status=201"
+    },
+    {
+      "id": "salaried-secured-home_LIVE",
+      "ok": true,
+      "note": "status=200 mode=live_openai"
+    },
+    {
+      "id": "salaried-secured-home_NO_FILLER",
+      "ok": true,
+      "note": "filler=false"
+    },
+    {
+      "id": "salaried-secured-home_NO_TECH",
+      "ok": true,
+      "note": "tech=false"
+    },
+    {
+      "id": "salaried-secured-home_SECTIONS",
+      "ok": true,
+      "note": "sections=9"
+    },
+    {
+      "id": "self-employed-salary-conflict_CREATE",
+      "ok": true,
+      "note": "status=201"
+    },
+    {
+      "id": "self-employed-salary-conflict_LIVE",
+      "ok": true,
+      "note": "status=200 mode=live_openai"
+    },
+    {
+      "id": "self-employed-salary-conflict_NO_FILLER",
+      "ok": true,
+      "note": "filler=false"
+    },
+    {
+      "id": "self-employed-salary-conflict_NO_TECH",
+      "ok": true,
+      "note": "tech=false"
+    },
+    {
+      "id": "self-employed-salary-conflict_SECTIONS",
+      "ok": true,
+      "note": "sections=6"
+    },
+    {
+      "id": "LIMITED_SHORTER",
+      "ok": true,
+      "note": "limited=1288 complete=1473"
+    },
+    {
+      "id": "LIMITED_SALARY",
+      "ok": true,
+      "note": "salary figure present"
+    },
+    {
+      "id": "LIMITED_NO_PROPERTY",
+      "ok": true,
+      "note": "unsecured omitted property"
+    },
+    {
+      "id": "LIMITED_NO_BUSINESS",
+      "ok": true,
+      "note": "salaried omitted business profile"
+    },
+    {
+      "id": "COMPLETE_BANKING",
+      "ok": true,
+      "note": "banking evidence used when readable"
+    },
+    {
+      "id": "SELF_EMP_BUSINESS",
+      "ok": true,
+      "note": "self-employed structure"
+    },
+    {
+      "id": "SELF_EMP_NO_PROPERTY",
+      "ok": true,
+      "note": "unsecured omitted property"
+    },
+    {
+      "id": "SECURED_PROPERTY",
+      "ok": true,
+      "note": "secured proposal includes property"
+    },
+    {
+      "id": "CONFLICT_INTERNAL",
+      "ok": true,
+      "note": "ready=false"
+    },
+    {
+      "id": "CONFLICT_NOT_BUSINESS_INCOME",
+      "ok": true,
+      "note": "salary not presented as business income"
+    },
+    {
+      "id": "INTERNAL_SEPARATE",
+      "ok": true,
+      "note": "internal readiness stays out of lender proposal"
+    },
+    {
+      "id": "EDIT",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "APPROVE",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "LIMITED_EDIT",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "LIMITED_APPROVE",
+      "ok": true,
+      "note": "status=200"
+    }
+  ],
+  "cases": [
+    {
+      "id": "limited-salaried-unsecured",
+      "opportunityId": "cmy3bvjru004vtxyonyebpdv5",
+      "analysisMode": "live_openai",
+      "sectionCount": 8,
+      "chars": 1288
+    },
+    {
+      "id": "complete-salaried-unsecured",
+      "opportunityId": "cmy3bw7tq0059txyo255ydpyr",
+      "analysisMode": "live_openai",
+      "sectionCount": 9,
+      "chars": 1473
+    },
+    {
+      "id": "self-employed-unsecured",
+      "opportunityId": "cmy3bwgyf005ptxyooalknejc",
+      "analysisMode": "live_openai",
+      "sectionCount": 7,
+      "chars": 1209
+    },
+    {
+      "id": "salaried-secured-home",
+      "opportunityId": "cmy3bwor60065txyoyfndbz7z",
+      "analysisMode": "live_openai",
+      "sectionCount": 9,
+      "chars": 1461
+    },
+    {
+      "id": "self-employed-salary-conflict",
+      "opportunityId": "cmy3bwxq6006ltxyovg9vmgly",
+      "analysisMode": "live_openai",
+      "sectionCount": 6,
+      "chars": 950
+    }
+  ]
+}

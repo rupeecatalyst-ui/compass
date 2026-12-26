@@ -1,0 +1,51 @@
+{
+  "passed": 9,
+  "failed": 0,
+  "results": [
+    {
+      "id": "API_LOGIN",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "OPP",
+      "ok": true,
+      "note": "found=true"
+    },
+    {
+      "id": "UI_LOGIN",
+      "ok": true,
+      "note": "signed in"
+    },
+    {
+      "id": "DC_ANALYZE_BUTTON",
+      "ok": true,
+      "note": "Analyze Proposal visible"
+    },
+    {
+      "id": "PROPOSAL_WORKSPACE",
+      "ok": true,
+      "note": "proposal workspace open"
+    },
+    {
+      "id": "DRAFT_LOADED",
+      "ok": true,
+      "note": "draftChars=7561"
+    },
+    {
+      "id": "APPROVE_ACTION",
+      "ok": true,
+      "note": "Approve visible"
+    },
+    {
+      "id": "COPY_ACTION",
+      "ok": true,
+      "note": "Copy Proposal visible"
+    },
+    {
+      "id": "SEND_ACTION",
+      "ok": true,
+      "note": "Send to Lender visible"
+    }
+  ]
+}

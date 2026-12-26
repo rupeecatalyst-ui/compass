@@ -2577,6 +2577,18 @@ model EnterpriseDocumentType {
   modifiedBy     String                 @map("modified_by")
   createdAt      DateTime               @default(now()) @map("created_at")
   updatedAt      DateTime               @updatedAt @map("updated_at")
+  /// organization = corporate MDM types; loan = Enterprise Document Master for LOD.
+  masterScope    String                 @default("organization") @map("master_scope")
+  mandatory      Boolean                @default(false)
+  requirementPeriod String?             @map("requirement_period")
+  applicableProductCodes Json?          @map("applicable_product_codes")
+  applicableBorrowerProfiles Json?      @map("applicable_borrower_profiles")
+  applicableConstitutions Json?         @map("applicable_constitutions")
+  applicabilityAllProducts Boolean      @default(false) @map("applicability_all_products")
+  applicabilityAllBorrowerProfiles Boolean @default(false) @map("applicability_all_borrower_profiles")
+  applicabilityAllConstitutions Boolean @default(false) @map("applicability_all_constitutions")
+  lodRules       Json?                  @map("lod_rules")
+  customMetadata Json?                  @map("custom_metadata")
 
   organization Organization                   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   definitions  EnterpriseDocumentDefinition[]
@@ -2584,6 +2596,7 @@ model EnterpriseDocumentType {
   @@unique([organizationId, code], map: "edtype_org_code_key")
   @@index([organizationId, category, status, enabled], map: "edtype_org_cat_status_idx")
   @@index([organizationId, isDeleted], map: "edtype_org_deleted_idx")
+  @@index([organizationId, masterScope, enabled], map: "edtype_org_scope_enabled_idx")
   @@map("enterprise_document_types")
 }
 

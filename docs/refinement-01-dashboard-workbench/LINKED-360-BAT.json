@@ -1,0 +1,15 @@
+{
+  "capturedAt": "2026-12-24T19:51:15.488Z",
+  "results": [
+    {
+      "id": "UNCONVERTED-360",
+      "ok": true,
+      "note": "activity=true; note=true; refreshing=false"
+    },
+    {
+      "id": "CONVERTED-360",
+      "ok": true,
+      "note": "activity=true; note=true; refreshing=false"
+    }
+  ]
+}

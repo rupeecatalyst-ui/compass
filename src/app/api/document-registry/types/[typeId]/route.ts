@@ -52,6 +52,37 @@ export async function PATCH(request: Request, context: RouteContext) {
         enabled: body.enabled,
         notes: body.notes,
         modifiedBy: actor.userId,
+        masterScope: body.masterScope === "organization" || body.masterScope === "loan" ? body.masterScope : undefined,
+        mandatory: body.mandatory !== undefined ? Boolean(body.mandatory) : undefined,
+        requirementPeriod:
+          body.requirementPeriod !== undefined
+            ? body.requirementPeriod
+              ? String(body.requirementPeriod)
+              : null
+            : undefined,
+        applicableProductCodes: Array.isArray(body.applicableProductCodes)
+          ? body.applicableProductCodes.map(String)
+          : undefined,
+        applicableBorrowerProfiles: Array.isArray(body.applicableBorrowerProfiles)
+          ? body.applicableBorrowerProfiles.map(String)
+          : undefined,
+        applicableConstitutions: Array.isArray(body.applicableConstitutions)
+          ? body.applicableConstitutions.map(String)
+          : undefined,
+        applicabilityAllProducts:
+          body.applicabilityAllProducts !== undefined
+            ? Boolean(body.applicabilityAllProducts)
+            : undefined,
+        applicabilityAllBorrowerProfiles:
+          body.applicabilityAllBorrowerProfiles !== undefined
+            ? Boolean(body.applicabilityAllBorrowerProfiles)
+            : undefined,
+        applicabilityAllConstitutions:
+          body.applicabilityAllConstitutions !== undefined
+            ? Boolean(body.applicabilityAllConstitutions)
+            : undefined,
+        lodRules: body.lodRules !== undefined ? body.lodRules : undefined,
+        customMetadata: body.customMetadata !== undefined ? body.customMetadata : undefined,
       },
       await resolveActorDisplayName(actor.userId),
     );

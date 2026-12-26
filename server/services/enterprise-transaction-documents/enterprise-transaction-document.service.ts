@@ -6,6 +6,7 @@
 import { randomUUID } from "node:crypto";
 import { prisma } from "@server/lib/prisma";
 import { resolvePilotOrganizationId } from "@server/repositories/ecm/organization.repository";
+import { markLodItemsReceivedForDocument } from "@server/services/document-requests/mark-lod-received";
 import {
   ETD_INLINE_CONTENT_BYTES_MAX,
   ETD_OBJECT_STORAGE_MAX_BYTES,
@@ -369,7 +370,16 @@ export const enterpriseTransactionDocumentService = {
         },
       });
       const fresh = await prisma.enterpriseTransactionDocument.findFirst({ where: { id: existing.id } });
-      return { ...serialize((fresh ?? existing) as EtdRow), cleanup: replaced.cleanup };
+      const replacedRow = (fresh ?? existing) as EtdRow;
+      await markLodItemsReceivedForDocument({
+        organizationId,
+        opportunityId: input.opportunityId,
+        documentId: replacedRow.id,
+        typeRef: replacedRow.typeRef,
+        participantId: replacedRow.participantId,
+        verifiedAt: replacedRow.verifiedAt,
+      });
+      return { ...serialize(replacedRow), cleanup: replaced.cleanup };
     }
 
     let binaryFields: {
@@ -523,7 +533,18 @@ export const enterpriseTransactionDocumentService = {
           return created;
         });
 
-    return serialize(row as EtdRow);
+    const saved = serialize(row as EtdRow);
+    if (saved.status === DOCUMENT_WORKSPACE_STATUS_ACTIVE) {
+      await markLodItemsReceivedForDocument({
+        organizationId,
+        opportunityId: saved.opportunityId,
+        documentId: saved.id,
+        typeRef: saved.typeRef,
+        participantId: saved.participantId,
+        verifiedAt: saved.verifiedAt ? new Date(saved.verifiedAt) : null,
+      });
+    }
+    return saved;
   },
 
   /**
@@ -585,6 +606,14 @@ export const enterpriseTransactionDocumentService = {
       failStorageWrite: input.failStorageWrite,
       corruptReadBack: input.corruptReadBack,
       serialize,
+    });
+    await markLodItemsReceivedForDocument({
+      organizationId: input.organizationId,
+      opportunityId: input.opportunityId,
+      documentId: replaced.document.id,
+      typeRef: replaced.document.typeRef,
+      participantId: replaced.document.participantId,
+      verifiedAt: replaced.document.verifiedAt ? new Date(replaced.document.verifiedAt) : null,
     });
     return { ...replaced.document, cleanup: replaced.cleanup };
   },

@@ -1,0 +1,199 @@
+{
+  "masterCount": 52,
+  "overlays": {
+    "PERSONAL_LOAN": 5,
+    "LAP": 6,
+    "BUSINESS_LOAN_UNSECURED": 6
+  },
+  "results": [
+    {
+      "code": "CFG_UBL_BAJAJ_FINANCE",
+      "updated": true,
+      "documentCount": 6,
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "CFG_PL_HDFC",
+      "updated": true,
+      "documentCount": 5,
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "CFG_LAP_ICICI",
+      "updated": true,
+      "documentCount": 6,
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "CFG_PL_ICICI",
+      "updated": true,
+      "documentCount": 5,
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "CFG_PL_AXIS",
+      "updated": true,
+      "documentCount": 5,
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "CFG_PL_KOTAK",
+      "updated": true,
+      "documentCount": 5,
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "CFG_PL_FEDERAL",
+      "updated": true,
+      "documentCount": 5,
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "CFG_PL_SBI",
+      "updated": true,
+      "documentCount": 5,
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "CFG_PL_BAJAJ_FINANCE",
+      "updated": true,
+      "documentCount": 5,
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "CFG_LAP_HDFC",
+      "updated": true,
+      "documentCount": 6,
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "CFG_LAP_AXIS",
+      "updated": true,
+      "documentCount": 6,
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "CFG_LAP_BOI",
+      "updated": true,
+      "documentCount": 6,
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "CFG_LAP_SBI",
+      "updated": true,
+      "documentCount": 6,
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "CFG_LAP_KOTAK",
+      "updated": true,
+      "documentCount": 6,
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_KOTAK",
+      "updated": true,
+      "documentCount": 6,
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_AXIS",
+      "updated": true,
+      "documentCount": 6,
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_INDUSIND",
+      "updated": true,
+      "documentCount": 6,
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "CFG_LAP_BOM",
+      "updated": true,
+      "documentCount": 6,
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_HDFC",
+      "updated": true,
+      "documentCount": 6,
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_ICICI",
+      "updated": true,
+      "documentCount": 6,
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    },
+    {
+      "code": "CFG_UBL_IDFC_FIRST",
+      "updated": true,
+      "documentCount": 6,
+      "published": true,
+      "complete": true,
+      "missing": [],
+      "publishError": null
+    }
+  ]
+}

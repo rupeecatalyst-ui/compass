@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, ArrowRight, Check, Search, X } from "lucide-react";
 import { DiscoveryAdvantageStep } from "@/components/home-loan-experience/discovery/discovery-advantage-step";
@@ -87,6 +87,7 @@ function MobileStep() {
     useDiscovery();
   const [phase, setPhase] = useState<"form" | "success" | "starting">("form");
   const [error, setError] = useState<string | null>(null);
+  const identityAdvanceInFlight = useRef(false);
   const reduceMotion = useReducedMotion();
   const c = discoveryCopy.mobile;
   const governedMobile =
@@ -106,14 +107,17 @@ function MobileStep() {
       nudgeCompass();
       window.setTimeout(() => goNext(), reduceMotion ? 100 : 900);
     } catch (err) {
+      identityAdvanceInFlight.current = false;
       setPhase("form");
       setError(err instanceof Error ? err.message : "Unable to continue right now.");
     }
   };
 
   const sendOtp = async () => {
-    if (!canSend) return;
+    if (!canSend || identityAdvanceInFlight.current) return;
+    identityAdvanceInFlight.current = true;
     if (otpProgression === "blocked") {
+      identityAdvanceInFlight.current = false;
       setError("Mobile verification is required, but it is not available right now.");
       return;
     }
@@ -128,6 +132,7 @@ function MobileStep() {
         });
         const body = (await response.json().catch(() => null)) as { error?: string } | null;
         if (!response.ok) {
+          identityAdvanceInFlight.current = false;
           setPhase("form");
           setError(body?.error || "We cannot verify your mobile number yet. Please try again later.");
           return;
@@ -136,6 +141,7 @@ function MobileStep() {
         setPhase("form");
         goNext();
       } catch (err) {
+        identityAdvanceInFlight.current = false;
         setPhase("form");
         setError(
           err instanceof Error
@@ -1253,7 +1259,7 @@ export function DiscoveryJourney() {
           ) : (
             <span className="w-10" />
           )}
-          <DiscoveryProgress step={step} />
+          <DiscoveryProgress step={step} productCode={productCode} />
           <button
             type="button"
             onClick={closeDiscovery}

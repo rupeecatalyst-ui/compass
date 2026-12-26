@@ -117,8 +117,18 @@ async function loadCertifiedEbiSnapshot(): Promise<{
           version?: string;
           asOf?: string;
           intelligence?: MissionControlEnterpriseIntelligencePack;
+          governance?: {
+            recordScope?: "isolated_certification" | "governed_records";
+            eteAvailable?: boolean;
+          };
         } | null;
-        metadata?: { asOf?: string; version?: string | null } | null;
+        metadata?: {
+          asOf?: string;
+          version?: string | null;
+          stale?: boolean;
+          recordScope?: "isolated_certification" | "governed_records" | null;
+          eteAvailable?: boolean | null;
+        } | null;
       };
     };
     const ebi = body.data?.snapshot?.ebi;
@@ -131,6 +141,9 @@ async function loadCertifiedEbiSnapshot(): Promise<{
         version: body.data?.metadata?.version ?? body.data?.snapshot?.version ?? null,
         source: "certified_snapshot",
         refreshScheduleLabel: MISSION_CONTROL_ANALYTICS_REFRESH_LABEL,
+        stale: Boolean(body.data?.metadata?.stale),
+        recordScope: body.data?.metadata?.recordScope ?? body.data?.snapshot?.governance?.recordScope ?? null,
+        eteAvailable: body.data?.metadata?.eteAvailable ?? body.data?.snapshot?.governance?.eteAvailable ?? null,
       },
     };
   } catch {
@@ -193,7 +206,9 @@ function buildPageModelFromEbi(
         id: "execution",
         label: "Execution",
         points: [
-          `${snap.operational.overdueTasks} overdue tasks · ${snap.operational.tasksDueToday} due today`,
+          meta.eteAvailable === false
+            ? "Task ledger unavailable · overdue and due-today counts are not shown as zero"
+            : `${snap.operational.overdueTasks} overdue tasks · ${snap.operational.tasksDueToday} due today`,
           `${snap.operational.dealsAwaitingDocuments} Deals awaiting documents`,
         ],
       },

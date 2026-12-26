@@ -135,7 +135,16 @@ export async function persistLodChecklistItems(input: {
     return created;
   }
 
-  const existingRefs = new Set(existing.items.map((row) => row.requestRef));
+  const nextRefs = new Set(input.lodItems.map((item) => getDocumentRequestRef(item)));
+  const obsolete = existing.items.filter((row) => !nextRefs.has(row.requestRef) && !row.registryRecordId);
+  if (obsolete.length) {
+    await prisma.enterpriseDocumentCustomerRequestItem.deleteMany({
+      where: { id: { in: obsolete.map((row) => row.id) } },
+    });
+  }
+  const existingRefs = new Set(
+    existing.items.filter((row) => nextRefs.has(row.requestRef)).map((row) => row.requestRef),
+  );
   const creates = input.lodItems.filter((item) => !existingRefs.has(getDocumentRequestRef(item)));
   if (creates.length) {
     await prisma.enterpriseDocumentCustomerRequestItem.createMany({

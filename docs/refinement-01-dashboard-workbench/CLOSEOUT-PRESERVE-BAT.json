@@ -1,0 +1,20 @@
+{
+  "capturedAt": "2026-12-24T20:16:38.714Z",
+  "results": [
+    {
+      "id": "LOGIN",
+      "ok": true,
+      "note": "landed=/contacts"
+    },
+    {
+      "id": "TERMINOLOGY-DRAWER",
+      "ok": true,
+      "note": "assigned=true; banker=false"
+    },
+    {
+      "id": "LAYOUT-RETAINED",
+      "ok": true,
+      "note": "workbench columns and filters present"
+    }
+  ]
+}

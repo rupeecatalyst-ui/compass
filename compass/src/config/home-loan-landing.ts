@@ -13,8 +13,8 @@ export const homeLoanLanding = {
       "Guidance on rates, terms, and lender fit",
       "Specialists when you are ready to execute",
     ],
-    primaryCta: "Discover My Advantage",
-    primaryCtaShort: "Discover Advantage",
+    primaryCta: "Let's Begin",
+    primaryCtaShort: "Let's Begin",
     secondaryCta: "Talk To Us",
   },
   metrics: {
@@ -116,6 +116,6 @@ export const homeLoanLanding = {
     headline: "Ready for a calmer Home Loan conversation?",
     subheadline: "No long forms. Just a few simple questions with Sarathi.",
     empathyLine: "You've already invested so much — you deserve clarity before the next step.",
-    cta: "Discover My Advantage",
+    cta: "Let's Begin",
   },
 } as const;

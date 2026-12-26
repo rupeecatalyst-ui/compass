@@ -33,11 +33,16 @@ export function DiscoveryDocumentsStep() {
     submissionError,
     submitting,
     submitApplication,
+    productCode,
+    journeyConfig,
   } = useDiscovery();
   const reduceMotion = useReducedMotion();
   const folderInputRef = useRef<HTMLInputElement>(null);
   const c = discoveryCopy.documents;
   const preferences = lenderPreferencesFromAnswers(answers);
+  const productLabel =
+    journeyConfig?.productLabel?.trim() ||
+    (productCode ? productCode : "your application");
 
   useEffect(() => {
     void loadLod();
@@ -68,7 +73,9 @@ export function DiscoveryDocumentsStep() {
     >
       <div className="text-center">
         <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">{c.heading}</h2>
-        <p className="mt-2 text-sm text-muted-foreground">{c.subtitle}</p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Upload documents for your {productLabel} application, as a folder or one by one.
+        </p>
         {preferences.length > 0 ? (
           <p className="mt-2 text-sm text-foreground">
             {preferences.map((preference, index) => `Preference ${index + 1}: ${preference.lenderName}`).join(" · ")}
@@ -151,8 +158,8 @@ export function DiscoveryDocumentsStep() {
           <div className="space-y-3">
             {lod.items.length === 0 ? (
               <p className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4 text-sm text-muted-foreground">
-                A certified document checklist is not available for this product yet. You may
-                continue — a Rupee Catalyst advisor will confirm required documents.
+                {lod.warning ||
+                  "A certified document checklist is not available for this application yet. You may continue — a Rupee Catalyst advisor will confirm required documents."}
               </p>
             ) : null}
             {lod.items.map((item) => (
@@ -179,7 +186,7 @@ export function DiscoveryDocumentsStep() {
                     )}
                   >
                     {STATUS_LABELS[item.uploadStatus]}
-                    {item.mandatory ? " · Required" : ""}
+                    {item.mandatory ? " · Mandatory" : item.conditional ? " · Conditional" : " · Optional"}
                   </span>
                 </div>
                 <label className="mt-3 inline-flex cursor-pointer">

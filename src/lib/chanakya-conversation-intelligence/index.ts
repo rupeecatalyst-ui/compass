@@ -26,6 +26,8 @@ export {
   resetChanakyaConversationModelPortForTests,
   isChanakyaConversationModelConfigured,
   getChanakyaConversationModelPort,
+  generateChanakyaConversationDetailed,
+  resolveChanakyaOpportunityTokenBudget,
 } from "./model-port";
 export { generateChanakyaConversationAnswer, streamChanakyaConversationAnswer } from "./generate-answer";
 export {

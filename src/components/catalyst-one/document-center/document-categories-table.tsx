@@ -87,13 +87,17 @@ export function DocumentCategoriesTable({
           <div id={`edie-cat-${row.key}`}>
             <p className="font-semibold text-foreground">{row.label}</p>
             <p className="text-[10px] text-muted-foreground">
-              {row.fulfillment === "choice_one"
-                ? "One acceptable document"
-                : row.fulfillment === "folder"
-                  ? "Folder upload"
-                  : row.requiredItems.length > 1
-                    ? `${row.requiredItems.length} required documents`
-                    : "Required document"}
+              {row.optionalOnly
+                ? "Optional"
+                : row.activeItem.critical
+                  ? "Mandatory"
+                  : row.fulfillment === "choice_one"
+                    ? "Conditional"
+                    : row.fulfillment === "folder"
+                      ? "Folder upload"
+                      : row.requiredItems.length > 1
+                        ? `${row.requiredItems.length} mandatory documents`
+                        : "Mandatory"}
             </p>
           </div>
         ),

@@ -1,0 +1,162 @@
+{
+  "capturedAt": "2026-12-24T20:38:18.482Z",
+  "radar": {
+    "programmeEvidence": false,
+    "lastRefreshCard": false,
+    "quotePresent": true,
+    "refreshButton": true,
+    "infoIcon": 1,
+    "programmeCodes": [],
+    "healthVisible": true,
+    "quadrants": true,
+    "operationalVector": true,
+    "scopeFilter": true,
+    "tooltip": {
+      "lastRefresh": true,
+      "nextRefresh": true,
+      "versionOrPending": true,
+      "textPresent": true
+    },
+    "kanban": true,
+    "radarReturn": true,
+    "refreshEnabled": true
+  },
+  "homeLoan": {
+    "documentCenter": {
+      "overlayCard": false,
+      "programmeCodes": [],
+      "homeLoanChecklist": true,
+      "productVisible": true
+    },
+    "creditWorkbench": {
+      "proposalCard": false,
+      "programmeCodes": [],
+      "productVisible": true,
+      "documentCategories": true,
+      "financialVerification": true
+    }
+  },
+  "ubl": {
+    "documentCenter": {
+      "overlayCard": false,
+      "programmeCodes": [],
+      "productVisible": true,
+      "businessDocs": true,
+      "citesHomeLoanProgramme": false
+    },
+    "creditWorkbench": {
+      "proposalCard": false,
+      "programmeCodes": [],
+      "productVisible": true,
+      "businessVerification": true,
+      "citesHomeLoanProgramme": false
+    }
+  },
+  "otherProducts": [
+    {
+      "productCode": "HOME_LOAN_BT",
+      "opportunityNumber": "OPP-2026-000014",
+      "overlayCard": false,
+      "programmeCodes": [],
+      "citesWrongProgramme": false
+    },
+    {
+      "productCode": "PERSONAL_LOAN",
+      "opportunityNumber": "OPP-2026-000015",
+      "overlayCard": false,
+      "programmeCodes": [],
+      "citesWrongProgramme": false
+    },
+    {
+      "productCode": "LAP",
+      "opportunityNumber": "OPP-2026-000016",
+      "overlayCard": false,
+      "programmeCodes": [],
+      "citesWrongProgramme": false
+    }
+  ],
+  "compass": {
+    "programmeCodes": [],
+    "citesLatestUnsecured": false,
+    "citesHomeLoanProgramme": false
+  },
+  "life": {
+    "homeLoan": {
+      "path": "/opportunities",
+      "citesWrongProgramme": false,
+      "mentionsHomeLoan": true,
+      "strategic": true,
+      "competitorPrompt": false
+    },
+    "ubl": {
+      "path": "/opportunities",
+      "citesHomeLoanProgramme": false,
+      "mentionsUbl": true,
+      "strategic": true,
+      "competitorPrompt": false
+    }
+  },
+  "launchProducts": [
+    {
+      "productCode": "HOME_LOAN",
+      "opportunityNumber": "OPP-LAD-UNKNOWN-TODAY",
+      "opportunityProductCode": "HOME_LOAN",
+      "matchedProgrammes": [
+        "M02-HOME_LOAN v1"
+      ],
+      "associationOk": true
+    },
+    {
+      "productCode": "HOME_LOAN_BT",
+      "opportunityNumber": "OPP-2026-000014",
+      "opportunityProductCode": "HOME_LOAN_BT",
+      "matchedProgrammes": [
+        "M02-HOME_LOAN_BT v1"
+      ],
+      "associationOk": true
+    },
+    {
+      "productCode": "PERSONAL_LOAN",
+      "opportunityNumber": "OPP-2026-000015",
+      "opportunityProductCode": "PERSONAL_LOAN",
+      "matchedProgrammes": [
+        "M02-PERSONAL_LOAN v1"
+      ],
+      "associationOk": true
+    },
+    {
+      "productCode": "LAP",
+      "opportunityNumber": "OPP-2026-000016",
+      "opportunityProductCode": "LAP",
+      "matchedProgrammes": [
+        "M02-LAP v1"
+      ],
+      "associationOk": true
+    },
+    {
+      "productCode": "BUSINESS_LOAN_UNSECURED",
+      "opportunityNumber": "OPP-2026-000017",
+      "opportunityProductCode": "BUSINESS_LOAN_UNSECURED",
+      "matchedProgrammes": [
+        "M02-BUSINESS_LOAN_UNSECURED v1"
+      ],
+      "associationOk": true
+    }
+  ],
+  "checks": {
+    "radarEvidenceRemoved": true,
+    "radarRefreshCardRemoved": true,
+    "radarQuoteRetained": true,
+    "radarTooltip": true,
+    "radarKanbanSwitch": true,
+    "radarRefreshRetained": true,
+    "radarQuadrants": true,
+    "homeLoanOverlayRemoved": true,
+    "homeLoanProposalCardRemoved": true,
+    "homeLoanChecklist": true,
+    "ublProductCorrect": true,
+    "fiveProductAssociations": true,
+    "compassNoWrongCitation": true,
+    "lifeNoWrongProgramme": true
+  }
+}

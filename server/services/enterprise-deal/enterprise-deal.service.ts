@@ -451,6 +451,11 @@ export class EnterpriseDealService {
       _max: { occurredAt: true },
     }) : [];
     const lastActivityByDeal = new Map(activityGroups.map(row => [row.dealId, row._max.occurredAt?.toISOString() ?? null]));
+    const { loadLatestActivityProjection } = await import("@server/services/enterprise-activity/latest-activity-projection");
+    const latestActivity = await loadLatestActivityProjection({
+      organizationId,
+      dealIds: result.items.map((row) => row.id),
+    });
     const serialize = query.view === "summary" ? serializeDealSummary : serializeDeal;
     const commitmentMap = await loadOpportunityCommitmentByIds(
       organizationId,
@@ -464,6 +469,8 @@ export class EnterpriseDealService {
             {
               ...serialize(row),
               lastActivityAt: lastActivityByDeal.get(row.id) ?? null,
+              lastActivityTitle: latestActivity.byDeal.get(row.id)?.titles[0] ?? null,
+              recentActivityTitles: latestActivity.byDeal.get(row.id)?.titles ?? [],
               opportunityNumber: row.opportunity?.opportunityNumber ?? null,
             },
             row.opportunity,

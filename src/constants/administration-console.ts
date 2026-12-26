@@ -339,9 +339,9 @@ export const ADMINISTRATION_CATEGORIES: AdministrationCategory[] = [
         id: "roi-category-configuration",
         title: "ROI Category Configuration",
         description:
-          "Publish Working Capital and Education Loan category thresholds. Missing configuration does not apply a default.",
+          "Publish Personal Loan, LAP, Unsecured Business Loan, Working Capital and Education Loan category thresholds. Missing configuration does not apply a default.",
         href: ROUTES.ADMIN_ROI_CATEGORY_CONFIGURATION,
-        keywords: ["roi", "category", "working capital", "education loan"],
+        keywords: ["roi", "category", "personal loan", "lap", "business loan", "working capital", "education loan"],
       },
       {
         id: "commercial-scoring-configuration",

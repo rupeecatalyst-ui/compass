@@ -17,6 +17,7 @@ import {
   validatePersonalLoanAnswers,
   type AnswerBag,
 } from "@/lib/governed-customer-questionnaire/personal-loan-answers";
+import { projectGovernedCardCommercials } from "@/lib/governed-customer-questionnaire/published-card-commercials";
 import type { StructuredProgrammePayload } from "@/types/product-programme-operations";
 import type { RoiCategoryConfigurationRow } from "@/lib/lender-category-gate/roi-category-configuration";
 import type { CommercialScoringConfigurationRow } from "@/lib/commercial-intelligence/scoring-configuration";
@@ -147,6 +148,7 @@ export function executePersonalLoanJourney(input: {
     })),
   );
   const byProgramme = new Map(visible.map((row) => [row.assessment.programmeId, row]));
+  const publishedByCode = new Map(programmes.map((row) => [row.programme.code, row.programme]));
   const cards: CompassRecommendationCardDto[] = ordered.flatMap((row) => {
     const source = byProgramme.get(row.programmeId);
     if (!source) return [];
@@ -159,14 +161,20 @@ export function executePersonalLoanJourney(input: {
       : outcome === "preliminary"
         ? "Preliminary potential — not a confirmed offer"
         : "Unverified — this CIBIL band does not establish the lender minimum";
+    const commercials = projectGovernedCardCommercials({
+      programme: publishedByCode.get(source.assessment.programmeId),
+      requestedAmount: source.assessment.funding.requestedAmount,
+      offerAmount: offer,
+    });
     return [{
       lenderRef: `lender:${source.assessment.programmeId}`,
       displayName: source.lenderName,
       rank: 0,
       tier: "alternative" as const,
       interestRateLabel: source.assessment.publishedMinRoi ? `${source.assessment.publishedMinRoi}%` : null,
-      estimatedEmiLabel: null,
-      processingTimeLabel: null,
+      estimatedEmiLabel: commercials.estimatedEmiLabel,
+      tenureLabel: commercials.tenureLabel,
+      processingTimeLabel: commercials.processingTimeLabel,
       reasons: [caption],
       benefits: [],
       tentativeOfferLabel: offer ? inr(offer) : null,

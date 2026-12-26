@@ -67,6 +67,8 @@ export interface DeskOpportunity {
   status: string;
   updatedAt: string;
   lastActivity?: string;
+  lastActivityTitle?: string | null;
+  recentActivityTitles?: string[];
   amountLabel: string;
   contactId?: string | null;
   productCode?: string | null;
@@ -85,6 +87,8 @@ export interface DeskDealInput {
   loanAmountLabel: string;
   lastActivity: string;
   lastActivityLabel: string;
+  lastActivityTitle?: string | null;
+  recentActivityTitles?: string[];
   /** EnterpriseDeal.opportunityId when the registry stored it. */
   opportunityId?: string | null;
   /** Opportunity number joined on the Deal record. Legacy fallback only. */
@@ -302,6 +306,8 @@ export function mapRegistryDealToDeskInput(deal: {
   requestedAmount?: number | null;
   approvedAmount?: number | null;
   lastActivityAt?: string | null;
+  lastActivityTitle?: string | null;
+  recentActivityTitles?: string[] | null;
   updatedAt?: string | null;
   stageEnteredAt?: string | null;
   createdAt?: string | null;
@@ -351,6 +357,8 @@ export function mapRegistryDealToDeskInput(deal: {
           year: "numeric",
         })
       : "Not Specified",
+    lastActivityTitle: deal.lastActivityTitle?.trim() || null,
+    recentActivityTitles: (deal.recentActivityTitles ?? []).map((title) => title.trim()).filter(Boolean),
     opportunityId: deal.opportunityId?.trim() || null,
     opportunityNumber: deal.opportunityNumber?.trim() || null,
   };
@@ -370,6 +378,8 @@ export interface DeskDeal {
   amountLabel: string;
   lastActivity: string;
   lastActivityLabel: string;
+  lastActivityTitle?: string | null;
+  recentActivityTitles?: string[];
   grossStage?: string | null;
   rowVersion?: number | null;
   lenderId?: string | null;
@@ -544,6 +554,8 @@ export function projectDeskDeals(rows: DeskDealInput[]): DeskDeal[] {
       amountLabel: row.loanAmountLabel.trim() || "Not Specified",
       lastActivity: row.lastActivity,
       lastActivityLabel: row.lastActivityLabel.trim() || "Not Specified",
+      lastActivityTitle: row.lastActivityTitle?.trim() || null,
+      recentActivityTitles: row.recentActivityTitles ?? [],
       grossStage: row.grossStage ?? null,
       rowVersion: row.rowVersion ?? null,
       lenderId: row.lenderId ?? null,
@@ -881,8 +893,21 @@ export function applyPersistedDeskActivity(
     deals: deals.map(deal => deal.id === activity.dealId && (!deal.lastActivity || Date.parse(timestamp) > Date.parse(deal.lastActivity)) ? {
       ...deal, lastActivity: timestamp,
       lastActivityLabel: new Date(timestamp).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }),
+      lastActivityTitle: activity.title?.trim() || activity.bodyText?.trim() || deal.lastActivityTitle || null,
+      recentActivityTitles: [
+        activity.title?.trim() || activity.bodyText?.trim() || "",
+        ...(deal.recentActivityTitles ?? []),
+      ].filter(Boolean).slice(0, 5),
     } : deal),
-    opportunities: opportunities.map(opportunity => opportunity.id === activity.opportunityId && (!opportunity.lastActivity || timestamp > opportunity.lastActivity) ? { ...opportunity, lastActivity: timestamp } : opportunity),
+    opportunities: opportunities.map(opportunity => opportunity.id === activity.opportunityId && (!opportunity.lastActivity || timestamp > opportunity.lastActivity) ? {
+      ...opportunity,
+      lastActivity: timestamp,
+      lastActivityTitle: activity.title?.trim() || activity.bodyText?.trim() || opportunity.lastActivityTitle || null,
+      recentActivityTitles: [
+        activity.title?.trim() || activity.bodyText?.trim() || "",
+        ...(opportunity.recentActivityTitles ?? []),
+      ].filter(Boolean).slice(0, 5),
+    } : opportunity),
   };
 }
 

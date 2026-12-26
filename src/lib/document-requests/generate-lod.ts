@@ -7,7 +7,6 @@
  * Never silently maps unknown product → Home Loan or unknown employment → Salaried.
  */
 
-import { resolveEdieCertifiedChecklist } from "@/lib/edie-certified/resolve-checklist";
 import {
   resolveEdieConstitution,
   resolveEdieTransactionType,
@@ -15,6 +14,17 @@ import {
   tryResolveEdieCustomerCategory,
   tryResolveEdieProductRef,
 } from "@/lib/edie-certified/resolve-context";
+import {
+  canonicalProductCodeFromEdieRef,
+  productIsSecured,
+  resolveCanonicalProductCode,
+} from "@/constants/enterprise-document-master";
+import { normalizeBorrowerProfile } from "@/lib/enterprise-document-master/applicability";
+import {
+  masterChecklistToLodItems,
+  resolveMasterChecklistItems,
+} from "@/lib/enterprise-document-master/resolve-checklist";
+import type { EnterpriseDocumentMasterRecord } from "@/types/enterprise-document-master";
 import { evaluateDocumentRequestLodReadiness, buildDocumentRequestLodContext } from "@/lib/document-requests/lod-readiness";
 import type { LoanFile } from "@/types/catalyst-one";
 import {
@@ -28,7 +38,6 @@ import {
 import type {
   EdieCustomerCategory,
   EdieProductRef,
-  EdieResolveInput,
   EdieTransactionType,
   EdieWorkflowStage,
 } from "@/types/edie-certified-rules";
@@ -64,7 +73,12 @@ export type GenerateOpportunityLodInput = {
   gstApplicable?: boolean;
   existingFacility?: boolean;
   securedFacility?: boolean;
+  /** Persisted Enterprise Document Master. Runtime server paths must pass this. */
+  masterRecords?: EnterpriseDocumentMasterRecord[];
 };
+
+export const DOCUMENT_MASTER_UNAVAILABLE =
+  "Enterprise Document Master configuration is missing. Document requirements cannot be generated.";
 
 function participantRoleLabel(participant: LoanParticipant): string {
   if (participant.role === "primary_applicant") return "Applicant";
@@ -108,14 +122,7 @@ function assertCertifiedLodContext(input: GenerateOpportunityLodInput): {
   }
 
   const product = tryResolveEdieProductRef(input.productLabel);
-  const employmentType = input.employmentType
-    || (
-      product.ok
-      && (product.productRef === "product:lap" || product.productRef === "product:working-capital")
-      && constitution
-        ? "self-employed-business"
-        : input.employmentType
-    );
+  const employmentType = input.employmentType;
 
   const gate = evaluateDocumentRequestLodReadiness({
     ...buildDocumentRequestLodContext({
@@ -129,6 +136,7 @@ function assertCertifiedLodContext(input: GenerateOpportunityLodInput): {
       customerEmail: input.customerEmail,
     }),
     skipContactChannelGaps: input.contactChannelPolicy === "compass_public",
+    skipUnknownConstitutionGap: Boolean(input.masterRecords?.length),
   });
 
   const category = tryResolveEdieCustomerCategory(
@@ -148,7 +156,10 @@ function assertCertifiedLodContext(input: GenerateOpportunityLodInput): {
     throw new EdieLodCertificationError(message, gate.gaps);
   }
 
-  if (category.customerCategory === "self_employed" || category.customerCategory === "company") {
+  if (
+    (category.customerCategory === "self_employed" || category.customerCategory === "company") &&
+    !input.masterRecords?.length
+  ) {
     const constitutionKind = tryResolveEdieConstitutionKind(constitution);
     if (!constitutionKind.ok) {
       throw new EdieLodCertificationError(constitutionKind.message, [
@@ -173,38 +184,42 @@ function resolveMasterLod(
   input: GenerateOpportunityLodInput,
   workflowStage: EdieWorkflowStage = "before_lender_login",
 ): DocumentRequestLodItem[] {
+  if (!input.masterRecords?.length) {
+    throw new EdieLodCertificationError(DOCUMENT_MASTER_UNAVAILABLE, [
+      {
+        field: "edie.documentMaster",
+        label: "Enterprise Document Master",
+        detail: DOCUMENT_MASTER_UNAVAILABLE,
+      },
+    ]);
+  }
   const resolved = assertCertifiedLodContext(input);
 
-  const resolveInput: EdieResolveInput = {
-    productRef: resolved.productRef,
-    customerCategory: resolved.customerCategory,
+  const productCode =
+    resolveCanonicalProductCode(input.productLabel) ||
+    canonicalProductCodeFromEdieRef(resolved.productRef) ||
+    resolved.productRef;
+  const borrowerProfile =
+    normalizeBorrowerProfile(input.employmentType) ||
+    (resolved.customerCategory === "self_employed"
+      ? "self-employed-business"
+      : resolved.customerCategory);
+  const checklistItems = resolveMasterChecklistItems(input.masterRecords, {
+    productCode,
+    productSecured: productIsSecured(productCode),
+    borrowerProfile,
+    constitution:
+      resolved.constitution ||
+      (resolved.customerCategory === "salaried" ? "individual" : resolved.constitution),
     transactionType: resolved.transactionType,
     workflowStage,
-    constitution: resolved.constitution,
-    receipts: {},
     gstApplicable: input.gstApplicable,
     existingFacility: input.existingFacility,
-    securedFacility: input.securedFacility,
-  };
-
-  const checklist = resolveEdieCertifiedChecklist(resolveInput);
+    securedFacility: input.securedFacility ?? productIsSecured(productCode),
+  });
   const byRef = new Map<string, DocumentRequestLodItem>();
-
-  for (const item of checklist.items) {
-    // Skip unselected choice-group variants (optional duplicates)
-    if (item.choiceGroupId && item.optional) continue;
-    if (byRef.has(item.typeRef)) continue;
-
-    const lodCategory = item.critical || item.mandatory ? "critical" : "journey";
-    byRef.set(item.typeRef, {
-      typeRef: item.typeRef,
-      label: item.label,
-      category: lodCategory,
-      moduleId: item.moduleId,
-      moduleLabel: item.moduleLabel,
-      mandatory: item.mandatory,
-      critical: item.critical,
-    });
+  for (const item of masterChecklistToLodItems(checklistItems)) {
+    byRef.set(item.typeRef, item);
   }
 
   for (const overlay of mergeEdieAndProgrammeLod({
@@ -230,10 +245,24 @@ function resolveMasterLod(
     }
   }
 
-  return Array.from(byRef.values()).sort((a, b) => {
+  const items = Array.from(byRef.values()).sort((a, b) => {
     if (a.category !== b.category) return a.category === "critical" ? -1 : 1;
     return a.label.localeCompare(b.label);
   });
+  if (!items.length) {
+    throw new EdieLodCertificationError(
+      "No applicable documents are configured for this product, borrower profile and constitution. Review the Enterprise Document Master before generating a List of Documents.",
+      [
+        {
+          field: "edie.applicability",
+          label: "Document applicability",
+          detail:
+            "The governed Document Master returned no documents for this transaction context. An arbitrary checklist was not generated.",
+        },
+      ],
+    );
+  }
+  return items;
 }
 
 export function generateOpportunityLod(input: GenerateOpportunityLodInput): DocumentRequestLodItem[] {

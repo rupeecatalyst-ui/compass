@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useParams } from "next/navigation";
 import { useDiscovery } from "@/components/home-loan-experience/discovery/discovery-context";
+import { COMPASS_PRODUCT_LABELS, isCompassCatalogProduct } from "@/config/compass-lending-products";
 
 /**
  * Generic entry for a published Catalyst One product journey.
@@ -19,11 +20,15 @@ export default function ApplyProductJourneyPage() {
     launchDiscovery(productCode);
   }, [launchDiscovery, productCode]);
 
+  const productLabel = isCompassCatalogProduct(productCode)
+    ? COMPASS_PRODUCT_LABELS[productCode]
+    : "Your application";
+
   return (
     <main className="mx-auto flex min-h-[50vh] max-w-lg flex-col items-center justify-center px-6 py-24 text-center">
-      <h1 className="text-2xl font-semibold tracking-tight">Your application</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">{productLabel}</h1>
       <p className="mt-3 text-sm text-muted-foreground">
-        This journey is loaded from the published Catalyst One configuration.
+        Continue this {productLabel} application.
       </p>
     </main>
   );

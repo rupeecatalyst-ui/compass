@@ -1,0 +1,38 @@
+{
+  "results": [
+    {
+      "id": "LOGIN",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "TARGETS",
+      "ok": true,
+      "note": "unconverted=true converted=true"
+    },
+    {
+      "id": "DRAWER-MONTH-BANKER",
+      "ok": true,
+      "note": "bankerDt=86"
+    },
+    {
+      "id": "UI-ACTIVITY-UNCONVERTED",
+      "ok": false,
+      "note": "retained=true enabled=true status=200 notice=0 immediate=1"
+    },
+    {
+      "id": "UI-NOTE-UNCONVERTED",
+      "ok": false,
+      "note": "retained=true enabled=true status=200 notice=0 immediate=1"
+    },
+    {
+      "id": "UI-ACTIVITY-CONVERTED",
+      "ok": false,
+      "note": "retained=true enabled=true status=200 notice=0 immediate=1"
+    }
+  ],
+  "failed": 3,
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ]
+}

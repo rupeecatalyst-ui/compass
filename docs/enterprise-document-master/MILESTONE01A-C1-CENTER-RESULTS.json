@@ -1,0 +1,98 @@
+{
+  "results": [
+    {
+      "id": "C1_LOGIN",
+      "ok": true,
+      "note": "signed in"
+    },
+    {
+      "id": "HL_C1_CENTER",
+      "ok": true,
+      "note": "Document Center loaded"
+    },
+    {
+      "id": "HLBT_C1_CENTER",
+      "ok": true,
+      "note": "Document Center loaded"
+    },
+    {
+      "id": "PL_C1_CENTER",
+      "ok": true,
+      "note": "Document Center loaded"
+    },
+    {
+      "id": "LAP_SALARIED_C1_CENTER",
+      "ok": true,
+      "note": "Document Center loaded"
+    },
+    {
+      "id": "LAP_SALARIED_C1_NO_DEED",
+      "ok": true,
+      "note": "salaried LAP omits partnership deed"
+    },
+    {
+      "id": "LAP_PARTNERSHIP_C1_CENTER",
+      "ok": true,
+      "note": "Document Center loaded"
+    },
+    {
+      "id": "LAP_PARTNERSHIP_C1_DEED",
+      "ok": true,
+      "note": "partnership document visible"
+    },
+    {
+      "id": "UBL_C1_CENTER",
+      "ok": false,
+      "note": "PAN not visible"
+    },
+    {
+      "id": "UBL_GST_VISIBLE",
+      "ok": false,
+      "note": "GST hidden"
+    }
+  ],
+  "mapping": [
+    {
+      "label": "HL",
+      "ref": "OPP-2026-000168",
+      "productCode": "HOME_LOAN",
+      "employmentTypeCode": "salaried",
+      "borrowerLegalConstitution": null
+    },
+    {
+      "label": "HLBT",
+      "ref": "OPP-2026-000169",
+      "productCode": "HOME_LOAN_BT",
+      "employmentTypeCode": "salaried",
+      "borrowerLegalConstitution": null
+    },
+    {
+      "label": "PL",
+      "ref": "OPP-2026-000170",
+      "productCode": "PERSONAL_LOAN",
+      "employmentTypeCode": "salaried",
+      "borrowerLegalConstitution": null
+    },
+    {
+      "label": "LAP_SALARIED",
+      "ref": "OPP-2026-000171",
+      "productCode": "LAP",
+      "employmentTypeCode": "salaried",
+      "borrowerLegalConstitution": null
+    },
+    {
+      "label": "LAP_PARTNERSHIP",
+      "ref": "OPP-2026-000172",
+      "productCode": "LAP",
+      "employmentTypeCode": "self-employed-business",
+      "borrowerLegalConstitution": "partnership"
+    },
+    {
+      "label": "UBL",
+      "ref": "OPP-2026-000173",
+      "productCode": "BUSINESS_LOAN_UNSECURED",
+      "employmentTypeCode": "self-employed-business",
+      "borrowerLegalConstitution": "llp"
+    }
+  ]
+}

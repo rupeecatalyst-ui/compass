@@ -14,15 +14,23 @@ import { HlSarathiAdvisory } from "@/components/home-loan-experience/hl-sarathi-
 import { HlTrust } from "@/components/home-loan-experience/hl-trust";
 
 /** Premium Home Loan Product Experience — master template for COMPASS discovery. */
-export function HomeLoanExperience() {
-  const [context, setContext] = useState<SaarathiContext>("home-loan");
+export function HomeLoanExperience({
+  launchProduct,
+}: {
+  launchProduct?: "home-loan-balance-transfer";
+}) {
+  const [context, setContext] = useState<SaarathiContext>(
+    launchProduct === "home-loan-balance-transfer" ? "home-loan-balance-transfer" : "home-loan",
+  );
   useEffect(() => {
     const product = new URLSearchParams(window.location.search).get("product");
     if (product === "home-loan-balance-transfer") setContext("home-loan-balance-transfer");
   }, []);
+  const preservedSearch =
+    launchProduct === "home-loan-balance-transfer" ? "product=home-loan-balance-transfer" : "";
   return (
     <div className="bg-[#05070c]">
-      <HlHero />
+      <HlHero preservedSearch={preservedSearch} />
       <div className="mx-auto w-full max-w-6xl px-5 sm:px-8">
         <SaarathiBanner context={context} />
       </div>
@@ -30,8 +38,8 @@ export function HomeLoanExperience() {
       <HlBestMatch />
       <HlJourneyTimeline />
       <HlTrust />
-      <HlFinalCta />
-      <HlSarathiAdvisory />
+      <HlFinalCta preservedSearch={preservedSearch} />
+      <HlSarathiAdvisory preservedSearch={preservedSearch} />
       <HlDocumentsGate />
       <PageAmbientIntelligence />
     </div>

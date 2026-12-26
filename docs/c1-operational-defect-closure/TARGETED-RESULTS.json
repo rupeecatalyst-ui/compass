@@ -1,0 +1,79 @@
+{
+  "results": [
+    {
+      "id": "c1-login-page",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "c1-login",
+      "ok": true,
+      "note": "status=200 token=true"
+    },
+    {
+      "id": "isolated-upload-present",
+      "ok": true,
+      "note": "active document found"
+    },
+    {
+      "id": "lod-status-projected",
+      "ok": true,
+      "note": "status=200 items=10 withStatus=10"
+    },
+    {
+      "id": "lod-upload-received",
+      "ok": true,
+      "note": "itemStatus=uploaded"
+    },
+    {
+      "id": "binary-retrieval",
+      "ok": true,
+      "note": "status=200 bytes=45 mime=application/pdf"
+    },
+    {
+      "id": "deal-activity-projection",
+      "ok": true,
+      "note": "status=200 deals=5 titled=5"
+    },
+    {
+      "id": "opportunity-activity-projection",
+      "ok": true,
+      "note": "status=200 opportunities=5 titled=5"
+    },
+    {
+      "id": "assigned-deals-scope",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "team-deals-scope",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "case-workbench-route",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "my-deals-route",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "optional-lod-rows",
+      "ok": true,
+      "note": "optional-only category rows remain"
+    },
+    {
+      "id": "preview-authorised-fetch",
+      "ok": true,
+      "note": "viewer uses authorised preview retrieval"
+    },
+    {
+      "id": "activity-ticker-wired",
+      "ok": true,
+      "note": "desk uses activity ticker"
+    }
+  ]
+}

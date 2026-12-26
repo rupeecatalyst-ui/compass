@@ -1,0 +1,68 @@
+{
+  "capturedAt": "2026-12-24T21:02:35.000Z",
+  "isolated": true,
+  "note": "Read-only follow-up. No customer PII. Programme and journey configuration were not modified.",
+  "publishedProgrammes": [
+    {
+      "code": "M02-HOME_LOAN",
+      "productCode": "HOME_LOAN",
+      "minIncomeAmount": 25000,
+      "minCibil": null,
+      "minTenureMonths": null,
+      "maxDbrPercent": null,
+      "loanLimits": null
+    },
+    {
+      "code": "M02-HOME_LOAN_BT",
+      "productCode": "HOME_LOAN_BT",
+      "minIncomeAmount": 25000,
+      "minCibil": null,
+      "minTenureMonths": null,
+      "maxDbrPercent": null,
+      "loanLimits": null
+    },
+    {
+      "code": "M02-LAP",
+      "productCode": "LAP",
+      "minIncomeAmount": 25000,
+      "minCibil": null,
+      "minTenureMonths": null,
+      "maxDbrPercent": null,
+      "loanLimits": null
+    },
+    {
+      "code": "M02-PERSONAL_LOAN",
+      "productCode": "PERSONAL_LOAN",
+      "minIncomeAmount": 25000,
+      "minCibil": null,
+      "minTenureMonths": null,
+      "maxDbrPercent": null,
+      "loanLimits": null
+    },
+    {
+      "code": "M02-BUSINESS_LOAN_UNSECURED",
+      "productCode": "BUSINESS_LOAN_UNSECURED",
+      "minIncomeAmount": 25000,
+      "minCibil": null,
+      "minTenureMonths": null,
+      "maxDbrPercent": null,
+      "loanLimits": null
+    }
+  ],
+  "documentCenterOpportunities": [
+    { "opportunityNumber": "OPP-LAD-UNKNOWN-TODAY", "productCode": "HOME_LOAN", "employmentTypeCode": null, "transactionType": null },
+    { "opportunityNumber": "OPP-2026-000014", "productCode": "HOME_LOAN_BT", "employmentTypeCode": "salaried", "transactionType": null },
+    { "opportunityNumber": "OPP-2026-000015", "productCode": "PERSONAL_LOAN", "employmentTypeCode": "salaried", "transactionType": null },
+    { "opportunityNumber": "OPP-2026-000016", "productCode": "LAP", "employmentTypeCode": "salaried", "transactionType": null },
+    { "opportunityNumber": "OPP-2026-000017", "productCode": "BUSINESS_LOAN_UNSECURED", "employmentTypeCode": "self-employed-business", "transactionType": null }
+  ],
+  "reviewHttp": {
+    "c1Login": 200,
+    "compassHomeLoanConfig": 200,
+    "compassOtpEnabled": false,
+    "compassAdvantageEnabled": true,
+    "documentCenter": 200,
+    "digitalWorkbench": 200,
+    "quickCompare": 200
+  }
+}

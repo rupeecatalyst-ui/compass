@@ -27,3 +27,24 @@ export async function GET(request: NextRequest) {
     return compassGatewayError(failure.httpStatus, failure.code, failure.message);
   }
 }
+
+export async function POST(request: NextRequest) {
+  const auth = assertCompassGatewayAuthorized(request);
+  if (auth instanceof Response) return auth;
+  const token = readBearerJourneyToken(request);
+  if (!token) {
+    return compassGatewayError(401, "MISSING_SESSION", "Journey session token is required.");
+  }
+  try {
+    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const data = await compassJourneyService.resume(token, body);
+    return compassGatewaySuccess(data);
+  } catch (error) {
+    const failure = toCompassGatewayFailure(
+      error,
+      "RESUME_UNAVAILABLE",
+      "We could not restore your application.",
+    );
+    return compassGatewayError(failure.httpStatus, failure.code, failure.message);
+  }
+}

@@ -21,6 +21,49 @@ export const DISCOVERY_STAGES = [
   "Application",
 ] as const;
 
+const PRODUCT_DISCOVERY_STAGES: Record<string, readonly string[]> = {
+  "home-loan": DISCOVERY_STAGES,
+  "home-loan-balance-transfer": [
+    "Understanding You",
+    "Your Existing Loan",
+    "Financial Snapshot",
+    "Personalising Results",
+    "Your COMPASS Advantage",
+    "Application",
+  ],
+  "personal-loan": [
+    "Understanding You",
+    "Your Work",
+    "Financial Snapshot",
+    "Personalising Results",
+    "Recommendations",
+    "Application",
+  ],
+  "loan-against-property": [
+    "Understanding You",
+    "Your Business",
+    "Your Property",
+    "Personalising Results",
+    "Recommendations",
+    "Application",
+  ],
+  "business-loan": [
+    "Understanding You",
+    "Your Business",
+    "Financial Snapshot",
+    "Personalising Results",
+    "Recommendations",
+    "Application",
+  ],
+};
+
+export function discoveryProgressStages(productCode?: string | null): readonly string[] {
+  if (productCode && PRODUCT_DISCOVERY_STAGES[productCode]) {
+    return PRODUCT_DISCOVERY_STAGES[productCode];
+  }
+  return DISCOVERY_STAGES;
+}
+
 export const ANALYSIS_PHASES = [
   {
     id: "intelligence",
@@ -298,13 +341,19 @@ export const DISCOVERY_STEP_ORDER: DiscoveryStepId[] = [
   "confirmation",
 ];
 
-export function stepToStageIndex(step: string): number {
+export function stepToStageIndex(step: string, productCode?: string | null): number {
   switch (step) {
     case "welcome":
+    case "mobile":
+    case "otp":
+    case "displayName":
+    case "name":
     case "propertyType":
     case "propertyUsage":
     case "facilityType":
       return 0;
+    case "questions":
+    case "recommendation":
     case "loanAmount":
     case "propertyValue":
     case "projectCost":
@@ -319,19 +368,20 @@ export function stepToStageIndex(step: string): number {
     case "constitution":
     case "annualTurnover":
     case "approxCibilScore":
-      return 2;
-    case "mobile":
     case "city":
-      return 3;
+      return 2;
     case "analysing":
+      return 3;
     case "advantage":
     case "lenders":
       return 4;
+    case "email":
+    case "application":
     case "documents":
     case "review":
     case "confirmation":
       return 5;
     default:
-      return 0;
+      return productCode && productCode !== "home-loan" && productCode !== "home-loan-balance-transfer" ? 1 : 0;
   }
 }

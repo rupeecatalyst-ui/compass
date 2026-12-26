@@ -1,7 +1,7 @@
 import type { JourneyCondition, JourneyDraft, JourneyFieldDraft } from "@/lib/product-journey/publication";
 import { CIBIL_BAND_OPTIONS } from "@/lib/governed-customer-questionnaire/cibil-band";
 import { DELAYED_EMI_OPTIONS, REPAYMENT_OPTIONS } from "@/lib/governed-customer-questionnaire/personal-loan-draft";
-import { LAP_NATURE_OPTIONS } from "@/lib/governed-customer-questionnaire/lap-draft";
+import { LAP_CONSTITUTION_OPTIONS, LAP_NATURE_OPTIONS } from "@/lib/governed-customer-questionnaire/lap-draft";
 import { UNSECURED_BUSINESS_LOAN_PUBLIC_DISCOVERY } from "@/lib/unsecured-business-loan-assessment/calculate";
 
 export const UNSECURED_BUSINESS_LOAN_BINDINGS: Record<string, string> = {
@@ -20,16 +20,6 @@ export const UNSECURED_BUSINESS_LOAN_BINDINGS: Record<string, string> = {
   repaymentHistory: "repaymentHistory",
   delayedEmiCount: "delayedEmiCount",
 };
-
-const CONSTITUTION_OPTIONS = [
-  { value: "individual", label: "Individual / Self-employed Professional" },
-  { value: "proprietorship", label: "Sole Proprietorship" },
-  { value: "partnership", label: "Partnership Firm" },
-  { value: "llp", label: "LLP" },
-  { value: "private_limited", label: "Private Limited Company" },
-  { value: "public_limited", label: "Public Limited Company" },
-  { value: "other_approved", label: "Other" },
-];
 
 function oneOf(fieldId: string, values: string[]): JourneyCondition {
   if (values.length === 1) return { op: "equals", fieldId, value: values[0] };
@@ -68,14 +58,14 @@ export function unsecuredBusinessLoanJourneyDraft(): JourneyDraft {
       { stageId: "questions", kind: "questions", label: "Your details", sequence: 50 },
       { stageId: "lenders", kind: "lenders", label: "Recommendations", sequence: 60 },
       { stageId: "email", kind: "email", label: "Email", sequence: 70 },
-      { stageId: "review", kind: "review", label: "Review", sequence: 80 },
-      { stageId: "documents", kind: "documents", label: "Documents", sequence: 90 },
+      { stageId: "documents", kind: "documents", label: "Documents", sequence: 80 },
+      { stageId: "review", kind: "review", label: "Review", sequence: 90 },
       { stageId: "confirmation", kind: "confirmation", label: "Confirmation", sequence: 100 },
     ],
     fields: [
       field({ fieldId: "mobile", stageId: "mobile", label: "What is your mobile number?", fieldType: "mobile", required: true, sequence: 10, purpose: "identity" }),
       field({ fieldId: "displayName", stageId: "name", label: "What is your full name?", fieldType: "short_text", required: true, sequence: 20, purpose: "identity" }),
-      field({ fieldId: "businessConstitution", stageId: "questions", label: "What is your business constitution?", fieldType: "single_select", required: true, sequence: 30, purpose: "recommendation", options: CONSTITUTION_OPTIONS }),
+      field({ fieldId: "businessConstitution", stageId: "questions", label: "What is your business constitution?", fieldType: "single_select", required: true, sequence: 30, purpose: "recommendation", options: LAP_CONSTITUTION_OPTIONS }),
       field({ fieldId: "natureOfBusiness", stageId: "questions", label: "What is the nature of your business?", fieldType: "single_select", required: true, sequence: 40, purpose: "recommendation", options: LAP_NATURE_OPTIONS }),
       field({ fieldId: "natureOfBusinessOther", stageId: "questions", label: "Please specify the nature of your business", fieldType: "short_text", required: true, sequence: 45, purpose: "recommendation", visibleWhen: oneOf("natureOfBusiness", ["other"]), requiredWhen: oneOf("natureOfBusiness", ["other"]) }),
       field({ fieldId: "businessVintageYears", stageId: "questions", label: "How many years have you been in business?", fieldType: "number", required: true, sequence: 50, purpose: "recommendation" }),

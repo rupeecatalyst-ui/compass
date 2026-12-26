@@ -2,7 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FolderUp, Upload } from "lucide-react";
+import { FolderUp, Sparkles, Upload } from "lucide-react";
+import { authenticatedJsonFetch } from "@/lib/api-client";
+import { loadLoanDocumentMasterFromRegistry } from "@/lib/enterprise-document-master/client-load";
+import { alignChecklistToPersistedLod } from "@/lib/document-center/align-persisted-lod";
+import { hydrateOpportunityLodFromServer } from "@/lib/document-requests/store";
+import { deriveLapWcLodContext } from "@/lib/document-requests/lap-wc-lod-context";
+import { getCachedOpportunityRecord } from "@/lib/lead-opportunity-journey/opportunity-runtime-adapter";
+import type { DocumentRequestItemState } from "@/types/document-requests";
+import type { EnterpriseDocumentMasterRecord } from "@/types/enterprise-document-master";
 import { LeadOpportunityJourneyChrome } from "@/components/catalyst-one/shared/lead-opportunity-journey-chrome";
 import { LoanStructureCommandControl } from "@/components/catalyst-one/shared/loan-structure-drawer";
 import { CreateTaskActionButton } from "@/components/catalyst-one/tasks/create-task-action-button";
@@ -117,6 +125,9 @@ export function DocumentCenterWorkspace() {
   );
 
   const [file, setFile] = useState<LoanFile | null>(null);
+  const [masterRecords, setMasterRecords] = useState<EnterpriseDocumentMasterRecord[]>([]);
+  const [persistedLodItems, setPersistedLodItems] = useState<DocumentRequestItemState[] | null>(null);
+  const [lodWarning, setLodWarning] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [receipts, setReceipts] = useState<Record<string, boolean>>({});
   const [addressChoice, setAddressChoice] = useState<string | undefined>();
@@ -136,6 +147,7 @@ export function DocumentCenterWorkspace() {
   const [packageTick, setPackageTick] = useState(0);
   const [uploadProgress, setUploadProgress] = useState<DocumentUploadProgress | null>(null);
   const [uploadBusy, setUploadBusy] = useState(false);
+  const [analyzeBusy, setAnalyzeBusy] = useState(false);
   const [documentOwnerScope, setDocumentOwnerScope] =
     useState<DocumentCenterScopeKey>(DOCUMENT_CENTER_SHARED_SCOPE_KEY);
   const [pendingUpload, setPendingUpload] = useState<{
@@ -245,6 +257,52 @@ export function DocumentCenterWorkspace() {
       })),
     });
   }, [file, registryListKeys, participants]);
+
+  useEffect(() => {
+    void loadLoanDocumentMasterFromRegistry().then(setMasterRecords);
+  }, []);
+
+  useEffect(() => {
+    const opportunityIdForLod =
+      registryListKeys.opportunityId || opportunityId || file?.enterpriseOpportunityId || "";
+    if (!opportunityIdForLod) {
+      setPersistedLodItems(null);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      const state = await hydrateOpportunityLodFromServer(opportunityIdForLod);
+      if (cancelled) return;
+      if (state?.lodItems?.length) {
+        setPersistedLodItems(state.lodItems);
+        setLodWarning(null);
+        return;
+      }
+      const res = await authenticatedJsonFetch(
+        `/api/enterprise-opportunities/${encodeURIComponent(opportunityIdForLod)}/lod`,
+        { method: "POST", body: JSON.stringify({}) },
+      );
+      const json = (await res.json()) as {
+        success?: boolean;
+        data?: { items?: DocumentRequestItemState[] };
+        error?: { message?: string };
+      };
+      if (cancelled) return;
+      if (res.ok && json.success && json.data?.items?.length) {
+        setPersistedLodItems(json.data.items.map((item) => ({ ...item, status: item.status || "pending" })));
+        setLodWarning(null);
+        return;
+      }
+      setPersistedLodItems(null);
+      setLodWarning(
+        json.error?.message ||
+          "The List of Documents could not be generated. Complete the product, borrower profile and constitution, then review the Enterprise Document Master.",
+      );
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [file?.enterpriseOpportunityId, opportunityId, registryListKeys.opportunityId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -382,14 +440,41 @@ export function DocumentCenterWorkspace() {
     return map;
   }, [registryRecords]);
 
+  const lodContext = useMemo(() => {
+    const opportunityIdForLod =
+      registryListKeys.opportunityId || opportunityId || file?.enterpriseOpportunityId || "";
+    const cached = opportunityIdForLod ? getCachedOpportunityRecord(opportunityIdForLod) : null;
+    return deriveLapWcLodContext({
+      productCode: cached?.productCode,
+      productLabel: cached?.productLabel || file?.loanProduct,
+      constitution:
+        cached?.borrowerLegalConstitution || file?.businessDetails?.constitution || null,
+      employmentType: cached?.employmentTypeCode || file?.employmentType,
+      snapshot: cached?.snapshot,
+    });
+  }, [file, opportunityId, registryListKeys.opportunityId]);
+
   const checklist = useMemo(() => {
     if (!file) return null;
-    return resolveEdieChecklistForLoanFile(file, {
+    const resolved = resolveEdieChecklistForLoanFile(file, {
       receipts: scopedReceipts,
       addressProofSelection: addressChoice,
       identityProofSelection: identityChoice,
+      masterRecords,
+      gstApplicable: lodContext.gstApplicable,
+      existingFacility: lodContext.existingFacility,
+      securedFacility: lodContext.securedFacility,
     });
-  }, [file, scopedReceipts, addressChoice, identityChoice]);
+    return alignChecklistToPersistedLod(resolved, persistedLodItems, masterRecords);
+  }, [
+    file,
+    scopedReceipts,
+    addressChoice,
+    identityChoice,
+    masterRecords,
+    persistedLodItems,
+    lodContext,
+  ]);
 
   const activeRecordsForType = useCallback(
     (typeRef: string) =>
@@ -549,6 +634,12 @@ export function DocumentCenterWorkspace() {
 
         markReceipt(typeRef);
         refreshRegistry();
+        const opportunityIdForLod =
+          registryListKeys.opportunityId || opportunityId || file?.enterpriseOpportunityId || "";
+        if (opportunityIdForLod) {
+          const nextLod = await hydrateOpportunityLodFromServer(opportunityIdForLod);
+          if (nextLod?.lodItems?.length) setPersistedLodItems(nextLod.lodItems);
+        }
         setDirty(false);
         setSavedOnce(true);
         flash(
@@ -966,6 +1057,43 @@ export function DocumentCenterWorkspace() {
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
+                  data-dc-action="analyze-proposal"
+                  disabled={analyzeBusy || !registryListKeys.opportunityId}
+                  onClick={() => {
+                    const oppId = registryListKeys.opportunityId;
+                    if (!oppId) {
+                      flash("Opportunity context is required before Analyze Proposal.");
+                      return;
+                    }
+                    setAnalyzeBusy(true);
+                    void authenticatedJsonFetch(
+                      `/api/enterprise-opportunities/${encodeURIComponent(oppId)}/credit-proposal/analyze`,
+                      { method: "POST", body: JSON.stringify({}) },
+                    )
+                      .then(async (res) => {
+                        const payload = (await res.json().catch(() => ({}))) as {
+                          error?: { message?: string };
+                        };
+                        if (!res.ok) {
+                          throw new Error(payload.error?.message || "Analyze Proposal failed");
+                        }
+                        flash("Proposal draft saved from authorised uploaded documents.");
+                        router.push(
+                          `/credit-workbench?opportunityId=${encodeURIComponent(oppId)}&proposal=1`,
+                        );
+                      })
+                      .catch((err: unknown) => {
+                        flash(err instanceof Error ? err.message : "Analyze Proposal failed");
+                      })
+                      .finally(() => setAnalyzeBusy(false));
+                  }}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-[12px] font-semibold shadow-sm hover:bg-muted/50 disabled:opacity-60"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  {analyzeBusy ? "Analysing…" : "Analyze Proposal"}
+                </button>
+                <button
+                  type="button"
                   data-dc-action="upload-files"
                   onClick={() => bulkFilesInputRef.current?.click()}
                   className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-teal-600/40 bg-gradient-to-r from-teal-700 to-cyan-700 px-3 text-[12px] font-semibold text-white shadow-sm"
@@ -984,6 +1112,13 @@ export function DocumentCenterWorkspace() {
                 </button>
               </div>
             </div>
+
+            {lodWarning || (!masterRecords.length && !persistedLodItems?.length) ? (
+              <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-950 dark:text-amber-100">
+                {lodWarning ||
+                  "Enterprise Document Master configuration is missing. Document requirements cannot be generated."}
+              </p>
+            ) : null}
 
             <DocumentCategoriesTable
               rows={categoryRows}

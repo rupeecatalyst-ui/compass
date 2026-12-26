@@ -73,6 +73,8 @@ export function assessUnsecuredBusinessLoan(input: {
   const contract = scoring.status === "effective" ? scoring.contract : null;
   const firstTimeBorrower = input.firstTimeBorrower === true && input.facts.repaymentHistory.state === "not_applicable";
   const incomeKnown = input.facts.monthlyIncome.state === "known";
+  const turnoverKnown = input.facts.annualTurnover.state === "known";
+  const usesTurnover = input.programme.incomeAssessmentMethods.includes("turnover");
   const hasFinancialPolicy = Boolean(input.programme.maxDbrExact || input.programme.minIncomeExact);
   const financial = !hasFinancialPolicy
     ? { status: "pending" as const, reason: "FINANCIAL_MINIMUM_NOT_CONFIGURED" }
@@ -88,13 +90,28 @@ export function assessUnsecuredBusinessLoan(input: {
       })
       : { status: "not_applicable" },
     input.programme.minIncomeExact
-      ? evaluateNamedFinancialCriterion({
-        id: "minimum_income",
-        actual: incomeKnown ? input.facts.monthlyIncome.value : null,
-        required: input.programme.minIncomeExact,
-        security: "unsecured",
-        kind: "assessed_business",
-      }, contract)
+      ? incomeKnown
+        ? evaluateNamedFinancialCriterion({
+          id: "minimum_income",
+          actual: input.facts.monthlyIncome.value,
+          required: input.programme.minIncomeExact,
+          security: "unsecured",
+          kind: "assessed_business",
+        }, contract)
+        : usesTurnover
+          ? evaluateNamedFinancialCriterion({
+            id: "minimum_turnover",
+            actual: turnoverKnown ? input.facts.annualTurnover.value : null,
+            required: input.programme.minIncomeExact,
+            security: "unsecured",
+          }, contract)
+          : evaluateNamedFinancialCriterion({
+            id: "minimum_income",
+            actual: null,
+            required: input.programme.minIncomeExact,
+            security: "unsecured",
+            kind: "assessed_business",
+          }, contract)
       : { status: "not_applicable" as const },
   ]);
   const commercialScore = authority.status === "fail_closed"

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { CaseWorkbenchActionPanel } from "@/components/catalyst-one/case-workbench/case-workbench-action-panel";
+import { DeskActivityTicker } from "@/components/catalyst-one/case-workbench/desk-activity-ticker";
 import { DeskMultiSelect } from "@/components/catalyst-one/case-workbench/desk-multi-select";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAuthContext } from "@/components/providers/auth-provider";
@@ -404,7 +405,13 @@ export function OperationalDesk({
                       <td className="border-y border-border px-2 py-1.5 text-foreground">{row.product}</td>
                       <td className="border-y border-border px-2 py-1.5 text-foreground">{row.amountLabel}</td>
                       <td className="border-y border-border px-2 py-1.5 text-foreground">{row.stageLabel}</td>
-                      <td className="border-y border-border px-2 py-1.5 text-muted-foreground">{formatWhen(row.lastActivity || row.updatedAt)}</td>
+                      <td className="border-y border-border px-2 py-1.5 text-muted-foreground">
+                        <DeskActivityTicker
+                          dateLabel={formatWhen(row.lastActivity || row.updatedAt)}
+                          items={row.recentActivityTitles?.length ? row.recentActivityTitles : row.lastActivityTitle ? [row.lastActivityTitle] : []}
+                          expanded={area === "opportunities"}
+                        />
+                      </td>
                       <td className="rounded-r-md border border-l-0 border-border px-2 py-1.5">
                         <div className="flex flex-wrap items-center gap-1">
                           <button
@@ -469,7 +476,7 @@ export function OperationalDesk({
               </div>
             </header>
             <div className="min-h-0 flex-1 overflow-y-auto">
-              <div className="sticky top-0 z-10 grid grid-cols-[8.5rem_minmax(0,1.4fr)_7rem_8rem_4.5rem] bg-muted px-2 text-[10px] uppercase tracking-wide text-muted-foreground">
+              <div className={cn("sticky top-0 z-10 grid bg-muted px-2 text-[10px] uppercase tracking-wide text-muted-foreground", area === "deals" ? "grid-cols-[8.5rem_minmax(0,1fr)_minmax(12rem,1.6fr)_8rem_4.5rem]" : "grid-cols-[8.5rem_minmax(0,1.4fr)_minmax(7rem,0.9fr)_8rem_4.5rem]")}>
                 <span className="px-2 py-1.5 font-semibold">Customer</span>
                 <span className="px-2 py-1.5 font-semibold">Lender</span>
                 <span className="px-2 py-1.5 font-semibold">Last activity</span>
@@ -484,7 +491,7 @@ export function OperationalDesk({
                   });
                   return (
                   <table key={card[0]?.deal.relationshipKey ?? card[0]?.deal.id} className={cn("w-full table-fixed border-collapse text-left text-[12px]", DESK_CUSTOMER_CARD_CLASS)}>
-                    <colgroup><col className="w-[8.5rem]" /><col /><col className="w-[7rem]" /><col className="w-[8rem]" /><col className="w-[4.5rem]" /></colgroup>
+                    <colgroup><col className="w-[8.5rem]" /><col /><col className={area === "deals" ? "w-[18rem]" : "w-[11rem]"} /><col className="w-[8rem]" /><col className="w-[4.5rem]" /></colgroup>
                     <tbody>
                   {card.map((row, index) => {
                     const stageId = row.deal.grossStage;
@@ -523,7 +530,13 @@ export function OperationalDesk({
                             {row.deal.lenderName}
                           </span>
                         </td>
-                        <td className="px-2 py-1.5 text-muted-foreground">{row.deal.lastActivityLabel}</td>
+                        <td className="px-2 py-1.5 text-muted-foreground">
+                          <DeskActivityTicker
+                            dateLabel={row.deal.lastActivityLabel}
+                            items={row.deal.recentActivityTitles?.length ? row.deal.recentActivityTitles : row.deal.lastActivityTitle ? [row.deal.lastActivityTitle] : []}
+                            expanded={area === "deals"}
+                          />
+                        </td>
                         <td className="px-2 py-1.5">
                           <DropdownMenu open={stageMenuId === row.deal.id} onOpenChange={(open) => setStageMenuId(open ? row.deal.id : null)}>
                           <DropdownMenuTrigger asChild>

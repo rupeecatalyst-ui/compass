@@ -1,0 +1,24 @@
+{
+  "intent": "documents_outstanding",
+  "summary": "The lender has received the proposal and is requesting the latest bank statement.",
+  "recommendedAction": "Provide the latest bank statement as requested.",
+  "material": false,
+  "declineReason": null,
+  "outstandingDocuments": [
+    "latest bank statement"
+  ],
+  "commercialTerms": null,
+  "sanctionConditions": null,
+  "clarificationsRequired": [],
+  "eligibilityConcerns": [],
+  "proposedLoanAmount": "loan amount 550000",
+  "proposedInterestRate": "Interest rate 11.5.",
+  "proposedTenure": "Tenure 180 months",
+  "processingFees": "Processing fee 1 percent",
+  "acknowledgement": true,
+  "otherImportant": [],
+  "lenderStatementsAreNotEnterpriseDecisions": true,
+  "suggestedFollowUpSubject": "Follow-up on Bank Statement Submission",
+  "suggestedFollowUpBody": "I am following up regarding the request for the latest bank statement for proposal DEAL-2026-000007.",
+  "usedLiveOpenAi": true
+}

@@ -1,0 +1,114 @@
+{
+  "capturedAt": "2026-12-24T20:26:53.630Z",
+  "radar": {
+    "programmeEvidence": false,
+    "lastRefreshCard": false,
+    "quotePresent": true,
+    "refreshButton": true,
+    "infoIcon": 1,
+    "programmeCodes": [],
+    "healthVisible": true,
+    "quadrants": true,
+    "operationalVector": true,
+    "scopeFilter": true,
+    "tooltip": {
+      "lastRefresh": true,
+      "versionOrPending": true,
+      "textPresent": true
+    },
+    "kanban": true,
+    "radarReturn": true,
+    "refreshEnabled": true,
+    "refreshClicked": true
+  },
+  "homeLoan": {
+    "documentCenter": {
+      "overlayCard": false,
+      "programmeCodes": [],
+      "homeLoanChecklist": false,
+      "productVisible": false
+    },
+    "creditWorkbench": {
+      "proposalCard": false,
+      "programmeCodes": [],
+      "productVisible": true,
+      "documentCategories": true
+    }
+  },
+  "compass": {
+    "programmeCodes": [],
+    "citesLatestUnsecured": false
+  },
+  "launchProducts": [
+    {
+      "productCode": "HOME_LOAN",
+      "opportunityNumber": "OPP-LAD-UNKNOWN-TODAY",
+      "opportunityProductCode": "HOME_LOAN",
+      "createdForBat": false,
+      "matchedProgrammes": [
+        "M02-HOME_LOAN v1"
+      ],
+      "associationOk": true
+    },
+    {
+      "productCode": "HOME_LOAN_BT",
+      "opportunityNumber": null,
+      "opportunityProductCode": null,
+      "createdForBat": false,
+      "matchedProgrammes": [
+        "M02-HOME_LOAN_BT v1"
+      ],
+      "associationOk": true
+    },
+    {
+      "productCode": "PERSONAL_LOAN",
+      "opportunityNumber": null,
+      "opportunityProductCode": null,
+      "createdForBat": false,
+      "matchedProgrammes": [
+        "M02-PERSONAL_LOAN v1"
+      ],
+      "associationOk": true
+    },
+    {
+      "productCode": "LAP",
+      "opportunityNumber": null,
+      "opportunityProductCode": null,
+      "createdForBat": false,
+      "matchedProgrammes": [
+        "M02-LAP v1"
+      ],
+      "associationOk": true
+    },
+    {
+      "productCode": "BUSINESS_LOAN_UNSECURED",
+      "opportunityNumber": null,
+      "opportunityProductCode": null,
+      "createdForBat": false,
+      "matchedProgrammes": [
+        "M02-BUSINESS_LOAN_UNSECURED v1"
+      ],
+      "associationOk": true
+    }
+  ],
+  "recommendation": {
+    "opened": true,
+    "programmeCodes": [],
+    "citesUnsecuredOnHomeLoan": false
+  },
+  "checks": {
+    "radarEvidenceRemoved": true,
+    "radarRefreshCardRemoved": true,
+    "radarQuoteRetained": true,
+    "radarTooltip": true,
+    "radarKanbanSwitch": true,
+    "radarRefreshRetained": true,
+    "radarQuadrants": true,
+    "homeLoanOverlayRemoved": true,
+    "homeLoanProposalCardRemoved": true,
+    "homeLoanNoUnsecuredProgramme": true,
+    "compassNoUnsecuredCitation": true,
+    "fiveProductAssociations": true,
+    "ublNoHomeLoanProgramme": false
+  }
+}

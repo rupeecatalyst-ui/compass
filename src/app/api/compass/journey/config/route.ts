@@ -4,7 +4,10 @@ import {
   compassGatewayError,
   compassGatewaySuccess,
 } from "@/lib/compass-customer-gateway/route-utils";
-import { CompassJourneyError } from "@server/services/compass-customer-gateway/compass-journey-errors";
+import {
+  CompassJourneyError,
+  toCompassGatewayFailure,
+} from "@server/services/compass-customer-gateway/compass-journey-errors";
 import { compassJourneyService } from "@server/services/compass-customer-gateway/compass-journey.service";
 
 export async function GET(request: NextRequest) {
@@ -35,6 +38,11 @@ export async function GET(request: NextRequest) {
     if (error instanceof CompassJourneyError) {
       return compassGatewayError(error.httpStatus, error.code, error.message);
     }
-    return compassGatewayError(404, "JOURNEY_UNAVAILABLE", "This product journey is not published.");
+    const failure = toCompassGatewayFailure(
+      error,
+      "JOURNEY_CONFIG_FAILED",
+      "Journey configuration is temporarily unavailable.",
+    );
+    return compassGatewayError(failure.httpStatus, failure.code, failure.message);
   }
 }

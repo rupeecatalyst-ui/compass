@@ -24,8 +24,8 @@ function isOpen(task: EteTask): boolean {
   return resolveTaskStatus(task) === "open" && task.enabled !== false;
 }
 
-export function buildEteOperationalReport(): EteOperationalReport {
-  const tasks = listEteTasks();
+export function buildEteOperationalReport(sourceTasks?: EteTask[]): EteOperationalReport {
+  const tasks = sourceTasks ?? listEteTasks();
   const todayStart = startOfToday();
 
   const completedToday = tasks.filter((t) => {

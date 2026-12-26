@@ -1,0 +1,60 @@
+{
+  "capturedAt": "2026-12-24T19:21:18.144Z",
+  "results": [
+    {
+      "id": "LOGIN",
+      "ok": true,
+      "note": "landed=/contacts"
+    },
+    {
+      "id": "QA-NEW-DEAL-WORKFLOW",
+      "ok": true,
+      "note": "path=/contacts"
+    },
+    {
+      "id": "UNCONVERTED-ACTIVITY",
+      "ok": true,
+      "note": "unique activity visible immediately"
+    },
+    {
+      "id": "UNCONVERTED-NOTE",
+      "ok": false,
+      "note": "visible=false; notice=false"
+    },
+    {
+      "id": "UNCONVERTED-RELOAD",
+      "ok": false,
+      "note": "activity=false; note=false; stayed=true"
+    },
+    {
+      "id": "UNCONVERTED-LINKED-360",
+      "ok": false,
+      "note": "activity=false; note=false"
+    },
+    {
+      "id": "CONVERTED-ACTIVITY",
+      "ok": true,
+      "note": "unique activity visible immediately"
+    },
+    {
+      "id": "CONVERTED-NOTE",
+      "ok": false,
+      "note": "visible=false; notice=false"
+    },
+    {
+      "id": "CONVERTED-RELOAD",
+      "ok": false,
+      "note": "activity=true; note=false"
+    },
+    {
+      "id": "CONVERTED-LINKED-OPPORTUNITY",
+      "ok": true,
+      "note": "path=/digital-workbench; activity=true; note=false"
+    },
+    {
+      "id": "CONVERTED-LINKED-360",
+      "ok": false,
+      "note": "activity=false; note=false"
+    }
+  ]
+}

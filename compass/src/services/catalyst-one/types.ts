@@ -154,6 +154,7 @@ export type CompassLodDto = {
   completionPercent: number;
   mandatoryPending: number;
   dtoSource: "enterprise_compass_lod";
+  warning?: string | null;
 };
 
 export type CompassDocumentUploadResponse = {

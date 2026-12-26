@@ -337,6 +337,7 @@ export function generateAndPersistLod(input: {
   gstApplicable?: boolean;
   existingFacility?: boolean;
   securedFacility?: boolean;
+  masterRecords?: GenerateOpportunityLodInput["masterRecords"];
 }): DocumentRequestWorkspaceState {
   const lapWc = deriveLapWcLodContext({
     productLabel: input.productLabel,
@@ -435,6 +436,54 @@ export function generateAndPersistLod(input: {
     input.opportunityReference,
   );
   return saveState(next);
+}
+
+export async function generateAndPersistLodAuthoritative(input: {
+  opportunityId: string;
+  regenerate?: boolean;
+}): Promise<DocumentRequestWorkspaceState> {
+  const { authenticatedJsonFetch } = await import("@/lib/api-client");
+  const res = await authenticatedJsonFetch(
+    `/api/enterprise-opportunities/${encodeURIComponent(input.opportunityId)}/lod`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ regenerate: Boolean(input.regenerate) }),
+    },
+  );
+  const json = (await res.json()) as {
+    success?: boolean;
+    data?: { items?: DocumentRequestItemState[]; lodVersionId?: string | null };
+    error?: { message?: string };
+  };
+  if (!res.ok || !json.success) {
+    throw new Error(json?.error?.message ?? "Failed to generate the Opportunity LOD");
+  }
+  const items = (json.data?.items ?? []) as DocumentRequestItemState[];
+  return hydrateDocumentRequestStateFromServer(
+    input.opportunityId,
+    items.map((item) => ({ ...item, status: item.status || "pending" })),
+    json.data?.lodVersionId,
+  );
+}
+
+export async function hydrateOpportunityLodFromServer(
+  opportunityId: string,
+): Promise<DocumentRequestWorkspaceState | null> {
+  const { authenticatedJsonFetch } = await import("@/lib/api-client");
+  const res = await authenticatedJsonFetch(
+    `/api/enterprise-opportunities/${encodeURIComponent(opportunityId)}/lod`,
+  );
+  const json = (await res.json()) as {
+    success?: boolean;
+    data?: { items?: DocumentRequestItemState[]; lodVersionId?: string | null } | null;
+  };
+  if (!res.ok || !json.success || !json.data?.items?.length) return null;
+  return hydrateDocumentRequestStateFromServer(
+    opportunityId,
+    json.data.items.map((item) => ({ ...item, status: item.status || "pending" })),
+    json.data.lodVersionId,
+  );
 }
 
 export function getActiveLodVersion(

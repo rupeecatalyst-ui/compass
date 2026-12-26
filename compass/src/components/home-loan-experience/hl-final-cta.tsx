@@ -8,6 +8,8 @@ import { motion, useReducedMotion } from "framer-motion";
 
 import { ArrowRight } from "lucide-react";
 
+import { DiscoverLaunchAnchor } from "@/components/product-experience/discover-launch-anchor";
+
 import { useDiscoverClick } from "@/components/product-experience/use-discover-click";
 
 import { HlChapter } from "@/components/home-loan-experience/hl-chapter";
@@ -22,7 +24,7 @@ import { smoothEase } from "@/lib/animations";
 
 
 
-export function HlFinalCta() {
+export function HlFinalCta({ preservedSearch = "" }: { preservedSearch?: string }) {
 
   const { finalCta } = homeLoanExperience;
 
@@ -66,13 +68,13 @@ export function HlFinalCta() {
 
             <Button size="lg" className="h-12 px-10 text-base" asChild>
 
-              <a href="?discovery=launch" onClick={onDiscoverClick}>
+              <DiscoverLaunchAnchor preservedSearch={preservedSearch} onClick={onDiscoverClick}>
 
                 {finalCta.cta}
 
                 <ArrowRight className="h-4 w-4" />
 
-              </a>
+              </DiscoverLaunchAnchor>
 
             </Button>
 

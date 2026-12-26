@@ -1,0 +1,71 @@
+{
+  "at": "2026-12-26T10:00:09.326Z",
+  "results": [
+    {
+      "id": "ORG_AUTH_REQUIRED",
+      "ok": true,
+      "note": "status=401"
+    },
+    {
+      "id": "LOGIN",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "EMPTY_APPLICABILITY_REJECTED",
+      "ok": true,
+      "note": "status=400"
+    },
+    {
+      "id": "CUSTOM_CREATE_WITHOUT_CODE",
+      "ok": true,
+      "note": "status=201 codeGenerated=true"
+    },
+    {
+      "id": "CUSTOM_APPLICABILITY_EDIT",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "CUSTOM_RETRIEVE",
+      "ok": true,
+      "note": "custom document listed"
+    },
+    {
+      "id": "INCOMPLETE_CONTEXT_NO_ARBITRARY_LOD",
+      "ok": true,
+      "note": "items=0 warning=true"
+    },
+    {
+      "id": "UPLOAD_LOD_READY",
+      "ok": true,
+      "note": "count=10"
+    },
+    {
+      "id": "COMPASS_UPLOAD_PAN",
+      "ok": true,
+      "note": "status=201 uploadStatus=pending_verification"
+    },
+    {
+      "id": "DOCUMENT_LINKED_TO_OPPORTUNITY",
+      "ok": true,
+      "note": "docs=1 pan=true contact=true"
+    },
+    {
+      "id": "DOCUMENT_RETRIEVAL",
+      "ok": true,
+      "note": "status=200 bytes=45"
+    },
+    {
+      "id": "HISTORICAL_DOCUMENT_PRESERVED",
+      "ok": true,
+      "note": "existing durable document still present"
+    },
+    {
+      "id": "EAR_LOD_EMAIL",
+      "ok": true,
+      "note": "events=2"
+    }
+  ],
+  "failed": 0
+}

@@ -1,0 +1,39 @@
+{
+  "results": [
+    {
+      "id": "C1_LOGIN",
+      "ok": true,
+      "note": "signed in"
+    },
+    {
+      "id": "UBL_C1_CENTER",
+      "ok": true,
+      "note": "Document Center loaded"
+    },
+    {
+      "id": "UBL_GST_VISIBLE",
+      "ok": true,
+      "note": "GST visible"
+    },
+    {
+      "id": "UBL_OPTIONAL_LABEL",
+      "ok": true,
+      "note": "optional status visible"
+    },
+    {
+      "id": "UBL_LLP_AGREEMENT",
+      "ok": true,
+      "note": "LLP agreement visible"
+    },
+    {
+      "id": "UBL_C1_VIEW_UPLOAD",
+      "ok": true,
+      "note": "uploaded document view attempted"
+    }
+  ],
+  "mapping": {
+    "productCode": "BUSINESS_LOAN_UNSECURED",
+    "employmentTypeCode": "self-employed-business",
+    "borrowerLegalConstitution": "llp"
+  }
+}

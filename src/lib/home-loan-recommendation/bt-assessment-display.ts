@@ -1,3 +1,4 @@
+import { resolveCityMasterIdentity } from "@/lib/compass-customer-gateway/public-programme-match";
 import {
   listMissingBtInformation,
   parseCertainty,
@@ -55,21 +56,52 @@ function rateTypeLabel(value: RateType | null): string {
   return "Hybrid";
 }
 
-export function buildBtAssessmentDisplay(raw: Record<string, unknown>): BtAssessmentDisplay {
+function firstPresent(raw: Record<string, unknown>, keys: readonly string[]): unknown {
+  for (const key of keys) {
+    const value = raw[key];
+    if (value == null || value === "") continue;
+    return value;
+  }
+  return null;
+}
+
+function firstString(raw: Record<string, unknown>, keys: readonly string[]): string | null {
+  const value = firstPresent(raw, keys);
+  return typeof value === "string" && value.trim() ? value.trim() : typeof value === "number" ? String(value) : null;
+}
+
+function cityLabel(raw: Record<string, unknown>): string | null {
+  const value = firstString(raw, ["city", "propertyCity", "cityLabel"]);
+  if (!value) return null;
+  const city = resolveCityMasterIdentity(value);
+  return city ? `${city.city}, ${city.state}` : value;
+}
+
+export function buildBtAssessmentDisplay(rawInput: Record<string, unknown>): BtAssessmentDisplay {
+  const raw = rawInput;
   const sanctioned = parseCertaintyAmount(raw.originalSanctionedAmount, raw.originalSanctionedCertainty);
-  const outstanding = parseCertaintyAmount(raw.outstandingLoanAmount, raw.outstandingCertainty);
+  const outstanding = parseCertaintyAmount(
+    firstPresent(raw, ["outstandingLoanAmount", "outstandingLoanAmountLabel", "currentOutstandingRupees"]),
+    firstPresent(raw, ["outstandingCertainty", "currentOutstandingCertainty"]),
+  );
   const start = parseCertaintyDate(raw.loanStartDate, raw.loanStartDateCertainty);
   const roi = parseCertaintyPercent(raw.currentRoi, raw.currentRoiCertainty);
   const emi = parseCertaintyAmount(raw.currentEmi, raw.currentEmiCertainty);
   const remaining = parseCertaintyMonths(raw.remainingTenureMonths, raw.remainingTenureCertainty);
   const originalTenure = parseCertaintyMonths(raw.originalTenureMonths, raw.originalTenureCertainty);
-  const propertyValue = parseCertaintyAmount(raw.propertyValue, raw.propertyValueCertainty);
+  const propertyValue = parseCertaintyAmount(
+    firstPresent(raw, ["propertyValue", "propertyValueLabel", "propertyValueRupees"]),
+    raw.propertyValueCertainty ?? (raw.propertyValueIsCustomerDeclared === true ? "exact" : undefined),
+  );
   const rateType = parseRateType(raw.rateType);
   const topUpChoice = typeof raw.topUpChoice === "string" ? raw.topUpChoice : null;
   const repaymentTrack = typeof raw.repaymentTrack === "string" ? raw.repaymentTrack : null;
+  const currentLender = firstString(raw, ["currentLender", "currentLendingInstitution"]);
+  const city = cityLabel(raw);
+  const propertyKind = firstString(raw, ["propertyKind", "propertyType", "propertyCategory"]);
 
   const existingLoan: AssessmentFact[] = [
-    { label: "Current lender", value: text(typeof raw.currentLender === "string" ? raw.currentLender : null, "Not known") },
+    { label: "Current lender", value: text(currentLender, "Not known") },
     { label: "Original sanctioned amount", value: money(sanctioned.valueRupees, sanctioned.certainty) },
     { label: "Current principal outstanding", value: money(outstanding.valueRupees, outstanding.certainty) },
     {
@@ -90,9 +122,9 @@ export function buildBtAssessmentDisplay(raw: Record<string, unknown>): BtAssess
 
   const property: AssessmentFact[] = [
     { label: "Estimated property value", value: money(propertyValue.valueRupees, propertyValue.certainty) },
-    { label: "City", value: text(typeof raw.city === "string" ? raw.city : null) },
+    { label: "City", value: text(city) },
     { label: "Pincode", value: text(typeof raw.pincode === "string" ? raw.pincode : null, "Not known") },
-    { label: "Property type", value: text(typeof raw.propertyKind === "string" ? raw.propertyKind : typeof raw.propertyType === "string" ? raw.propertyType : null) },
+    { label: "Property type", value: text(propertyKind) },
     { label: "Construction status", value: text(typeof raw.constructionStatus === "string" ? raw.constructionStatus : null) },
     { label: "Occupancy", value: text(typeof raw.occupancy === "string" ? raw.occupancy : null) },
     { label: "Possession status", value: text(typeof raw.possessionStatus === "string" ? raw.possessionStatus : null) },
@@ -131,7 +163,7 @@ export function buildBtAssessmentDisplay(raw: Record<string, unknown>): BtAssess
   }
 
   const missingInformation = listMissingBtInformation({
-    currentLender: typeof raw.currentLender === "string" ? raw.currentLender : null,
+    currentLender,
     originalSanctionedAmount: sanctioned.valueRupees,
     originalSanctionedCertainty: sanctioned.certainty,
     outstandingLoanAmount: outstanding.valueRupees,
@@ -148,9 +180,9 @@ export function buildBtAssessmentDisplay(raw: Record<string, unknown>): BtAssess
     repaymentTrack,
     propertyValue: propertyValue.valueRupees,
     propertyValueCertainty: propertyValue.certainty,
-    city: typeof raw.city === "string" ? raw.city : null,
+    city,
     pincode: typeof raw.pincode === "string" ? raw.pincode : null,
-    propertyKind: typeof raw.propertyKind === "string" ? raw.propertyKind : null,
+    propertyKind,
     constructionStatus: typeof raw.constructionStatus === "string" ? raw.constructionStatus : null,
     occupancy: typeof raw.occupancy === "string" ? raw.occupancy : null,
     possessionStatus: typeof raw.possessionStatus === "string" ? raw.possessionStatus : null,

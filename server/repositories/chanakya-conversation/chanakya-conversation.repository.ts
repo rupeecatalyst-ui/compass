@@ -5,6 +5,7 @@
 
 import "server-only";
 
+import { Prisma } from "@prisma/client";
 import { prisma, isDatabaseAvailable } from "@server/lib/prisma";
 import type { ChanakyaCreditProposalDraft } from "@/types/chanakya-credit-proposal";
 import type { ChanakyaConversationEvidenceLink, ChanakyaInterventionCard } from "@/types/chanakya-conversation-intelligence";
@@ -157,7 +158,7 @@ export function createChanakyaHistoryPrismaAdapter(): ChanakyaConversationHistor
             dealId: row.dealId,
             lastIntent: row.lastIntent,
             focusEntitiesJson: row.focusEntities,
-            metadataJson: row.metadata,
+            metadataJson: row.metadata as Prisma.InputJsonValue,
             version: row.version,
           },
           include: { messages: { orderBy: { sequence: "asc" } } },
@@ -228,7 +229,7 @@ export function createChanakyaHistoryPrismaAdapter(): ChanakyaConversationHistor
             ...(patch.dealId !== undefined ? { dealId: patch.dealId } : {}),
             ...(patch.lastIntent !== undefined ? { lastIntent: patch.lastIntent } : {}),
             ...(patch.focusEntities ? { focusEntitiesJson: patch.focusEntities } : {}),
-            ...(patch.metadata ? { metadataJson: patch.metadata } : {}),
+            ...(patch.metadata ? { metadataJson: patch.metadata as Prisma.InputJsonValue } : {}),
             version: existing.version + 1,
           },
           include: { messages: { orderBy: { sequence: "asc" } } },

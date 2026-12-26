@@ -25,11 +25,13 @@ export const CHANAKYA_DOC_DURABLE_BINARY_MAX_BYTES = 4 * 1024 * 1024;
 
 /**
  * Vision / OCR credentials (presence only — never log values).
- * Prefer DOCUMENT_VISION_API_KEY; fall back to OPENAI_API_KEY.
+ * Prefer DOCUMENT_VISION_API_KEY; fall back to OPENAI_API_KEY, then the
+ * existing CHANAKYA conversation credential already used by the OpenAI gateway.
  */
 export const CHANAKYA_DOCUMENT_VISION_ENV_KEYS = [
   "DOCUMENT_VISION_API_KEY",
   "OPENAI_API_KEY",
+  "CHANAKYA_CONVERSATION_API_KEY",
 ] as const;
 
 export const CHANAKYA_DOCUMENT_VISION_BASE_URL_ENV =

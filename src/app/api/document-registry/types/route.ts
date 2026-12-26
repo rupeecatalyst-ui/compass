@@ -53,6 +53,24 @@ export async function POST(request: Request) {
         enabled: body.enabled,
         notes: body.notes ? String(body.notes) : undefined,
         createdBy: actor.userId,
+        masterScope: body.masterScope === "organization" ? "organization" : "loan",
+        mandatory: Boolean(body.mandatory),
+        requirementPeriod: body.requirementPeriod ? String(body.requirementPeriod) : null,
+        applicableProductCodes: Array.isArray(body.applicableProductCodes)
+          ? body.applicableProductCodes.map(String)
+          : [],
+        applicableBorrowerProfiles: Array.isArray(body.applicableBorrowerProfiles)
+          ? body.applicableBorrowerProfiles.map(String)
+          : [],
+        applicableConstitutions: Array.isArray(body.applicableConstitutions)
+          ? body.applicableConstitutions.map(String)
+          : [],
+        applicabilityAllProducts: Boolean(body.applicabilityAllProducts),
+        applicabilityAllBorrowerProfiles: Boolean(body.applicabilityAllBorrowerProfiles),
+        applicabilityAllConstitutions: Boolean(body.applicabilityAllConstitutions),
+        lodRules: body.lodRules && typeof body.lodRules === "object" ? body.lodRules : null,
+        customMetadata:
+          body.customMetadata && typeof body.customMetadata === "object" ? body.customMetadata : null,
       },
       await resolveActorDisplayName(actor.userId),
     );

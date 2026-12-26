@@ -11,9 +11,17 @@ const ALLOWED_MIME = [
 ];
 const MAX_SIZE_BYTES = 15 * 1024 * 1024;
 
-export function projectCompassLod(detail: PartnerOpportunityDetailDto): CompassLodDto {
+export function projectCompassLod(
+  detail: PartnerOpportunityDetailDto,
+  opts?: {
+    masterRecords?: import("@/types/enterprise-document-master").EnterpriseDocumentMasterRecord[];
+    persistedItems?: import("@/types/document-requests").DocumentRequestLodItem[];
+  },
+): CompassLodDto {
   const partnerLod = projectPartnerOpportunityLod(detail, {
     contactChannelPolicy: "compass_public",
+    masterRecords: opts?.masterRecords,
+    persistedItems: opts?.persistedItems,
   });
   const items: CompassLodItemDto[] = partnerLod.items.map((item) => ({
     itemId: item.typeRef,
@@ -48,5 +56,9 @@ export function projectCompassLod(detail: PartnerOpportunityDetailDto): CompassL
     completionPercent,
     mandatoryPending,
     dtoSource: "enterprise_compass_lod",
+    warning: partnerLod.ready
+      ? null
+      : partnerLod.guidance[0]?.message ||
+        "A certified document checklist could not be generated for this application.",
   };
 }

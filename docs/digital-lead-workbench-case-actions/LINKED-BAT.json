@@ -1,0 +1,45 @@
+{
+  "results": [
+    {
+      "id": "LOGIN",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "LINK-TARGET",
+      "ok": true,
+      "note": "found=true"
+    },
+    {
+      "id": "WORKBENCH-RETRIEVE",
+      "ok": true,
+      "note": "posted=200 retrieved=true"
+    },
+    {
+      "id": "CUSTOMER-360-EAR",
+      "ok": true,
+      "note": "status=200 visible=true"
+    },
+    {
+      "id": "ORG-ALIGN",
+      "ok": true,
+      "note": "sameAsFirstOrg=true"
+    },
+    {
+      "id": "CROSS-ORG-GET",
+      "ok": true,
+      "note": "status=404"
+    },
+    {
+      "id": "CROSS-ORG-POST",
+      "ok": true,
+      "note": "status=404"
+    },
+    {
+      "id": "OPPORTUNITY-EAR",
+      "ok": true,
+      "note": "status=200 visible=true"
+    }
+  ],
+  "failed": 0
+}

@@ -1,0 +1,117 @@
+{
+  "passed": 22,
+  "failed": 0,
+  "results": [
+    {
+      "id": "LOGIN",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "UNAUTH",
+      "ok": true,
+      "note": "status=401"
+    },
+    {
+      "id": "OPP_LIST",
+      "ok": true,
+      "note": "status=200 count=18"
+    },
+    {
+      "id": "UPLOAD",
+      "ok": true,
+      "note": "status=201"
+    },
+    {
+      "id": "ANALYZE",
+      "ok": true,
+      "note": "status=200 mode=isolated_document_read docs=1 actualRead=true liveAi=false"
+    },
+    {
+      "id": "SALARY_FACT",
+      "ok": true,
+      "note": "salaryFact=true"
+    },
+    {
+      "id": "LIVE_AI",
+      "ok": true,
+      "note": "credentialPresent=false mode=isolated_document_read liveAi=false"
+    },
+    {
+      "id": "EDIT",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "APPROVE",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "REANALYZE",
+      "ok": true,
+      "note": "status=200 versions=4"
+    },
+    {
+      "id": "LENDER",
+      "ok": true,
+      "note": "status=200 count=1"
+    },
+    {
+      "id": "CONTACT_SEED",
+      "ok": true,
+      "note": "existing authorised contact present"
+    },
+    {
+      "id": "CONTACTS",
+      "ok": true,
+      "note": "count=1 hasEmail=true"
+    },
+    {
+      "id": "CONFIRM_REQUIRED",
+      "ok": true,
+      "note": "status=400"
+    },
+    {
+      "id": "SUBMIT",
+      "ok": true,
+      "note": "status=200 createdDeal=false hasDeal=true mailboxCc=true"
+    },
+    {
+      "id": "RESUBMIT",
+      "ok": true,
+      "note": "status=200 reused=true"
+    },
+    {
+      "id": "DEAL_COUNT",
+      "ok": true,
+      "note": "before=1 after=1"
+    },
+    {
+      "id": "DECLINE",
+      "ok": true,
+      "note": "status=200 closed=false lifecycle=converted_to_deal before=converted_to_deal"
+    },
+    {
+      "id": "INBOUND_MATCH",
+      "ok": true,
+      "note": "status=200 matched=true intent=documents_outstanding"
+    },
+    {
+      "id": "DUPLICATE",
+      "ok": true,
+      "note": "status=200 ingest=duplicate_skipped"
+    },
+    {
+      "id": "QUARANTINE",
+      "ok": true,
+      "note": "status=200 match=unmatched"
+    },
+    {
+      "id": "CONFIRM_LIFECYCLE",
+      "ok": true,
+      "note": "status=200"
+    }
+  ],
+  "liveAiCertified": false
+}

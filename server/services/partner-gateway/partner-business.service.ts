@@ -430,7 +430,7 @@ function pushActivity(
 
 /** @deprecated Removed — LOD comes from EDIE via projectPartnerOpportunityLod. */
 function applyHealth(detail: PartnerOpportunityDetailDto): PartnerOpportunityDetailDto {
-  const lod = projectPartnerOpportunityLod(detail);
+  const lod = detail.lod ?? projectPartnerOpportunityLod(detail);
   detail.lod = lod;
   const missing = listPartnerLodMissingLabels(lod);
   if (!detail.requiredAmountLabel || detail.requiredAmountLabel === "Not Specified") {
@@ -1536,7 +1536,14 @@ export const partnerBusinessService = {
     detail.documents = documents;
     detail.activities = notes.activities;
     detail.noteEntries = notes.noteEntries;
-    detail.lod = projectPartnerOpportunityLod(detail);
+    const { projectAuthoritativePartnerLod } = await import(
+      "@server/services/enterprise-document-master/project-authoritative-lod"
+    );
+    detail.lod = await projectAuthoritativePartnerLod({
+      organizationId: owned.organizationId,
+      opportunityId: owned.id,
+      detail,
+    });
 
     const hydrated = applyHealth(detail);
     hydrated.lenders = await listProjectedLendersForOpportunity(
@@ -2120,7 +2127,7 @@ export const partnerBusinessService = {
     const { partnerId, store, detail } = await requireDetail(userId, owned.id);
     const typeRefIn = input.typeRef?.trim() || "";
     const modeIn = (input.intakeMode || "").trim().toLowerCase();
-    const lod = projectPartnerOpportunityLod(detail);
+    const lod = detail.lod ?? projectPartnerOpportunityLod(detail);
     const lodItem = typeRefIn
       ? lod.items.find((i) => i.typeRef === typeRefIn)
       : undefined;
@@ -2165,7 +2172,7 @@ export const partnerBusinessService = {
             : "Customer document")
       : lodItem!.label;
 
-    let dealId: string | null = input.dealId?.trim() || null;
+    const dealId: string | null = input.dealId?.trim() || null;
     if (dealId) {
       const deal = await partnerDealService.getDeal(userId, dealId);
       if (deal.opportunityId !== owned.id) {
@@ -2373,7 +2380,16 @@ export const partnerBusinessService = {
   /** CO-WP-LOD-001 — Full Enterprise LOD checklist with upload status. */
   async getLod(userId: string, opportunityId: string) {
     const detail = await this.getOpportunity(userId, opportunityId);
-    return detail.lod ?? projectPartnerOpportunityLod(detail);
+    if (detail.lod) return detail.lod;
+    const { owned } = await assertOwnedOpportunityAction(userId, "view", opportunityId);
+    const { projectAuthoritativePartnerLod } = await import(
+      "@server/services/enterprise-document-master/project-authoritative-lod"
+    );
+    return projectAuthoritativePartnerLod({
+      organizationId: owned.organizationId,
+      opportunityId: owned.id,
+      detail,
+    });
   },
 
   async listActivities(

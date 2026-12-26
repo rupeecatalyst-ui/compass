@@ -16,6 +16,10 @@ const publication = assertGovernedQuestionnairePublication(draft, LAP_BINDINGS);
 assert.equal(publication.ok, true, publication.errors.join(","));
 assert.equal(draft.publiclyEnabled, false);
 assert.equal(draft.advantageEnabled, false);
+assert.ok(
+  draft.stages.find((stage) => stage.stageId === "documents")!.sequence <
+    draft.stages.find((stage) => stage.stageId === "review")!.sequence,
+);
 assert.equal(draft.lodSource, "opportunity_lod");
 assert.equal(draft.fields.some((field) => field.purpose === "document"), false);
 for (const absent of ["businessName", "propertySubtype", "existingEmi", "existingRoi", "profit", "gst"]) {
@@ -26,6 +30,8 @@ assert.equal(draft.fields.find((field) => field.fieldId === "propertyOccupancy")
 assert.deepEqual(draft.fields.map((field) => field.label), [
   "What is your mobile number?",
   "What is your full name?",
+  "What is your employment type?",
+  "What is your monthly income?",
   "What is your business constitution?",
   "What is the nature of your business?",
   "Please specify the nature of your business",
@@ -79,6 +85,7 @@ assert.equal(assertGovernedQuestionnairePublication(unbound, LAP_BINDINGS).ok, f
 const freshAnswers = {
   mobile: "9876543210",
   displayName: "Ravi Shah",
+  employmentTypeCode: "self-employed-business",
   businessConstitution: "proprietorship",
   natureOfBusiness: "manufacturing",
   businessVintageYears: "8",
@@ -222,6 +229,49 @@ if (missingTurnover.ok) {
     assert.equal(assessed.collateral.financialAssessment === "pending_inputs" && assessed.funding.tentativeEligibleOffer, null);
   }
 }
+
+const salaried = validateLapAnswers(
+  {
+    mobile: "9876543210",
+    displayName: "Ravi Shah",
+    employmentTypeCode: "salaried",
+    monthlyIncomeLabel: "150000",
+    propertyType: "residential",
+    propertyOccupancy: "self_occupied",
+    propertyCity: "Mumbai",
+    propertyMarketValue: "20000000",
+    existingMortgage: "no",
+    freshFunding: "8000000",
+    cibilBand: "band_750_plus",
+    repaymentHistory: "all_on_time",
+  },
+  "complete",
+);
+assert.equal(salaried.ok, true);
+if (salaried.ok) {
+  assert.equal(salaried.facts.employmentType.value, "salaried");
+  assert.equal(salaried.facts.legalConstitution.value, "individual");
+}
+
+const salariedAskedConstitution = validateLapAnswers(
+  {
+    mobile: "9876543210",
+    displayName: "Ravi Shah",
+    employmentTypeCode: "salaried",
+    monthlyIncomeLabel: "150000",
+    businessConstitution: "partnership",
+    propertyType: "residential",
+    propertyOccupancy: "self_occupied",
+    propertyCity: "Mumbai",
+    propertyMarketValue: "20000000",
+    existingMortgage: "no",
+    freshFunding: "8000000",
+    cibilBand: "band_750_plus",
+    repaymentHistory: "all_on_time",
+  },
+  "complete",
+);
+assert.equal(salariedAskedConstitution.ok, false);
 
 const directory = readFileSync(resolve("server/services/compass-customer-gateway/compass-lender-directory.service.ts"), "utf8");
 assert.equal(directory.includes("published programme"), false);

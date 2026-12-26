@@ -1,0 +1,210 @@
+{
+  "capturedAt": "2026-12-24T20:55:49.433Z",
+  "journeys": [
+    {
+      "productCode": "home_loan",
+      "publiclyEnabled": true,
+      "effectiveVersionNumber": 3,
+      "versions": [
+        {
+          "versionNumber": 3,
+          "lifecycle": "published"
+        },
+        {
+          "versionNumber": 2,
+          "lifecycle": "superseded"
+        },
+        {
+          "versionNumber": 1,
+          "lifecycle": "superseded"
+        }
+      ]
+    },
+    {
+      "productCode": "home_loan_bt",
+      "publiclyEnabled": true,
+      "effectiveVersionNumber": 3,
+      "versions": [
+        {
+          "versionNumber": 3,
+          "lifecycle": "published"
+        },
+        {
+          "versionNumber": 2,
+          "lifecycle": "superseded"
+        },
+        {
+          "versionNumber": 1,
+          "lifecycle": "superseded"
+        }
+      ]
+    },
+    {
+      "productCode": "personal_loan",
+      "publiclyEnabled": true,
+      "effectiveVersionNumber": 3,
+      "versions": [
+        {
+          "versionNumber": 3,
+          "lifecycle": "published"
+        },
+        {
+          "versionNumber": 2,
+          "lifecycle": "superseded"
+        },
+        {
+          "versionNumber": 1,
+          "lifecycle": "superseded"
+        }
+      ]
+    },
+    {
+      "productCode": "lap",
+      "publiclyEnabled": true,
+      "effectiveVersionNumber": 3,
+      "versions": [
+        {
+          "versionNumber": 3,
+          "lifecycle": "published"
+        },
+        {
+          "versionNumber": 2,
+          "lifecycle": "superseded"
+        },
+        {
+          "versionNumber": 1,
+          "lifecycle": "superseded"
+        }
+      ]
+    },
+    {
+      "productCode": "business_loan_unsecured",
+      "publiclyEnabled": true,
+      "effectiveVersionNumber": 3,
+      "versions": [
+        {
+          "versionNumber": 3,
+          "lifecycle": "published"
+        },
+        {
+          "versionNumber": 2,
+          "lifecycle": "superseded"
+        },
+        {
+          "versionNumber": 1,
+          "lifecycle": "superseded"
+        }
+      ]
+    }
+  ],
+  "documentCenter": {
+    "HOME_LOAN": {
+      "present": true,
+      "opportunityNumber": "OPP-LAD-UNKNOWN-TODAY",
+      "overlayCard": false,
+      "pan": true,
+      "salary": true,
+      "bank": true,
+      "businessProof": false,
+      "foreclosure": false,
+      "property": false,
+      "financialFolder": false,
+      "itr": false
+    },
+    "HOME_LOAN_BT": {
+      "present": true,
+      "opportunityNumber": "OPP-2026-000014",
+      "overlayCard": false,
+      "pan": true,
+      "salary": true,
+      "bank": true,
+      "businessProof": false,
+      "foreclosure": false,
+      "property": false,
+      "financialFolder": false,
+      "itr": false
+    },
+    "PERSONAL_LOAN": {
+      "present": true,
+      "opportunityNumber": "OPP-2026-000015",
+      "overlayCard": false,
+      "pan": true,
+      "salary": true,
+      "bank": true,
+      "businessProof": false,
+      "foreclosure": false,
+      "property": false,
+      "financialFolder": false,
+      "itr": false
+    },
+    "LAP": {
+      "present": true,
+      "opportunityNumber": "OPP-2026-000016",
+      "overlayCard": false,
+      "pan": true,
+      "salary": false,
+      "bank": false,
+      "businessProof": false,
+      "foreclosure": false,
+      "property": false,
+      "financialFolder": false,
+      "itr": false
+    },
+    "BUSINESS_LOAN_UNSECURED": {
+      "present": true,
+      "opportunityNumber": "OPP-2026-000017",
+      "overlayCard": false,
+      "pan": true,
+      "salary": false,
+      "bank": true,
+      "businessProof": true,
+      "foreclosure": false,
+      "property": false,
+      "financialFolder": true,
+      "itr": false
+    }
+  },
+  "recommendations": {
+    "publishedApi": [
+      {
+        "code": "M02-HOME_LOAN_BT",
+        "productCode": "HOME_LOAN_BT",
+        "versionNumber": 1,
+        "isLivePublished": true,
+        "publicationState": "published"
+      },
+      {
+        "code": "M02-HOME_LOAN",
+        "productCode": "HOME_LOAN",
+        "versionNumber": 1,
+        "isLivePublished": true,
+        "publicationState": "published"
+      },
+      {
+        "code": "M02-LAP",
+        "productCode": "LAP",
+        "versionNumber": 1,
+        "isLivePublished": true,
+        "publicationState": "published"
+      },
+      {
+        "code": "M02-PERSONAL_LOAN",
+        "productCode": "PERSONAL_LOAN",
+        "versionNumber": 1,
+        "isLivePublished": true,
+        "publicationState": "published"
+      },
+      {
+        "code": "M02-BUSINESS_LOAN_UNSECURED",
+        "productCode": "BUSINESS_LOAN_UNSECURED",
+        "versionNumber": 1,
+        "isLivePublished": true,
+        "publicationState": "published"
+      }
+    ]
+  },
+  "workbench": {
+    "loaded": true,
+    "hasLeadSignals": true
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "scenario": "MILESTONE-06-REPORTS-TARGETED",
+  "isolated": true,
+  "recordScope": "isolated_certification",
+  "opportunityCount": 209,
+  "dealCount": 9,
+  "opportunitiesWithMultipleDeals": 2,
+  "requestedAmountAvailability": "actual",
+  "conversion": {
+    "numerator": 7,
+    "denominator": 209,
+    "ratePct": 3.3,
+    "definition": "Opportunities with at least one linked Deal or converted/completed lifecycle, divided by Opportunities in the selected period."
+  },
+  "digitalIdentifiedEnquiries": 251,
+  "digitalDealConversion": {
+    "numerator": 0,
+    "denominator": 251,
+    "ratePct": 0,
+    "definition": "Identified digital enquiries with at least one linked Deal, divided by identified digital enquiries. Opportunity creation is not Deal conversion."
+  },
+  "digitalOpportunities": 173,
+  "digitalLinkedDeals": 0,
+  "spendRoiVisitsPin": "unavailable",
+  "projectedAvailability": "unavailable",
+  "earnedAvailability": "actual",
+  "invoicedAvailability": "unavailable",
+  "receivedAvailability": "unavailable",
+  "campaignSpendAttribution": "unavailable",
+  "permission": "Non-admin financials restricted and ownership-scoped",
+  "lenderProgrammes": 44,
+  "m02Programmes": 5,
+  "recoveredProgrammes": 39,
+  "result": "Pass"
+}

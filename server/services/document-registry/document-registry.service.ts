@@ -10,6 +10,10 @@ import type {
 import { resolvePilotOrganizationId } from "@server/repositories/ecm/organization.repository";
 import { documentRegistryRepository } from "@server/repositories/document-registry/document-registry.repository";
 import { enterpriseRegistryAuditService } from "@server/services/enterprise-registry/audit.service";
+import {
+  documentCodeFromLabel,
+  loanDocumentApplicabilityError,
+} from "@/constants/enterprise-document-master";
 
 function auditSnapshot(record: {
   id: string;
@@ -39,15 +43,23 @@ export class DocumentRegistryService {
 
   async createType(input: CreateDocumentTypeInput, actorName?: string) {
     const organizationId = await resolvePilotOrganizationId();
+    const code = input.code?.trim() || documentCodeFromLabel(input.label);
+    if (!code) {
+      throw new Error("Document name is required.");
+    }
+    if ((input.masterScope ?? "loan") === "loan") {
+      const applicabilityError = loanDocumentApplicabilityError(input);
+      if (applicabilityError) throw new Error(applicabilityError);
+    }
     const duplicate = await documentRegistryRepository.findTypeByCode(
       organizationId,
-      input.code,
+      code,
     );
     if (duplicate) {
       throw new Error(`Document type "${input.code}" already exists.`);
     }
 
-    const created = await documentRegistryRepository.createType(organizationId, input);
+    const created = await documentRegistryRepository.createType(organizationId, { ...input, code });
     await enterpriseRegistryAuditService.recordChange({
       organizationId,
       registryModule: "document",
@@ -65,6 +77,24 @@ export class DocumentRegistryService {
     const organizationId = await resolvePilotOrganizationId();
     const existing = await documentRegistryRepository.findTypeById(id);
     if (!existing) throw new Error("Document type not found.");
+    const nextScope = input.masterScope ?? existing.masterScope;
+    if (nextScope === "loan") {
+      const applicabilityError = loanDocumentApplicabilityError({
+        applicabilityAllProducts:
+          input.applicabilityAllProducts ?? existing.applicabilityAllProducts,
+        applicableProductCodes:
+          input.applicableProductCodes ?? existing.applicableProductCodes,
+        applicabilityAllBorrowerProfiles:
+          input.applicabilityAllBorrowerProfiles ?? existing.applicabilityAllBorrowerProfiles,
+        applicableBorrowerProfiles:
+          input.applicableBorrowerProfiles ?? existing.applicableBorrowerProfiles,
+        applicabilityAllConstitutions:
+          input.applicabilityAllConstitutions ?? existing.applicabilityAllConstitutions,
+        applicableConstitutions:
+          input.applicableConstitutions ?? existing.applicableConstitutions,
+      });
+      if (applicabilityError) throw new Error(applicabilityError);
+    }
 
     const updated = await documentRegistryRepository.updateType(id, input);
     await enterpriseRegistryAuditService.recordChange({

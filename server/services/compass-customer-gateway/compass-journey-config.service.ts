@@ -136,6 +136,7 @@ function mapIdcField(
     ? optionSets[field.optionSet as keyof typeof optionSets]?.map((o) => ({
         value: o.value,
         label: o.label,
+        ...(o.parentId ? { parentId: o.parentId } : {}),
       }))
     : undefined;
 
@@ -431,6 +432,19 @@ function rendererChildFieldType(fieldType: string): CompassJourneyFieldType | "s
   return rendererFieldType(fieldType);
 }
 
+function isOccupationFieldId(fieldId: string): boolean {
+  return fieldId === "occupation" || fieldId === "idc:occupation";
+}
+
+/** Live Catalyst One occupation master. Published snapshots must not flatten employment parents. */
+function liveOccupationOptions(): NonNullable<CompassJourneyFieldDef["options"]> {
+  return buildPartnerOpportunityJourneyConfig().optionSets.occupation.map((option) => ({
+    value: option.value,
+    label: option.label,
+    ...(option.parentId ? { parentId: option.parentId } : {}),
+  }));
+}
+
 function projectPublishedJourneyField(
   field: JourneyFieldDraft,
   purpose: CompassJourneyFieldDef["purpose"],
@@ -441,7 +455,7 @@ function projectPublishedJourneyField(
     helpText: field.helpText,
     fieldType: rendererFieldType(field.fieldType),
     required: field.required,
-    options: field.options,
+    options: isOccupationFieldId(field.fieldId) ? liveOccupationOptions() : field.options,
     selection: field.fieldType === "multi_select" ? "multiple" : "single",
     visibleWhen: field.visibleWhen,
     requiredWhen: field.requiredWhen,

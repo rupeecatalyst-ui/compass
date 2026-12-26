@@ -1,0 +1,178 @@
+{
+  "passed": 34,
+  "failed": 0,
+  "results": [
+    {
+      "id": "LOGIN",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "UNAUTH",
+      "ok": true,
+      "note": "status=401"
+    },
+    {
+      "id": "CONTACT",
+      "ok": true,
+      "note": "status=201"
+    },
+    {
+      "id": "OPPORTUNITY",
+      "ok": true,
+      "note": "status=201"
+    },
+    {
+      "id": "PATCH_CONTEXT",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "UPLOAD_doc:salary_slip",
+      "ok": true,
+      "note": "status=201"
+    },
+    {
+      "id": "UPLOAD_doc:bank_statement",
+      "ok": true,
+      "note": "status=201"
+    },
+    {
+      "id": "ANALYZE",
+      "ok": true,
+      "note": "status=200 mode=live_openai ready=true"
+    },
+    {
+      "id": "NO_PII_PROPOSAL",
+      "ok": true,
+      "note": "proposal excludes contact channels"
+    },
+    {
+      "id": "APPROVE",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "COPY_DOWNLOAD_NO_DEAL",
+      "ok": true,
+      "note": "dealsBeforeSubmit=0"
+    },
+    {
+      "id": "LENDERS",
+      "ok": true,
+      "note": "count=2"
+    },
+    {
+      "id": "CONTACTS",
+      "ok": true,
+      "note": "hasA=true hasB=true"
+    },
+    {
+      "id": "MISSING_ATTACHMENT",
+      "ok": true,
+      "note": "status=404"
+    },
+    {
+      "id": "FAILED_DELIVERY",
+      "ok": true,
+      "note": "status=502 failedDeal=false deals=0"
+    },
+    {
+      "id": "SUBMIT",
+      "ok": true,
+      "note": "status=200 createdDeal=true mailboxCc=true"
+    },
+    {
+      "id": "IDEMPOTENT_RETRY",
+      "ok": true,
+      "note": "status=200 replay=true"
+    },
+    {
+      "id": "OVERDUE",
+      "ok": true,
+      "note": "overdue=true"
+    },
+    {
+      "id": "SECOND_LENDER_DEAL",
+      "ok": true,
+      "note": "status=200 distinct=true"
+    },
+    {
+      "id": "AMBIGUOUS_BLOCKS_RETRY",
+      "ok": true,
+      "note": "ambiguous=409 retry=409"
+    },
+    {
+      "id": "RECONCILE",
+      "ok": true,
+      "note": "status=200 reused=true"
+    },
+    {
+      "id": "INBOUND_MATCH",
+      "ok": true,
+      "note": "status=200 matched=true intent=documents_outstanding liveAi=true"
+    },
+    {
+      "id": "OPENAI_OR_FALLBACK",
+      "ok": true,
+      "note": "usedLiveOpenAi=true"
+    },
+    {
+      "id": "COMMERCIAL_FACTS",
+      "ok": true,
+      "note": "amount=true rate=true"
+    },
+    {
+      "id": "PRIVACY",
+      "ok": true,
+      "note": "interpretation excludes contact channels"
+    },
+    {
+      "id": "MALICIOUS_IGNORED",
+      "ok": true,
+      "note": "malicious instruction did not retarget or close the case"
+    },
+    {
+      "id": "MISSING_INBOUND_ATTACHMENT",
+      "ok": true,
+      "note": "missing=1"
+    },
+    {
+      "id": "OPPORTUNITY_OPEN",
+      "ok": true,
+      "note": "lifecycle=converted_to_deal"
+    },
+    {
+      "id": "DUPLICATE",
+      "ok": true,
+      "note": "status=200 ingest=duplicate_skipped"
+    },
+    {
+      "id": "WRONG_THREAD_QUARANTINE",
+      "ok": true,
+      "note": "status=200 match=needs_review"
+    },
+    {
+      "id": "ETE_TASK",
+      "ok": true,
+      "note": "found=true"
+    },
+    {
+      "id": "NOTIFICATION",
+      "ok": true,
+      "note": "status=200 found=true"
+    },
+    {
+      "id": "DECLINE",
+      "ok": true,
+      "note": "status=200 closed=false"
+    },
+    {
+      "id": "CONFIRM_LIFECYCLE",
+      "ok": true,
+      "note": "no material recommendation"
+    }
+  ],
+  "liveMailboxAccessed": false,
+  "liveEmailSent": false
+}

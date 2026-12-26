@@ -223,9 +223,11 @@ export async function evaluateAndPersistCompassHomeLoanAssessment(input: {
       ltvMasterVersion: result.versions.ltvMasterVersion,
       assistedOfferJson: result.assisted as object | undefined,
       assessedAt: now,
+      mobileVerifiedAt: snapshot.compassMobileVerified === true ? now : null,
     },
     update: {
       journeyKind: result.journeyKind,
+      mobileVerifiedAt: snapshot.compassMobileVerified === true ? now : undefined,
       journeySessionRef: input.journeySessionRef ?? undefined,
       journeyStatus: "assessed",
       rawAnswersJson: answers as object as never,

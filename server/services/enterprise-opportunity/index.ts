@@ -1073,11 +1073,22 @@ export class EnterpriseOpportunityService {
       opportunityIds,
       visibilityUserId: query.visibilityUserId,
     });
+    const items = await Promise.all(
+      result.items.map(async row => projectCaseList(await serializeOpportunityWithContactSsot(row))),
+    );
+    const { loadLatestActivityProjection } = await import("@server/services/enterprise-activity/latest-activity-projection");
+    const latestActivity = await loadLatestActivityProjection({
+      organizationId,
+      opportunityIds: items.map((row) => row.id),
+    });
     return {
       ...result,
-      items: await Promise.all(
-        result.items.map(async row => projectCaseList(await serializeOpportunityWithContactSsot(row))),
-      ),
+      items: items.map((row) => ({
+        ...row,
+        lastActivityAt: latestActivity.byOpportunity.get(row.id)?.latestAt ?? row.updatedAt ?? null,
+        lastActivityTitle: latestActivity.byOpportunity.get(row.id)?.titles[0] ?? null,
+        recentActivityTitles: latestActivity.byOpportunity.get(row.id)?.titles ?? [],
+      })),
     };
   }
 

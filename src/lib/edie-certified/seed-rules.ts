@@ -9,6 +9,7 @@ import {
 import { EDIE_PHASE1_PRODUCTS } from "@/constants/edie-certified/product-families";
 import type { EdieCustomerCategory } from "@/types/edie-certified-rules";
 import { resolveEdieCertifiedChecklist } from "./resolve-checklist";
+import { buildCertifiedDocumentMasterSeed } from "@/lib/enterprise-document-master/seed-from-edie";
 
 const CATEGORIES: EdieCustomerCategory[] = ["salaried", "self_employed", "company"];
 
@@ -32,6 +33,7 @@ export function seedEdieCertifiedRulesIfNeeded() {
         workflowStage: "soft_approval",
         constitution:
           customerCategory === "company" ? "Private Limited Company" : "Proprietorship",
+        masterRecords: buildCertifiedDocumentMasterSeed(),
       });
       const typeRefs = [
         ...new Set(

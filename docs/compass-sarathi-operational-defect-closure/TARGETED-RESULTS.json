@@ -1,0 +1,75 @@
+{
+  "results": [
+    {
+      "id": "config-home-loan",
+      "ok": true,
+      "note": "v5 otp=on/true tail=application,documents,review,confirmation"
+    },
+    {
+      "id": "config-home-loan-balance-transfer",
+      "ok": true,
+      "note": "v5 otp=on/true tail=application,documents,review,confirmation"
+    },
+    {
+      "id": "config-personal-loan",
+      "ok": true,
+      "note": "v7 otp=on/true tail=email,documents,review,confirmation"
+    },
+    {
+      "id": "config-loan-against-property",
+      "ok": true,
+      "note": "v7 otp=on/true tail=email,documents,review,confirmation"
+    },
+    {
+      "id": "config-business-loan",
+      "ok": true,
+      "note": "v7 otp=on/true tail=email,documents,review,confirmation"
+    },
+    {
+      "id": "apply-personal-loan",
+      "ok": true,
+      "note": "status=200"
+    },
+    {
+      "id": "gateway-key-present",
+      "ok": true,
+      "note": "present"
+    },
+    {
+      "id": "otp-isolated-verify",
+      "ok": true,
+      "note": "request=200 verify=200 verified=true"
+    },
+    {
+      "id": "journey-start-otp",
+      "ok": true,
+      "note": "status=201"
+    },
+    {
+      "id": "lod-before-submit",
+      "ok": true,
+      "note": "status=200 items=9"
+    },
+    {
+      "id": "lod-after-personal-loan-answers",
+      "ok": true,
+      "note": "save=200 lod=200 items=9"
+    },
+    {
+      "id": "isolated-db",
+      "ok": true,
+      "note": "isolated"
+    },
+    {
+      "id": "published-programmes-preserved",
+      "ok": true,
+      "note": "published=44"
+    },
+    {
+      "id": "advantage-schedules",
+      "ok": true,
+      "note": "count=2"
+    }
+  ],
+  "failed": 0
+}

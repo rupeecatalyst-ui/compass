@@ -1,0 +1,1386 @@
+{
+  "lenderCount": 288,
+  "programmeCount": 1610,
+  "publishedCount": 18,
+  "byProduct": {
+    "HOME-LOAN": {
+      "total": 9,
+      "published": 2,
+      "withRoi": 6
+    },
+    "HOME_LOAN_BT": {
+      "total": 117,
+      "published": 9,
+      "withRoi": 10
+    },
+    "HOME_LOAN": {
+      "total": 194,
+      "published": 7,
+      "withRoi": 9
+    },
+    "LAP": {
+      "total": 160,
+      "published": 0,
+      "withRoi": 1
+    },
+    "PERSONAL_LOAN": {
+      "total": 197,
+      "published": 0,
+      "withRoi": 0
+    },
+    "BUSINESS_LOAN_UNSECURED": {
+      "total": 236,
+      "published": 0,
+      "withRoi": 0
+    },
+    "WORKING_CAPITAL_SECURED": {
+      "total": 179,
+      "published": 0,
+      "withRoi": 0
+    },
+    "HL_STD": {
+      "total": 1,
+      "published": 0,
+      "withRoi": 0
+    },
+    "COMM_PURCHASE": {
+      "total": 4,
+      "published": 0,
+      "withRoi": 0
+    },
+    "UNMAPPED": {
+      "total": 11,
+      "published": 0,
+      "withRoi": 0
+    },
+    "EQUIPMENT_FINANCE": {
+      "total": 45,
+      "published": 0,
+      "withRoi": 0
+    },
+    "LAP_STD": {
+      "total": 1,
+      "published": 0,
+      "withRoi": 0
+    },
+    "MSME_LOAN": {
+      "total": 59,
+      "published": 0,
+      "withRoi": 0
+    },
+    "WORKING_CAPITAL_UNSECURED": {
+      "total": 2,
+      "published": 0,
+      "withRoi": 0
+    },
+    "CONSTRUCTION_FINANCE": {
+      "total": 42,
+      "published": 0,
+      "withRoi": 0
+    },
+    "COMMERCIAL_MORTGAGE": {
+      "total": 1,
+      "published": 0,
+      "withRoi": 0
+    },
+    "VEHICLE_LOAN": {
+      "total": 82,
+      "published": 0,
+      "withRoi": 0
+    },
+    "GOLD_LOAN": {
+      "total": 66,
+      "published": 0,
+      "withRoi": 0
+    },
+    "CASH_CREDIT": {
+      "total": 2,
+      "published": 0,
+      "withRoi": 0
+    },
+    "OVERDRAFT": {
+      "total": 2,
+      "published": 0,
+      "withRoi": 0
+    },
+    "EDUCATION_LOAN": {
+      "total": 2,
+      "published": 0,
+      "withRoi": 0
+    },
+    "LRD": {
+      "total": 19,
+      "published": 0,
+      "withRoi": 0
+    },
+    "TRADE_FINANCE": {
+      "total": 22,
+      "published": 0,
+      "withRoi": 0
+    },
+    "PROJECT_FINANCE": {
+      "total": 28,
+      "published": 0,
+      "withRoi": 0
+    },
+    "COMMERCIAL_VEHICLE_LOAN": {
+      "total": 14,
+      "published": 0,
+      "withRoi": 0
+    },
+    "MACHINERY_FINANCE": {
+      "total": 45,
+      "published": 0,
+      "withRoi": 0
+    },
+    "INVOICE_FINANCING": {
+      "total": 50,
+      "published": 0,
+      "withRoi": 0
+    },
+    "EXPORT_FINANCE": {
+      "total": 20,
+      "published": 0,
+      "withRoi": 0
+    }
+  },
+  "published": [
+    {
+      "code": "CBI_HL_SAL_001",
+      "productCode": "HOME-LOAN",
+      "label": "Central Bank of India — Home Loan — Salaried",
+      "lenderCode": "BF_CENTRAL",
+      "lenderName": "Central Bank of India",
+      "completenessState": "complete",
+      "minRoiExact": "7",
+      "roiPercent": null,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "1000000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 700,
+      "minAge": 21,
+      "maxAge": 75,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 360,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "HDFC_HL_SAL_001",
+      "productCode": "HOME-LOAN",
+      "label": "HDFC Bank — Home Loan — Salaried",
+      "lenderCode": "HDFC",
+      "lenderName": "HDFC Bank",
+      "completenessState": "complete",
+      "minRoiExact": "7.25",
+      "roiPercent": null,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "1000000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 700,
+      "minAge": 21,
+      "maxAge": 65,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 300,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "HDFC_HLBT_SAL_001",
+      "productCode": "HOME_LOAN_BT",
+      "label": "HDFC Bank — Home Loan Balance Transfer — Salaried",
+      "lenderCode": "HDFC",
+      "lenderName": "HDFC Bank",
+      "completenessState": "complete",
+      "minRoiExact": "7.25",
+      "roiPercent": null,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "1000000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 700,
+      "minAge": 21,
+      "maxAge": 65,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 300,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "CBI_HLBT_SAL_001",
+      "productCode": "HOME_LOAN_BT",
+      "label": "Central Bank of India — Home Loan Balance Transfer — Salaried",
+      "lenderCode": "BF_CENTRAL",
+      "lenderName": "Central Bank of India",
+      "completenessState": "complete",
+      "minRoiExact": "7",
+      "roiPercent": null,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "1000000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 700,
+      "minAge": 21,
+      "maxAge": 75,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 360,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "BASE_HSBC_HOME_LOAN_BT",
+      "productCode": "HOME_LOAN_BT",
+      "label": "HSBC Bank — Home Loan Balance Transfer — Salaried",
+      "lenderCode": "HSBC",
+      "lenderName": "HSBC Bank",
+      "completenessState": "complete",
+      "minRoiExact": "7.1",
+      "roiPercent": null,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "250000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 700,
+      "minAge": 21,
+      "maxAge": 65,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 240,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "BASE_AXIS_HOME_LOAN",
+      "productCode": "HOME_LOAN",
+      "label": "Axis Bank — Home Loan — Salaried",
+      "lenderCode": "AXIS",
+      "lenderName": "Axis Bank",
+      "completenessState": "complete",
+      "minRoiExact": "7.45",
+      "roiPercent": null,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "1000000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 700,
+      "minAge": 21,
+      "maxAge": 65,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 300,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "BASE_AXIS_HOME_LOAN_BT",
+      "productCode": "HOME_LOAN_BT",
+      "label": "Axis Bank — Home Loan Balance Transfer — Salaried",
+      "lenderCode": "AXIS",
+      "lenderName": "Axis Bank",
+      "completenessState": "complete",
+      "minRoiExact": "7.45",
+      "roiPercent": null,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "1000000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 700,
+      "minAge": 21,
+      "maxAge": 65,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 300,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "BASE_ICICI_HOME_LOAN",
+      "productCode": "HOME_LOAN",
+      "label": "ICICI Bank — Home Loan — Salaried",
+      "lenderCode": "ICICI",
+      "lenderName": "ICICI Bank",
+      "completenessState": "complete",
+      "minRoiExact": "7.45",
+      "roiPercent": null,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "1000000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 700,
+      "minAge": 21,
+      "maxAge": 65,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 300,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "BASE_ICICI_HOME_LOAN_BT",
+      "productCode": "HOME_LOAN_BT",
+      "label": "ICICI Bank — Home Loan Balance Transfer — Salaried",
+      "lenderCode": "ICICI",
+      "lenderName": "ICICI Bank",
+      "completenessState": "complete",
+      "minRoiExact": "7.45",
+      "roiPercent": null,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "1000000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 700,
+      "minAge": 21,
+      "maxAge": 65,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 300,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "BASE_BOM_HOME_LOAN",
+      "productCode": "HOME_LOAN",
+      "label": "Bank of Maharashtra — Home Loan — Salaried",
+      "lenderCode": "BOM",
+      "lenderName": "Bank of Maharashtra",
+      "completenessState": "complete",
+      "minRoiExact": "7",
+      "roiPercent": null,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "1000000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 700,
+      "minAge": 21,
+      "maxAge": 75,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 360,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "BASE_BOI_HOME_LOAN_BT",
+      "productCode": "HOME_LOAN_BT",
+      "label": "Bank of India — Home Loan Balance Transfer — Salaried",
+      "lenderCode": "BOI",
+      "lenderName": "Bank of India",
+      "completenessState": "complete",
+      "minRoiExact": "7.1",
+      "roiPercent": null,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "1000000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 700,
+      "minAge": 21,
+      "maxAge": 75,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 360,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "BASE_SBI_HOME_LOAN",
+      "productCode": "HOME_LOAN",
+      "label": "State Bank of India — Home Loan — Salaried",
+      "lenderCode": "SBI",
+      "lenderName": "State Bank of India",
+      "completenessState": "complete",
+      "minRoiExact": "7.45",
+      "roiPercent": null,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "1000000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 700,
+      "minAge": 21,
+      "maxAge": 75,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 360,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "BASE_SBI_HOME_LOAN_BT",
+      "productCode": "HOME_LOAN_BT",
+      "label": "State Bank of India — Home Loan Balance Transfer — Salaried",
+      "lenderCode": "SBI",
+      "lenderName": "State Bank of India",
+      "completenessState": "complete",
+      "minRoiExact": "7.45",
+      "roiPercent": null,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "1000000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 700,
+      "minAge": 21,
+      "maxAge": 75,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 360,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "BASE_SARASWAT_HOME_LOAN",
+      "productCode": "HOME_LOAN",
+      "label": "Saraswat Co-operative Bank — Home Loan — Salaried",
+      "lenderCode": "SARASWAT",
+      "lenderName": "Saraswat Cooperative Bank",
+      "completenessState": "complete",
+      "minRoiExact": "7.75",
+      "roiPercent": null,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "100000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 650,
+      "minAge": 21,
+      "maxAge": 65,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 240,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "BASE_SARASWAT_HOME_LOAN_BT",
+      "productCode": "HOME_LOAN_BT",
+      "label": "Saraswat Co-operative Bank — Home Loan Balance Transfer — Salaried",
+      "lenderCode": "SARASWAT",
+      "lenderName": "Saraswat Cooperative Bank",
+      "completenessState": "complete",
+      "minRoiExact": "7.75",
+      "roiPercent": null,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "100000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 650,
+      "minAge": 21,
+      "maxAge": 65,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 240,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "BASE_BOM_HOME_LOAN_BT",
+      "productCode": "HOME_LOAN_BT",
+      "label": "Bank of Maharashtra — Home Loan Balance Transfer — Salaried",
+      "lenderCode": "BOM",
+      "lenderName": "Bank of Maharashtra",
+      "completenessState": "complete",
+      "minRoiExact": "7.25",
+      "roiPercent": null,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "1000000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 700,
+      "minAge": 21,
+      "maxAge": 75,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 360,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "BASE_BOI_HOME_LOAN",
+      "productCode": "HOME_LOAN",
+      "label": "Bank of India — Home Loan — Salaried",
+      "lenderCode": "BOI",
+      "lenderName": "Bank of India",
+      "completenessState": "complete",
+      "minRoiExact": "7.25",
+      "roiPercent": 7.5,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "1000000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 700,
+      "minAge": 21,
+      "maxAge": 75,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 360,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "BASE_HSBC_HOME_LOAN",
+      "productCode": "HOME_LOAN",
+      "label": "HSBC Bank — Home Loan — Salaried",
+      "lenderCode": "HSBC",
+      "lenderName": "HSBC Bank",
+      "completenessState": "complete",
+      "minRoiExact": "7.25",
+      "roiPercent": null,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "250000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 700,
+      "minAge": 21,
+      "maxAge": 65,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 240,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    }
+  ],
+  "historical39": [
+    {
+      "code": "BASE_BOM_HOME_LOAN",
+      "present": true,
+      "productCode": "HOME_LOAN",
+      "lenderCode": "BOM",
+      "lenderName": "Bank of Maharashtra",
+      "published": true,
+      "completenessState": "complete",
+      "minRoiExact": "7",
+      "roiPercent": null,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "1000000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 700,
+      "minAge": 21,
+      "maxAge": 75,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 360,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "BASE_BOI_HOME_LOAN",
+      "present": true,
+      "productCode": "HOME_LOAN",
+      "lenderCode": "BOI",
+      "lenderName": "Bank of India",
+      "published": true,
+      "completenessState": "complete",
+      "minRoiExact": "7.25",
+      "roiPercent": 7.5,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "1000000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 700,
+      "minAge": 21,
+      "maxAge": 75,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 360,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "BASE_HSBC_HOME_LOAN",
+      "present": true,
+      "productCode": "HOME_LOAN",
+      "lenderCode": "HSBC",
+      "lenderName": "HSBC Bank",
+      "published": false,
+      "completenessState": "complete",
+      "minRoiExact": "7.1",
+      "roiPercent": null,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "250000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 700,
+      "minAge": 21,
+      "maxAge": 65,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 240,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "BASE_AXIS_HOME_LOAN",
+      "present": true,
+      "productCode": "HOME_LOAN",
+      "lenderCode": "AXIS",
+      "lenderName": "Axis Bank",
+      "published": true,
+      "completenessState": "complete",
+      "minRoiExact": "7.45",
+      "roiPercent": null,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "1000000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 700,
+      "minAge": 21,
+      "maxAge": 65,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 300,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "BASE_ICICI_HOME_LOAN",
+      "present": true,
+      "productCode": "HOME_LOAN",
+      "lenderCode": "ICICI",
+      "lenderName": "ICICI Bank",
+      "published": true,
+      "completenessState": "complete",
+      "minRoiExact": "7.45",
+      "roiPercent": null,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "1000000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 700,
+      "minAge": 21,
+      "maxAge": 65,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 300,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "BASE_SBI_HOME_LOAN",
+      "present": true,
+      "productCode": "HOME_LOAN",
+      "lenderCode": "SBI",
+      "lenderName": "State Bank of India",
+      "published": true,
+      "completenessState": "complete",
+      "minRoiExact": "7.45",
+      "roiPercent": null,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "1000000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 700,
+      "minAge": 21,
+      "maxAge": 75,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 360,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "BASE_SARASWAT_HOME_LOAN",
+      "present": true,
+      "productCode": "HOME_LOAN",
+      "lenderCode": "SARASWAT",
+      "lenderName": "Saraswat Cooperative Bank",
+      "published": true,
+      "completenessState": "complete",
+      "minRoiExact": "7.75",
+      "roiPercent": null,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "100000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 650,
+      "minAge": 21,
+      "maxAge": 65,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 240,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "CFG_HOME_LOAN_BF_CENTRAL",
+      "present": false
+    },
+    {
+      "code": "BASE_HDFC_HOME_LOAN",
+      "present": true,
+      "productCode": "HOME_LOAN",
+      "lenderCode": "HDFC",
+      "lenderName": "HDFC Bank",
+      "published": false,
+      "completenessState": "incomplete",
+      "minRoiExact": null,
+      "roiPercent": null,
+      "rateType": null,
+      "benchmarkCode": null,
+      "minLoanAmountExact": null,
+      "maxLoanAmountExact": null,
+      "maxLtvExact": null,
+      "maxFoirExact": null,
+      "maxDbrExact": null,
+      "minCibil": null,
+      "minAge": null,
+      "maxAge": null,
+      "minTenureMonths": null,
+      "maxTenureMonths": null,
+      "minIncomeExact": null,
+      "employmentTypes": null,
+      "legalConstitutions": null,
+      "missing": [
+        "minRoiExact",
+        "rateType",
+        "benchmarkCode",
+        "minLoanAmountExact",
+        "maxLoanAmountExact",
+        "minCibil",
+        "minAge",
+        "maxAge",
+        "minTenureMonths",
+        "maxTenureMonths",
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "CBI_HLBT_SAL_001",
+      "present": true,
+      "productCode": "HOME_LOAN_BT",
+      "lenderCode": "BF_CENTRAL",
+      "lenderName": "Central Bank of India",
+      "published": true,
+      "completenessState": "complete",
+      "minRoiExact": "7",
+      "roiPercent": null,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "1000000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 700,
+      "minAge": 21,
+      "maxAge": 75,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 360,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "BASE_BOI_HOME_LOAN_BT",
+      "present": true,
+      "productCode": "HOME_LOAN_BT",
+      "lenderCode": "BOI",
+      "lenderName": "Bank of India",
+      "published": true,
+      "completenessState": "complete",
+      "minRoiExact": "7.1",
+      "roiPercent": null,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "1000000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 700,
+      "minAge": 21,
+      "maxAge": 75,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 360,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "BASE_HSBC_HOME_LOAN_BT",
+      "present": true,
+      "productCode": "HOME_LOAN_BT",
+      "lenderCode": "HSBC",
+      "lenderName": "HSBC Bank",
+      "published": true,
+      "completenessState": "complete",
+      "minRoiExact": "7.1",
+      "roiPercent": null,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "250000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 700,
+      "minAge": 21,
+      "maxAge": 65,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 240,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "BASE_BOM_HOME_LOAN_BT",
+      "present": true,
+      "productCode": "HOME_LOAN_BT",
+      "lenderCode": "BOM",
+      "lenderName": "Bank of Maharashtra",
+      "published": false,
+      "completenessState": "complete",
+      "minRoiExact": "7",
+      "roiPercent": null,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "1000000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 700,
+      "minAge": 21,
+      "maxAge": 75,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 360,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "HDFC_HLBT_SAL_001",
+      "present": true,
+      "productCode": "HOME_LOAN_BT",
+      "lenderCode": "HDFC",
+      "lenderName": "HDFC Bank",
+      "published": true,
+      "completenessState": "complete",
+      "minRoiExact": "7.25",
+      "roiPercent": null,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "1000000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 700,
+      "minAge": 21,
+      "maxAge": 65,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 300,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "BASE_AXIS_HOME_LOAN_BT",
+      "present": true,
+      "productCode": "HOME_LOAN_BT",
+      "lenderCode": "AXIS",
+      "lenderName": "Axis Bank",
+      "published": true,
+      "completenessState": "complete",
+      "minRoiExact": "7.45",
+      "roiPercent": null,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "1000000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 700,
+      "minAge": 21,
+      "maxAge": 65,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 300,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "BASE_ICICI_HOME_LOAN_BT",
+      "present": true,
+      "productCode": "HOME_LOAN_BT",
+      "lenderCode": "ICICI",
+      "lenderName": "ICICI Bank",
+      "published": true,
+      "completenessState": "complete",
+      "minRoiExact": "7.45",
+      "roiPercent": null,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "1000000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 700,
+      "minAge": 21,
+      "maxAge": 65,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 300,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "BASE_SBI_HOME_LOAN_BT",
+      "present": true,
+      "productCode": "HOME_LOAN_BT",
+      "lenderCode": "SBI",
+      "lenderName": "State Bank of India",
+      "published": true,
+      "completenessState": "complete",
+      "minRoiExact": "7.45",
+      "roiPercent": null,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "1000000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 700,
+      "minAge": 21,
+      "maxAge": 75,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 360,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "BASE_SARASWAT_HOME_LOAN_BT",
+      "present": true,
+      "productCode": "HOME_LOAN_BT",
+      "lenderCode": "SARASWAT",
+      "lenderName": "Saraswat Cooperative Bank",
+      "published": true,
+      "completenessState": "complete",
+      "minRoiExact": "7.75",
+      "roiPercent": null,
+      "rateType": "floating",
+      "benchmarkCode": "repo",
+      "minLoanAmountExact": "2500000",
+      "maxLoanAmountExact": "100000000",
+      "maxLtvExact": null,
+      "maxFoirExact": "70",
+      "maxDbrExact": "65",
+      "minCibil": 650,
+      "minAge": 21,
+      "maxAge": 65,
+      "minTenureMonths": 36,
+      "maxTenureMonths": 240,
+      "minIncomeExact": "30000",
+      "employmentTypes": [
+        "salaried"
+      ],
+      "legalConstitutions": [
+        "individual"
+      ],
+      "missing": [
+        "maxLtvExact"
+      ]
+    },
+    {
+      "code": "CFG_PL_HDFC",
+      "present": false
+    },
+    {
+      "code": "CFG_PL_ICICI",
+      "present": false
+    },
+    {
+      "code": "CFG_PL_AXIS",
+      "present": false
+    },
+    {
+      "code": "CFG_PL_SBI",
+      "present": false
+    },
+    {
+      "code": "CFG_PL_KOTAK",
+      "present": false
+    },
+    {
+      "code": "CFG_PL_BAJAJ_FINANCE",
+      "present": false
+    },
+    {
+      "code": "CFG_PL_FEDERAL",
+      "present": false
+    },
+    {
+      "code": "CFG_LAP_AXIS",
+      "present": false
+    },
+    {
+      "code": "CFG_LAP_HDFC",
+      "present": false
+    },
+    {
+      "code": "CFG_LAP_KOTAK",
+      "present": false
+    },
+    {
+      "code": "CFG_LAP_SBI",
+      "present": false
+    },
+    {
+      "code": "CFG_LAP_BOI",
+      "present": false
+    },
+    {
+      "code": "CFG_LAP_BOM",
+      "present": false
+    },
+    {
+      "code": "CFG_LAP_ICICI",
+      "present": false
+    },
+    {
+      "code": "CFG_UBL_HDFC",
+      "present": false
+    },
+    {
+      "code": "CFG_UBL_KOTAK",
+      "present": false
+    },
+    {
+      "code": "CFG_UBL_ICICI",
+      "present": false
+    },
+    {
+      "code": "CFG_UBL_AXIS",
+      "present": false
+    },
+    {
+      "code": "CFG_UBL_IDFC_FIRST",
+      "present": false
+    },
+    {
+      "code": "CFG_UBL_INDUSIND",
+      "present": false
+    },
+    {
+      "code": "CFG_UBL_BAJAJ_FINANCE",
+      "present": false
+    }
+  ],
+  "historical39Present": 17,
+  "historical39Published": 14,
+  "cfgLaunchDrafts": 0,
+  "cfgLaunchPublished": 0
+}

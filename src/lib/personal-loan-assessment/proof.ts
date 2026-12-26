@@ -255,7 +255,9 @@ const withoutOrganisationFilter = assessed();
 const differentOrganisation = assessed({ organisationClassification: knownFact("government") });
 assert.equal(differentOrganisation.funding.tentativeEligibleOffer, withoutOrganisationFilter.funding.tentativeEligibleOffer);
 assert.equal(differentOrganisation.consumed.organisationClassification, "known");
-assert.equal(differentOrganisation.consumed.residenceClassification, "known");
+assert.equal(differentOrganisation.consumed.residenceClassification, "missing");
+const capturedResidence = assessed({ residenceClassification: knownFact("rented") });
+assert.equal(capturedResidence.consumed.residenceClassification, "known");
 assert.equal(differentOrganisation.consumed.city, "known");
 const organisationFail = assessed({}, {
   additionalEligibilityFilters: {

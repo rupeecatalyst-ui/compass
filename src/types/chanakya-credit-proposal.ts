@@ -142,6 +142,24 @@ export interface ChanakyaCreditProposalDocumentReadingSummary {
   }>;
 }
 
+/** Employee-only CHANAKYA assessment. Never include in lender proposal, email, or PDF. */
+export interface ChanakyaCreditProposalInternalAssessment {
+  missingDocuments: string[];
+  dataInconsistencies: string[];
+  unsupportedFinancialConclusions: string[];
+  mandatoryVerificationRequirements: string[];
+  creditConcerns: string[];
+  recommendedNextActions: string[];
+  sourceEvidence: Array<{
+    label: string;
+    value: string;
+    source: string;
+  }>;
+  proposalReadiness: "ready_for_employee_review" | "not_ready_for_lender_submission";
+  readyForLenderSubmission: boolean;
+  readinessSummary: string;
+}
+
 export interface ChanakyaCreditProposalInternalIntelligence {
   readiness: ChanakyaProposalEvidenceReadiness;
   rmNote: string | null;
@@ -156,6 +174,8 @@ export interface ChanakyaCreditProposalInternalIntelligence {
   contentExtractionAvailable: boolean;
   webResearchAvailable: false;
   financialEnginesAvailable: false;
+  /** Comprehensive employee assessment, stored separately from the lender-facing draft. */
+  internalAssessment?: ChanakyaCreditProposalInternalAssessment | null;
 }
 
 /**

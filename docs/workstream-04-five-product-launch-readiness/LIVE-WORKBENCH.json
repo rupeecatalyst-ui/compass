@@ -1,0 +1,47 @@
+{
+  "capturedAt": "2026-12-24T20:58:41.757Z",
+  "opportunities": [
+    {
+      "opportunityNumber": "OPP-LAD-UNKNOWN-TODAY",
+      "productCode": "HOME_LOAN",
+      "transactionType": null,
+      "employmentTypeCode": null,
+      "lifecycleStatus": "requirement_captured"
+    },
+    {
+      "opportunityNumber": "OPP-2026-000014",
+      "productCode": "HOME_LOAN_BT",
+      "transactionType": null,
+      "employmentTypeCode": "salaried",
+      "lifecycleStatus": "requirement_captured"
+    },
+    {
+      "opportunityNumber": "OPP-2026-000015",
+      "productCode": "PERSONAL_LOAN",
+      "transactionType": null,
+      "employmentTypeCode": "salaried",
+      "lifecycleStatus": "requirement_captured"
+    },
+    {
+      "opportunityNumber": "OPP-2026-000016",
+      "productCode": "LAP",
+      "transactionType": null,
+      "employmentTypeCode": "salaried",
+      "lifecycleStatus": "requirement_captured"
+    },
+    {
+      "opportunityNumber": "OPP-2026-000017",
+      "productCode": "BUSINESS_LOAN_UNSECURED",
+      "transactionType": null,
+      "employmentTypeCode": "self-employed-business",
+      "lifecycleStatus": "requirement_captured"
+    }
+  ],
+  "workbench": {
+    "stillLoading": true,
+    "loaded": true,
+    "incomingVisible": true,
+    "emptyOrRows": true,
+    "leadCountHint": []
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "results": [
+    {
+      "id": "C1_LOGIN",
+      "ok": true,
+      "note": "signed in"
+    },
+    {
+      "id": "PL_C1_CENTER",
+      "ok": true,
+      "note": "Document Center loaded"
+    },
+    {
+      "id": "PL_C1_AMOUNT",
+      "ok": true,
+      "note": "amount visible"
+    },
+    {
+      "id": "PL_C1_UPLOAD",
+      "ok": true,
+      "note": "uploaded file visible"
+    }
+  ],
+  "mapping": {
+    "productCode": "PERSONAL_LOAN",
+    "employmentTypeCode": "salaried",
+    "borrowerLegalConstitution": null,
+    "borrowerAgeYears": 35,
+    "requestedAmountSet": true
+  }
+}

@@ -1,0 +1,215 @@
+{
+  "missingDocuments": [
+    "GST Returns: Would allow validation of reported turnover against GST-reported sales once extraction is available.",
+    "Additional Financial Year / Statements: Would allow a stronger revenue and profitability trend analysis once statement extraction is available.",
+    "ITR: Would allow cross-checking of reported income against tax filings once extraction is available."
+  ],
+  "dataInconsistencies": [],
+  "unsupportedFinancialConclusions": [
+    "FOIR, DSCR, and LTV were not calculated by a governed ratio engine and must not be stated as computed ratios."
+  ],
+  "mandatoryVerificationRequirements": [
+    "Verify borrower identity and KYC against original documents.",
+    "Verify income figures against the source documents cited in the internal evidence trail.",
+    "Verify declared obligations and EMI amounts against statements or sanction letters.",
+    "Verify property title, valuation, and security enforceability where a secured facility is proposed."
+  ],
+  "creditConcerns": [],
+  "recommendedNextActions": [
+    "Review the lender-facing proposal against source documents.",
+    "Collect or confirm: GST Returns",
+    "Collect or confirm: Additional Financial Year / Statements",
+    "Collect or confirm: ITR",
+    "Approve only after employee review. Lender submission remains a separate confirmed action."
+  ],
+  "sourceEvidence": [
+    {
+      "label": "Bank Name",
+      "value": "HDFC Bank",
+      "source": "Document verified · Bank statement"
+    },
+    {
+      "label": "Opening Balance",
+      "value": "125000.",
+      "source": "Document verified · Bank statement"
+    },
+    {
+      "label": "Closing Balance",
+      "value": "138000.",
+      "source": "Document verified · Bank statement"
+    },
+    {
+      "label": "Total Credits",
+      "value": "210000.",
+      "source": "Document verified · Bank statement"
+    },
+    {
+      "label": "Total Debits",
+      "value": "197000.",
+      "source": "Document verified · Bank statement"
+    },
+    {
+      "label": "Employer",
+      "value": "Isolated Cert Employer",
+      "source": "Document verified · Salary slip"
+    },
+    {
+      "label": "Gross Salary",
+      "value": "92000",
+      "source": "Document verified · Salary slip"
+    },
+    {
+      "label": "Net Salary",
+      "value": "84000",
+      "source": "Document verified · Salary slip"
+    },
+    {
+      "label": "Monthly Salary Credit",
+      "value": "92000",
+      "source": "Document verified · Salary slip"
+    },
+    {
+      "label": "Existing EMI",
+      "value": "15000",
+      "source": "Document verified · Salary slip"
+    },
+    {
+      "label": "Opportunity number",
+      "value": "OPP-2026-000034",
+      "source": "Employee entered · Opportunity Registry"
+    },
+    {
+      "label": "Borrower",
+      "value": "Isolated Context Applicant 1798225200862",
+      "source": "Customer declared · Opportunity Registry"
+    },
+    {
+      "label": "Product",
+      "value": "Personal Loan",
+      "source": "Customer declared · Opportunity Registry"
+    },
+    {
+      "label": "Required amount",
+      "value": "600000",
+      "source": "Customer declared · Opportunity Registry"
+    },
+    {
+      "label": "Requested tenure (months)",
+      "value": "240",
+      "source": "Customer declared · Opportunity Registry"
+    },
+    {
+      "label": "Employment type",
+      "value": "salaried",
+      "source": "Customer declared · Opportunity Registry"
+    },
+    {
+      "label": "City",
+      "value": "Pune",
+      "source": "Customer declared · Opportunity Registry"
+    },
+    {
+      "label": "State",
+      "value": "Maharashtra",
+      "source": "Customer declared · Opportunity Registry"
+    },
+    {
+      "label": "Borrower age (years)",
+      "value": "42",
+      "source": "Customer declared · Opportunity Registry"
+    },
+    {
+      "label": "Legal constitution",
+      "value": "individual",
+      "source": "Customer declared · Opportunity Registry"
+    },
+    {
+      "label": "Residency",
+      "value": "resident",
+      "source": "Customer declared · Opportunity Registry"
+    },
+    {
+      "label": "Monthly income",
+      "value": "92000",
+      "source": "Customer declared · Opportunity Registry"
+    },
+    {
+      "label": "Existing monthly obligations",
+      "value": "15000",
+      "source": "Customer declared · Opportunity Registry"
+    },
+    {
+      "label": "Transaction type",
+      "value": "fresh",
+      "source": "Customer declared · Opportunity Registry"
+    },
+    {
+      "label": "Approximate CIBIL",
+      "value": "750_799",
+      "source": "Customer declared · Opportunity Registry"
+    },
+    {
+      "label": "Transaction remarks",
+      "value": "Customer requested evening callback window for document pickup.",
+      "source": "Employee entered · Opportunity Registry"
+    },
+    {
+      "label": "City",
+      "value": "Pune",
+      "source": "Customer declared · Contact Registry"
+    },
+    {
+      "label": "State",
+      "value": "Maharashtra",
+      "source": "Customer declared · Contact Registry"
+    },
+    {
+      "label": "Address",
+      "value": "Baner, Pune",
+      "source": "Customer declared · Contact Registry"
+    },
+    {
+      "label": "Employment type",
+      "value": "salaried",
+      "source": "Customer declared · Contact Registry"
+    },
+    {
+      "label": "Employer",
+      "value": "Isolated Cert Employer",
+      "source": "Customer declared · Contact Registry"
+    },
+    {
+      "label": "Designation",
+      "value": "Assistant Manager",
+      "source": "Customer declared · Contact Registry"
+    },
+    {
+      "label": "Stated monthly income",
+      "value": "92000",
+      "source": "Employee entered · Credit Workbench"
+    },
+    {
+      "label": "Stated obligations",
+      "value": "15000",
+      "source": "Employee entered · Credit Workbench"
+    },
+    {
+      "label": "Co-applicants / other participants",
+      "value": "co applicant · Isolated Context CoApplicant 1798225200862 · Spouse",
+      "source": "Employee entered · Opportunity Registry"
+    },
+    {
+      "label": "Bank statement",
+      "value": "content_read; readable characters 117",
+      "source": "doc:bank_statement"
+    },
+    {
+      "label": "Salary slip",
+      "value": "content_read; readable characters 132",
+      "source": "doc:salary_slip"
+    }
+  ],
+  "proposalReadiness": "ready_for_employee_review",
+  "readyForLenderSubmission": true,
+  "readinessSummary": "Proposal may proceed to employee review and approval. Lender submission still requires explicit confirmation."
+}

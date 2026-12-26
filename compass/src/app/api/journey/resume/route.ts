@@ -23,3 +23,20 @@ export async function GET(request: Request) {
     );
   }
 }
+
+export async function POST(request: Request) {
+  const blocked = rejectCrossOrigin(request);
+  if (blocked) return blocked;
+  const token = readToken(request);
+  if (!token) return NextResponse.json({ error: "Missing journey session" }, { status: 401 });
+  try {
+    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const data = await catalystOneGateway.resume(token, body);
+    return NextResponse.json(data);
+  } catch (error) {
+    return NextResponse.json(
+      { error: customerSafeError(error, "We could not restore your application.") },
+      { status: 503 },
+    );
+  }
+}

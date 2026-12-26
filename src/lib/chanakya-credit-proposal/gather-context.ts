@@ -28,6 +28,12 @@ import type { ChanakyaCreditIntelligenceContext } from "@/types/chanakya-credit-
 import { resolvePilotOrganizationId } from "@server/repositories/ecm/organization.repository";
 import { readDealProgrammeStamp } from "@/lib/product-programme-operations/deal-stamp";
 import { resolveOpportunityLoanPurpose } from "@/lib/enterprise-opportunity/resolve-loan-purpose";
+import {
+  detectEnterpriseSourceConflicts,
+  loadEnterpriseProposalSources,
+  type EnterpriseProposalContext,
+  type EnterpriseSourceConflict,
+} from "@/lib/credit-proposal-workspace/enterprise-proposal-context";
 
 function displayOrUnavailable(value: unknown): { text: string; available: boolean } {
   if (value == null) return { text: CHANAKYA_CREDIT_PROPOSAL_UNAVAILABLE, available: false };
@@ -40,6 +46,8 @@ export interface ChanakyaCreditProposalContextPack {
   opportunityId: string;
   opportunityNumber: string | null;
   productName: string;
+  productCode?: string | null;
+  lendingType?: string | null;
   loanAmount: number;
   borrowerName: string;
   employmentType: string | null;
@@ -52,6 +60,9 @@ export interface ChanakyaCreditProposalContextPack {
   /** User-provided RM note — never document evidence. */
   rmNote: string | null;
   stated: NonNullable<ChanakyaCreditProposalStreamRequest["stated"]>;
+  /** Captured Contact / Opportunity / Saarathi / Workbench facts with source class. */
+  enterpriseContext: EnterpriseProposalContext;
+  sourceConflicts: EnterpriseSourceConflict[];
   documents: Array<{
     name: string;
     status: string;
@@ -99,6 +110,21 @@ export async function gatherChanakyaCreditProposalContext(
 
   const productName =
     String(opp.productLabel || opp.productCode || "").trim() || "Not Specified";
+  const productCode =
+    typeof opp.productCode === "string" && opp.productCode.trim()
+      ? opp.productCode.trim()
+      : null;
+  const lendingType = (() => {
+    if (typeof opp.lendingType === "string" && opp.lendingType.trim()) {
+      return opp.lendingType.trim();
+    }
+    const ext = opp.lendingExtension;
+    if (ext && typeof ext === "object" && !Array.isArray(ext)) {
+      const value = (ext as Record<string, unknown>).lendingType;
+      if (typeof value === "string" && value.trim()) return value.trim();
+    }
+    return null;
+  })();
   const loanAmount =
     typeof opp.requestedAmount === "number" && Number.isFinite(opp.requestedAmount)
       ? opp.requestedAmount
@@ -106,7 +132,11 @@ export async function gatherChanakyaCreditProposalContext(
   const borrowerName =
     String(opp.primaryContactName || opp.companyName || "").trim() || "Not Specified";
   const purpose = resolveOpportunityLoanPurpose(opp);
-  const stated = input.stated ?? {};
+  const enterpriseContext = await loadEnterpriseProposalSources({
+    opportunity: opp,
+    requestStated: input.stated,
+  });
+  const stated = enterpriseContext.mergedStated;
   const rmNote =
     typeof input.rmNote === "string" && input.rmNote.trim()
       ? input.rmNote.trim()
@@ -164,21 +194,15 @@ export async function gatherChanakyaCreditProposalContext(
   push("opp.purpose", "transaction", "Purpose", purpose);
   push("opp.txnType", "transaction", "Transaction type", opp.transactionType);
   push("opp.rm", "transaction", "Relationship manager", opp.relationshipManagerName);
-
-  push("cw.income", "credit_workbench", "Stated monthly income", stated.statedIncomeMonthly);
-  push("cw.obligations", "credit_workbench", "Stated obligations", stated.statedObligations);
-  push("cw.turnover", "credit_workbench", "Stated turnover", stated.statedTurnover);
-  push("cw.vintage", "credit_workbench", "Stated business vintage", stated.statedBusinessVintage);
-  push("cw.nature", "credit_workbench", "Nature of business", stated.statedNatureOfBusiness);
-  push("cw.constitution", "credit_workbench", "Business constitution", stated.statedConstitution);
-  push("cw.propertyType", "credit_workbench", "Stated property type", stated.statedPropertyType);
-  push("cw.propertyValue", "credit_workbench", "Stated property value", stated.statedPropertyValue);
-  push(
-    "cw.propertyLocation",
-    "credit_workbench",
-    "Stated property location",
-    stated.statedPropertyLocation,
-  );
+  for (const fact of enterpriseContext.facts) {
+    if (fact.id.startsWith("opp.number") || fact.id.startsWith("opp.borrower")) continue;
+    push(
+      fact.id,
+      fact.sourceLabel === "Credit Workbench" ? "credit_workbench" : "transaction",
+      `${fact.label} (${fact.sourceLabel})`,
+      fact.value,
+    );
+  }
 
   if (rmNote) {
     evidence.push({
@@ -258,6 +282,19 @@ export async function gatherChanakyaCreditProposalContext(
     gaps.push("No transaction documents were found for this Opportunity.");
   }
 
+  const sourceConflicts = detectEnterpriseSourceConflicts({
+    facts: enterpriseContext.facts,
+    documentFacts: documentIntelligence.structuredFacts.map((fact) => ({
+      key: fact.key,
+      value: fact.value,
+      label: fact.label,
+      documentName: fact.provenance.displayName,
+    })),
+  });
+  for (const conflict of sourceConflicts) {
+    gaps.push(conflict.message);
+  }
+
   const readiness = deriveChanakyaProposalEvidenceReadiness({
     productName,
     loanAmount,
@@ -320,6 +357,17 @@ export async function gatherChanakyaCreditProposalContext(
   const nativeDocumentTextAvailable = readable > 0;
 
   const organizationId = await resolvePilotOrganizationId();
+  let persistedRequiredDocuments: string[] = [];
+  if (organizationId) {
+    const { loadPersistedOpportunityLod } = await import(
+      "@server/services/document-requests/opportunity-lod.service"
+    );
+    const persistedLod = await loadPersistedOpportunityLod({
+      organizationId,
+      opportunityId,
+    });
+    persistedRequiredDocuments = persistedLod?.items.map((item) => item.label) ?? [];
+  }
   const productLenderIntelligence = organizationId
     ? await projectProductLenderIntelligence({
         organizationId,
@@ -382,6 +430,8 @@ export async function gatherChanakyaCreditProposalContext(
     opportunityNumber:
       typeof opp.opportunityNumber === "string" ? opp.opportunityNumber : null,
     productName,
+    productCode,
+    lendingType,
     loanAmount,
     borrowerName,
     employmentType:
@@ -398,6 +448,8 @@ export async function gatherChanakyaCreditProposalContext(
     lenderName,
     rmNote,
     stated,
+    enterpriseContext,
+    sourceConflicts,
     documents,
     documentIntelligence,
     evidence,
@@ -410,16 +462,18 @@ export async function gatherChanakyaCreditProposalContext(
     creditIntelligence,
     programmeCitation: (() => {
       const stamp = readDealProgrammeStamp(opp.lendingExtension);
-      if (!stamp) return null;
+      if (!stamp && !persistedRequiredDocuments.length) return null;
       return {
-        lenderId: stamp.lenderId,
-        programmeId: stamp.programmeId,
-        programmeCode: stamp.programmeCode,
-        programmeVersion: stamp.programmeVersion,
-        roiRange: stamp.roiRange,
-        eligibilityBasis: stamp.eligibilityBasis,
-        requiredDocuments: stamp.requiredDocuments,
-        effectiveFrom: stamp.effectiveFrom,
+        lenderId: stamp?.lenderId ?? "",
+        programmeId: stamp?.programmeId ?? "",
+        programmeCode: stamp?.programmeCode ?? "",
+        programmeVersion: stamp?.programmeVersion ?? 0,
+        roiRange: stamp?.roiRange ?? null,
+        eligibilityBasis: stamp?.eligibilityBasis ?? "Enterprise Document Master",
+        requiredDocuments: persistedRequiredDocuments.length
+          ? persistedRequiredDocuments
+          : stamp?.requiredDocuments ?? [],
+        effectiveFrom: stamp?.effectiveFrom ?? null,
       };
     })(),
   };

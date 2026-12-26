@@ -47,6 +47,7 @@ import {
   mergeLoanPurposeIntoLendingExtension,
   resolveOpportunityLoanPurpose,
 } from "@/lib/enterprise-opportunity/resolve-loan-purpose";
+import { mergeCreditWorkbenchStatedIntoLendingExtension } from "@/lib/credit-proposal-workspace/workbench-stated";
 import { EcwLeftPanel, EcwSectionTabs } from "./ecw-left-panel";
 import { EcwDocumentCategories } from "./ecw-document-categories";
 import { EcwDocumentPreviewDrawer } from "./ecw-document-preview-drawer";
@@ -90,6 +91,7 @@ export function EnterpriseCreditWorkspace() {
   const [previewCategory, setPreviewCategory] = useState<string | undefined>();
   const [proposalOpen, setProposalOpen] = useState(false);
   const [rmNote, setRmNote] = useState("");
+  const proposalParam = searchParams.get("proposal");
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
@@ -122,6 +124,13 @@ export function EnterpriseCreditWorkspace() {
       ).trim(),
     [file, opportunityId],
   );
+
+  useEffect(() => {
+    if (proposalParam === "1" && resolvedOpportunityId) {
+      setProposalOpen(true);
+      setSection("proposal");
+    }
+  }, [proposalParam, resolvedOpportunityId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -320,9 +329,12 @@ export function EnterpriseCreditWorkspace() {
           saveStatedDraft(file.id, stated);
           if (resolvedOpportunityId && opportunityRecord) {
             await enterpriseOpportunityApiClient.updateOpportunity(resolvedOpportunityId, {
-              lendingExtension: mergeLoanPurposeIntoLendingExtension(
-                opportunityRecord.lendingExtension,
-                loanPurpose,
+              lendingExtension: mergeCreditWorkbenchStatedIntoLendingExtension(
+                mergeLoanPurposeIntoLendingExtension(
+                  opportunityRecord.lendingExtension,
+                  loanPurpose,
+                ),
+                stated,
               ),
               rowVersion: opportunityRecord.rowVersion,
             });

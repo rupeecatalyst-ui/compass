@@ -6,8 +6,8 @@ export const personalLoanLanding = {
     subheadline:
       "Answer a few quick questions and we'll build your personalised Personal Loan Strategy and match you with suitable lenders.",
     valueProps: ["Fast. Simple. Flexible.", "Smart lender selection", "A calm path from intent to approval"],
-    primaryCta: "Discover My Strategy",
-    primaryCtaShort: "Discover Strategy",
+    primaryCta: "Let's Begin",
+    primaryCtaShort: "Let's Begin",
     secondaryCta: "Talk To Us",
     badge: "Fast & flexible",
   },
@@ -82,6 +82,6 @@ export const personalLoanLanding = {
   finalCta: {
     headline: "Want a faster Personal Loan conversation?",
     subheadline: "No long forms. Just a few quick questions with Sarathi.",
-    cta: "Discover My Strategy",
+    cta: "Let's Begin",
   },
 } as const;

@@ -269,12 +269,12 @@ export function OpportunityDealRegistry({
                   patchFilters({ scope: v as DealRegistryFilters["scope"] })
                 }
               >
-                <SelectTrigger className={cn(selectClass, "w-[110px]")} aria-label="Scope">
+                <SelectTrigger className={cn(selectClass, "w-[168px]")} aria-label="Scope">
                   <SelectValue placeholder="Scope" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="my_deals">My Deals</SelectItem>
-                  <SelectItem value="my_team">My Team</SelectItem>
+                  <SelectItem value="my_deals">My Assigned Deals</SelectItem>
+                  <SelectItem value="my_team">My Team Deals</SelectItem>
                   <SelectItem value="all">All</SelectItem>
                 </SelectContent>
               </Select>

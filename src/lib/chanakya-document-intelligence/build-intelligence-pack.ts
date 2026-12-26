@@ -224,7 +224,7 @@ export async function buildChanakyaDocumentIntelligencePack(input: {
           method = "ocr";
           limitation = wire.ocrConfigured
             ? "PDF produced no text layer — OCR provider chain will be attempted."
-            : `${CHANAKYA_OCR_PROVIDER_NOT_CONFIGURED} — OCR credentials absent (AZURE_DOCUMENT_INTELLIGENCE_* or DOCUMENT_VISION_API_KEY / OPENAI_API_KEY). PDF has no usable text layer.`;
+            : `${CHANAKYA_OCR_PROVIDER_NOT_CONFIGURED} — OCR credentials absent (AZURE_DOCUMENT_INTELLIGENCE_* or DOCUMENT_VISION_API_KEY / OPENAI_API_KEY / CHANAKYA_CONVERSATION_API_KEY). PDF has no usable text layer.`;
         } else if (!extracted.quality.usable) {
           status = "unreadable_content";
           method = "pdf_text_layer";
@@ -421,7 +421,7 @@ export async function buildChanakyaDocumentIntelligencePack(input: {
   ];
   if (!wire.ocrConfigured && !isDeterministicMockOcrPort(ocrPort)) {
     limitations.push(
-      `${CHANAKYA_OCR_PROVIDER_NOT_CONFIGURED} — AZURE_DOCUMENT_INTELLIGENCE_* or DOCUMENT_VISION_API_KEY / OPENAI_API_KEY absent.`,
+      `${CHANAKYA_OCR_PROVIDER_NOT_CONFIGURED} — AZURE_DOCUMENT_INTELLIGENCE_* or DOCUMENT_VISION_API_KEY / OPENAI_API_KEY / CHANAKYA_CONVERSATION_API_KEY absent.`,
     );
   }
   if (ocrRejectedQuality > 0) {

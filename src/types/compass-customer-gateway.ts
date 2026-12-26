@@ -23,7 +23,7 @@ export type CompassJourneyFieldDef = {
   helpText?: string;
   fieldType: CompassJourneyFieldType;
   required: boolean;
-  options?: { value: string; label: string; exclusive?: boolean; applicableFacilityTypes?: string[] }[];
+  options?: { value: string; label: string; parentId?: string; exclusive?: boolean; applicableFacilityTypes?: string[] }[];
   selection?: "single" | "multiple";
   visibleWhen?: { op: string; fieldId?: string; value?: string | number | boolean; conditions?: unknown[] };
   requiredWhen?: { op: string; fieldId?: string; value?: string | number | boolean; conditions?: unknown[] };
@@ -99,6 +99,15 @@ export type CompassJourneyStartRequest = {
   consentAccepted?: boolean;
   otpVerificationToken?: string;
   campaignToken?: string;
+  utmSource?: string;
+  utmMedium?: string;
+  utmCampaign?: string;
+  utmContent?: string;
+  utmTerm?: string;
+  gclid?: string;
+  fbclid?: string;
+  landingPath?: string;
+  entryPath?: string;
 };
 
 export type CompassJourneyStartResponse = {
@@ -217,6 +226,7 @@ export type CompassLodDto = {
   completionPercent: number;
   mandatoryPending: number;
   dtoSource: "enterprise_compass_lod";
+  warning?: string | null;
 };
 
 export type CompassAssessmentOutcome =

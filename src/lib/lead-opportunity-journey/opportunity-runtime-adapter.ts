@@ -169,7 +169,14 @@ export function projectOpportunityToRuntimeCase(
       : "";
   // Opportunity has no lendingType column — SSOT is lendingExtension.lendingType when captured.
   // BAT #12 — Loan Structure participants from lendingExtension.participants (canonical model).
-  const participants = resolveOpportunityLoanStructureParticipants(opp, resolved);
+  const capturedConstitution = opp.borrowerLegalConstitution?.trim() || "";
+  const participants = resolveOpportunityLoanStructureParticipants(opp, resolved).map((participant) =>
+    capturedConstitution &&
+    participant.entityType === "company" &&
+    !participant.constitution?.trim()
+      ? { ...participant, constitution: capturedConstitution }
+      : participant,
+  );
 
   const priorityRaw = opp.priority?.trim() || "";
   const stageRaw = opp.requirementStage?.trim() || "";
@@ -233,6 +240,10 @@ export function projectOpportunityToRuntimeCase(
     isUrgent: false,
     isDelayed: false,
     participants,
+    // CAD-2026-001 — constitution only when captured on Opportunity Registry
+    ...(capturedConstitution
+      ? { businessDetails: { constitution: capturedConstitution } }
+      : {}),
   };
 
   cacheOpportunityRecord(opp);

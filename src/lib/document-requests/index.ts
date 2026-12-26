@@ -49,6 +49,8 @@ export {
   hydrateDocumentRequestStateFromServer,
   refreshDocumentRequestFromRegistry,
   generateAndPersistLod,
+  generateAndPersistLodAuthoritative,
+  hydrateOpportunityLodFromServer,
   getActiveLodVersion,
   createOrRegenerateUploadSession,
   revokeUploadSession,

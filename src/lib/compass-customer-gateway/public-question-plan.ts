@@ -31,9 +31,20 @@ export type PublicQuestionField = {
 export type PublicAnswerValue = string | number | boolean | null | undefined;
 
 export type PublicFieldCondition = {
-  op: "equals" | "contains" | "and" | "or";
+  op:
+    | "equals"
+    | "not_equals"
+    | "contains"
+    | "and"
+    | "or"
+    | "gt"
+    | "gte"
+    | "lt"
+    | "lte"
+    | "answered"
+    | "not_answered";
   fieldId?: string;
-  value?: string;
+  value?: string | number | boolean;
   conditions?: PublicFieldCondition[];
 };
 
@@ -42,15 +53,29 @@ function conditionMatches(
   answers: Record<string, PublicAnswerValue>,
 ): boolean {
   if (!condition) return true;
-  if (condition.op === "equals") return answerText(answers[condition.fieldId ?? ""]) === String(condition.value ?? "");
-  if (condition.op === "contains") {
-    return answerText(answers[condition.fieldId ?? ""])
-      .split(",")
-      .map((part) => part.trim())
-      .includes(String(condition.value ?? ""));
-  }
   if (condition.op === "and") return (condition.conditions ?? []).every((child) => conditionMatches(child, answers));
   if (condition.op === "or") return (condition.conditions ?? []).some((child) => conditionMatches(child, answers));
+  const current = answerText(answers[condition.fieldId ?? ""]);
+  const present = current !== "";
+  if (condition.op === "answered") return present;
+  if (condition.op === "not_answered") return !present;
+  if (!present && condition.op !== "not_equals") return false;
+  const expected = condition.value == null ? "" : String(condition.value);
+  if (condition.op === "equals") return current === expected;
+  if (condition.op === "not_equals") return current !== expected;
+  if (condition.op === "contains") {
+    return current
+      .split(",")
+      .map((part) => part.trim())
+      .includes(expected);
+  }
+  const leftNumber = Number(current);
+  const rightNumber = Number(expected);
+  if (!Number.isFinite(leftNumber) || !Number.isFinite(rightNumber)) return false;
+  if (condition.op === "gt") return leftNumber > rightNumber;
+  if (condition.op === "gte") return leftNumber >= rightNumber;
+  if (condition.op === "lt") return leftNumber < rightNumber;
+  if (condition.op === "lte") return leftNumber <= rightNumber;
   return false;
 }
 

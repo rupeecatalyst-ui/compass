@@ -8,6 +8,7 @@ import {
   CHANAKYA_DOCUMENT_VISION_ENV_KEYS,
   CHANAKYA_DOCUMENT_VISION_MODEL_ENV,
 } from "@/constants/chanakya-document-intelligence";
+import { CHANAKYA_CONVERSATION_DEFAULT_MODEL } from "@/constants/chanakya-conversation-intelligence";
 
 export function resolveDocumentVisionApiKey(): string | null {
   for (const key of CHANAKYA_DOCUMENT_VISION_ENV_KEYS) {
@@ -29,8 +30,16 @@ export function resolveDocumentVisionBaseUrl(): string {
 }
 
 export function resolveDocumentVisionModel(): string {
-  return (
-    process.env[CHANAKYA_DOCUMENT_VISION_MODEL_ENV]?.trim() ||
-    CHANAKYA_DOCUMENT_VISION_DEFAULT_MODEL
+  const explicit = process.env[CHANAKYA_DOCUMENT_VISION_MODEL_ENV]?.trim();
+  if (explicit) return explicit;
+  const dedicatedVisionKey = Boolean(
+    process.env.DOCUMENT_VISION_API_KEY?.trim() || process.env.OPENAI_API_KEY?.trim(),
   );
+  if (!dedicatedVisionKey && process.env.CHANAKYA_CONVERSATION_API_KEY?.trim()) {
+    return (
+      process.env.CHANAKYA_CONVERSATION_MODEL?.trim() ||
+      CHANAKYA_CONVERSATION_DEFAULT_MODEL
+    );
+  }
+  return CHANAKYA_DOCUMENT_VISION_DEFAULT_MODEL;
 }

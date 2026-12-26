@@ -1,0 +1,81 @@
+{
+  "inventory": [
+    {
+      "control": "New Contact",
+      "intended": "Who are you adding|Tell me who you're adding",
+      "actual": "/contacts?create=1",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "New Deal",
+      "intended": "Start Loan Journey|Execution Hub",
+      "actual": "/loan-journey?entry=dashboard",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Open Tasks",
+      "intended": "Pending",
+      "actual": "/tasks?bucket=pending",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "My Deals",
+      "intended": "My Deals",
+      "actual": "/my-deals?scope=my_deals",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Documents",
+      "intended": "Document Workspace",
+      "actual": "/document-workspace",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Date filter",
+      "intended": "Reload Digital and Offline counts",
+      "actual": "Counts refreshed",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Week filter",
+      "intended": "Reload Digital and Offline counts",
+      "actual": "Counts refreshed",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Month filter",
+      "intended": "Reload Digital and Offline counts",
+      "actual": "Counts refreshed",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Custom filter",
+      "intended": "Reload Digital and Offline counts",
+      "actual": "Counts refreshed",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Digital Leads drawer",
+      "intended": "Show Assigned Team Member / Unassigned",
+      "actual": "banker=0",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Offline Leads drawer",
+      "intended": "Show Assigned Team Member / Unassigned",
+      "actual": "banker=0",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    }
+  ]
+}

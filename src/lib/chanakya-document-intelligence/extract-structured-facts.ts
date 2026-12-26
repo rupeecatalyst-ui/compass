@@ -252,6 +252,60 @@ const ITR_DEFS: FactDef[] = [
   },
 ];
 
+const SALARY_DEFS: FactDef[] = [
+  {
+    key: "employer_name",
+    label: "Employer",
+    section: "Salary / Employment",
+    patterns: [
+      /(?:employer(?:\s*name)?|company name)[\s:\-]+([A-Za-z][A-Za-z0-9 &'-]{2,60}?)(?=\s*(?:[.\n]|$|monthly|gross|net|existing|emi|salary|form))/i,
+    ],
+  },
+  {
+    key: "gross_salary",
+    label: "Gross Salary",
+    section: "Salary / Employment",
+    patterns: [
+      /(?:gross(?:\s*(?:salary|pay|earnings))?|total earnings)[\s:\-]*(₹?\s*[\d,]+\.?\d*)/i,
+    ],
+  },
+  {
+    key: "net_salary",
+    label: "Net Salary",
+    section: "Salary / Employment",
+    patterns: [
+      /(?:net(?:\s*(?:salary|pay|amount))?|take[\s-]*home)[\s:\-]*(₹?\s*[\d,]+\.?\d*)/i,
+    ],
+  },
+  {
+    key: "monthly_salary_credit",
+    label: "Monthly Salary Credit",
+    section: "Salary / Employment",
+    patterns: [
+      /(?:monthly salary(?:\s*credit)?|salary credit)[\s:\-]*(₹?\s*[\d,]+\.?\d*)/i,
+    ],
+  },
+];
+
+const OBLIGATION_DEFS: FactDef[] = [
+  {
+    key: "existing_emi",
+    label: "Existing EMI",
+    section: "Obligations",
+    patterns: [
+      /(?:existing emi|monthly emi|emi(?:\s*amount)?)[\s:\-]*(₹?\s*[\d,]+\.?\d*)/i,
+    ],
+  },
+  {
+    key: "outstanding_principal",
+    label: "Outstanding Principal",
+    section: "Obligations",
+    patterns: [
+      /(?:outstanding(?:\s*(?:principal|loan|balance))?)[\s:\-]*(₹?\s*[\d,]+\.?\d*)/i,
+    ],
+  },
+];
+
 const AUDITOR_DEFS: FactDef[] = [
   {
     key: "auditor_opinion",
@@ -291,7 +345,7 @@ function isPlausibleExtractedValue(key: string, value: string): boolean {
   if (/^[,.\-\s₹RsINR]+$/i.test(v)) return false;
   // Non-amount keys (names, periods, opinions, GSTIN)
   if (
-    /gstin|taxpayer|period|assessment|opinion|statement_period|gst_period/.test(
+    /gstin|taxpayer|period|assessment|opinion|statement_period|gst_period|employer/.test(
       key,
     )
   ) {
@@ -319,7 +373,7 @@ function extractByDefs(
     for (const pattern of def.patterns) {
       const m = text.match(pattern);
       if (!m?.[1]) continue;
-      const value = m[1].replace(/\s+/g, " ").trim();
+      const value = m[1].replace(/\s+/g, " ").trim().replace(/[.,;:]+$/, "");
       if (!isPlausibleExtractedValue(def.key, value)) continue;
       out.push({
         id: `${provenanceBase.documentId}:${def.key}`,
@@ -392,6 +446,10 @@ export function extractStructuredFactsFromText(input: {
   const looksGst = /\bgst\b|\bgstr\b|goods and services tax|gstin/.test(lower);
   const looksItr =
     /income tax return|\bitr[\s-]*[uv]\b|assessment year|assessee/.test(lower);
+  const looksSalary =
+    /salary slip|payslip|net pay|gross salary|monthly salary|form\s*16|salary credit/.test(lower);
+  const looksObligation =
+    /existing emi|monthly emi|\bemi\b|outstanding principal|loan statement/.test(lower);
 
   // 012 — evidence-first table extraction for financial statements and GST returns.
   if (looksFinancial) {
@@ -404,9 +462,31 @@ export function extractStructuredFactsFromText(input: {
     facts.push(...extractBankStatementFacts({ text, provenance: base }));
   }
 
+  // Table extractors remain primary. Labelled-value regex fills keys they did not extract
+  // (for example a one-line P&L or GST note that is not a full statement layout).
+  const extractedKeys = new Set(facts.map((fact) => fact.key));
+  if (looksFinancial) {
+    for (const fact of extractByDefs(text, PNL_DEFS, base)) {
+      if (!extractedKeys.has(fact.key)) {
+        facts.push(fact);
+        extractedKeys.add(fact.key);
+      }
+    }
+  }
+  if (looksGst) {
+    for (const fact of extractByDefs(text, GST_DEFS, base)) {
+      if (!extractedKeys.has(fact.key)) {
+        facts.push(fact);
+        extractedKeys.add(fact.key);
+      }
+    }
+  }
+
   // Legacy regex only where table extractors are not the primary path.
   if (looksAuditor) facts.push(...extractByDefs(text, AUDITOR_DEFS, base));
   if (looksItr) facts.push(...extractByDefs(text, ITR_DEFS, base));
+  if (looksSalary) facts.push(...extractByDefs(text, SALARY_DEFS, base));
+  if (looksObligation) facts.push(...extractByDefs(text, OBLIGATION_DEFS, base));
 
   // Deduplicate by key + period (table facts win over regex when both present).
   const seen = new Map<string, ChanakyaDocumentExtractedFact>();

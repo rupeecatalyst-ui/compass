@@ -1,18 +1,22 @@
-import type { CompassJourneyConfig, CompassJourneyConfigField } from "@/lib/journey-config";
+import {
+  governedConditionMatches,
+  governedFieldVisible,
+  type CompassJourneyConfig,
+  type CompassJourneyConfigField,
+} from "@/lib/journey-config";
 import { isGovernedMonetaryField } from "@/lib/governed-monetary-answer";
 
 /** Published stages rendered by the configured-question screen. */
 const CONFIGURED_STAGE_IDS = new Set(["application", "recommendation", "questions", "companyName"]);
 
 function visible(field: CompassJourneyConfigField, answers: Record<string, string>): boolean {
-  if (!field.visibleWhenField) return true;
-  const current = answers[field.visibleWhenField] ?? "";
-  return (field.visibleWhenValues ?? []).includes(current);
+  return governedFieldVisible(field, answers);
 }
 
 function required(field: CompassJourneyConfigField, answers: Record<string, string>): boolean {
   if (!visible(field, answers)) return false;
   if (field.notRequiredWhenFilled?.some((key) => (answers[key] ?? "").trim())) return false;
+  if (field.requiredWhen) return governedConditionMatches(field.requiredWhen, answers);
   if (field.requiredWhenField) {
     return (field.requiredWhenValues ?? []).includes(answers[field.requiredWhenField] ?? "");
   }
@@ -63,6 +67,7 @@ export function configuredStageHasRemainingQuestion(
       openFieldIds?.has(item.fieldId) ||
       required(item, bag) ||
       Boolean(item.visibleWhenField) ||
+      Boolean(item.visibleWhen) ||
       (monetary && isGovernedMonetaryField(item.fieldId))
     );
   });

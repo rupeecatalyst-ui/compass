@@ -1,0 +1,40 @@
+{
+  "results": [
+    {
+      "id": "COMPASS_API_LOD_PAN",
+      "ok": true,
+      "note": "status=200 count=9"
+    },
+    {
+      "id": "COMPASS_UI_LENDERS",
+      "ok": true,
+      "note": "lenders step reached"
+    },
+    {
+      "id": "COMPASS_UI_DOCUMENTS_HEADING",
+      "ok": true,
+      "note": "heading=true lodGets=200,200 review=false"
+    },
+    {
+      "id": "COMPASS_UI_DOCUMENTS_PAN",
+      "ok": true,
+      "note": "PAN listed on COMPASS documents step"
+    },
+    {
+      "id": "COMPASS_UI_UPLOAD_CONTROL",
+      "ok": true,
+      "note": "upload control rendered"
+    },
+    {
+      "id": "COMPASS_UI_NO_PROPERTY_ON_PL",
+      "ok": true,
+      "note": "Personal Loan documents omit property ownership"
+    },
+    {
+      "id": "COMPASS_UI_MOBILE_DOCUMENTS",
+      "ok": true,
+      "note": "mobile documents checklist visible"
+    }
+  ],
+  "failed": 0
+}

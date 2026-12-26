@@ -1,0 +1,60 @@
+{
+  "capturedAt": "2026-12-24T20:31:05.696Z",
+  "createAttempts": [],
+  "products": [
+    {
+      "productCode": "HOME_LOAN",
+      "opportunityNumber": "OPP-LAD-UNKNOWN-TODAY",
+      "opportunityProductCode": "HOME_LOAN",
+      "createdForBat": false
+    },
+    {
+      "productCode": "HOME_LOAN_BT",
+      "opportunityNumber": null,
+      "opportunityProductCode": null,
+      "createdForBat": false
+    },
+    {
+      "productCode": "PERSONAL_LOAN",
+      "opportunityNumber": null,
+      "opportunityProductCode": null,
+      "createdForBat": false
+    },
+    {
+      "productCode": "LAP",
+      "opportunityNumber": null,
+      "opportunityProductCode": null,
+      "createdForBat": false
+    },
+    {
+      "productCode": "BUSINESS_LOAN_UNSECURED",
+      "opportunityNumber": null,
+      "opportunityProductCode": null,
+      "createdForBat": false
+    }
+  ],
+  "homeLoanDocumentCenter": {
+    "overlayCard": false,
+    "programmeCodes": [],
+    "homeLoanChecklist": true,
+    "productVisible": true
+  },
+  "recommendation": {
+    "stillLoading": false,
+    "programmeCodes": [],
+    "citesUnsecured": false,
+    "mentionsHomeLoan": true
+  },
+  "life": {
+    "urlPath": "/credit-workbench",
+    "programmeCodes": [],
+    "citesUnsecured": false,
+    "mentionsHomeLoan": true
+  },
+  "homeDetail": {
+    "status": 200,
+    "contactPresent": false,
+    "productCode": "HOME_LOAN",
+    "stamp": null
+  }
+}

@@ -1,0 +1,285 @@
+{
+  "inventory": [
+    {
+      "control": "Dashboard hash links",
+      "intended": "No placeholder href=#",
+      "actual": "hashLinks=0",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "New Contact",
+      "intended": "Open existing enterprise workflow",
+      "actual": "/contacts?create=1",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "New Deal",
+      "intended": "Open existing enterprise workflow",
+      "actual": "/loan-journey?entry=dashboard",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Open Tasks",
+      "intended": "Open existing enterprise workflow",
+      "actual": "/tasks?bucket=pending",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "My Deals",
+      "intended": "Open existing enterprise workflow",
+      "actual": "/my-deals?scope=my_deals",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Documents",
+      "intended": "Open existing enterprise workflow",
+      "actual": "/document-workspace",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Date filter",
+      "intended": "Reload Digital and Offline counts",
+      "actual": "Counts resolved",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Week filter",
+      "intended": "Reload Digital and Offline counts",
+      "actual": "Counts resolved",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Month filter",
+      "intended": "Reload Digital and Offline counts",
+      "actual": "Counts resolved",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Custom filter",
+      "intended": "Reload Digital and Offline counts",
+      "actual": "Counts resolved",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Digital drawer assignment label",
+      "intended": "Assigned Team Member / Unassigned",
+      "actual": "banker=0 assigned=86",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Digital drawer open",
+      "intended": "Open the selected lead or Opportunity",
+      "actual": "/lead-information?opportunityId=cmy1jdp4z002dtxfsn8jzyf54",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Offline drawer assignment label",
+      "intended": "Assigned Team Member / Unassigned",
+      "actual": "banker=0 assigned=5",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Dashboard in-page links",
+      "intended": "Every visible link has a real destination",
+      "actual": "links=24",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "All Digital Leads",
+      "intended": "Filter incoming list",
+      "actual": "Present",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Show filters",
+      "intended": "Reveal compact advanced filters",
+      "actual": "Present",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Overview",
+      "intended": "Show lead overview",
+      "actual": "Present",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Conversation",
+      "intended": "Show Saarathi / customer conversation",
+      "actual": "Present",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Fitness Check",
+      "intended": "Show fitness check",
+      "actual": "Present",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Journey Details",
+      "intended": "Show journey details",
+      "actual": "Present",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Activity",
+      "intended": "Show recorded activity history",
+      "actual": "Present",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Record activity",
+      "intended": "Save customer interaction",
+      "actual": "Present",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Record notes",
+      "intended": "Save discussion notes",
+      "actual": "Present",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Schedule follow-up",
+      "intended": "Create follow-up task",
+      "actual": "Present",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Assign Team Member",
+      "intended": "Assign authorised employee",
+      "actual": "Present",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "In Progress",
+      "intended": "Mark lead in progress",
+      "actual": "Present",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Place on hold",
+      "intended": "Place lead on hold",
+      "actual": "Present",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Drop lead",
+      "intended": "Open governed drop confirmation",
+      "actual": "Present",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Create Opportunity",
+      "intended": "Open governed conversion confirmation",
+      "actual": "Present",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Open Customer 360",
+      "intended": "Open linked Contact workspace",
+      "actual": "Present",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Collapse Case Actions",
+      "intended": "Collapse Case Actions panel",
+      "actual": "Present",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Select Team Member",
+      "intended": "Assignment dropdown placeholder",
+      "actual": "options=1",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Assigned Team Member filter",
+      "intended": "Filter incoming leads by employee",
+      "actual": "options=1",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Overview tab",
+      "intended": "Open Overview in Customer Intelligence",
+      "actual": "Clicked",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Conversation tab",
+      "intended": "Open Conversation in Customer Intelligence",
+      "actual": "Clicked",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Conversation panel",
+      "intended": "Show conversation for the selected customer",
+      "actual": "panel=1",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Fitness Check tab",
+      "intended": "Open Fitness Check in Customer Intelligence",
+      "actual": "Clicked",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Journey Details tab",
+      "intended": "Open Journey Details in Customer Intelligence",
+      "actual": "Clicked",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Activity tab",
+      "intended": "Open Activity in Customer Intelligence",
+      "actual": "Clicked",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    },
+    {
+      "control": "Collapse Case Actions",
+      "intended": "Collapse the Case Actions panel",
+      "actual": "collapsedAffordance=3",
+      "persistenceVerified": "n/a",
+      "bat": "Pass"
+    }
+  ],
+  "failed": 0
+}

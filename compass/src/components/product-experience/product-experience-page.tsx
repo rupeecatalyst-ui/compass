@@ -15,6 +15,12 @@ import type { ProductId } from "@/config/product-moods";
 import type { FloatingInsightCardProps } from "@/components/homepage/floating-insight-card";
 import type { LucideIcon } from "lucide-react";
 
+const GOVERNED_LAUNCH_PRODUCTS = new Set<ProductId>([
+  "personal-loan",
+  "loan-against-property",
+  "business-loan",
+]);
+
 function saarathiContextForProduct(productId: ProductId): SaarathiContext {
   if (productId === "construction-finance") return "home";
   return productId;
@@ -53,7 +59,9 @@ export function ProductExperiencePage({
       <ProductMetricsSection landing={landing} />
       <ProductWhySection landing={landing} />
       <ProductQuestionsSection landing={landing} />
-      <ProductConversationSection conversation={conversation} />
+      {GOVERNED_LAUNCH_PRODUCTS.has(productId) ? null : (
+        <ProductConversationSection conversation={conversation} />
+      )}
       <ProductFinalCtaSection landing={landing} productId={productId} />
     </ProductExperienceTheme>
   );

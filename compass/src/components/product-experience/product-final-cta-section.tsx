@@ -4,6 +4,7 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { SectionReveal } from "@/components/homepage/shared/section-reveal";
+import { DiscoverLaunchAnchor } from "@/components/product-experience/discover-launch-anchor";
 import { useDiscoverClick } from "@/components/product-experience/use-discover-click";
 import { Button } from "@/components/ui/button";
 import type { ProductLandingConfig } from "@/config/product-experience-types";
@@ -40,10 +41,10 @@ export function ProductFinalCtaSection({ landing, productId }: ProductFinalCtaSe
           <p className="mx-auto mt-4 max-w-lg text-muted-foreground sm:text-lg">{finalCta.subheadline}</p>
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Button size="lg" className="h-12 px-8" asChild>
-              <a href="?discovery=launch" onClick={onDiscoverClick}>
+              <DiscoverLaunchAnchor onClick={onDiscoverClick}>
                 {finalCta.cta}
                 <ArrowRight className="h-4 w-4" />
-              </a>
+              </DiscoverLaunchAnchor>
             </Button>
             <Button size="lg" variant="outline" className="h-12 bg-transparent" asChild>
               <Link href={ROUTES.CONTACT}>Talk To Us</Link>

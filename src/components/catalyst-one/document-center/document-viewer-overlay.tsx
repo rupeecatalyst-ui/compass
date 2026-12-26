@@ -18,8 +18,10 @@ import {
   canPreviewDocument,
   createBlobObjectUrl,
   downloadDocumentFromRegistry,
+  getDocumentPreviewUrl,
   getDocumentRegistryRecord,
 } from "@/lib/document-registry";
+import { revokeDocumentObjectUrl } from "@/lib/document-registry/blob-store";
 import { reasonForDocument } from "@/lib/document-center/versions";
 import type { DocumentCenterVersion } from "@/lib/document-center/versions";
 import { cn } from "@/lib/utils";
@@ -68,17 +70,21 @@ export function DocumentViewerOverlay({
     }
     let revoked: string | null = null;
     let cancelled = false;
-    void createBlobObjectUrl(version.blobId).then((url) => {
+    void (async () => {
+      const record = getDocumentRegistryRecord(version.registryRecordId);
+      const url = record
+        ? await getDocumentPreviewUrl(record, version.id)
+        : await createBlobObjectUrl(version.blobId);
       if (cancelled) {
-        if (url) URL.revokeObjectURL(url);
+        revokeDocumentObjectUrl(url);
         return;
       }
       revoked = url;
       setPreviewUrl(url);
-    });
+    })();
     return () => {
       cancelled = true;
-      if (revoked) URL.revokeObjectURL(revoked);
+      revokeDocumentObjectUrl(revoked);
     };
   }, [open, version?.blobId, version?.id]);
 

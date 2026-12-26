@@ -1,0 +1,63 @@
+FROM: connect@rupeecatalyst.com
+TO: [REDACTED]
+CC: [REDACTED]
+SUBJECT: Documents Required for Your Personal Loan Application
+
+1. Electricity Bill (Mandatory)
+2. Primary Bank Statement (Mandatory)
+3. Contract Letter (Mandatory)
+4. Form 16 (Optional)
+5. Other Bank Statement (Optional)
+6. PAN Card (Mandatory)
+7. Photograph (Optional)
+8. Salary Slips (last 3 months) (Mandatory)
+9. Signature (Optional)
+
+Dear Isolated PL
+
+Application Summary
+Loan Product: Personal Loan
+Borrower Type: salaried
+Business Constitution: Not Specified
+Opportunity Reference: OPP-2026-000188
+
+Thank you for choosing Rupee Catalyst.
+
+Based on your requirement, we have prepared your personalised List of Required Documents (LOD).
+
+----------------------------------------
+Preferred Submission Method
+
+Please upload your documents using the secure link below.
+
+[ Upload Documents Securely ]
+http://127.0.0.1:3011/apply/personal-loan
+
+This is the fastest and most secure way for us to process your application.
+
+----------------------------------------
+Alternative Submission Methods
+
+If convenient, you may also
+
+• Reply to this email with document attachments
+
+OR
+
+• Send your documents to your Relationship Manager through WhatsApp.
+
+Documents received through these channels will also be attached to your Opportunity after processing.
+
+----------------------------------------
+
+Thank you.
+
+Rupee Catalyst Connect
+Funding Growth. Building Wealth.
+https://www.rupeecatalyst.com
+Rupee Catalyst — Official operational communication. Corporate signature is centrally managed.
+
+Regards,
+
+COMPASS
+Rupee Catalyst

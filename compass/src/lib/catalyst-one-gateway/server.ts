@@ -11,6 +11,18 @@ type GatewayEnvelope<T> = {
   error?: { code?: string; message?: string };
 };
 
+export class CatalystOneGatewayError extends Error {
+  readonly status: number;
+  readonly code: string | undefined;
+
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.name = "CatalystOneGatewayError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
 function catalystBaseUrl(): string {
   return (
     process.env.CATALYST_ONE_API_URL?.trim() ||
@@ -52,7 +64,7 @@ async function callCatalystOne<T>(
     const message =
       payload?.error?.message ||
       `Catalyst One gateway request failed (${response.status}).`;
-    throw new Error(message);
+    throw new CatalystOneGatewayError(message, response.status, payload?.error?.code);
   }
   return payload.data;
 }
@@ -117,10 +129,11 @@ export const catalystOneGateway = {
       journeyToken,
     });
   },
-  resume(journeyToken: string) {
+  resume(journeyToken: string, body?: unknown) {
     return callCatalystOne("/api/compass/journey/resume", {
-      method: "GET",
+      method: body ? "POST" : "GET",
       journeyToken,
+      ...(body ? { body: JSON.stringify(body) } : {}),
     });
   },
   uploadDocuments(journeyToken: string, formData: FormData) {
@@ -163,10 +176,11 @@ export const catalystOneGateway = {
       body: JSON.stringify(body ?? {}),
     });
   },
-  resumeQuickCompare(sessionToken: string) {
+  resumeQuickCompare(sessionToken: string, body?: unknown) {
     return callCatalystOne("/api/compass/quick-compare/turn", {
-      method: "GET",
+      method: body ? "PATCH" : "GET",
       journeyToken: sessionToken,
+      ...(body ? { body: JSON.stringify(body) } : {}),
     });
   },
   assistQuickCompare(sessionToken: string, body: unknown) {

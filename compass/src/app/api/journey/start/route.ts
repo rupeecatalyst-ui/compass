@@ -19,6 +19,15 @@ function governedJourneyStartBody(raw: unknown): Record<string, unknown> {
       ? { otpVerificationToken: body.otpVerificationToken }
       : {}),
     ...(campaignToken ? { campaignToken } : {}),
+    ...(typeof body.utmSource === "string" && body.utmSource.trim() ? { utmSource: body.utmSource.trim() } : {}),
+    ...(typeof body.utmMedium === "string" && body.utmMedium.trim() ? { utmMedium: body.utmMedium.trim() } : {}),
+    ...(typeof body.utmCampaign === "string" && body.utmCampaign.trim() ? { utmCampaign: body.utmCampaign.trim() } : {}),
+    ...(typeof body.utmContent === "string" && body.utmContent.trim() ? { utmContent: body.utmContent.trim() } : {}),
+    ...(typeof body.utmTerm === "string" && body.utmTerm.trim() ? { utmTerm: body.utmTerm.trim() } : {}),
+    ...(typeof body.gclid === "string" && body.gclid.trim() ? { gclid: body.gclid.trim() } : {}),
+    ...(typeof body.fbclid === "string" && body.fbclid.trim() ? { fbclid: body.fbclid.trim() } : {}),
+    ...(typeof body.landingPath === "string" && body.landingPath.trim() ? { landingPath: body.landingPath.trim() } : {}),
+    ...(typeof body.entryPath === "string" && body.entryPath.trim() ? { entryPath: body.entryPath.trim() } : {}),
   };
 }
 

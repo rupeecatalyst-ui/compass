@@ -10,11 +10,15 @@ export function MissionControlSnapshotBanner({
   asOf,
   version,
   source,
+  stale,
+  recordScope,
   className,
 }: {
   asOf?: string | null;
   version?: string | null;
   source?: "certified_snapshot" | "awaiting_snapshot" | null;
+  stale?: boolean;
+  recordScope?: "isolated_certification" | "governed_records" | null;
   className?: string;
 }) {
   const when = asOf ? new Date(asOf) : null;
@@ -28,6 +32,12 @@ export function MissionControlSnapshotBanner({
   const timeLabel = when
     ? when.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
     : "—";
+  const scopeLabel =
+    recordScope === "isolated_certification"
+      ? "Isolated certification records · not production commercial operations"
+      : recordScope === "governed_records"
+        ? "Governed Catalyst One records"
+        : "Record scope unavailable";
 
   return (
     <div
@@ -48,11 +58,17 @@ export function MissionControlSnapshotBanner({
         <p className="text-[10px] text-amber-100/70">
           Analytics Refresh · Daily 02:00 AM (Asia/Kolkata) · Read-only precomputed datasets
         </p>
+        <p className="text-[10px] text-amber-100/70">{scopeLabel}</p>
+        <p className="text-[10px] text-amber-100/70">
+          Verified facts come from Opportunity, Deal, ETE and Radar SSOT. CHANAKYA insights are interpretations of those facts.
+        </p>
       </div>
       <p className="rounded-md border border-white/10 bg-black/20 px-2 py-1 text-[10px] font-medium text-zinc-200">
         {source === "awaiting_snapshot"
           ? "Snapshot pending — Administrator refresh required"
-          : "View only · Administrator refresh"}
+          : stale
+            ? "Snapshot stale — Administrator refresh required"
+            : "View only · Administrator refresh"}
       </p>
     </div>
   );

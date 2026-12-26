@@ -10,7 +10,12 @@ import {
 } from "@/constants/mission-control-enterprise-intelligence";
 import { opportunityBusinessSourceLabel } from "@/constants/opportunity-business-source";
 import { opportunityLifecycleLabel } from "@/constants/opportunity-lifecycle";
+import {
+  deriveNewOpportunityAttention,
+  summarizeAttention,
+} from "@/lib/user-home-dashboard/command-center/new-opportunity-attention";
 import type { EbiSnapshot } from "@/types/enterprise-business-intelligence";
+import type { MissionControlDigitalIntelligencePack } from "@/types/mission-control-digital-intelligence";
 import type {
   McEiChartCard,
   McEiNamedValue,
@@ -21,6 +26,7 @@ import type {
 export type McEiOpportunityLite = {
   id: string;
   lifecycleStatus?: string | null;
+  requirementStage?: string | null;
   sourceCode?: string | null;
   sourceWealthPartnerId?: string | null;
   sourceContactName?: string | null;
@@ -99,9 +105,21 @@ export function deriveMissionControlEnterpriseIntelligence(input: {
   opportunities: McEiOpportunityLite[];
   deals: McEiDealLite[];
   asOf?: string;
+  eteAvailable?: boolean;
+  digitalIntelligence?: MissionControlDigitalIntelligencePack;
 }): MissionControlEnterpriseIntelligencePack {
   const asOf = input.asOf ?? input.ebi.asOf ?? new Date().toISOString();
   const { ebi, opportunities, deals } = input;
+  const eteAvailable = input.eteAvailable !== false;
+  const taskValue = (value: number) => (eteAvailable ? String(value) : "Unavailable");
+  const attention = summarizeAttention(
+    opportunities.map((row) => ({
+      attention: deriveNewOpportunityAttention({
+        lifecycleStatus: row.lifecycleStatus,
+        requirementStage: row.requirementStage,
+      }),
+    })),
+  );
 
   const bySource = groupCount(
     opportunities.map((o) => opportunityBusinessSourceLabel(o.sourceCode)),
@@ -138,19 +156,22 @@ export function deriveMissionControlEnterpriseIntelligence(input: {
     value: s.count,
     secondary: s.value ?? 0,
   }));
+  const recordedExpected = deals.filter((d) => d.expectedRevenue != null);
+  const recordedReceived = deals.filter((d) => d.revenueReceived != null);
   const revenueByProduct = groupSum(
-    deals.map((d) => ({
+    recordedExpected.map((d) => ({
       key: d.productLabel || d.productCode || "Unknown",
-      value: Number(d.expectedRevenue ?? 0) || Number(d.requestedAmount ?? 0) || 0,
+      value: Number(d.expectedRevenue),
     })),
   );
   const revenueWaterfall: McEiNamedValue[] = [
     { name: "Pipeline", value: ebi.executive.pipelineValue },
-    { name: "Expected Revenue", value: ebi.executive.expectedRevenue },
-    {
-      name: "Received",
-      value: deals.reduce((s, d) => s + (Number(d.revenueReceived) || 0), 0),
-    },
+    ...(recordedExpected.length > 0
+      ? [{ name: "Expected Revenue", value: recordedExpected.reduce((s, d) => s + Number(d.expectedRevenue), 0) }]
+      : []),
+    ...(recordedReceived.length > 0
+      ? [{ name: "Received", value: recordedReceived.reduce((s, d) => s + Number(d.revenueReceived), 0) }]
+      : []),
   ];
   const byCustomer = groupCount(
     opportunities.map(
@@ -346,9 +367,7 @@ export function deriveMissionControlEnterpriseIntelligence(input: {
         id: "mkt-donut",
         title: "Marketing-Sourced Business",
         kind: "donut",
-        series: marketingSeries.length
-          ? marketingSeries
-          : [{ name: "No marketing-sourced Opportunities", value: 0 }],
+        series: marketingSeries,
         kpis: [
           {
             id: "mkt-count",
@@ -358,6 +377,83 @@ export function deriveMissionControlEnterpriseIntelligence(input: {
         ],
       }),
     ],
+    digital_acquisition: input.digitalIntelligence
+      ? [
+          card({
+            id: "digital-kpi",
+            title: "Digital Acquisition KPIs",
+            subtitle:
+              input.digitalIntelligence.recordScope === "isolated_certification"
+                ? "Isolated certification records — not commercial performance"
+                : "Captured digital enquiries from governed records",
+            kind: "kpi_strip",
+            series: [],
+            kpis: [
+              {
+                id: "digital-enquiries",
+                label: "Identified digital enquiries",
+                value: String(input.digitalIntelligence.identifiedEnquiries),
+              },
+              {
+                id: "digital-unidentified",
+                label: "Unidentified journey starts",
+                value: String(input.digitalIntelligence.unidentifiedJourneyStarts),
+              },
+              {
+                id: "digital-opps",
+                label: "Digital Opportunities",
+                value: String(input.digitalIntelligence.opportunitiesCreated),
+              },
+              {
+                id: "digital-unattended",
+                label: "Unassigned digital enquiries",
+                value: String(input.digitalIntelligence.unassigned),
+                tone: input.digitalIntelligence.unassigned > 0 ? "attention" : "neutral",
+              },
+              {
+                id: "digital-spend",
+                label: "Campaign spend / ROI",
+                value: "Unavailable",
+                hint: "No governed spend ledger is persisted",
+              },
+            ],
+          }),
+          card({
+            id: "digital-sources",
+            title: "Digital Sources",
+            kind: "donut",
+            series: input.digitalIntelligence.sources,
+          }),
+          card({
+            id: "digital-funnel",
+            title: "Digital Conversion Funnel",
+            kind: "funnel",
+            series: input.digitalIntelligence.conversionFunnel,
+          }),
+          card({
+            id: "digital-hourly",
+            title: "Hourly Enquiry Receipt",
+            subtitle: `Peak period: ${input.digitalIntelligence.peakHourLabel}`,
+            kind: "bar",
+            series: input.digitalIntelligence.hourly,
+          }),
+        ]
+      : [
+          card({
+            id: "digital-unavailable",
+            title: "Digital Acquisition Intelligence",
+            kind: "kpi_strip",
+            series: [],
+            kpis: [
+              {
+                id: "digital-missing",
+                label: "Digital intelligence",
+                value: "Unavailable",
+                hint: "Digital Lead / COMPASS compose was unavailable for this snapshot",
+              },
+            ],
+          }),
+        ],
     operational: [
       card({
         id: "ops-kpi",
@@ -368,13 +464,13 @@ export function deriveMissionControlEnterpriseIntelligence(input: {
           {
             id: "overdue",
             label: "Overdue Tasks",
-            value: String(ebi.operational.overdueTasks),
-            tone: ebi.operational.overdueTasks > 0 ? "attention" : "positive",
+            value: taskValue(ebi.operational.overdueTasks),
+            tone: eteAvailable && ebi.operational.overdueTasks > 0 ? "attention" : "positive",
           },
           {
             id: "today",
             label: "Due Today",
-            value: String(ebi.operational.tasksDueToday),
+            value: taskValue(ebi.operational.tasksDueToday),
           },
           {
             id: "docs",
@@ -385,10 +481,37 @@ export function deriveMissionControlEnterpriseIntelligence(input: {
           },
           {
             id: "inactive",
-            label: "Inactive ≥5d",
+            label: "Deal inactivity ≥5d",
             value: String(ebi.operational.inactiveOpportunities),
+            hint: "Radar idle days on active Deals, excluding Healthy Waiting",
+          },
+          {
+            id: "unattended",
+            label: "Unattended Opportunities",
+            value: String(attention.unattended),
+            hint: "Opportunity lifecycle still Dialogue or Draft",
+            tone: attention.unattended > 0 ? "attention" : "neutral",
+          },
+          {
+            id: "lender-action",
+            label: "Awaiting Lender Action",
+            value: String(ebi.operational.dealsAwaitingLenderAction),
           },
         ],
+      }),
+      card({
+        id: "ops-team",
+        title: "Employee Accountability",
+        subtitle: "Deal ownership and ETE workload from the certified snapshot",
+        kind: "bar",
+        series: ebi.team.members.map((member) => ({
+          name: member.name,
+          value: member.pendingWorkload,
+          secondary: member.overdueWork,
+        })),
+        emptyLabel: eteAvailable
+          ? "No employee workload recorded in this snapshot."
+          : "Enterprise Task Engine ledger unavailable for this snapshot.",
       }),
       card({
         id: "ops-health",
@@ -438,6 +561,8 @@ export function deriveMissionControlEnterpriseIntelligence(input: {
       "deriveBusinessHealthScore",
       "EnterpriseOpportunity",
       "EnterpriseDeal",
+      "Enterprise Task Engine",
+      "deriveNewOpportunityAttention",
     ],
   };
 }

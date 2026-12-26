@@ -168,6 +168,7 @@ const OCCUPATION_SEED: readonly EcmMasterOption[] = [
   { id: "sep-insurance-advisor", label: "Insurance Advisor", parentId: "self-employed-professional", sortOrder: 8 },
   { id: "sep-interior-designer", label: "Interior Designer", parentId: "self-employed-professional", sortOrder: 9 },
   { id: "sep-freelancer", label: "Freelancer", parentId: "self-employed-professional", sortOrder: 10 },
+  { id: "sep-engineer", label: "Engineer", parentId: "self-employed-professional", sortOrder: 11 },
   { id: "sep-other", label: "Other", parentId: "self-employed-professional", sortOrder: 99 },
 
   // Self-Employed Business
@@ -183,6 +184,8 @@ const OCCUPATION_SEED: readonly EcmMasterOption[] = [
   { id: "seb-wholesaler", label: "Wholesaler", parentId: "self-employed-business", sortOrder: 10 },
   { id: "seb-transporter", label: "Transporter", parentId: "self-employed-business", sortOrder: 11 },
   { id: "seb-contractor", label: "Contractor", parentId: "self-employed-business", sortOrder: 12 },
+  { id: "seb-consultant", label: "Consultant", parentId: "self-employed-business", sortOrder: 13 },
+  { id: "seb-agent", label: "Agent", parentId: "self-employed-business", sortOrder: 14 },
   { id: "seb-other", label: "Other", parentId: "self-employed-business", sortOrder: 99 },
 
   // Retired
