@@ -8,12 +8,42 @@ const STAGING_HOSTS = new Set([
   "staging-compass.rupeecatalyst.com",
 ]);
 
+export function normalizeHostname(hostname: string | null | undefined): string {
+  return (hostname ?? "").trim().toLowerCase().replace(/\.$/, "").split(":")[0] ?? "";
+}
+
+export function isProductionPublicHost(hostname: string | null | undefined): boolean {
+  const host = normalizeHostname(hostname);
+  return (
+    host === "catalyst-one.rupeecatalyst.com" ||
+    host === "www.rupeecatalyst.com" ||
+    host === "rupeecatalyst.com"
+  );
+}
+
 export function isStagingSurfaceHost(hostname: string | null | undefined): boolean {
-  const host = (hostname ?? "").trim().toLowerCase();
+  const host = normalizeHostname(hostname);
   if (!host) return false;
-  if (host === "catalyst-one.rupeecatalyst.com") return false;
-  if (host === "www.rupeecatalyst.com" || host === "rupeecatalyst.com") return false;
+  if (isProductionPublicHost(host)) return false;
   return host.endsWith(".hostingersite.com") || STAGING_HOSTS.has(host);
+}
+
+export function requestHostname(input: {
+  hostname?: string | null;
+  hostHeader?: string | null;
+  forwardedHost?: string | null;
+}): string {
+  const forwarded = (input.forwardedHost ?? "").split(",")[0]?.trim();
+  return normalizeHostname(forwarded || input.hostHeader || input.hostname);
+}
+
+export function isStagingRequest(
+  hostname: string | null | undefined,
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  if (isProductionPublicHost(hostname)) return false;
+  if (isStagingSurfaceHost(hostname)) return true;
+  return isStagingSurfaceFromEnv(env);
 }
 
 export function hostnameFromUrl(value: string | undefined): string {
@@ -28,6 +58,9 @@ export function isStagingSurfaceFromEnv(
   env: Record<string, string | undefined> = process.env,
 ): boolean {
   return (
+    isStagingSurfaceHost(hostnameFromUrl(process.env.NEXT_PUBLIC_APP_URL)) ||
+    isStagingSurfaceHost(hostnameFromUrl(process.env.NEXT_PUBLIC_COMPASS_URL)) ||
+    isStagingSurfaceHost(hostnameFromUrl(process.env.CATALYST_ONE_API_URL)) ||
     isStagingSurfaceHost(hostnameFromUrl(env.NEXT_PUBLIC_APP_URL)) ||
     isStagingSurfaceHost(hostnameFromUrl(env.NEXT_PUBLIC_COMPASS_URL)) ||
     isStagingSurfaceHost(hostnameFromUrl(env.CATALYST_ONE_API_URL))
@@ -71,8 +104,8 @@ export function stagingAccessGranted(input: {
   stagingAccessCookie?: string | null;
   env?: Record<string, string | undefined>;
 }): boolean {
-  if (!isStagingSurfaceHost(input.hostname)) return true;
   const env = input.env ?? process.env;
+  if (!isStagingRequest(input.hostname, env)) return true;
   const expected = readStagingAccessCredentials(env);
   const cookieToken = readStagingAccessCookieToken(env);
   if (!expected || !cookieToken) return false;
@@ -96,8 +129,9 @@ export function shouldSetStagingAccessCookie(input: {
   authorization?: string | null;
   env?: Record<string, string | undefined>;
 }): boolean {
-  if (!isStagingSurfaceHost(input.hostname)) return false;
-  const expected = readStagingAccessCredentials(input.env ?? process.env);
+  const env = input.env ?? process.env;
+  if (!isStagingRequest(input.hostname, env)) return false;
+  const expected = readStagingAccessCredentials(env);
   if (!expected) return false;
   const basic = decodeBasic(input.authorization ?? "");
   return Boolean(basic && basic.user === expected.user && basic.password === expected.password);

@@ -3,8 +3,9 @@ import type { NextRequest } from "next/server";
 import { AUTH_ROUTES, PROTECTED_ROUTES, ROUTES } from "@/constants/routes";
 import {
   STAGING_ACCESS_COOKIE,
-  isStagingSurfaceHost,
+  isStagingRequest,
   readStagingAccessCookieToken,
+  requestHostname,
   shouldSetStagingAccessCookie,
   stagingAccessGranted,
 } from "@/lib/staging-surface";
@@ -27,7 +28,11 @@ function withRobots(response: NextResponse, staging: boolean, request?: NextRequ
     staging &&
     request &&
     shouldSetStagingAccessCookie({
-      hostname: request.nextUrl.hostname,
+      hostname: requestHostname({
+        hostname: request.nextUrl.hostname,
+        hostHeader: request.headers.get("host"),
+        forwardedHost: request.headers.get("x-forwarded-host"),
+      }),
       authorization: request.headers.get("authorization"),
     })
   ) {
@@ -59,8 +64,12 @@ function denyStaging(): NextResponse {
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const hostname = request.nextUrl.hostname;
-  const staging = isStagingSurfaceHost(hostname);
+  const hostname = requestHostname({
+    hostname: request.nextUrl.hostname,
+    hostHeader: request.headers.get("host"),
+    forwardedHost: request.headers.get("x-forwarded-host"),
+  });
+  const staging = isStagingRequest(hostname);
 
   if (staging && pathname === "/robots.txt") {
     return withRobots(
