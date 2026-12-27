@@ -69,6 +69,8 @@ for (let attempt = 0; attempt < 5; attempt += 1) {
 assert.equal(otp.verifyCompassCustomerOtp({ mobile: mobileA, otp: locked }).verified, false);
 
 process.env.NODE_ENV = "production";
+delete process.env.NEXT_PUBLIC_CATALYST_DEPLOYMENT_ENV;
+delete process.env.NEXT_PUBLIC_APP_URL;
 assert.equal(adapter.isolatedOtpTestTransportEnabled(), false);
 assert.equal(adapter.compassOtpChallengeAvailable(), false);
 try {
@@ -78,6 +80,15 @@ try {
   assert.equal(error instanceof Error && "code" in error ? error.code : "", "OTP_UNAVAILABLE");
 }
 assert.throws(() => otp.readIsolatedOtpTestCode(mobileB));
+process.env.NEXT_PUBLIC_CATALYST_DEPLOYMENT_ENV = "Preview";
+process.env.NEXT_PUBLIC_APP_URL = "https://iconic-blue-guanaco-61.hostingersite.com";
+assert.equal(adapter.readCompassOtpConfig().deliveryEnabled, false);
+assert.equal(adapter.isolatedOtpTestTransportEnabled(), true);
+assert.equal(adapter.compassOtpChallengeAvailable(), true);
+process.env.NEXT_PUBLIC_CATALYST_DEPLOYMENT_ENV = "production";
+assert.equal(adapter.isolatedOtpTestTransportEnabled(), false);
+delete process.env.NEXT_PUBLIC_APP_URL;
+delete process.env.NEXT_PUBLIC_CATALYST_DEPLOYMENT_ENV;
 process.env.NODE_ENV = "test";
 process.env.COMPASS_OTP_ENABLED = "true";
 assert.throws(() => otp.requestCompassCustomerOtp(mobileB));

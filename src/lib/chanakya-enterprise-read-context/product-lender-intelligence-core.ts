@@ -5,7 +5,10 @@
 
 import { lenderSupportsProduct } from "@/lib/deal-workspace/product-lender-eligibility";
 import { resolveCanonicalProductCode, productCodesShareSelectionFamily } from "@/constants/enterprise-product-master";
-import { isPublishedCommercialProgram } from "@/lib/enterprise-lender-registry/program-architecture";
+import {
+  isPublishedCommercialProgram,
+  isSyntheticCertificationProgramme,
+} from "@/lib/enterprise-lender-registry/program-architecture";
 import { selectCurrentProgramme } from "@/lib/enterprise-lender-registry/programme-versioning";
 import type { EnterpriseLenderProgramRecord } from "@/types/enterprise-lender-registry";
 import type { EnterpriseProductRecord } from "@/types/enterprise-product-registry";
@@ -586,6 +589,7 @@ export function buildPotentialLenderFitAssessments(input: {
       (p) =>
         !p.isDeleted &&
         isPublishedCommercialProgram(p) &&
+        !isSyntheticCertificationProgramme(p) &&
         productCodesShareSelectionFamily(p.productCode, input.productCode),
     );
     const programAvailability: ChanakyaProgramAvailabilityEvidence[] = programs.map(

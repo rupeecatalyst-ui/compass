@@ -21,7 +21,7 @@ export function WorkspaceStrategicTabs({
   return (
     <div className="border-b border-white/10 bg-zinc-950/40">
       <nav
-        className="flex gap-0.5 overflow-x-auto px-2 py-1.5 scrollbar-thin"
+        className="flex min-w-0 gap-0.5 overflow-x-auto overflow-y-hidden px-2 py-1.5 scrollbar-thin"
         aria-label="Strategic Workspace tabs"
       >
         {items.map((item) => {
@@ -34,7 +34,7 @@ export function WorkspaceStrategicTabs({
               type="button"
               onClick={() => onSelect(item.id)}
               className={cn(
-                "shrink-0 rounded-md px-2.5 py-1.5 text-[11px] font-semibold transition-colors",
+                "shrink-0 whitespace-nowrap rounded-md px-2.5 py-1.5 text-[11px] font-semibold transition-colors",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/50",
                 isLife &&
                   !selected &&

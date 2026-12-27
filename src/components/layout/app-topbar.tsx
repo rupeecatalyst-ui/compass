@@ -49,7 +49,7 @@ export function AppTopbar({ onSearchClick }: AppTopbarProps) {
   };
 
   return (
-    <header className="sticky top-0 z-40 flex h-14 shrink-0 items-center gap-2 overflow-hidden border-b border-border bg-background/80 px-3 backdrop-blur-xl sm:gap-3 sm:px-4 lg:px-6">
+    <header className="sticky top-0 z-40 flex h-14 min-w-0 shrink-0 items-center gap-2 overflow-x-hidden overflow-y-visible border-b border-border bg-background/80 px-3 backdrop-blur-xl sm:gap-3 sm:px-4 lg:px-6">
       <Button
         variant="ghost"
         size="icon"
@@ -76,7 +76,7 @@ export function AppTopbar({ onSearchClick }: AppTopbarProps) {
 
       {suppressOperationalTicker ? null : <ChanakyaLiveIntelligenceBar appearance="dashboard" />}
 
-      <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
+      <div className="ml-auto flex min-w-0 shrink-0 items-center gap-0.5 sm:gap-1">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button

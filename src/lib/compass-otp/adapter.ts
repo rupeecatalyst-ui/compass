@@ -67,13 +67,39 @@ export function compassOtpChallengeAvailable(): boolean {
   return readCompassOtpConfig().deliveryEnabled || isolatedOtpTestTransportEnabled();
 }
 
+function hostnameFromUrl(value: string | undefined): string {
+  try {
+    return new URL(value ?? "").hostname.toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+function hostedStagingIsolatedOtpAllowed(): boolean {
+  const deployment = (process.env.NEXT_PUBLIC_CATALYST_DEPLOYMENT_ENV ?? "").trim().toLowerCase();
+  if (deployment === "production") return false;
+  const hosts = [
+    hostnameFromUrl(process.env.NEXT_PUBLIC_APP_URL),
+    hostnameFromUrl(process.env.NEXT_PUBLIC_COMPASS_URL),
+    hostnameFromUrl(process.env.CATALYST_ONE_API_URL),
+  ];
+  return hosts.some(
+    (host) =>
+      host.endsWith(".hostingersite.com") ||
+      host === "staging-catalyst-one.rupeecatalyst.com" ||
+      host === "staging-compass.rupeecatalyst.com",
+  );
+}
+
 /**
  * In-process certification transport. It never enables production delivery,
- * never accepts a fixed bypass code, and is ignored when NODE_ENV is production
- * or when the real OTP provider flag is on.
+ * never accepts a fixed bypass code, and is ignored when the real OTP provider
+ * flag is on. Hosted production NODE_ENV stays closed unless the process is
+ * the isolated staging surface.
  */
 export function isolatedOtpTestTransportEnabled(): boolean {
-  if (process.env.NODE_ENV === "production") return false;
   if (process.env.COMPASS_OTP_ENABLED === "true") return false;
-  return process.env.COMPASS_OTP_TEST_TRANSPORT === "isolated";
+  if (process.env.COMPASS_OTP_TEST_TRANSPORT !== "isolated") return false;
+  if (process.env.NODE_ENV !== "production") return true;
+  return hostedStagingIsolatedOtpAllowed();
 }

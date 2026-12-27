@@ -33,6 +33,16 @@ export function isPublishedCommercialProgram(
   );
 }
 
+/** Isolated certification fixtures. Never eligible for business recommendations. */
+export function isSyntheticCertificationProgramme(program: {
+  code?: string | null;
+  lenderCode?: string | null;
+}): boolean {
+  const code = (program.code ?? "").trim().toUpperCase();
+  const lenderCode = (program.lenderCode ?? "").trim().toUpperCase();
+  return code.startsWith("M02-") || code.startsWith("JC-") || lenderCode === "M02LND001";
+}
+
 export function isDraftCommercialProgram(
   program: EnterpriseLenderProgramRecord,
 ): boolean {

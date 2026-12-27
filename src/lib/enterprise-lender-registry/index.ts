@@ -445,5 +445,6 @@ export {
   buildLenderRegistryAdminDashboardMetrics,
   countLendersSupportingDirectoryProduct,
   isPublishedCommercialProgram,
+  isSyntheticCertificationProgramme,
   supportedProductOptionsForLender,
 } from "@/lib/enterprise-lender-registry/program-architecture";

@@ -6,7 +6,10 @@
 import { listCompassGatewayPublishedLenderOptions } from "@server/services/compass-customer-gateway/compass-lender-options";
 import { projectRegistryProgrammeRecommendations } from "@server/services/compass-customer-gateway/compass-recommendations.service";
 import { lenderRegistryService } from "@server/services/lender-registry/lender-registry.service";
-import { isPublishedCommercialProgram } from "@/lib/enterprise-lender-registry/program-architecture";
+import {
+  isPublishedCommercialProgram,
+  isSyntheticCertificationProgramme,
+} from "@/lib/enterprise-lender-registry/program-architecture";
 import { recommendationProgrammeIds } from "@/lib/enterprise-lender-registry/programme-versioning";
 import type { PartnerOpportunityDetailDto } from "@/types/enterprise-partner-business";
 import type { QuickCompareProfile } from "@/types/compass-quick-compare";
@@ -176,6 +179,7 @@ export async function loadGovernedQuickCompareRecommendations(input: {
     (program) =>
       allowed.has(program.id) &&
       isPublishedCommercialProgram(program) &&
+      !isSyntheticCertificationProgramme(program) &&
       program.productCode === product.productCode,
   );
 

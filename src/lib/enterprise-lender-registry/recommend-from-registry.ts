@@ -13,7 +13,10 @@ import { dedupeLendersForSelection } from "@/lib/enterprise-lender-registry/pres
 import type { LoanFile } from "@/types/catalyst-one";
 import type { EnterpriseLenderProgramRecord } from "@/types/enterprise-lender-registry";
 import { authenticatedJsonFetch } from "@/lib/api-client";
-import { isPublishedCommercialProgram } from "@/lib/enterprise-lender-registry/program-architecture";
+import {
+  isPublishedCommercialProgram,
+  isSyntheticCertificationProgramme,
+} from "@/lib/enterprise-lender-registry/program-architecture";
 import { recommendationProgrammeIds } from "@/lib/enterprise-lender-registry/programme-versioning";
 import {
   matchPublishedProgramme,
@@ -98,7 +101,12 @@ export type LoanFileProgrammeMatchReport = {
 
 function currentMatchProgrammes(programmes: EnterpriseLenderProgramRecord[]): EnterpriseLenderProgramRecord[] {
   const allowed = recommendationProgrammeIds(programmes);
-  return programmes.filter((program) => allowed.has(program.id) && isPublishedCommercialProgram(program));
+  return programmes.filter(
+    (program) =>
+      allowed.has(program.id) &&
+      isPublishedCommercialProgram(program) &&
+      !isSyntheticCertificationProgramme(program),
+  );
 }
 
 /** Classify an empty loan-file result without changing match or rank rules. */
@@ -227,7 +235,9 @@ export async function recommendPublishedLendersFromRegistryAsync(input: {
   }
   return recommendPublishedLendersFromOptions(options, {
     ...input,
-    programmes: programmes.filter(isPublishedCommercialProgram),
+    programmes: programmes.filter(
+      (program) => isPublishedCommercialProgram(program) && !isSyntheticCertificationProgramme(program),
+    ),
     limit,
   });
 }
@@ -249,11 +259,14 @@ export function recommendPublishedLendersFromOptions(
   const limit = input.limit ?? 8;
   const canonical = options.filter(isCanonicalDealLenderOption);
   if (canonical.length === 0) return [];
+  const safeProgrammes = (input.programmes ?? []).filter(
+    (program) => isPublishedCommercialProgram(program) && !isSyntheticCertificationProgramme(program),
+  );
   return scoreAndRank(
     canonical,
     input.file,
     limit,
-    (input.programmes ?? []).filter(isPublishedCommercialProgram),
+    safeProgrammes,
     input.matchInput ?? matchInputFromLoanFile(input.file, input.opportunityFacts),
   );
 }

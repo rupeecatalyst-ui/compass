@@ -11,7 +11,10 @@ import type { PartnerOpportunityDetailDto } from "@/types/enterprise-partner-bus
 import type { PublishedLenderOption } from "@/lib/enterprise-lender-registry/published-directory";
 import type { EnterpriseLenderProgramRecord } from "@/types/enterprise-lender-registry";
 import { lenderRegistryService } from "@server/services/lender-registry/lender-registry.service";
-import { isPublishedCommercialProgram } from "@/lib/enterprise-lender-registry/program-architecture";
+import {
+  isPublishedCommercialProgram,
+  isSyntheticCertificationProgramme,
+} from "@/lib/enterprise-lender-registry/program-architecture";
 import { recommendationProgrammeIds } from "@/lib/enterprise-lender-registry/programme-versioning";
 import {
   projectPublishedProgrammeCommercials,
@@ -214,7 +217,10 @@ export async function projectCompassRecommendations(input: {
     }
     const allowed = recommendationProgrammeIds(collected);
     programmes = collected.filter(
-      (program) => allowed.has(program.id) && isPublishedCommercialProgram(program),
+      (program) =>
+        allowed.has(program.id) &&
+        isPublishedCommercialProgram(program) &&
+        !isSyntheticCertificationProgramme(program),
     );
   } catch {
     programmes = [];

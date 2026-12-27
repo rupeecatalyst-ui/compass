@@ -11,7 +11,10 @@ import { productRegistryService } from "@server/services/product-registry/produc
 import { isDatabaseAvailable } from "@server/lib/prisma";
 import { resolveProductLibraryCode } from "@/lib/deal-workspace/product-lender-eligibility";
 import { isEnterprisePersistencePrisma } from "@/constants/enterprise-persistence";
-import { isPublishedCommercialProgram } from "@/lib/enterprise-lender-registry/program-architecture";
+import {
+  isPublishedCommercialProgram,
+  isSyntheticCertificationProgramme,
+} from "@/lib/enterprise-lender-registry/program-architecture";
 import { recommendationProgrammeIds } from "@/lib/enterprise-lender-registry/programme-versioning";
 import { productCodesEquivalent } from "@/lib/product-programme-operations/product-aliases";
 import type { EnterpriseLenderProgramRecord } from "@/types/enterprise-lender-registry";
@@ -187,6 +190,7 @@ async function loadRegistryEvidence(productCode: string | null): Promise<{
         if (!allowed.has(program.id)) continue;
         if (!productCodesEquivalent(program.productCode, productCode)) continue;
         if (!isPublishedCommercialProgram(program)) continue;
+        if (isSyntheticCertificationProgramme(program)) continue;
         const bucket = programsByLender.get(program.lenderId) ?? [];
         bucket.push(program);
         programsByLender.set(program.lenderId, bucket);

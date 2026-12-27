@@ -1,4 +1,7 @@
-import { isPublishedCommercialProgram } from "@/lib/enterprise-lender-registry/program-architecture";
+import {
+  isPublishedCommercialProgram,
+  isSyntheticCertificationProgramme,
+} from "@/lib/enterprise-lender-registry/program-architecture";
 import { recommendationProductCodesEquivalent } from "@/lib/product-recommendation/product-code";
 
 export type ProgrammeGateInput = {
@@ -14,6 +17,8 @@ export type ProgrammeGateInput = {
   effectiveUntil?: Date | string | null;
   suspendedByOverride?: boolean;
   calculationComplete?: boolean;
+  code?: string | null;
+  lenderCode?: string | null;
 };
 
 export type ProgrammeGateResult = {
@@ -83,6 +88,9 @@ export function isProgrammeAvailableForPublicRecommendation(
   const reasons: string[] = [];
   if (!isPublishedCommercialProgram(program)) {
     reasons.push("Programme is not approved, complete and live-published.");
+  }
+  if (isSyntheticCertificationProgramme(program)) {
+    reasons.push("Synthetic certification programmes are excluded from business recommendations.");
   }
   if (program.suspendedByOverride) {
     reasons.push("Programme is suspended by an active recommendation override.");

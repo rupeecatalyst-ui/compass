@@ -202,7 +202,7 @@ export function BusinessJourneyNavigator({
       <div
         ref={scrollerRef}
         className={cn(
-          "overflow-x-auto scrollbar-thin sm:px-5",
+          "min-w-0 overflow-x-auto overflow-y-hidden scrollbar-thin sm:px-5",
           density === "compact" ? "px-3 py-1" : "px-3 py-1.5",
         )}
       >

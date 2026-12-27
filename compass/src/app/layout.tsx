@@ -4,6 +4,7 @@ import { SiteLayout } from "@/components/layout/site-layout";
 import { OrganizationJsonLd } from "@/components/seo/organization-json-ld";
 import { pwaConfig } from "@/config/pwa";
 import { siteConfig } from "@/config/site";
+import { isStagingSurfaceFromEnv } from "@/lib/staging-surface";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -18,7 +19,9 @@ const geistMono = Geist_Mono({
   display: "swap",
 });
 
-export const metadata: Metadata = {
+export function generateMetadata(): Metadata {
+  const staging = isStagingSurfaceFromEnv();
+  return {
   title: {
     default: `${siteConfig.name} — Borrow Better. Invest Smarter.`,
     template: `%s | ${siteConfig.name}`,
@@ -43,10 +46,12 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/",
   },
-  robots: {
-    index: true,
-    follow: true,
-  },
+  robots: staging
+    ? { index: false, follow: false }
+    : {
+        index: true,
+        follow: true,
+      },
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
@@ -63,7 +68,8 @@ export const metadata: Metadata = {
   other: {
     "mobile-web-app-capable": "yes",
   },
-};
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: pwaConfig.themeColor,

@@ -1,0 +1,81 @@
+import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+import {
+  STAGING_ACCESS_COOKIE,
+  isStagingSurfaceHost,
+  readStagingAccessCookieToken,
+  shouldSetStagingAccessCookie,
+  stagingAccessGranted,
+} from "@/lib/staging-surface";
+
+const HEALTH_PATHS = new Set(["/api/health", "/api/partner/health"]);
+
+function withRobots(response: NextResponse, staging: boolean, request?: NextRequest): NextResponse {
+  if (staging) response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  if (
+    staging &&
+    request &&
+    shouldSetStagingAccessCookie({
+      hostname: request.nextUrl.hostname,
+      authorization: request.headers.get("authorization"),
+    })
+  ) {
+    const token = readStagingAccessCookieToken();
+    if (token) {
+      response.cookies.set(STAGING_ACCESS_COOKIE, token, {
+        httpOnly: true,
+        secure: true,
+        sameSite: "lax",
+        path: "/",
+      });
+    }
+  }
+  return response;
+}
+
+export function middleware(request: NextRequest) {
+  const hostname = request.nextUrl.hostname;
+  const staging = isStagingSurfaceHost(hostname);
+  if (!staging) return NextResponse.next();
+
+  if (request.nextUrl.pathname === "/robots.txt") {
+    return withRobots(
+      new NextResponse("User-agent: *\nDisallow: /\n", {
+        status: 200,
+        headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+      }),
+      true,
+      request,
+    );
+  }
+
+  if (HEALTH_PATHS.has(request.nextUrl.pathname)) {
+    return withRobots(NextResponse.next(), true, request);
+  }
+
+    const allowed = stagingAccessGranted({
+    hostname,
+    authorization: request.headers.get("authorization"),
+    stagingAccessHeader: request.headers.get("x-staging-access"),
+    stagingAccessCookie: request.cookies.get(STAGING_ACCESS_COOKIE)?.value,
+  });
+  if (!allowed) {
+    return withRobots(
+      new NextResponse("Staging authentication required.", {
+        status: 401,
+        headers: {
+          "WWW-Authenticate": 'Basic realm="Rupee Catalyst staging"',
+          "Cache-Control": "no-store",
+        },
+      }),
+      true,
+      request,
+    );
+  }
+
+  return withRobots(NextResponse.next(), true, request);
+}
+
+export const config = {
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+};

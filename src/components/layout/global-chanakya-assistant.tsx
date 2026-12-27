@@ -34,7 +34,7 @@ export function GlobalChanakyaButton({
       variant="ghost"
       size={density === "compact" ? "sm" : "sm"}
       className={cn(
-        "gap-1.5 font-semibold text-foreground hover:bg-emerald-500/10 hover:text-emerald-950 dark:hover:text-emerald-50",
+        "shrink-0 gap-1.5 whitespace-nowrap font-semibold text-foreground hover:bg-emerald-500/10 hover:text-emerald-950 dark:hover:text-emerald-50",
         density === "compact" ? "h-8 px-2 text-[11px]" : "h-9 px-2.5 text-xs",
         className,
       )}

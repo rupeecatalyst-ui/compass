@@ -59,7 +59,7 @@ export function EcwSectionTabs({
 
   return (
     <nav
-      className="flex gap-1 overflow-x-auto border-b border-border/50 bg-muted/10 px-2 py-1.5"
+      className="flex min-w-0 gap-1 overflow-x-auto overflow-y-hidden border-b border-border/50 bg-muted/10 px-2 py-1.5"
       aria-label="Verification sections"
     >
       {sections.map((s) => (
@@ -68,7 +68,7 @@ export function EcwSectionTabs({
           type="button"
           onClick={() => onChange(s.id)}
           className={cn(
-            "shrink-0 rounded-md px-2.5 py-1.5 text-[11px] font-medium leading-snug transition-colors",
+            "shrink-0 whitespace-nowrap rounded-md px-2.5 py-1.5 text-[11px] font-medium leading-snug transition-colors",
             active === s.id
               ? "bg-teal-600 text-white shadow-sm"
               : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",

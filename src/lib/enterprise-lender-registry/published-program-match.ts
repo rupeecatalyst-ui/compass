@@ -8,7 +8,10 @@ import {
   productCodesShareSelectionFamily,
 } from "@/constants/enterprise-product-master";
 import { isProvisionalBfLenderCode } from "@/lib/enterprise-lender-registry/published-directory";
-import { isPublishedCommercialProgram } from "@/lib/enterprise-lender-registry/program-architecture";
+import {
+  isPublishedCommercialProgram,
+  isSyntheticCertificationProgramme,
+} from "@/lib/enterprise-lender-registry/program-architecture";
 import {
   programmeEmploymentCategory,
   recommendationProgrammeIds,
@@ -223,6 +226,7 @@ export function rankPublishedProgrammes(input: {
     if (!currentIds.has(candidate.program.id)) continue;
     if (isProvisionalBfLenderCode(candidate.lenderCode)) continue;
     if (!isPublishedCommercialProgram(candidate.program)) continue;
+    if (isSyntheticCertificationProgramme(candidate.program)) continue;
     if (!programmeFitsProduct(candidate.program, input.productCode)) continue;
     const decision = evaluateProgramme(candidate, input.profile);
     if (!decision.ok) continue;

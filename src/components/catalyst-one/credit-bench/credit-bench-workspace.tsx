@@ -442,7 +442,7 @@ export function CreditBenchWorkspace() {
         <div className="mx-auto flex max-w-6xl flex-col gap-4 p-4 sm:p-5">
           {/* BAT #8 — horizontal tabs replace left vertical Setup nav */}
           <nav
-            className="flex gap-0.5 overflow-x-auto rounded-2xl border border-border/70 bg-card/80 p-1.5 shadow-sm backdrop-blur scrollbar-thin"
+            className="flex min-w-0 gap-0.5 overflow-x-auto overflow-y-hidden rounded-2xl border border-border/70 bg-card/80 p-1.5 shadow-sm backdrop-blur scrollbar-thin"
             aria-label="Opportunity Setup sections"
           >
             {sections.map((s) => {
@@ -454,7 +454,7 @@ export function CreditBenchWorkspace() {
                   type="button"
                   onClick={() => setSection(s.id)}
                   className={cn(
-                    "flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium transition-colors",
+                    "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-medium transition-colors",
                     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/50",
                     active
                       ? "bg-teal-600 text-white shadow-sm"

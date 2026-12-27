@@ -18,7 +18,8 @@ Revised remaining sequence: **07 → 05 → 06 → 08**
 | 08A | Integrated technical certification | LOCAL TECHNICAL CERTIFICATION COMPLETE WITH RECORDED EXCEPTIONS |
 | 08B | Hostinger deployment readiness | HOSTED BUSINESS ACCEPTANCE NOT READY — NO STAGING ENVIRONMENT |
 | 08A / 08B closure | Final readiness closure | PRESERVATION AND READ-ONLY PRODUCTION IDENTITY COMPLETE — STAGING NOT PROVISIONED — COMMIT NOT AUTHORISED |
-| 08C / 08D | Hosted acceptance / production deployment | Not authorised; not started |
+| 08C | Hosted staging acceptance preparation | STAGING TECHNICAL GAPS CLOSING — FOUNDER BUSINESS ACCEPTANCE OPEN |
+| 08D | Production deployment | Not authorised; not started |
 
 ## Carry-forward observations
 

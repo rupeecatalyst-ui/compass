@@ -1,4 +1,7 @@
-import { isPublishedCommercialProgram } from "@/lib/enterprise-lender-registry/program-architecture";
+import {
+  isPublishedCommercialProgram,
+  isSyntheticCertificationProgramme,
+} from "@/lib/enterprise-lender-registry/program-architecture";
 import { applicantStateMatchesProgramme } from "@/lib/product-programme-operations/pan-india-geography";
 import { canonicalizeProductCode, productCodesEquivalent } from "@/lib/product-programme-operations/product-aliases";
 import type { EnterpriseLenderProgramRecord } from "@/types/enterprise-lender-registry";
@@ -48,6 +51,9 @@ export function matchPublishedProgramme(
 ): { matched: boolean; reason: string } {
   if (!isPublishedCommercialProgram(program)) {
     return { matched: false, reason: "Programme is not published and complete." };
+  }
+  if (isSyntheticCertificationProgramme(program)) {
+    return { matched: false, reason: "Synthetic certification programmes are excluded from business recommendations." };
   }
   if (input.productCode && !productCodesEquivalent(program.productCode, input.productCode)) {
     return { matched: false, reason: "Product does not match the published programme." };

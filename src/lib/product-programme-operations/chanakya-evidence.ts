@@ -1,6 +1,9 @@
 import { resolveProgrammeDocumentSurface, resolveProgrammePolicySurface } from "@/lib/product-programme-operations/policy-surface";
 import { citePublishedProgramme } from "@/lib/product-programme-operations/proposal-citation";
-import { isPublishedCommercialProgram } from "@/lib/enterprise-lender-registry/program-architecture";
+import {
+  isPublishedCommercialProgram,
+  isSyntheticCertificationProgramme,
+} from "@/lib/enterprise-lender-registry/program-architecture";
 import { isLegacyProgrammeReviewRequired } from "@/lib/product-programme-operations/legacy-review";
 import type { EnterpriseLenderProgramRecord } from "@/types/enterprise-lender-registry";
 
@@ -30,7 +33,7 @@ export function buildChanakyaProgrammeEvidence(
       citation: null,
     };
   }
-  if (!isPublishedCommercialProgram(program)) {
+  if (!isPublishedCommercialProgram(program) || isSyntheticCertificationProgramme(program)) {
     const policy = resolveProgrammePolicySurface({ program });
     const legacy = isLegacyProgrammeReviewRequired(program);
     return {

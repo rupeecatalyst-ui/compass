@@ -19,6 +19,11 @@ export function buildCatalystOneGatewayHeaders(input: {
   if (bypass) {
     headers.set("x-vercel-protection-bypass", bypass);
   }
+  const stagingUser = process.env.STAGING_ACCESS_USER?.trim() || "";
+  const stagingPassword = process.env.STAGING_ACCESS_PASSWORD ?? "";
+  if (stagingUser && stagingPassword) {
+    headers.set("x-staging-access", btoa(`${stagingUser}:${stagingPassword}`));
+  }
   if (input.journeyToken) {
     headers.set("authorization", `Bearer ${input.journeyToken}`);
   }

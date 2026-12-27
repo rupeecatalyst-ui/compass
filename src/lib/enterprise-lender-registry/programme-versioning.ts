@@ -11,6 +11,7 @@
  * this lock can still insert a second row until that constraint is approved.
  */
 import { resolveProductSelectionFamilyKey } from "@/constants/enterprise-product-master";
+import { isSyntheticCertificationProgramme } from "@/lib/enterprise-lender-registry/program-architecture";
 import { canonicalPolicyProductCode, securityPosture } from "@/lib/lender-policy-evaluation/products";
 import type { EnterpriseLenderProgramRecord } from "@/types/enterprise-lender-registry";
 import type { StructuredProgrammePayload } from "@/types/product-programme-operations";
@@ -251,6 +252,7 @@ export function recommendationProgrammeIds(
   const byKey = new Map<string, EnterpriseLenderProgramRecord[]>();
   for (const program of programs) {
     if (!isCurrentPublishedProgramme(program)) continue;
+    if (isSyntheticCertificationProgramme(program)) continue;
     const key = programmeFamilyKey(program);
     const group = byKey.get(key) ?? [];
     group.push(program);
