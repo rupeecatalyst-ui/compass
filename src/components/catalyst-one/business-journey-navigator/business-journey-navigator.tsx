@@ -195,14 +195,14 @@ export function BusinessJourneyNavigator({
 
   return (
     <div
-      className={cn("shrink-0 bg-transparent", className)}
+      className={cn("w-full min-w-0 max-w-full shrink-0 bg-transparent", className)}
       role="navigation"
       aria-label="Business Journey Navigator"
     >
       <div
         ref={scrollerRef}
         className={cn(
-          "min-w-0 overflow-x-auto overflow-y-hidden scrollbar-thin sm:px-5",
+          "w-full min-w-0 max-w-full overflow-x-auto overflow-y-hidden scrollbar-thin sm:px-5",
           density === "compact" ? "px-3 py-1" : "px-3 py-1.5",
         )}
       >

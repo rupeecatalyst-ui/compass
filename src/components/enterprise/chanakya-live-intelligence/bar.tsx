@@ -177,7 +177,7 @@ export function ChanakyaLiveIntelligenceBar({
         title="CHANAKYA Live Intelligence — open CHANAKYA AI for full feed"
         aria-label="CHANAKYA live intelligence active"
         className={cn(
-          "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2 md:hidden",
+          "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2 lg:hidden",
           mc
             ? "border-violet-500/35 bg-violet-950/40 text-violet-200"
             : "border-violet-500/30 bg-violet-500/10 text-violet-800 dark:text-violet-200",
@@ -191,7 +191,7 @@ export function ChanakyaLiveIntelligenceBar({
       {/* Tablet + desktop — single-line scrolling ticker; never expands into action cluster */}
       <div
         className={cn(
-          "hidden min-w-0 max-w-full flex-1 items-center gap-1.5 overflow-hidden md:flex lg:gap-2",
+          "hidden min-w-[10rem] max-w-full flex-1 items-center gap-1.5 overflow-hidden lg:flex lg:gap-2",
           "h-8 rounded-md border px-2 lg:px-2.5",
           mc
             ? "border-violet-500/30 bg-violet-950/35"

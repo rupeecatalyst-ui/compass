@@ -66,7 +66,7 @@ export function AppTopbar({ onSearchClick }: AppTopbarProps) {
       <Button
         variant="ghost"
         size="icon"
-        className="hidden shrink-0 sm:inline-flex"
+        className="hidden shrink-0 lg:inline-flex"
         onClick={onSearchClick}
         title="Search (⌘K)"
         aria-label="Open search"
@@ -76,7 +76,7 @@ export function AppTopbar({ onSearchClick }: AppTopbarProps) {
 
       {suppressOperationalTicker ? null : <ChanakyaLiveIntelligenceBar appearance="dashboard" />}
 
-      <div className="ml-auto flex min-w-0 shrink-0 items-center gap-0.5 sm:gap-1">
+      <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
@@ -93,13 +93,15 @@ export function AppTopbar({ onSearchClick }: AppTopbarProps) {
           </DropdownMenuContent>
         </DropdownMenu>
 
-        <ActivityDialogueQuickAccess />
+        <div className="hidden lg:block">
+          <ActivityDialogueQuickAccess />
+        </div>
 
         <ChanakyaRadarViewSwitcher variant="dashboard" />
 
         <GlobalChanakyaButton density="compact" />
 
-        <Button variant="ghost" size="icon" className="shrink-0" onClick={toggleTheme}>
+        <Button variant="ghost" size="icon" className="hidden shrink-0 lg:inline-flex" onClick={toggleTheme}>
           {mounted && (isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />)}
         </Button>
 

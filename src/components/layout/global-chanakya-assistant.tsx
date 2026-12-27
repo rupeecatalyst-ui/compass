@@ -42,7 +42,7 @@ export function GlobalChanakyaButton({
       aria-label="Open CHANAKYA assistant"
     >
       <ChanakyaMark status="normal" size={density === "compact" ? "xs" : "sm"} />
-      CHANAKYA
+      <span className="hidden sm:inline">CHANAKYA</span>
     </Button>
   );
 }

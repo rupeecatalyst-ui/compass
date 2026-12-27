@@ -19,9 +19,9 @@ export function WorkspaceStrategicTabs({
 }) {
   const items = [...OW_STRATEGIC_NAV, ...extraTabs];
   return (
-    <div className="border-b border-white/10 bg-zinc-950/40">
+    <div className="min-w-0 max-w-full border-b border-white/10 bg-zinc-950/40">
       <nav
-        className="flex min-w-0 gap-0.5 overflow-x-auto overflow-y-hidden px-2 py-1.5 scrollbar-thin"
+        className="flex w-full min-w-0 max-w-full gap-0.5 overflow-x-auto overflow-y-hidden px-2 py-1.5 scrollbar-thin"
         aria-label="Strategic Workspace tabs"
       >
         {items.map((item) => {

@@ -439,10 +439,10 @@ export function CreditBenchWorkspace() {
         saveSuccessMessage="Opportunity saved successfully."
         saving={saving}
       >
-        <div className="mx-auto flex max-w-6xl flex-col gap-4 p-4 sm:p-5">
+        <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-4 p-4 sm:p-5">
           {/* BAT #8 — horizontal tabs replace left vertical Setup nav */}
           <nav
-            className="flex min-w-0 gap-0.5 overflow-x-auto overflow-y-hidden rounded-2xl border border-border/70 bg-card/80 p-1.5 shadow-sm backdrop-blur scrollbar-thin"
+            className="flex w-full min-w-0 max-w-full gap-0.5 overflow-x-auto overflow-y-hidden rounded-2xl border border-border/70 bg-card/80 p-1.5 shadow-sm backdrop-blur scrollbar-thin"
             aria-label="Opportunity Setup sections"
           >
             {sections.map((s) => {

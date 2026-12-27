@@ -22,7 +22,7 @@ export function WorkspaceSwitcher() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" className="gap-2 h-9 max-w-[240px]">
+        <Button variant="outline" className="h-9 max-w-[240px] gap-2 px-2 lg:px-3">
           {current.id === "rc" ? (
             <span className="flex h-6 max-w-[5.5rem] shrink-0 items-center rounded-sm bg-white px-0.5">
               <RupeeCatalystLogo size={20} />
@@ -32,8 +32,8 @@ export function WorkspaceSwitcher() {
               {current.name.charAt(0)}
             </div>
           )}
-          <span className="truncate text-sm">{current.name}</span>
-          <ChevronsUpDown className="h-3 w-3 shrink-0 opacity-50" />
+          <span className="hidden truncate text-sm lg:inline">{current.name}</span>
+          <ChevronsUpDown className="hidden h-3 w-3 shrink-0 opacity-50 lg:inline" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-56">

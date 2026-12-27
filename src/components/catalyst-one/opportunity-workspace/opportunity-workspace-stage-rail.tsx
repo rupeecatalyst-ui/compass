@@ -126,7 +126,7 @@ export function CanonicalJourneyHeader({
         </p>
       </div>
 
-      <ol className="flex min-w-0 items-stretch gap-0 overflow-x-auto pb-0.5">
+      <ol className="flex w-full min-w-0 max-w-full items-stretch gap-0 overflow-x-auto pb-0.5">
         {CANONICAL_JOURNEY_STAGES.map((stage, index) => {
           const status = resolveCanonicalJourneyStageStatus(stage.id, currentStage);
           const Icon = STAGE_ICONS[stage.id];
@@ -134,7 +134,7 @@ export function CanonicalJourneyHeader({
           const success = Boolean(stage.isSuccessDestination);
 
           return (
-            <li key={stage.id} className="flex min-w-0 flex-1 items-center">
+            <li key={stage.id} className="flex shrink-0 items-center">
               <button
                 type="button"
                 onClick={() => navigateTo(stage.id, stage.navigable)}

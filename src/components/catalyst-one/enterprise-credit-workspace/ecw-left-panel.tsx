@@ -59,7 +59,7 @@ export function EcwSectionTabs({
 
   return (
     <nav
-      className="flex min-w-0 gap-1 overflow-x-auto overflow-y-hidden border-b border-border/50 bg-muted/10 px-2 py-1.5"
+      className="flex w-full min-w-0 max-w-full gap-1 overflow-x-auto overflow-y-hidden border-b border-border/50 bg-muted/10 px-2 py-1.5"
       aria-label="Verification sections"
     >
       {sections.map((s) => (
