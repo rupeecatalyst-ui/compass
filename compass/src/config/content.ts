@@ -65,10 +65,10 @@ export const homepageContent = {
   ],
   journey: ["Understand", "Evaluate", "Match", "Apply", "Track", "Get Funded"],
   trustStats: [
-    { value: "₹2,500+ Crore", label: "Business Facilitated" },
-    { value: "1,000+", label: "Clients Served" },
+    { value: "₹2,500+", label: "Crores Facilitated" },
+    { value: "1,100+", label: "Families Guided" },
     { value: "40+", label: "Lending Partners" },
-    { value: "Since 2017", label: "Financial Advisory" },
+    { value: "15+", label: "Years of Expertise" },
   ],
   finalCta: {
     headline: "Ready to Borrow Smarter?",

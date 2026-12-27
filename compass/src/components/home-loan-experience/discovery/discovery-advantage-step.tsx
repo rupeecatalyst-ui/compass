@@ -187,11 +187,6 @@ export function DiscoveryAdvantageStep() {
               {intelligenceError ||
                 "We could not complete analysis right now. Your details are saved — please try again shortly."}
             </p>
-            {intelligence?.recommendationsMessage?.startsWith("Technical fixture") ? (
-              <p className="mt-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                {intelligence.recommendationsMessage}
-              </p>
-            ) : null}
           </div>
         ) : displayable && advantage && navigation === "show_advantage" ? (
           <motion.div
@@ -238,7 +233,17 @@ export function DiscoveryAdvantageStep() {
           <Button
             size="lg"
             className="mt-10 h-12 w-full max-w-md sm:w-auto sm:px-10"
-            onClick={navigation === "retry" || intelligenceError ? () => void loadIntelligence() : onBestLenderMatch}
+            onClick={
+              navigation === "retry" || intelligenceError
+                ? () => {
+                    const requestedKey = analysisKey;
+                    attemptedKey.current = requestedKey;
+                    void loadIntelligence().then((ok) => {
+                      if (ok) setLoadedKey(requestedKey);
+                    });
+                  }
+                : onBestLenderMatch
+            }
           >
             {navigation === "retry" || intelligenceError ? "Try again" : c.showMatches}
             <ArrowRight className="h-4 w-4" />

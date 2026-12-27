@@ -268,13 +268,7 @@ export function DiscoveryConfiguredQuestions({
     if (storedAnswerHidesQuestion(item.fieldId, bagAnswers, openFieldIds) || reviewed.includes(item.fieldId)) {
       return false;
     }
-    return (
-      openFieldIds.has(item.fieldId) ||
-      required(item, bagAnswers) ||
-      Boolean(item.visibleWhenField) ||
-      Boolean(item.visibleWhen) ||
-      (monetaryControl && isGovernedMonetaryField(item.fieldId))
-    );
+    return true;
   };
   const field = fields.find((item) => questionStillOpen(item, bag, reviewedOpenFields)) ?? null;
 
@@ -395,6 +389,17 @@ export function DiscoveryConfiguredQuestions({
     if (!remaining) goNext();
   };
 
+  const skipOptional = () => {
+    if (!field || required(field, bag)) return;
+    const nextSkipped = [...skipped, field.fieldId];
+    setSkipped(nextSkipped);
+    const remaining = fields.some((item) => {
+      if (nextSkipped.includes(item.fieldId)) return false;
+      return questionStillOpen(item, bag, reviewedOpenFields);
+    });
+    if (!remaining) goNext();
+  };
+
   const rangeMessage =
     field.fieldId === "companyName"
       ? null
@@ -452,20 +457,7 @@ export function DiscoveryConfiguredQuestions({
           const remaining = fields.some((item) => questionStillOpen(item, nextBag, reviewedNext));
           if (!remaining) goNext();
         }}
-        onSkip={() => {
-          const nextSkipped = [...skipped, field.fieldId];
-          setSkipped(nextSkipped);
-          const remaining = fields.some((item) => {
-            if (!visible(item, bag) || (bag[item.fieldId] ?? "").trim()) return false;
-            if (nextSkipped.includes(item.fieldId)) return false;
-            return (
-              required(item, bag) ||
-              Boolean(item.visibleWhenField) ||
-              (monetaryControl && isGovernedMonetaryField(item.fieldId))
-            );
-          });
-          if (!remaining) goNext();
-        }}
+        onSkip={skipOptional}
       />
     );
   }
@@ -491,6 +483,7 @@ export function DiscoveryConfiguredQuestions({
           disabled: required(field, bag) && selected.size === 0,
           onClick: () => save([...selected].join(",")),
         }}
+        skip={required(field, bag) ? null : { onClick: skipOptional }}
       >
         <div className="grid gap-3">
           {choices.map((option) => (
@@ -555,13 +548,7 @@ export function DiscoveryConfiguredQuestions({
         max={field.max}
         required={required(field, bag)}
         onCommit={(exact) => save(exact)}
-        onSkip={() => {
-          const nextSkipped = [...skipped, field.fieldId];
-          setSkipped(nextSkipped);
-          if (!fields.some((item) => item.fieldId !== field.fieldId && required(item, bag) && !(bag[item.fieldId] ?? "").trim())) {
-            goNext();
-          }
-        }}
+        onSkip={skipOptional}
       />
     );
   }
@@ -580,6 +567,7 @@ export function DiscoveryConfiguredQuestions({
               onClick: () => save(draft.trim()),
             }
       }
+      skip={required(field, bag) ? null : { onClick: skipOptional }}
     >
       {field.fieldId === "currentLendingInstitution" ? (
         <div className="space-y-3">

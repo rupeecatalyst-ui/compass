@@ -35,6 +35,23 @@ export function governedConditionMatches(condition: GovernedCondition | undefine
   return false;
 }
 
+/** Customer screens must not show operator or registry terminology from published help text. */
+export function customerFacingHelpText(helpText?: string | null): string {
+  const text = (helpText ?? "").trim();
+  if (!text) return "";
+  return text
+    .replace(/Enterprise City Master/gi, "city list")
+    .replace(/Enterprise Lender Registry/gi, "lender list")
+    .replace(/Enterprise Customer Registry/gi, "customer records")
+    .replace(/Enterprise Product \/ Property Type master/gi, "property type")
+    .replace(/Enterprise Occupancy master/gi, "occupancy")
+    .replace(/\bGoverned\b/gi, "")
+    .replace(/Amount the customer requires\.?/gi, "Amount you need.")
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+\./g, ".")
+    .trim();
+}
+
 export function governedFieldVisible(
   field: { visibleWhen?: GovernedCondition; visibleWhenField?: string; visibleWhenValues?: string[] },
   answers: Record<string, string>,

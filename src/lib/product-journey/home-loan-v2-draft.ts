@@ -174,7 +174,7 @@ export function buildHomeLoanV2Draft(published: PublishedJourneyDefinition): Jou
   }
   const propertyValue = byId.get("propertyValueLabel");
   if (propertyValue) {
-    propertyValue.required = false;
+    propertyValue.required = true;
     propertyValue.requiredWhen = undefined;
   }
   const orderedIds = [

@@ -29,6 +29,7 @@ import {
   resolveMonthlyIncomeBounds,
   resolveRequestedAmountBounds,
 } from "@/lib/journey-config";
+import { customerFacingHelpText } from "@/lib/journey-config";
 import { smoothEase } from "@/lib/animations";
 import { cn } from "@/lib/utils";
 
@@ -60,7 +61,7 @@ function QuestionHeader({ heading, helper }: { heading: string; helper: string }
       <h2 className="break-words text-2xl font-semibold tracking-[-0.02em] text-foreground sm:text-3xl lg:text-4xl">
         {heading}
       </h2>
-      <p className="mx-auto max-w-md text-sm leading-relaxed text-muted-foreground sm:text-base">{helper}</p>
+      <p className="mx-auto max-w-md text-sm leading-relaxed text-muted-foreground sm:text-base">{customerFacingHelpText(helper)}</p>
     </div>
   );
 }

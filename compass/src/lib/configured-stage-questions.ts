@@ -1,26 +1,14 @@
 import {
-  governedConditionMatches,
   governedFieldVisible,
   type CompassJourneyConfig,
   type CompassJourneyConfigField,
 } from "@/lib/journey-config";
-import { isGovernedMonetaryField } from "@/lib/governed-monetary-answer";
 
 /** Published stages rendered by the configured-question screen. */
 const CONFIGURED_STAGE_IDS = new Set(["application", "recommendation", "questions", "companyName"]);
 
 function visible(field: CompassJourneyConfigField, answers: Record<string, string>): boolean {
   return governedFieldVisible(field, answers);
-}
-
-function required(field: CompassJourneyConfigField, answers: Record<string, string>): boolean {
-  if (!visible(field, answers)) return false;
-  if (field.notRequiredWhenFilled?.some((key) => (answers[key] ?? "").trim())) return false;
-  if (field.requiredWhen) return governedConditionMatches(field.requiredWhen, answers);
-  if (field.requiredWhenField) {
-    return (field.requiredWhenValues ?? []).includes(answers[field.requiredWhenField] ?? "");
-  }
-  return field.required;
 }
 
 /** Server-declared gaps stay open only for an incomplete assessment. */
@@ -60,16 +48,8 @@ export function configuredStageHasRemainingQuestion(
   openFieldIds?: ReadonlySet<string>,
 ): boolean {
   const bag = fieldAnswers ?? {};
-  const monetary = (config?.journeyVersion ?? 0) >= 2;
   return fieldsForConfiguredStage(stageId, config).some((item) => {
-    if (!visible(item, bag) || storedAnswerHidesQuestion(item.fieldId, bag, openFieldIds)) return false;
-    return (
-      openFieldIds?.has(item.fieldId) ||
-      required(item, bag) ||
-      Boolean(item.visibleWhenField) ||
-      Boolean(item.visibleWhen) ||
-      (monetary && isGovernedMonetaryField(item.fieldId))
-    );
+    return visible(item, bag) && !storedAnswerHidesQuestion(item.fieldId, bag, openFieldIds);
   });
 }
 

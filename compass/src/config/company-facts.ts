@@ -20,14 +20,14 @@ export const NOT_A_LENDER_DISCLOSURE =
 export const COMPANY_STATISTICS = [
   {
     id: "facilitated",
-    value: "₹2,500+ Crore",
-    label: "Business Facilitated",
+    value: "₹2,500+",
+    label: "Crores Facilitated",
     icon: "banknote",
   },
   {
     id: "clients",
-    value: "1,000+",
-    label: "Clients Served",
+    value: "1,100+",
+    label: "Families Guided",
     icon: "home",
   },
   {
@@ -38,8 +38,8 @@ export const COMPANY_STATISTICS = [
   },
   {
     id: "founded",
-    value: "Since 2017",
-    label: "Financial Advisory",
+    value: "15+",
+    label: "Years of Expertise",
     icon: "shield",
   },
 ] as const;
