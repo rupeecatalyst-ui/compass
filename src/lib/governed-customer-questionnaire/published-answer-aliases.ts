@@ -46,10 +46,18 @@ export function projectGovernedAnalyzeAnswers(
     copyIfEmpty(next, "businessConstitution", ["constitution"]);
     copyIfEmpty(next, "constitution", ["businessConstitution"]);
     copyIfEmpty(next, "propertyMarketValue", ["propertyValueLabel", "propertyValue"]);
-    copyIfEmpty(next, "freshFunding", ["requestedAmountLabel", "loanAmount"]);
     copyIfEmpty(next, "annualTurnover", ["annualTurnoverLabel"]);
     copyIfEmpty(next, "cibilBand", ["approxCibilScore"]);
     copyIfEmpty(next, "propertyCity", ["city"]);
+    // Published LAP captures Fresh / Balance Transfer. Governed LAP shows
+    // freshFunding only when the property is mortgage-free. Project that
+    // captured transaction type; do not invent a missing mortgage answer.
+    if (text(next, "transactionType") === "fresh" && !text(next, "existingMortgage")) {
+      next.existingMortgage = "no";
+    }
+    if (text(next, "existingMortgage") === "no" || text(next, "transactionType") === "fresh") {
+      copyIfEmpty(next, "freshFunding", ["requestedAmountLabel", "loanAmount"]);
+    }
   }
 
   if (productCode === "BUSINESS_LOAN_UNSECURED") {
