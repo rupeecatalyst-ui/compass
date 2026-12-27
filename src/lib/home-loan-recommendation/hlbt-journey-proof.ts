@@ -270,6 +270,7 @@ assert.deepEqual(withProfile.fields.map((field) => field.fieldId), [
 ]);
 assert.equal(withProfile.fields.find((field) => field.fieldId === HOME_LOAN_AGE_FIELD_ID)?.label, "Your age");
 assert.equal(withProfile.fields.find((field) => field.fieldId === HOME_LOAN_RESIDENCY_FIELD_ID)?.label, "Residency status");
+assert.equal(withProfile.fields.find((field) => field.fieldId === HOME_LOAN_RESIDENCY_FIELD_ID)?.options?.length, 3);
 assert.equal(withProfile.fields.find((field) => field.fieldId === HOME_LOAN_AGE_FIELD_ID)?.stageId, "recommendation");
 assert.equal(withProfile.fields.find((field) => field.fieldId === HOME_LOAN_RESIDENCY_FIELD_ID)?.stageId, "recommendation");
 assert.equal(withProfile.fields.some((field) => field.fieldId === "currentRoi"), false);

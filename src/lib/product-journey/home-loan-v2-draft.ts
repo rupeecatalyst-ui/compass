@@ -33,6 +33,21 @@ export const HOME_LOAN_V2_RECOMMENDATION_ORDER = [
   "requestedAmountLabel",
 ] as const;
 
+function residencyOptions() {
+  return HOME_LOAN_RESIDENCY_OPTIONS.map((item) => ({ value: item.value, label: item.label }));
+}
+
+function restoreApprovedResidency(field: JourneyFieldDraft): JourneyFieldDraft {
+  if (field.fieldId !== HOME_LOAN_RESIDENCY_FIELD_ID && field.fieldId !== "residency") return field;
+  if (Array.isArray(field.options) && field.options.length > 0) return field;
+  return {
+    ...field,
+    fieldType: "single_select",
+    required: true,
+    options: residencyOptions(),
+  };
+}
+
 function recommendationField(
   stageId: string,
   field: Omit<JourneyFieldDraft, "stageId" | "sequence" | "purpose" | "includeOnReview">,
@@ -63,7 +78,7 @@ function v2Additions(stageId: string): JourneyFieldDraft[] {
       helpText: "Select the residency status that applies to you.",
       fieldType: "single_select",
       required: true,
-      options: HOME_LOAN_RESIDENCY_OPTIONS.map((item) => ({ value: item.value, label: item.label })),
+      options: residencyOptions(),
     }),
     recommendationField(stageId, {
       fieldId: HOME_LOAN_PROPERTY_CITY_FIELD_ID,
@@ -149,6 +164,7 @@ export function insertGovernedHlbtBorrowerProfile(published: PublishedJourneyDef
     if (existing) {
       existing.stageId = stageId;
       existing.purpose = "recommendation";
+      Object.assign(existing, restoreApprovedResidency(existing));
       continue;
     }
     fields.splice(insertAt, 0, field);
@@ -168,9 +184,10 @@ export function buildHomeLoanV2Draft(published: PublishedJourneyDefinition): Jou
     source.fields.find((field) => field.fieldId === "employmentTypeCode")?.stageId ??
     source.stages.find((stage) => stage.stageId === "recommendation")?.stageId ??
     "recommendation";
-  const byId = new Map(source.fields.map((field) => [field.fieldId, structuredClone(field)]));
+  const byId = new Map(source.fields.map((field) => [field.fieldId, restoreApprovedResidency(structuredClone(field))]));
   for (const field of v2Additions(stageId)) {
     if (!byId.has(field.fieldId)) byId.set(field.fieldId, field);
+    else byId.set(field.fieldId, restoreApprovedResidency(byId.get(field.fieldId)!));
   }
   const propertyValue = byId.get("propertyValueLabel");
   if (propertyValue) {

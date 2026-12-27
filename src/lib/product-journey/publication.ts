@@ -436,6 +436,13 @@ export function validateJourneyDraft(draft: JourneyDraft | null): { ok: boolean;
       errors.push("UNSUPPORTED_FIELD_TYPE");
     }
     if (!field.purpose) errors.push("PURPOSE_REQUIRED");
+    if (
+      (field.fieldType === "single_select" || field.fieldType === "multi_select" || field.fieldType === "radio") &&
+      field.fieldId !== "currentLendingInstitution" &&
+      (!Array.isArray(field.options) || field.options.length === 0)
+    ) {
+      errors.push("FIELD_OPTIONS_REQUIRED");
+    }
     if (field.min != null && !Number.isFinite(field.min)) errors.push("FIELD_MIN_INVALID");
     if (field.max != null && !Number.isFinite(field.max)) errors.push("FIELD_MAX_INVALID");
     if (field.min != null && field.max != null && field.min > field.max) errors.push("FIELD_RANGE_INVALID");
