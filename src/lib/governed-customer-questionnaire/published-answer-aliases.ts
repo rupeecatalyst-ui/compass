@@ -3,6 +3,8 @@
  * This copies captured answers only. It never invents missing customer facts.
  */
 
+import { toPublicCibilBand } from "@/lib/governed-customer-questionnaire/cibil-band";
+
 type AnswerBag = Record<string, string | number | boolean | null | undefined>;
 
 function text(bag: AnswerBag, key: string): string {
@@ -29,6 +31,8 @@ export function projectGovernedAnalyzeAnswers(
 
   copyIfEmpty(next, "cibilBand", ["approxCibilScore"]);
   copyIfEmpty(next, "approxCibilScore", ["cibilBand"]);
+  const mappedCibil = toPublicCibilBand(text(next, "cibilBand") || text(next, "approxCibilScore"));
+  if (mappedCibil) next.cibilBand = mappedCibil;
 
   if (productCode === "PERSONAL_LOAN") {
     copyIfEmpty(next, "netMonthlySalary", ["monthlyIncomeLabel", "monthlyIncome"]);
