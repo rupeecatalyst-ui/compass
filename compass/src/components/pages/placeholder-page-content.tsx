@@ -27,7 +27,7 @@ export function PlaceholderPageContent({ page }: PlaceholderPageContentProps) {
       <SectionContainer className="pt-4 pb-20">
         <div className="mx-auto max-w-xl rounded-2xl glass-panel p-8 text-center sm:p-10">
           <p className="text-sm leading-relaxed text-muted-foreground">
-            This experience is being prepared. It is not available yet.
+            Speak with a Rupee Catalyst specialist for guidance while this section is prepared.
           </p>
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Button size="lg" variant="outline" className="h-12 bg-transparent" asChild>

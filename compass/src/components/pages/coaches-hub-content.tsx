@@ -47,7 +47,7 @@ export function CoachesHubContent() {
           <div>
             <p className="font-semibold">Need a tool instead?</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Browse Financial Intelligence calculators — Coming Soon shells only for now.
+              Browse Financial Intelligence calculators, with specialist guidance when you need figures.
             </p>
           </div>
           <Button size="lg" className="h-12 shrink-0" asChild>

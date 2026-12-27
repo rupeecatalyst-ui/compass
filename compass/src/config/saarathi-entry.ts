@@ -1,10 +1,10 @@
 import { ROUTES } from "@/constants/routes";
 
 export const SAARATHI_BRAND = {
-  name: "SAARATHI",
+  name: "Sarthi",
   title: "Your Loan Specialist",
   line: "Guiding Every Loan Decision",
-  cta: "Talk to Saarathi",
+  cta: "Talk to Sarthi",
   asset: "/brand/saarathi-character.png",
 } as const;
 

@@ -16,7 +16,7 @@ import { HlChapter } from "@/components/home-loan-experience/hl-chapter";
 
 import { Button } from "@/components/ui/button";
 
-import { homeLoanExperience } from "@/config/home-loan-experience";
+import { homeLoanLandingCopy } from "@/config/home-loan-experience";
 
 import { ROUTES } from "@/constants/routes";
 
@@ -24,9 +24,15 @@ import { smoothEase } from "@/lib/animations";
 
 
 
-export function HlFinalCta({ preservedSearch = "" }: { preservedSearch?: string }) {
+export function HlFinalCta({
+  preservedSearch = "",
+  balanceTransfer = false,
+}: {
+  preservedSearch?: string;
+  balanceTransfer?: boolean;
+}) {
 
-  const { finalCta } = homeLoanExperience;
+  const { finalCta } = homeLoanLandingCopy(balanceTransfer);
 
   const onDiscoverClick = useDiscoverClick(ROUTES.HOME_LOAN);
 

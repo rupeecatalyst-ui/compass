@@ -84,32 +84,32 @@ export const homeLoanExperience = {
     },
   },
   bestMatch: {
-    eyebrow: "Illustrative example",
+    eyebrow: "How matching works",
     headline: "How lender matching works.",
-    subheadline: "Illustrative only — your personalised matches appear after analysis in the journey.",
+    subheadline: "Your personalised matches appear after analysis, using published programme terms.",
     matches: [
       {
         id: "best",
-        tier: "Illustrative Match",
-        lender: "Example Lender A",
-        rate: "8.35%",
-        why: "Strong profile fit, competitive rate, and flexible tenure for your income band.",
+        tier: "Step 1",
+        lender: "Your profile",
+        rate: "",
+        why: "We use the details you share. Nothing is assumed.",
         emphasis: "primary" as const,
       },
       {
         id: "strong",
-        tier: "Illustrative Match",
-        lender: "Example Lender B",
-        rate: "8.50%",
-        why: "Excellent for salaried profiles in your city with faster processing timelines.",
+        tier: "Step 2",
+        lender: "Published programmes",
+        rate: "",
+        why: "Suitable lenders are taken from published programmes, not sample rates.",
         emphasis: "accent" as const,
       },
       {
         id: "alt",
-        tier: "Illustrative Match",
-        lender: "Example Lender C",
-        rate: "8.65%",
-        why: "Worth considering if you value relationship banking and branch-led support.",
+        tier: "Step 3",
+        lender: "Your recommendation",
+        rate: "",
+        why: "You see ranked options with published commercial terms after analysis.",
         emphasis: "default" as const,
       },
     ],
@@ -195,3 +195,42 @@ export const homeLoanExperience = {
 } as const;
 
 export type FitnessQuestionId = (typeof homeLoanExperience.fitness.questions)[number]["id"];
+
+const homeLoanBalanceTransferExperience = {
+  ...homeLoanExperience,
+  hero: {
+    headline: "Could you save on your existing home loan?",
+    supporting: "We'll review your current home loan and published transfer options with calm clarity.",
+    primaryCta: "Let's Begin",
+    secondaryCta: "Talk To Us",
+  },
+  intro: {
+    lines: [
+      "A lower rate or a clearer repayment path can change the rest of your loan.",
+      "Transferring a home loan is still a major financial decision.",
+      "You don't have to compare it alone.",
+    ],
+  },
+  journey: {
+    ...homeLoanExperience.journey,
+    subheadline: "A calm path from your current home loan to a clearer transfer decision.",
+    stages: homeLoanExperience.journey.stages.map((stage) =>
+      stage.id === "execute"
+        ? {
+            ...stage,
+            title: "Transfer with confidence",
+            description: "Dedicated support through approval, valuation, and the balance transfer.",
+          }
+        : stage,
+    ),
+  },
+  finalCta: {
+    headline: "See whether a transfer could help.",
+    cta: "Let's Begin",
+    empathy: "You already have a home loan — you deserve clarity before you switch.",
+  },
+} as const;
+
+export function homeLoanLandingCopy(balanceTransfer = false) {
+  return balanceTransfer ? homeLoanBalanceTransferExperience : homeLoanExperience;
+}

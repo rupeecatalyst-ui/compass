@@ -10,7 +10,7 @@ export function WorkingCapitalPageContent() {
           Keep business operations funded and liquid.
         </h1>
         <p className="mt-4 text-base leading-7 text-slate-300">
-          Working Capital guidance is available here. A full customer journey is not open yet, and this page does not start an application.
+          Speak with Sarthi for Working Capital guidance. This page does not start an application.
         </p>
         <div className="mt-8">
           <SaarathiBanner context="working-capital" />

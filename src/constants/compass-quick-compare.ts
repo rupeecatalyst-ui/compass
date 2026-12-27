@@ -1,7 +1,7 @@
 import type { QuickCompareProductCode, QuickCompareProfile, QuickCompareUsage } from "@/types/compass-quick-compare";
 
 export const QUICK_COMPARE_DISCLOSURE =
-  "Saarathi is an AI loan specialist from Rupee Catalyst. Indicative guidance only. Credit decisions remain with lenders and a Rupee Catalyst investment banker.";
+  "Sarthi is an AI loan specialist from Rupee Catalyst. Indicative guidance only. Credit decisions remain with lenders and a Rupee Catalyst investment banker.";
 
 export const QUICK_COMPARE_OBJECTIVES = [
   { id: "reduce-emi", label: "Reduce monthly EMI" },

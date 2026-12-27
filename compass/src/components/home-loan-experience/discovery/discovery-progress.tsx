@@ -9,16 +9,16 @@ export function DiscoveryProgress({ step, productCode }: { step: string; product
   const current = stepToStageIndex(step, productCode);
 
   return (
-    <nav aria-label="Journey progress" className="min-w-0 flex-1 overflow-hidden">
-      <ol className="flex items-center justify-center gap-1">
+    <nav aria-label="Journey progress" className="min-w-0 flex-1">
+      <ol className="flex items-center justify-center gap-1 overflow-x-auto pb-1">
         {stages.map((label, index) => {
           const done = index < current;
           const active = index === current;
           return (
-            <li key={label} className="flex min-w-0 items-center gap-1">
+            <li key={label} className="flex shrink-0 items-center gap-1">
               <div
                 className={cn(
-                  "flex max-w-full items-center gap-1 rounded-full border px-1.5 py-1 sm:px-2",
+                  "flex items-center gap-1 rounded-full border px-1.5 py-1 sm:px-2",
                   active && "border-primary/40 bg-primary/[0.1]",
                   done && !active && "border-primary/25 bg-primary/[0.05]",
                   !done && !active && "border-white/[0.06] bg-white/[0.02]",
@@ -35,8 +35,8 @@ export function DiscoveryProgress({ step, productCode }: { step: string; product
                 </span>
                 <span
                   className={cn(
-                    "truncate text-[10px] font-medium",
-                    active ? "max-w-[7.5rem] text-foreground sm:max-w-[9rem]" : "hidden text-muted-foreground md:inline md:max-w-[6rem]",
+                    "whitespace-nowrap text-[10px] font-medium",
+                    active ? "text-foreground" : "hidden text-muted-foreground sm:inline",
                   )}
                 >
                   {label}

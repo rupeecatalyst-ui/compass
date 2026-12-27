@@ -31,7 +31,7 @@ export function ProductHeroSection({
   const onDiscoverClick = useDiscoverClick(productPath);
 
   return (
-    <section className="relative overflow-hidden pt-8 sm:pt-12 lg:pt-16 pb-9 sm:pb-11 lg:pb-12">
+    <section className="relative overflow-x-hidden pt-8 sm:pt-12 lg:pt-16 pb-9 sm:pb-11 lg:pb-12">
       <div className="pointer-events-none absolute inset-0 ambient-glow" />
       <div className="pointer-events-none absolute inset-0 grid-fade opacity-40" />
 
@@ -56,7 +56,7 @@ export function ProductHeroSection({
             </motion.div>
 
             <motion.div variants={staggerItem} className="space-y-3">
-              <h1 className="text-[2rem] font-bold tracking-tight leading-[1.15] sm:text-5xl lg:text-[3.25rem] lg:leading-[1.1] xl:text-[3.5rem]">
+              <h1 className="break-words text-[2rem] font-bold tracking-tight leading-[1.15] sm:text-5xl lg:text-[3.25rem] lg:leading-[1.1] xl:text-[3.5rem]">
                 <span className="block text-gradient-subtle">{hero.headline}</span>
                 <span className="mt-2 block text-gradient sm:mt-3">{hero.headlineAccent}</span>
               </h1>

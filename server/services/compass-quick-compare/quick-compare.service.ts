@@ -237,7 +237,7 @@ export const quickCompareService = {
     await appendMessage(
       session.id,
       "saarathi",
-      "Welcome to Loan Fitness Check. I am Saarathi, your loan specialist. I will ask one question at a time and will not invent missing figures.",
+      "Welcome to Loan Fitness Check. I am Sarthi, your loan specialist. I will ask one question at a time and will not invent missing figures.",
     );
     await appendMessage(session.id, "saarathi", promptForStep(profile));
     return toDto(session.id, sessionToken);
@@ -367,7 +367,7 @@ export const quickCompareService = {
               await appendMessage(
                 session.id,
                 "system",
-                "Saarathi could not complete a live language turn. Please continue with the structured question, or ask for a banker.",
+                "Sarthi could not complete a live language turn. Please continue with the structured question, or ask for a banker.",
               );
             }
           }
@@ -489,7 +489,7 @@ export const quickCompareService = {
       await appendMessage(
         session.id,
         "system",
-        "No investment banker is available to join live right now. You can continue with Saarathi, request a callback, or leave a message.",
+        "No investment banker is available to join live right now. You can continue with Sarthi, request a callback, or leave a message.",
       );
       return toDto(session.id, input.sessionToken);
     }
@@ -609,7 +609,7 @@ export const quickCompareService = {
       },
     });
     if (updated.count !== 1) throw new Error("ALREADY_CLAIMED");
-    await appendMessage(sessionId, "system", "An investment banker has joined this conversation. Saarathi is paused.");
+    await appendMessage(sessionId, "system", "An investment banker has joined this conversation. Sarthi is paused.");
     auditQuickCompare("quick_compare_claim", sessionId, userId);
     return prisma.quickCompareSession.findUniqueOrThrow({
       where: { id: sessionId },
@@ -643,7 +643,7 @@ export const quickCompareService = {
         lastInteractionAt: new Date(),
       },
     });
-    await appendMessage(sessionId, "system", "The banker has returned this conversation to Saarathi.");
+    await appendMessage(sessionId, "system", "The banker has returned this conversation to Sarthi.");
   },
 
   async recordHandoff(sessionToken: string, productCode: string) {

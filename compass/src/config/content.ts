@@ -107,12 +107,12 @@ export const placeholderPages = {
     headline: "Financial Fitness",
     description:
       "Know your borrowing strength before you apply. Your Financial Fitness Score will evaluate income stability, credit profile, and repayment capacity.",
-    status: "Coming soon",
+    status: "Speak with our team",
   },
   resources: {
     headline: "Resources",
     description:
-      "Guides, articles, and tools to help you make informed borrowing decisions. The Knowledge Centre is being prepared.",
-    status: "Coming soon",
+      "Guides, articles, and tools to help you make informed borrowing decisions. Speak with a Rupee Catalyst specialist while the Knowledge Centre is prepared.",
+    status: "Speak with our team",
   },
 } as const;

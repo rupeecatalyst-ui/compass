@@ -18,8 +18,8 @@ interface ComingSoonPanelProps {
 }
 
 export function ComingSoonPanel({
-  title = "Coming Soon",
-  description = "This experience is being prepared. Explore related coaches or speak with our team — no calculations run here yet.",
+  title = "Specialist guidance",
+  description = "Speak with a Rupee Catalyst specialist for this calculation. COMPASS does not invent figures here.",
   outcomes = [
     "Clear next steps without pressure",
     "Guidance shaped by Rupee Catalyst intelligence",

@@ -21,8 +21,7 @@ const CIBIL_NOT_KNOWN_DISCLAIMER =
   "Indicative pricing: The interest rate and lender eligibility shown are indicative. Final pricing and approval will depend on the applicant’s CIBIL score, income and obligations, property assessment, lender policy and other applicable credit parameters.";
 
 function scoreLabel(lender: LenderRecommendationResult): string {
-  if (lender.matchScore == null) return `Rank ${lender.rank}`;
-  return `Rank ${lender.rank} · ${lender.matchScore}`;
+  return `Recommendation ${lender.rank}`;
 }
 
 function LenderRow({
@@ -56,9 +55,6 @@ function LenderRow({
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-foreground">{lender.name}</p>
-          {lender.programmeRef ? (
-            <p className="truncate text-xs text-muted-foreground">Programme {lender.programmeRef}</p>
-          ) : null}
           <p className="text-xs text-muted-foreground">{scoreLabel(lender)}</p>
           {preference ? (
             <span className="mt-1 inline-flex w-fit rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">
@@ -250,7 +246,7 @@ export function DiscoveryLendersStep() {
         ) : null}
       </div>
 
-      {(lenders.length > 0 || unavailable || showAssisted) && !technicalFailure ? (
+      {(lenders.length > 0 || showAssisted) && !technicalFailure ? (
         <div className="mt-8 flex justify-center">
           <Button
             size="lg"
@@ -258,7 +254,7 @@ export function DiscoveryLendersStep() {
             disabled={lenders.length > 0 && preferences.length === 0}
             onClick={goNext}
           >
-            {c.continueCta}
+            {showAssisted ? "Continue with specialist review" : c.continueCta}
             <ArrowRight className="h-4 w-4" />
           </Button>
         </div>

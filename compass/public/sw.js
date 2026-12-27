@@ -1,5 +1,5 @@
 /* COMPASS PWA service worker — public assets only. Never cache API or customer data. */
-const CACHE_VERSION = "compass-pwa-mxxp17bb";
+const CACHE_VERSION = "compass-pwa-my60ff44";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const PAGES_CACHE = `${CACHE_VERSION}-pages`;
 

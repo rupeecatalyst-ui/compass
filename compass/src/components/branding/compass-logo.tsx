@@ -39,7 +39,7 @@ export function CompassLogo({ className, showTagline = false }: CompassLogoProps
     <Link
       href="/"
       className={cn(
-        "group inline-flex min-w-0 max-w-[min(100%,14rem)] items-center gap-2 sm:max-w-none sm:gap-2.5 rounded-lg",
+        "group inline-flex min-w-0 items-center gap-2 sm:gap-2.5 rounded-lg",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         className,
       )}
@@ -52,7 +52,7 @@ export function CompassLogo({ className, showTagline = false }: CompassLogoProps
         <Compass className="h-5 w-5 text-primary-foreground" aria-hidden />
       </div>
       <div className="flex min-w-0 flex-col">
-        <span className="truncate text-base font-semibold tracking-tight sm:text-lg">
+        <span className="whitespace-nowrap text-base font-semibold tracking-tight sm:text-lg">
           {siteConfig.name}
         </span>
         {showTagline ? (

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { motion, useAnimationControls, useReducedMotion, useInView } from "framer-motion";
 import { useRef } from "react";
 import { HlBody, HlChapter, HlEyebrow, HlGlassCard, HlHeadline } from "@/components/home-loan-experience/hl-chapter";
-import { homeLoanExperience } from "@/config/home-loan-experience";
+import { homeLoanLandingCopy } from "@/config/home-loan-experience";
 import { smoothEase } from "@/lib/animations";
 import { cn } from "@/lib/utils";
 
@@ -39,14 +39,14 @@ function MatchCard({
     >
       <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-primary">{tier}</p>
       <p className="mt-3 text-xl font-semibold tracking-tight">{lender}</p>
-      <p className="mt-1 text-sm text-muted-foreground">from {rate}</p>
+      {rate ? <p className="mt-1 text-sm text-muted-foreground">from {rate}</p> : null}
       <p className="mt-4 text-sm leading-relaxed text-foreground/85">{why}</p>
     </motion.div>
   );
 }
 
-export function HlBestMatch() {
-  const { bestMatch } = homeLoanExperience;
+export function HlBestMatch({ balanceTransfer = false }: { balanceTransfer?: boolean }) {
+  const { bestMatch } = homeLoanLandingCopy(balanceTransfer);
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { once: true, margin: "-80px" });
   const needleControls = useAnimationControls();

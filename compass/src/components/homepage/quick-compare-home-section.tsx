@@ -17,7 +17,7 @@ export function QuickCompareHomeSection() {
           <p className="mt-2 text-lg text-white">{SAARATHI_BRAND.title}</p>
           <p className="mt-1 text-lg text-[#d4af6a]">{SAARATHI_BRAND.line}</p>
           <p className="mt-4 max-w-xl text-sm leading-6 text-slate-300">
-            A short conversation about your current loans, cash flow and options. Saarathi uses only the figures you share
+            A short conversation about your current loans, cash flow and options. Sarthi uses only the figures you share
             and published programme information. Powered by Rupee Catalyst.
           </p>
         </div>

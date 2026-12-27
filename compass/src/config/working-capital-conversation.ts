@@ -20,11 +20,11 @@ export const workingCapitalConversation: ProductConversationConfig = {
   result: {
     title: "Your Working Capital Strategy",
     cards: [
-      { title: "Recommended Facility", value: "CC / OD / Bill discounting — placeholder" },
-      { title: "Suggested Lenders", value: "Lender A · Lender B · Lender C" },
-      { title: "Interest Range", value: "X.XX% – X.XX%" },
-      { title: "Suggested Limit", value: "₹XX,XX,XXX" },
-      { title: "Cash Flow Insight", value: "Seasonal pattern detected — placeholder" },
+      { title: "Recommended Facility", value: "Confirmed after specialist review" },
+      { title: "Suggested Lenders", value: "Matched from published programmes" },
+      { title: "Interest Range", value: "Published rates after analysis" },
+      { title: "Suggested Limit", value: "Confirmed after analysis" },
+      { title: "Cash Flow Insight", value: "Reviewed with your specialist" },
       { title: "Approval Confidence", value: "Moderate to High" },
     ],
   },

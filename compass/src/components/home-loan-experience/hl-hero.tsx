@@ -8,12 +8,18 @@ import { HlBody, HlHeadline } from "@/components/home-loan-experience/hl-chapter
 import { DiscoverLaunchAnchor } from "@/components/product-experience/discover-launch-anchor";
 import { useDiscoverClick } from "@/components/product-experience/use-discover-click";
 import { Button } from "@/components/ui/button";
-import { homeLoanExperience } from "@/config/home-loan-experience";
+import { homeLoanLandingCopy } from "@/config/home-loan-experience";
 import { ROUTES } from "@/constants/routes";
 import { smoothEase } from "@/lib/animations";
 
-export function HlHero({ preservedSearch = "" }: { preservedSearch?: string }) {
-  const { hero } = homeLoanExperience;
+export function HlHero({
+  preservedSearch = "",
+  balanceTransfer = false,
+}: {
+  preservedSearch?: string;
+  balanceTransfer?: boolean;
+}) {
+  const { hero } = homeLoanLandingCopy(balanceTransfer);
   const { isOpen } = useDiscovery();
   const onDiscoverClick = useDiscoverClick(ROUTES.HOME_LOAN);
   const reduceMotion = useReducedMotion();

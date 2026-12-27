@@ -3,7 +3,7 @@ import { PlaceholderPageContent } from "@/components/pages/placeholder-page-cont
 
 export const metadata: Metadata = {
   title: "Resources",
-  description: "Borrowing guides, articles, and the Knowledge Centre — coming soon on COMPASS.",
+  description: "Borrowing guides, articles, and specialist support from COMPASS.",
 };
 
 export default function ResourcesPage() {

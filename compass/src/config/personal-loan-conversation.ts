@@ -35,10 +35,10 @@ export const personalLoanConversation = {
   result: {
     title: "Your Personal Loan Strategy",
     cards: [
-      { title: "Personal Loan Strategy", value: "Placeholder guidance" },
-      { title: "Recommended Lenders", value: "Lender A · Lender B · Lender C" },
-      { title: "Interest Range", value: "X.XX% – X.XX%" },
-      { title: "Estimated EMI", value: "₹XX,XXX / month" },
+      { title: "Personal Loan Strategy", value: "Prepared after your assessment" },
+      { title: "Recommended Lenders", value: "Matched from published programmes" },
+      { title: "Interest Range", value: "Published rates after analysis" },
+      { title: "Estimated EMI", value: "Calculated after analysis" },
       { title: "Quick Eligibility", value: "High" },
       { title: "Approval Confidence", value: "High" },
     ],

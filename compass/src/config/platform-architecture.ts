@@ -80,7 +80,7 @@ export const borrowGoals: readonly BorrowGoal[] = [
   {
     id: "buy-vehicle",
     title: "Buy a Vehicle",
-    insight: "Vehicle financing guidance is coming soon. Contact us for early assistance.",
+    insight: "Speak with a Rupee Catalyst specialist for vehicle financing guidance.",
     productRoute: ROUTES.CONTACT,
     discoveryHref: ROUTES.CONTACT,
     icon: "car",

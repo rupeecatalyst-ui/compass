@@ -1,20 +1,36 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { DiscoveryCompass } from "@/components/home-loan-experience/discovery/discovery-compass";
 import { useDiscovery } from "@/components/home-loan-experience/discovery/discovery-context";
 import { ANALYSIS_PHASES } from "@/config/home-loan-discovery";
 import { analysisMessageMs, phaseTransitionMs } from "@/lib/discovery-orchestration";
+import { Button } from "@/components/ui/button";
 import { smoothEase } from "@/lib/animations";
 import { cn } from "@/lib/utils";
 
 export function DiscoveryAnalysisStep() {
-  const { goNext, compassNudge, completeJourney, loadIntelligence } = useDiscovery();
+  const { goNext, compassNudge, completeJourney, loadIntelligence, intelligenceError } = useDiscovery();
   const reduceMotion = useReducedMotion();
   const [phaseIndex, setPhaseIndex] = useState(0);
   const [messageIndex, setMessageIndex] = useState(0);
   const [resolving, setResolving] = useState(false);
+  const [analysisFailed, setAnalysisFailed] = useState(false);
+
+  const finishAnalysis = useCallback(() => {
+    setResolving(true);
+    setAnalysisFailed(false);
+    void loadIntelligence().then((ok) => {
+      if (!ok) {
+        setResolving(false);
+        setAnalysisFailed(true);
+        return;
+      }
+      completeJourney();
+      goNext();
+    });
+  }, [completeJourney, goNext, loadIntelligence]);
 
   const allMessages = useMemo(
     () => ANALYSIS_PHASES.flatMap((phase) => phase.messages),
@@ -32,12 +48,9 @@ export function DiscoveryAnalysisStep() {
   );
 
   useEffect(() => {
+    if (analysisFailed) return;
     if (reduceMotion) {
-      setResolving(true);
-      void loadIntelligence().then(() => {
-        completeJourney();
-        goNext();
-      });
+      finishAnalysis();
       return;
     }
 
@@ -61,11 +74,7 @@ export function DiscoveryAnalysisStep() {
     }
 
     const t = window.setTimeout(() => {
-      setResolving(true);
-      void loadIntelligence().then(() => {
-        completeJourney();
-        goNext();
-      });
+      finishAnalysis();
     }, dwellMs);
     return () => clearTimeout(t);
   }, [
@@ -73,10 +82,11 @@ export function DiscoveryAnalysisStep() {
     messageIndex,
     goNext,
     completeJourney,
-    loadIntelligence,
+    finishAnalysis,
     reduceMotion,
     allMessages,
     resolving,
+    analysisFailed,
   ]);
 
   const isIntelligencePhase = currentPhase?.id === "intelligence";
@@ -108,8 +118,24 @@ export function DiscoveryAnalysisStep() {
           transition={{ duration: 0.4, ease: smoothEase }}
           className="mt-4 min-h-[3rem] max-w-md px-2 text-xl font-semibold tracking-tight text-foreground sm:text-2xl"
         >
-          {resolving ? "Preparing your COMPASS Advantage..." : activeMessage}
+          {analysisFailed
+            ? "We could not complete this assessment."
+            : resolving
+              ? "Preparing your COMPASS Advantage..."
+              : activeMessage}
         </motion.h2>
+
+        {analysisFailed ? (
+          <div className="mt-6 max-w-md">
+            <p className="text-sm text-muted-foreground">
+              {intelligenceError ||
+                "This is a technical analysis failure. Your details are saved. Please try again shortly."}
+            </p>
+            <Button size="lg" className="mt-6 h-12 px-10" onClick={() => finishAnalysis()}>
+              Try again
+            </Button>
+          </div>
+        ) : null}
 
         <div className="mt-10 flex gap-2">
           {ANALYSIS_PHASES.map((phase, i) => (

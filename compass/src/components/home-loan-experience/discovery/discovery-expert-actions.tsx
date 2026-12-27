@@ -16,7 +16,7 @@ export function DiscoveryExpertActions() {
   const [busy, setBusy] = useState(false);
 
   return (
-    <div className="border-t border-white/[0.06] bg-[#05070c]/90 px-4 py-3 sm:px-6">
+    <div className="relative z-20 shrink-0 border-t border-white/[0.06] bg-[#05070c]/90 px-4 py-3 sm:px-6">
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs text-muted-foreground">Need help with this application?</p>
         <div className="flex flex-wrap gap-2">

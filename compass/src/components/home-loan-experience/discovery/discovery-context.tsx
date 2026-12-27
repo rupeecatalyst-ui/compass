@@ -817,6 +817,19 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
           },
         });
         setIntelligence(result);
+        const outcome =
+          result.assessmentOutcome ??
+          assessmentOutcomeFromExistingFields({
+            recommendationsStatus: result.recommendationsStatus,
+            lenderCount: result.lenders.length,
+            assistedOffer: Boolean(result.assistedOffer),
+          });
+        if (outcome === "technical_failure") {
+          setIntelligenceError(
+            "We could not complete analysis right now. Your details are saved — please try again shortly.",
+          );
+          return false;
+        }
         return true;
       } catch (err) {
         const analysisFailed =

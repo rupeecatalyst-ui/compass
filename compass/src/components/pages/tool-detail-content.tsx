@@ -51,8 +51,8 @@ export function ToolDetailContent({ tool }: ToolDetailContentProps) {
 
       <SectionContainer className="pt-2 pb-20">
         <ComingSoonPanel
-          title="Coming Soon"
-          description={`${tool.title} will help customers make clearer decisions. Results will be powered by Rupee Catalyst intelligence — COMPASS will not hardcode formulas.`}
+          title="Specialist guidance"
+          description={`${tool.title} is available with a Rupee Catalyst specialist. COMPASS does not invent figures here.`}
           ctaHref={ROUTES.CONTACT}
           ctaLabel={ctaCopy.secondary.talkToUs}
           secondaryHref={ROUTES.TOOLS}

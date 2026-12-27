@@ -10,7 +10,7 @@ export function EducationLoanPageContent() {
           Finance your education and career aspirations.
         </h1>
         <p className="mt-4 text-base leading-7 text-slate-300">
-          Education Loan guidance is available here. A full customer journey is not open yet, and this page does not start an application.
+          Speak with Sarthi for Education Loan guidance. This page does not start an application.
         </p>
         <div className="mt-8">
           <SaarathiBanner context="education-loan" />

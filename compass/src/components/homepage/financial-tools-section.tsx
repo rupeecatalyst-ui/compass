@@ -40,7 +40,7 @@ export function FinancialToolsSection() {
       <SectionHeader
         eyebrow="Financial Intelligence"
         headline="Tools for clearer home loan decisions"
-        subheadline="Premium guidance instruments — Coming Soon. Each tool will be powered by Rupee Catalyst intelligence."
+        subheadline="Guidance instruments powered by Rupee Catalyst intelligence. A specialist can walk you through the figures."
       />
 
       <div className="mt-6 flex justify-center">
@@ -68,7 +68,7 @@ export function FinancialToolsSection() {
                     <Icon className="h-5 w-5 text-primary" />
                   </div>
                   <span className="rounded-full border border-border/70 bg-white/[0.03] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                    Coming Soon
+                    Specialist guided
                   </span>
                 </div>
                 <h3 className="mt-5 text-lg font-semibold tracking-tight">{tool.title}</h3>

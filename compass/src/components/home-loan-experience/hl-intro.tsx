@@ -2,11 +2,11 @@
 
 import { motion, useReducedMotion } from "framer-motion";
 import { HlChapter } from "@/components/home-loan-experience/hl-chapter";
-import { homeLoanExperience } from "@/config/home-loan-experience";
+import { homeLoanLandingCopy } from "@/config/home-loan-experience";
 import { smoothEase } from "@/lib/animations";
 
-export function HlIntro() {
-  const { intro } = homeLoanExperience;
+export function HlIntro({ balanceTransfer = false }: { balanceTransfer?: boolean }) {
+  const { intro } = homeLoanLandingCopy(balanceTransfer);
   const reduceMotion = useReducedMotion();
 
   return (

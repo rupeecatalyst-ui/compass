@@ -4,12 +4,12 @@ import { useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Check, Circle } from "lucide-react";
 import { HlBody, HlChapter, HlEyebrow, HlHeadline } from "@/components/home-loan-experience/hl-chapter";
-import { homeLoanExperience } from "@/config/home-loan-experience";
+import { homeLoanLandingCopy } from "@/config/home-loan-experience";
 import { smoothEase } from "@/lib/animations";
 import { cn } from "@/lib/utils";
 
-export function HlJourneyTimeline() {
-  const { journey } = homeLoanExperience;
+export function HlJourneyTimeline({ balanceTransfer = false }: { balanceTransfer?: boolean }) {
+  const { journey } = homeLoanLandingCopy(balanceTransfer);
   const [hovered, setHovered] = useState<string | null>(null);
   const reduceMotion = useReducedMotion();
 

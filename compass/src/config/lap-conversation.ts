@@ -20,10 +20,10 @@ export const lapConversation: ProductConversationConfig = {
   result: {
     title: "Your Property Funding Strategy",
     cards: [
-      { title: "Estimated Unlock", value: "₹XX,XX,XXX — placeholder" },
-      { title: "Suggested Lenders", value: "Lender A · Lender B · Lender C" },
-      { title: "Interest Range", value: "X.XX% – X.XX%" },
-      { title: "Suggested Tenure", value: "XX years" },
+      { title: "Estimated Unlock", value: "Shown after your assessment" },
+      { title: "Suggested Lenders", value: "Matched from published programmes" },
+      { title: "Interest Range", value: "Published rates after analysis" },
+      { title: "Suggested Tenure", value: "Confirmed after analysis" },
       { title: "Documentation Path", value: "Property papers · Income proof" },
       { title: "Approval Confidence", value: "Moderate to High" },
     ],

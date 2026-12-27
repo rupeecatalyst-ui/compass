@@ -2,10 +2,15 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Send } from "lucide-react";
+import { MessageCircle, Send, X } from "lucide-react";
 import { SaarathiPortrait } from "@/components/saarathi/saarathi-portrait";
 import { readSaarathiContext, SAARATHI_BRAND, SAARATHI_OPENERS } from "@/config/saarathi-entry";
 import { resolveStartAttribution } from "@/lib/digital-attribution";
+
+function customerFacingSarthi(text?: string | null) {
+  if (!text) return "";
+  return text.replaceAll("SAARATHI", "Sarthi").replaceAll("Saarathi", "Sarthi");
+}
 
 type Session = {
   sessionToken: string;
@@ -79,6 +84,7 @@ export function QuickCompareExperience() {
   const [presenting, setPresenting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resumeOpen, setResumeOpen] = useState(false);
+  const [askOpen, setAskOpen] = useState(false);
   const [resumeMobile, setResumeMobile] = useState("");
   const [resumeOtp, setResumeOtp] = useState("");
   const [reportOpen, setReportOpen] = useState({
@@ -304,8 +310,8 @@ export function QuickCompareExperience() {
             <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-[#d4af6a] sm:text-xs">
               LOAN FITNESS CHECK
             </p>
-            <h1 className="truncate text-sm font-semibold text-white sm:text-xl">{SAARATHI_BRAND.title}</h1>
-            <p className="hidden truncate text-xs text-[#d4af6a] sm:block">
+            <h1 className="break-words text-sm font-semibold text-white sm:text-xl">{SAARATHI_BRAND.title}</h1>
+            <p className="hidden break-words text-xs text-[#d4af6a] sm:block">
               {SAARATHI_BRAND.line} · Powered by Rupee Catalyst
             </p>
           </div>
@@ -313,10 +319,10 @@ export function QuickCompareExperience() {
 
         <div
           ref={historyRef}
-          className="saarathi-workspace-scroll min-h-0 flex-1 space-y-2.5 overflow-x-hidden overflow-y-auto overscroll-contain pb-3"
+          className="saarathi-workspace-scroll min-h-0 flex-1 space-y-2.5 overflow-x-hidden overflow-y-auto overscroll-contain pb-3 break-words"
           aria-live="polite"
         >
-          <p className="text-[11px] leading-5 text-slate-400">{session?.disclosure}</p>
+          <p className="text-[11px] leading-5 text-slate-400">{customerFacingSarthi(session?.disclosure)}</p>
           <p className="rounded-2xl bg-[#0f1c2e] px-4 py-3 text-sm leading-6 text-slate-100">{opener}</p>
           {visibleMessages.map((message) => (
             <div
@@ -338,14 +344,14 @@ export function QuickCompareExperience() {
                     ? "You"
                     : message.role === "system"
                       ? "System"
-                      : "Saarathi"}
+                      : "Sarthi"}
               </p>
-              {message.body}
+              {customerFacingSarthi(message.body)}
             </div>
           ))}
           {typing ? (
             <div className="max-w-[90%] rounded-2xl bg-[#0f1c2e] px-4 py-3 text-sm text-slate-300">
-              <p className="mb-1 text-[10px] uppercase tracking-[0.18em] text-[#d4af6a]">Saarathi</p>
+              <p className="mb-1 text-[10px] uppercase tracking-[0.18em] text-[#d4af6a]">Sarthi</p>
               <TypingIndicator />
             </div>
           ) : null}
@@ -547,43 +553,60 @@ export function QuickCompareExperience() {
           style={{ paddingBottom: "max(0.6rem, calc(env(safe-area-inset-bottom) + var(--qc-keyboard-inset, 0px)))" }}
         >
           <div>
-          <button
-            type="button"
-            onClick={() => askRef.current?.focus()}
-            className="inline-flex items-center gap-2 rounded-full bg-[#d4af6a] px-3 py-1.5 text-sm font-semibold text-[#1a1408]"
-          >
-            <span className="h-2.5 w-2.5 rounded-full bg-[#1a1408]/70" />
-            Ask Me
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-label={askOpen ? "Close Sarthi Ask" : "Ask Sarthi"}
+              aria-expanded={askOpen}
+              onClick={() => {
+                setAskOpen((open) => {
+                  const next = !open;
+                  if (next) window.setTimeout(() => askRef.current?.focus(), 180);
+                  return next;
+                });
+              }}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#d4af6a] text-[#1a1408]"
+            >
+              {askOpen ? <X className="h-5 w-5" /> : <MessageCircle className="h-5 w-5" />}
+            </button>
+          </div>
 
-          <form
-            className="mt-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (naturalDraft.trim()) void turn({ text: naturalDraft.trim() });
-            }}
+          <div
+            aria-hidden={!askOpen}
+            className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
+              askOpen ? "mt-2 grid-rows-[1fr] opacity-100" : "pointer-events-none grid-rows-[0fr] opacity-0"
+            }`}
           >
-            <div className="relative">
-              <textarea
-                ref={askRef}
-                value={naturalDraft}
-                onChange={(event) => setNaturalDraft(event.target.value)}
-                placeholder="Ask me anything about your loans..."
-                aria-label="Ask me anything about your loans"
-                rows={2}
-                className="w-full resize-none rounded-2xl border-2 border-[#d4af6a] bg-[#121a28] px-4 py-3 pr-14 text-base leading-6 text-[#f6edd8] outline-none placeholder:text-[#c4a46a] focus:border-[#e6c98a] focus:ring-2 focus:ring-[#d4af6a]/40"
-                style={{ minHeight: 84 }}
-              />
-              <button
-                type="submit"
-                disabled={busy || presenting || !naturalDraft.trim()}
-                aria-label="Send question"
-                className="absolute bottom-3 right-3 flex h-11 w-11 items-center justify-center rounded-full bg-[#2dd4bf] text-[#04221e] hover:bg-[#5eead4] disabled:opacity-50"
-              >
-                <Send className="h-4 w-4" />
-              </button>
-            </div>
-          </form>
+            <form
+              className="overflow-hidden"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (naturalDraft.trim()) void turn({ text: naturalDraft.trim() });
+              }}
+            >
+              <div className="relative">
+                <textarea
+                  ref={askRef}
+                  value={naturalDraft}
+                  onChange={(event) => setNaturalDraft(event.target.value)}
+                  placeholder="Ask Sarthi anything about your loans..."
+                  aria-label="Ask Sarthi anything about your loans"
+                  tabIndex={askOpen ? 0 : -1}
+                  rows={2}
+                  className="w-full resize-none rounded-2xl border-2 border-[#d4af6a] bg-[#121a28] px-4 py-3 pr-14 text-base leading-6 text-[#f6edd8] outline-none placeholder:text-[#c4a46a] focus:border-[#e6c98a] focus:ring-2 focus:ring-[#d4af6a]/40"
+                  style={{ minHeight: 84 }}
+                />
+                <button
+                  type="submit"
+                  disabled={busy || presenting || !naturalDraft.trim()}
+                  aria-label="Send question"
+                  className="absolute bottom-3 right-3 flex h-11 w-11 items-center justify-center rounded-full bg-[#2dd4bf] text-[#04221e] hover:bg-[#5eead4] disabled:opacity-50"
+                >
+                  <Send className="h-4 w-4" />
+                </button>
+              </div>
+            </form>
+          </div>
           </div>
 
           <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px]">

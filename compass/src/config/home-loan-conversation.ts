@@ -82,15 +82,15 @@ export const homeLoanConversation = {
     title: "Welcome to the Rupee Catalyst Advantage",
     strategyTitle: "Your Home Loan Strategy",
     strategySummary:
-      "A calm, personalised path shaped around your goals — placeholder guidance for now. Full intelligence will connect to the Financial Strategy Engine later.",
+      "A calm, personalised path shaped around your goals. Your recommendation uses the details you share and published programme terms.",
     lendersTitle: "Recommended Lenders",
-    lenders: ["Lender A", "Lender B", "Lender C"],
-    interestRange: "8.25% – 9.10%",
-    estimatedEmi: "₹XX,XXX / month",
-    approvalConfidence: "High",
+    lenders: ["Shown after analysis"],
+    interestRange: "Published rates after analysis",
+    estimatedEmi: "Calculated after analysis",
+    approvalConfidence: "Confirmed after analysis",
     walletTitle: "Your Rupee Catalyst Advantage Wallet",
-    walletValue: "₹XX,XXX",
-    walletNote: "Placeholder estimate · Limited period offer",
+    walletValue: "Shown after analysis",
+    walletNote: "Advantage figures appear only after a completed assessment.",
   },
   steps: {
     purchaseType: {

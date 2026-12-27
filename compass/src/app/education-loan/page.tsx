@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { EducationLoanPageContent } from "@/components/pages/education-loan-page-content";
 
 const description =
-  "Education Loan information from COMPASS. The customer journey is not open yet. Talk to Saarathi for guidance.";
+  "Education Loan information from COMPASS. Talk to Sarthi for guidance.";
 
 export const metadata: Metadata = {
   title: "Education Loan",

@@ -27,8 +27,8 @@ export const homeLoanFloatingCards = [
     icon: "wallet" as const,
     emphasis: "accent" as const,
     animationVariant: "float-b" as const,
-    highlightValue: "₹XX,XXX",
-    highlightLabel: "Placeholder estimate",
+    highlightValue: "After analysis",
+    highlightLabel: "Shown only after assessment",
     destination: STRATEGY_ASSESSMENT_HREF,
   },
   {

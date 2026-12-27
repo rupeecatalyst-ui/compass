@@ -27,18 +27,10 @@ function FitnessCheckActions({
           Loan Fitness Check
         </Link>
       </Button>
-      <Button
-        type="button"
-        variant="outline"
-        disabled
-        aria-disabled="true"
-        aria-label="Investment Fitness Check, coming soon"
-        className={cn("cursor-not-allowed border-[#d4af6a]/40 text-[#d4af6a]", stacked ? "w-full" : undefined)}
-      >
-        <span className="flex flex-col leading-tight">
-          <span>Investment Fitness Check</span>
-          <span className="text-[10px] font-medium uppercase tracking-[0.16em]">Coming Soon</span>
-        </span>
+      <Button asChild variant="outline" className={cn("border-[#d4af6a]/40 text-[#d4af6a]", stacked ? "w-full" : undefined)}>
+        <Link href="/contact" aria-label="Talk to us about investing">
+          Talk to us about investing
+        </Link>
       </Button>
     </div>
   );

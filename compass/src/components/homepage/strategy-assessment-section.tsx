@@ -18,7 +18,7 @@ export function StrategyAssessmentSection() {
           align="left"
           eyebrow="Home Loan Strategy Assessment"
           headline="Your personalised strategy starts here"
-          subheadline="A calm next step toward clearer lender fit and borrowing confidence. Full assessment experience coming soon — no forms required yet."
+          subheadline="A calm next step toward clearer lender fit and borrowing confidence. Start with a specialist conversation — no long forms required."
         />
         <div className="rounded-2xl glass-panel p-6 sm:p-8">
           <p className="text-sm leading-relaxed text-muted-foreground">

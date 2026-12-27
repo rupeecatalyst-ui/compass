@@ -20,10 +20,10 @@ export const businessLoanConversation: ProductConversationConfig = {
   result: {
     title: "Your Business Growth Strategy",
     cards: [
-      { title: "Recommended Facility", value: "Term loan / WC blend — placeholder" },
-      { title: "Suggested Lenders", value: "Lender A · Lender B · Lender C" },
-      { title: "Interest Range", value: "X.XX% – X.XX%" },
-      { title: "Estimated EMI", value: "₹XX,XXX / month" },
+      { title: "Recommended Facility", value: "Confirmed after your assessment" },
+      { title: "Suggested Lenders", value: "Matched from published programmes" },
+      { title: "Interest Range", value: "Published rates after analysis" },
+      { title: "Estimated EMI", value: "Calculated after analysis" },
       { title: "Documentation Path", value: "GST · Financials · Bank credits" },
       { title: "Approval Confidence", value: "Moderate to High" },
     ],

@@ -41,7 +41,7 @@ const PRODUCT_DISCOVERY_STAGES: Record<string, readonly string[]> = {
   ],
   "loan-against-property": [
     "Understanding You",
-    "Your Business",
+    "Your Profile",
     "Your Property",
     "Personalising Results",
     "Recommendations",
@@ -273,7 +273,7 @@ export const discoveryCopy = {
   },
   lenders: {
     heading: "Best Lender Match",
-    subtitle: "Eligible published programmes, in recommendation order.",
+    subtitle: "Suitable lenders for your profile, in recommendation order.",
     continueCta: "Continue to Documents",
   },
   documents: {

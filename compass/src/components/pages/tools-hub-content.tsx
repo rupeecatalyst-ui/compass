@@ -17,7 +17,7 @@ export function ToolsHubContent() {
       <PageHero
         eyebrow="Financial Intelligence"
         headline="Tools for clearer decisions"
-        subheadline="Premium calculators and decision aids — Coming Soon. Each will run on Rupee Catalyst intelligence, not hardcoded COMPASS formulas."
+        subheadline="Calculators and decision aids from Rupee Catalyst intelligence. Speak with a specialist for a guided calculation."
       />
 
       <SectionContainer className="pt-2 pb-4">
@@ -38,7 +38,7 @@ export function ToolsHubContent() {
                   {tool.category}
                 </span>
                 <span className="rounded-full border border-primary/20 bg-primary/5 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-primary">
-                  Coming Soon
+                  Specialist guided
                 </span>
               </div>
               <h2 className="mt-5 text-lg font-semibold tracking-tight">{tool.title}</h2>

@@ -14,7 +14,7 @@ export const personalLoanLanding = {
   metrics: {
     eyebrow: "Built for speed",
     headline: "Fast decisions. Clear next steps.",
-    subheadline: "Premium guidance, without the stress of long applications — placeholder story for now.",
+    subheadline: "Clear guidance for a Personal Loan, without the stress of long applications.",
     items: [
       { id: "approval", icon: "bolt", displayValue: "Fast", label: "Approval intent" },
       { id: "matching", icon: "target", displayValue: "Smart", label: "Lender matching" },

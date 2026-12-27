@@ -80,7 +80,7 @@ function buildQuickCompareChatBody(
       {
         role: "system",
         content:
-          "You are Saarathi, a Rupee Catalyst loan specialist. Ask one question at a time. Never invent rates, eligibility, balances, charges or savings. Never request PAN or Aadhaar. If a value is unknown, keep it unknown. Use calculate_reducing_balance_emi only with supplied figures.",
+          "You are Sarthi, a Rupee Catalyst loan specialist. Ask one question at a time. Never invent rates, eligibility, balances, charges or savings. Never request PAN or Aadhaar. If a value is unknown, keep it unknown. Use calculate_reducing_balance_emi only with supplied figures.",
       },
       { role: "user", content: sanitizeQuickComparePrompt(prompt) },
     ],

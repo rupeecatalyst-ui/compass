@@ -20,10 +20,10 @@ export const constructionFinanceConversation: ProductConversationConfig = {
   result: {
     title: "Your Construction Funding Strategy",
     cards: [
-      { title: "Disbursement Plan", value: "Stage-wise — placeholder" },
-      { title: "Suggested Lenders", value: "Lender A · Lender B · Lender C" },
-      { title: "Interest Range", value: "X.XX% – X.XX%" },
-      { title: "Estimated Limit", value: "₹XX,XX,XXX" },
+      { title: "Disbursement Plan", value: "Confirmed after specialist review" },
+      { title: "Suggested Lenders", value: "Matched from published programmes" },
+      { title: "Interest Range", value: "Published rates after analysis" },
+      { title: "Estimated Limit", value: "Confirmed after analysis" },
       { title: "Documentation Path", value: "Plans · Approvals · Progress certs" },
       { title: "Approval Confidence", value: "Moderate to High" },
     ],

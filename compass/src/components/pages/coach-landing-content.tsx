@@ -76,8 +76,8 @@ export function CoachLandingContent({ coach }: CoachLandingContentProps) {
 
       <SectionContainer className="pt-4 pb-20">
         <ComingSoonPanel
-          title="Coming Soon"
-          description={`${coach.title} goes deeper soon. Related calculators will appear with Rupee Catalyst intelligence — no formulas on COMPASS.`}
+          title="Specialist guidance"
+          description={`${coach.title} is available with a Rupee Catalyst specialist while this coach is prepared.`}
           ctaHref={ROUTES.CONTACT}
           ctaLabel="Contact Us"
           secondaryHref={ROUTES.COACHES}

@@ -1,7 +1,7 @@
 import { SAARATHI_BRAND } from "@/config/saarathi-entry";
 import { cn } from "@/lib/utils";
 
-/** Founder-approved Saarathi character. The file is used as supplied. */
+/** Founder-approved Sarthi character. The file is used as supplied. */
 export function SaarathiPortrait({
   className,
   variant = "face",
@@ -14,7 +14,7 @@ export function SaarathiPortrait({
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={SAARATHI_BRAND.asset}
-        alt="Saarathi, Your Loan Specialist"
+        alt="Sarthi, Your Loan Specialist"
         className={cn("h-full w-full", variant === "face" ? "object-cover object-[center_12%]" : "object-contain object-bottom")}
       />
     </div>

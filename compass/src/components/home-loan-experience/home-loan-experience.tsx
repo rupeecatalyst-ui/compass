@@ -26,19 +26,20 @@ export function HomeLoanExperience({
     const product = new URLSearchParams(window.location.search).get("product");
     if (product === "home-loan-balance-transfer") setContext("home-loan-balance-transfer");
   }, []);
-  const preservedSearch =
-    launchProduct === "home-loan-balance-transfer" ? "product=home-loan-balance-transfer" : "";
+  const balanceTransfer =
+    launchProduct === "home-loan-balance-transfer" || context === "home-loan-balance-transfer";
+  const preservedSearch = balanceTransfer ? "product=home-loan-balance-transfer" : "";
   return (
     <div className="bg-[#05070c]">
-      <HlHero preservedSearch={preservedSearch} />
+      <HlHero preservedSearch={preservedSearch} balanceTransfer={balanceTransfer} />
       <div className="mx-auto w-full max-w-6xl px-5 sm:px-8">
         <SaarathiBanner context={context} />
       </div>
-      <HlIntro />
-      <HlBestMatch />
-      <HlJourneyTimeline />
+      <HlIntro balanceTransfer={balanceTransfer} />
+      <HlBestMatch balanceTransfer={balanceTransfer} />
+      <HlJourneyTimeline balanceTransfer={balanceTransfer} />
       <HlTrust />
-      <HlFinalCta preservedSearch={preservedSearch} />
+      <HlFinalCta preservedSearch={preservedSearch} balanceTransfer={balanceTransfer} />
       <HlSarathiAdvisory preservedSearch={preservedSearch} />
       <HlDocumentsGate />
       <PageAmbientIntelligence />

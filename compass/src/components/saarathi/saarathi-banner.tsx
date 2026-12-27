@@ -22,7 +22,7 @@ export function SaarathiBanner({
         <SaarathiPortrait variant="full" className="h-16 w-12 shrink-0 sm:h-20 sm:w-16" />
         <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-4">
           <div className="shrink-0">
-            <p className="text-base font-semibold text-white sm:text-lg">{SAARATHI_BRAND.name === "SAARATHI" ? "Saarathi" : SAARATHI_BRAND.name}</p>
+            <p className="text-base font-semibold text-white sm:text-lg">{SAARATHI_BRAND.name}</p>
             <p className="text-[11px] text-[#d4af6a]">{SAARATHI_BRAND.title}</p>
           </div>
           <p className="mt-1 min-w-0 text-sm leading-5 text-slate-200 sm:mt-0 sm:border-l sm:border-white/15 sm:pl-4">{prompt}</p>

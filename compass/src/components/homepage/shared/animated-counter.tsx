@@ -50,7 +50,7 @@ export function AnimatedCounter({
 
   return (
     <div ref={ref} className={cn("text-center", className)}>
-      <p className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl lg:text-5xl">
+      <p className="break-words text-2xl font-bold tracking-tight text-foreground sm:text-3xl lg:text-4xl">
         {displayValue ?? (
           <>
             {prefix}
