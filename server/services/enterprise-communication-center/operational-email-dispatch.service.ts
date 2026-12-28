@@ -47,6 +47,7 @@ export type OperationalEmailPreviewResult = {
     replyToEmail: string | null;
     displayName: string | null;
   } | null;
+  alreadySent?: boolean;
 };
 
 export type OperationalEmailDispatchResult = {
@@ -618,13 +619,37 @@ export async function dispatchDocumentRequestOperationalEmail(input: {
   });
 }
 
+export async function hasDocumentRequestEmailBeenSent(input: {
+  organizationId: string;
+  opportunityId: string;
+}): Promise<boolean> {
+  const events = await enterpriseActivityService.list({
+    organizationId: input.organizationId,
+    opportunityId: input.opportunityId,
+    sourceSystem: "document_request",
+    eventKind: "communications",
+    limit: 80,
+  });
+  return events.some((event) => {
+    const payload =
+      event.payload && typeof event.payload === "object"
+        ? (event.payload as Record<string, unknown>)
+        : {};
+    return (
+      event.title === "Email Sent" &&
+      payload.eventType === "document_request" &&
+      payload.deliveryStatus === "sent"
+    );
+  });
+}
+
 export async function previewDocumentRequestOperationalEmail(input: {
   organizationId: string;
   opportunityId: string;
   dealId?: string | null;
   actorUserId?: string | null;
 }): Promise<OperationalEmailPreviewResult> {
-  return previewOperationalTransactionEmail({
+  const preview = await previewOperationalTransactionEmail({
     organizationId: input.organizationId,
     eventType: "document_request",
     opportunityId: input.opportunityId,
@@ -632,6 +657,13 @@ export async function previewDocumentRequestOperationalEmail(input: {
     primaryToRole: "customer",
     fallbackManagerUserId: input.actorUserId ?? null,
   });
+  return {
+    ...preview,
+    alreadySent: await hasDocumentRequestEmailBeenSent({
+      organizationId: input.organizationId,
+      opportunityId: input.opportunityId,
+    }),
+  };
 }
 
 async function recordOperationalEmailActivity(args: {

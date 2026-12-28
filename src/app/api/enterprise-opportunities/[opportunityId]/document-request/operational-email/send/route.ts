@@ -10,7 +10,10 @@ import {
   mapOpportunityRouteError,
 } from "@/app/api/enterprise-opportunities/_lib/route-utils";
 import { enterpriseOpportunityService } from "@server/services/enterprise-opportunity";
-import { dispatchDocumentRequestOperationalEmail } from "@server/services/enterprise-communication-center/operational-email-dispatch.service";
+import {
+  dispatchDocumentRequestOperationalEmail,
+  hasDocumentRequestEmailBeenSent,
+} from "@server/services/enterprise-communication-center/operational-email-dispatch.service";
 
 type Ctx = { params: Promise<{ opportunityId: string }> };
 
@@ -46,6 +49,7 @@ export async function POST(request: Request, context: Ctx) {
       documentSummary?: string;
       dealId?: string;
       sourceEventId?: string;
+      confirmResend?: boolean;
     };
 
     const uploadUrl = String(body.uploadUrl || "").trim();
@@ -59,6 +63,20 @@ export async function POST(request: Request, context: Ctx) {
 
     const opp = await enterpriseOpportunityService.getOpportunity(opportunityId);
     const actorName = actor.email || actor.userId || "Relationship Manager";
+
+    if (!body.asReminder && !body.confirmResend) {
+      const alreadySent = await hasDocumentRequestEmailBeenSent({
+        organizationId: opp.organizationId,
+        opportunityId: opp.id,
+      });
+      if (alreadySent) {
+        return errorResponse(
+          409,
+          "LOD_EMAIL_ALREADY_SENT",
+          "This List of Documents was already emailed. Confirm to send again.",
+        );
+      }
+    }
 
     const result = await dispatchDocumentRequestOperationalEmail({
       organizationId: opp.organizationId,

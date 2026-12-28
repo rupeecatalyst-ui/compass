@@ -235,7 +235,9 @@ export function QuickLodWorkflow({
         opportunityReference,
         uploadUrl,
       })}`;
-      const alreadySent = state.communications.some((event) => event.kind === "email_sent");
+      const alreadySent =
+        Boolean(preview.alreadySent) ||
+        state.communications.some((event) => event.kind === "email_sent");
       setDuplicateAck(false);
       setEmailPreview({
         to: preview.recipientResolution.ok ? preview.recipientResolution.to : [],
@@ -280,6 +282,7 @@ export function QuickLodWorkflow({
           .map((row, index) => `${index + 1}. [${row.classification}] ${row.item.label}`)
           .join("\n"),
         sourceEventId: `quick-lod:${opportunityId}:${state.activeLodVersionId || "v1"}:${emailPreview.alreadySent && duplicateAck ? "resend" : "first"}`,
+        confirmResend: Boolean(emailPreview.alreadySent && duplicateAck),
       });
       recordDocumentRequestCommunication(
         opportunityId,

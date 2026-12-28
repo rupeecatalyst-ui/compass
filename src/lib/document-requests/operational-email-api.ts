@@ -16,6 +16,7 @@ export type DocumentRequestOperationalEmailPreview = {
     replyToEmail: string | null;
     displayName: string | null;
   } | null;
+  alreadySent?: boolean;
 };
 
 export type DocumentRequestOperationalEmailResult = {
@@ -67,6 +68,7 @@ export async function sendDocumentRequestOperationalEmail(input: {
   documentSummary?: string;
   dealId?: string | null;
   sourceEventId?: string;
+  confirmResend?: boolean;
 }): Promise<DocumentRequestOperationalEmailResult> {
   const res = await authenticatedJsonFetch(
     `/api/enterprise-opportunities/${encodeURIComponent(input.opportunityId)}/document-request/operational-email/send`,
@@ -83,6 +85,7 @@ export async function sendDocumentRequestOperationalEmail(input: {
         documentSummary: input.documentSummary,
         dealId: input.dealId ?? null,
         sourceEventId: input.sourceEventId,
+        confirmResend: input.confirmResend ?? false,
       }),
     },
   );
