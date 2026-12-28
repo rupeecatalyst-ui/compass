@@ -422,10 +422,7 @@ export function QuickLodWorkflow({
     const updated = await enterpriseOpportunityApiClient.updateOpportunity(opportunityId, {
       borrowerLegalConstitution: primary?.constitution || currentOpportunity?.borrowerLegalConstitution || undefined,
       employmentTypeCode: primary?.employmentType || currentOpportunity?.employmentTypeCode || undefined,
-      lendingExtension: {
-        ...lendingExtension,
-        quickLod: readQuickLodOverlay(currentOpportunity?.lendingExtension),
-      },
+      lendingExtension,
       rowVersion: currentOpportunity?.rowVersion,
     });
     opportunityRef.current = updated;
@@ -579,11 +576,26 @@ export function QuickLodWorkflow({
             };
           })();
     if (customDraft.editingRef) {
+      const period = customDraft.period.trim() || undefined;
       setCustomDocuments((current) =>
         current.map((doc) =>
           doc.requestRef === customDraft.editingRef
-            ? { ...doc, label, mandatory: customDraft.mandatory, period: customDraft.period.trim() || undefined, ...owner }
+            ? { ...doc, label, mandatory: customDraft.mandatory, period, ...owner }
             : doc,
+        ),
+      );
+      setDraftItems((current) =>
+        current.map((item) =>
+          requestRefOf(item) === customDraft.editingRef
+            ? {
+                ...item,
+                label: period ? `${label} — ${period}` : label,
+                mandatory: customDraft.mandatory,
+                critical: customDraft.mandatory,
+                period,
+                ...owner,
+              }
+            : item,
         ),
       );
     } else {
