@@ -1036,6 +1036,7 @@ export function DocumentCenterWorkspace() {
                   items: persistedLodItems,
                   masterRecords,
                   participants,
+                  primaryBorrowerKind: (file as { primaryBorrowerKind?: string }).primaryBorrowerKind,
                 }).filter((row) => {
                   if (documentOwnerScope === DOCUMENT_CENTER_ALL_SCOPE_KEY) return true;
                   if (documentOwnerScope === DOCUMENT_CENTER_SHARED_SCOPE_KEY) {

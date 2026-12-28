@@ -66,6 +66,11 @@ export function groupQuickLodItems(input: {
   const participants = input.participants ?? [];
   return input.items.map((item) => {
     const moduleId = resolveLodModuleId(item, input.masterRecords);
+    const masterPeriod = input.masterRecords?.find((row) => row.code === item.typeRef)?.requirementPeriod;
+    const displayItem = {
+      ...item,
+      period: item.period || masterPeriod || undefined,
+    };
     const scope =
       resolveDocumentScopeForModule(moduleId) === "shared" ||
       resolveDocumentScopeForTypeRef(item.typeRef) === "shared"
@@ -75,6 +80,7 @@ export function groupQuickLodItems(input: {
       ? participants.find((row) => row.id === item.participantId)
       : undefined;
     const companyOwned =
+      moduleId === "business_constitution" ||
       ownerParticipant?.entityType === "company" ||
       item.ownerTypeLabel === "company" ||
       item.ownerRoleLabel === "company" ||
@@ -109,8 +115,11 @@ export function groupQuickLodItems(input: {
                 : "Individual applicant documents";
     return {
       item: {
-        ...item,
-        label: item.period && !item.label.includes(item.period) ? `${item.label} — ${item.period}` : item.label,
+        ...displayItem,
+        label:
+          displayItem.period && !displayItem.label.includes(displayItem.period)
+            ? `${displayItem.label} — ${displayItem.period}`
+            : displayItem.label,
       },
       groupId,
       groupLabel,

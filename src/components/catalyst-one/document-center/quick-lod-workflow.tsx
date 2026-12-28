@@ -1158,7 +1158,7 @@ export function QuickLodWorkflow({
             <QuickLodPreviewGroups rows={customerRows} />
             {copyNotice ? <p className="text-xs text-teal-700 dark:text-teal-200">{copyNotice}</p> : null}
           </div>
-          <DialogFooter className="flex-wrap gap-2">
+          <DialogFooter className="sticky bottom-0 flex-wrap gap-2 bg-background pt-2">
             <Button type="button" variant="outline" onClick={() => setPreviewOpen(false)}>
               Close
             </Button>
