@@ -85,7 +85,7 @@ export const workingCapitalLanding: ProductLandingConfig = {
   },
   finalCta: {
     headline: "Ready for a calmer working capital conversation?",
-    subheadline: "No long forms. Just a few questions with Sarathi.",
+    subheadline: "No long forms. Just a few questions with Sarthi.",
     cta: "Discover My Strategy",
   },
 };

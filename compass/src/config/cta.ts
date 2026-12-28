@@ -11,7 +11,7 @@ export const ctaCopy = {
   },
   secondary: {
     talkToUs: "Talk to us",
-    talkToSarathi: "Talk to Sarathi",
+    talkToSarathi: "Talk to Sarthi",
     browseCoaches: "Browse coaches",
     viewProducts: "View Loan Products",
     contactUs: "Contact Us",

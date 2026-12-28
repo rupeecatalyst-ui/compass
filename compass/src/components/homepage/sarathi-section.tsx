@@ -53,7 +53,7 @@ export function SarathiSection() {
 
               <div className="min-w-0 flex-1 space-y-4">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-primary">Sarathi</p>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-primary">Sarthi</p>
                   <p className="mt-1 text-lg font-semibold text-foreground">Guidance you can trust</p>
                 </div>
 

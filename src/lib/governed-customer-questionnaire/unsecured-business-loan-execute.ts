@@ -98,7 +98,11 @@ export function executeUnsecuredBusinessLoanJourney(input: {
       },
     };
   }
-  const programmes = input.programmes ?? (localUnpublishedJourneysEnabled() ? unsecuredBusinessLoanLocalProgrammes() : []);
+  const ambiguousProfile = validated.facts.legalConstitution.value === "other_approved";
+  const requestedTenure = Number(input.answers.requestedTenureMonths);
+  const programmes = ambiguousProfile
+    ? []
+    : input.programmes ?? (localUnpublishedJourneysEnabled() ? unsecuredBusinessLoanLocalProgrammes() : []);
   const assessedRows = programmes.flatMap((row) => {
     const assessed = assessUnsecuredBusinessLoan({
       programme: row.programme,
@@ -138,6 +142,7 @@ export function executeUnsecuredBusinessLoanJourney(input: {
     const commercials = projectGovernedCardCommercials({
       programme: publishedByCode.get(source.assessment.programmeId),
       requestedAmount: source.assessment.funding.requestedAmount,
+      requestedTenureMonths: Number.isInteger(requestedTenure) && requestedTenure > 0 ? requestedTenure : null,
     });
     return [{
       lenderRef: `lender:${source.assessment.programmeId}`,

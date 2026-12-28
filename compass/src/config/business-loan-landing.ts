@@ -85,7 +85,7 @@ export const businessLoanLanding: ProductLandingConfig = {
   },
   finalCta: {
     headline: "Ready for a strategic business loan conversation?",
-    subheadline: "No long forms. Just a few questions with Sarathi.",
+    subheadline: "No long forms. Just a few questions with Sarthi.",
     cta: "Let's Begin",
   },
 };

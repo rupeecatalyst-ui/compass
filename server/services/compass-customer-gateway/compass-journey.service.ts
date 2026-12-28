@@ -113,7 +113,14 @@ import { computeCompassAdvantage } from "./compass-advantage.service";
 import { evaluateAndPersistCompassHomeLoanAssessment } from "./compass-hl-bt-assessment.service";
 import { toPublicCibilBand } from "@/lib/governed-customer-questionnaire/cibil-band";
 import { executePersonalLoanJourney } from "@/lib/governed-customer-questionnaire/personal-loan-execute";
-import { validatePersonalLoanAnswers } from "@/lib/governed-customer-questionnaire/personal-loan-answers";
+import {
+  experienceMonthsFromYears,
+  validatePersonalLoanAnswers,
+} from "@/lib/governed-customer-questionnaire/personal-loan-answers";
+import {
+  customerEnquiryAmountMessage,
+  getApprovedCustomerEnquiryAmountRange,
+} from "@/constants/enterprise-product-master/requested-amount-limits";
 import { executeLapJourney } from "@/lib/governed-customer-questionnaire/lap-execute";
 import { validateLapAnswers } from "@/lib/governed-customer-questionnaire/lap-answers";
 import { executeUnsecuredBusinessLoanJourney } from "@/lib/governed-customer-questionnaire/unsecured-business-loan-execute";
@@ -251,6 +258,31 @@ async function resolveCampaignRecipient(organizationId: string, claims: Campaign
 
 function parseLoanAmount(value: unknown): number {
   return toIntegerRupees(value) ?? 0;
+}
+
+function capturedWholeNumber(value: unknown): number | null {
+  const raw = String(value ?? "").trim().replace(/,/g, "");
+  if (!/^\d+$/.test(raw)) return null;
+  const parsed = Number(raw);
+  return Number.isSafeInteger(parsed) ? parsed : null;
+}
+
+/** Persist captured assessment facts on the Opportunity. Missing answers stay absent. */
+function capturedOpportunityFacts(mapped: ReturnType<typeof answersToSnapshotFields>) {
+  const tenure = capturedWholeNumber(mapped.productFields.requestedTenureMonths);
+  const obligations = capturedWholeNumber(mapped.borrowerFields.existingMonthlyObligations);
+  const propertyValue = toIntegerRupees(mapped.productFields.propertyValueLabel || mapped.borrowerFields.propertyMarketValue);
+  const repayment = mapped.borrowerFields.repaymentTrack;
+  const delayed = repayment === "yes" ? 0 : capturedWholeNumber(mapped.borrowerFields.delayedEmiCount);
+  return {
+    ...(tenure ? { requestedTenureMonths: tenure } : {}),
+    ...(obligations != null ? { existingMonthlyObligationsRupees: obligations } : {}),
+    ...(propertyValue != null ? { propertyValueRupees: propertyValue } : {}),
+    ...(mapped.productFields.propertyCategory ? { propertyCategory: mapped.productFields.propertyCategory } : {}),
+    ...(mapped.productFields.constructionStatus ? { constructionStatus: mapped.productFields.constructionStatus } : {}),
+    ...(mapped.borrowerFields.residency ? { residency: mapped.borrowerFields.residency } : {}),
+    ...(repayment ? { repaymentTrack: repayment, delayedEmiCount: delayed } : {}),
+  };
 }
 
 function capturedBorrowerAgeYears(value: unknown): number | null {
@@ -880,6 +912,24 @@ export const compassJourneyService = {
       }
       sanitizedAnswers[key] = key === "loanAmount" ? limit.amount : String(limit.amount);
     }
+    for (const field of config.fields) {
+      if (!field.slider) continue;
+      const raw = sanitizedAnswers[field.fieldId];
+      if (raw == null) continue;
+      const value = field.slider.unit === "years_months"
+        ? experienceMonthsFromYears(String(raw).trim())
+        : capturedWholeNumber(raw);
+      const numeric = field.slider.unit === "years_months" && value != null ? value / 12 : value;
+      if (numeric == null || (field.min != null && numeric < field.min) || (field.max != null && numeric > field.max)) {
+        const enquiry = getApprovedCustomerEnquiryAmountRange(definition.enterpriseProductCode);
+        const isEnquiry = field.slider.unit === "currency" && enquiry && field.min === enquiry.min && field.max === enquiry.max;
+        throw new CompassJourneyError(
+          "ANSWER_OUT_OF_RANGE",
+          isEnquiry ? customerEnquiryAmountMessage(enquiry) : "Please check the value you entered.",
+          400,
+        );
+      }
+    }
     if (
       sanitizedAnswers[HOME_LOAN_AGE_FIELD_ID] != null &&
       String(sanitizedAnswers[HOME_LOAN_AGE_FIELD_ID]).trim() !== ""
@@ -965,6 +1015,13 @@ export const compassJourneyService = {
     Object.assign(sanitizedAnswers, sessionAnswers);
 
     const mapped = answersToSnapshotFields(sanitizedAnswers);
+    if (
+      definition.enterpriseProductCode === "BUSINESS_LOAN_UNSECURED" &&
+      !mapped.borrowerFields.employmentTypeCode &&
+      mapped.borrowerFields.constitution === "individual"
+    ) {
+      mapped.borrowerFields.employmentTypeCode = "self-employed-professional";
+    }
     if (definition.enterpriseProductCode === "LAP") {
       const checked = validateLapAnswers(
         projectGovernedAnalyzeAnswers(definition.enterpriseProductCode, sanitizedAnswers),
@@ -1063,6 +1120,13 @@ export const compassJourneyService = {
         : {}),
       ...(toIntegerRupees(mapped.borrowerFields.monthlyIncomeLabel) != null
         ? { monthlyIncomeRupees: toIntegerRupees(mapped.borrowerFields.monthlyIncomeLabel) }
+        : {}),
+      ...capturedOpportunityFacts(mapped),
+      ...(storedAnswers.monthlyIncomeLabel != null && sanitizedAnswers.monthlyIncomeLabel == null
+        ? { monthlyIncomeRupees: null }
+        : {}),
+      ...(storedAnswers.businessConstitution != null && sanitizedAnswers.businessConstitution == null
+        ? { borrowerLegalConstitution: null }
         : {}),
       primaryBorrowerKind: definition.borrowerKind,
       employmentTypeCode: mapped.borrowerFields.employmentTypeCode || row.employmentTypeCode,
@@ -1749,6 +1813,7 @@ export const compassJourneyService = {
       requirementStage: "requirement_captured",
       requestedAmount: mapped.requestedAmount ?? undefined,
       cityLabel: mapped.city ?? undefined,
+      ...capturedOpportunityFacts(mapped),
       ...(capturedBorrowerAgeYears(mapped.borrowerFields.ageYears) != null
         ? { borrowerAgeYears: capturedBorrowerAgeYears(mapped.borrowerFields.ageYears) }
         : {}),

@@ -13,9 +13,20 @@ import type {
 } from "@/types/build-information";
 import { shortGitHash } from "@/types/build-information";
 
+/** Next.js inlines build identity only for literal property access. */
+function bakedBuildIdentity(): Record<string, string | undefined> {
+  return {
+    NEXT_PUBLIC_GIT_COMMIT_SHA: process.env.NEXT_PUBLIC_GIT_COMMIT_SHA,
+    NEXT_PUBLIC_GIT_BRANCH: process.env.NEXT_PUBLIC_GIT_BRANCH,
+    NEXT_PUBLIC_GIT_COMMIT_TIMESTAMP: process.env.NEXT_PUBLIC_GIT_COMMIT_TIMESTAMP,
+    NEXT_PUBLIC_BUILD_TIMESTAMP: process.env.NEXT_PUBLIC_BUILD_TIMESTAMP,
+    NEXT_PUBLIC_DEPLOYMENT_TIMESTAMP: process.env.NEXT_PUBLIC_DEPLOYMENT_TIMESTAMP,
+  };
+}
+
 function readPublic(key: string): string | undefined {
   if (typeof process === "undefined") return undefined;
-  const v = process.env[key]?.trim();
+  const v = (process.env[key] || bakedBuildIdentity()[key])?.trim();
   return v || undefined;
 }
 

@@ -1,4 +1,5 @@
 import { orderCustomerRecommendations, type CustomerRecommendationIdentity } from "@/lib/customer-recommendation-order/order";
+import { publicDiscoveryRangeFromProductMaster } from "@/constants/enterprise-product-master/requested-amount-limits";
 import {
   categoryFromMinimumRoi,
   categoryGateAllows,
@@ -25,7 +26,7 @@ import { resolveRoiAuthority } from "@/lib/commercial-intelligence/roi-authority
 import { addMoney, applyPercentToMoney, minKnownMoney, subtractMoney } from "@/lib/published-programme-funding/exact";
 import type { StructuredProgrammePayload } from "@/types/product-programme-operations";
 
-export const LAP_PUBLIC_DISCOVERY = { min: "2500000.00", max: "1000000000.00" } as const;
+export const LAP_PUBLIC_DISCOVERY = publicDiscoveryRangeFromProductMaster("LAP");
 /** Approved LAP tenure ceilings. A lower published programme tenure still applies. */
 export const LAP_PROPERTY_MAX_TENURE_MONTHS = { residential: 180, commercial: 120 } as const;
 export const LAP_PUBLIC_EMPLOYMENT = ["self-employed-professional", "self-employed-business"] as const;

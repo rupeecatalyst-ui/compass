@@ -303,10 +303,10 @@ export const discoveryCopy = {
     referenceLabel: "Reference",
     nextStepsTitle: "What happens next",
     doneCta: "Done",
-    sarathiCta: "Talk to Sarathi",
+    sarathiCta: "Talk to Sarthi",
   },
   sarathiBridge: {
-    name: "Sarathi",
+    name: "Sarthi",
     title: "Your Home Loan Specialist",
     tagline: "Built with advanced intelligence.",
     taglineSub: "Designed around real people.",
@@ -340,6 +340,52 @@ export const DISCOVERY_STEP_ORDER: DiscoveryStepId[] = [
   "review",
   "confirmation",
 ];
+
+const PROFILE_QUESTION_IDS = new Set(["salariedScopeConfirmation", "employmentTypeCode", "ageYears", "age", "residency"]);
+const FINANCIAL_QUESTION_IDS = new Set([
+  "monthlyIncomeLabel",
+  "netMonthlySalary",
+  "businessConstitution",
+  "annualTurnoverLabel",
+  "annualTurnover",
+  "existingMonthlyObligations",
+  "existingMonthlyEmi",
+  "hasExistingBusinessLoans",
+  "existingBusinessLoans",
+  "approxCibilScore",
+  "cibilBand",
+  "repaymentTrack",
+  "repaymentHistory",
+  "delayedEmiCount",
+]);
+const LAP_PROPERTY_IDS = new Set([
+  "propertyType",
+  "propertyOccupancy",
+  "propertyCity",
+  "propertyMarketValue",
+  "existingMortgage",
+  "currentLendingInstitution",
+  "outstandingLoanAmount",
+  "fundingIntent",
+  "freshFunding",
+  "additionalFunding",
+]);
+
+/** Progress stage for the question currently on screen. */
+export function questionStageIndex(fieldId: string, productCode?: string | null): number {
+  if (PROFILE_QUESTION_IDS.has(fieldId)) {
+    const lateProfile = productCode === "home-loan-balance-transfer" || productCode === "personal-loan";
+    return lateProfile && fieldId !== "employmentTypeCode" && fieldId !== "salariedScopeConfirmation" ? 1 : 0;
+  }
+  if (productCode === "loan-against-property") {
+    return LAP_PROPERTY_IDS.has(fieldId) || ["cibilBand", "repaymentHistory", "delayedEmiCount"].includes(fieldId) ? 2 : 1;
+  }
+  if (productCode === "business-loan" && fieldId === "businessConstitution") return 1;
+  if (productCode === "business-loan" && (fieldId === "city" || fieldId === "businessCity" || fieldId === "residenceCity")) return 2;
+  if (FINANCIAL_QUESTION_IDS.has(fieldId)) return 2;
+  if (productCode === "personal-loan" && fieldId.startsWith("residence")) return 2;
+  return 1;
+}
 
 export function stepToStageIndex(step: string, productCode?: string | null): number {
   switch (step) {

@@ -19,7 +19,10 @@ export async function GET(request: Request) {
       campaign,
       requirePublished,
     });
-    return NextResponse.json(data, { headers: { "Cache-Control": "no-store" } });
+    const release = process.env.STAGING_ACCESS_USER ? process.env.COMPASS_BUILD_COMMIT_SHA : "";
+    return NextResponse.json(data, {
+      headers: { "Cache-Control": "no-store", ...(release ? { "x-compass-release": release } : {}) },
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Configuration unavailable.";
     if (error instanceof CatalystOneGatewayError) {

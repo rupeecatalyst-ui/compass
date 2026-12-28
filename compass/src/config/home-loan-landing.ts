@@ -104,17 +104,17 @@ export const homeLoanLanding = {
     ],
   },
   sarathi: {
-    eyebrow: "Sarathi",
+    eyebrow: "Sarthi",
     title: "Your Financial Guide",
     description:
-      "Sarathi helps you understand recommendations and make better financial decisions — coaching with clarity, never complexity.",
-    cta: "Meet Sarathi",
+      "Sarthi helps you understand recommendations and make better financial decisions — coaching with clarity, never complexity.",
+    cta: "Meet Sarthi",
     frames: ["Understand", "Clarify", "Decide", "Act"],
   },
   conversationEmpathy: "You've already come so far — let's make sure the loan matches everything you've invested.",
   finalCta: {
     headline: "Ready for a calmer Home Loan conversation?",
-    subheadline: "No long forms. Just a few simple questions with Sarathi.",
+    subheadline: "No long forms. Just a few simple questions with Sarthi.",
     empathyLine: "You've already invested so much — you deserve clarity before the next step.",
     cta: "Let's Begin",
   },

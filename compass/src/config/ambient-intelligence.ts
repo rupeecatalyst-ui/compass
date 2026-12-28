@@ -52,7 +52,7 @@ export const AMBIENT_MESSAGES: Record<AmbientContext, readonly string[]> = {
     "Compare calmly — there's no rush.",
   ],
   sarathi: [
-    "Sarathi already knows your journey.",
+    "Sarthi already knows your journey.",
     "Ask anything — no repetition required.",
     "Guidance before paperwork.",
   ],

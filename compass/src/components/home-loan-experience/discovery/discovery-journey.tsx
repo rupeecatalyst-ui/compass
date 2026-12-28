@@ -29,7 +29,8 @@ import {
   resolveMonthlyIncomeBounds,
   resolveRequestedAmountBounds,
 } from "@/lib/journey-config";
-import { customerFacingHelpText } from "@/lib/journey-config";
+import { customerFacingHelpText, governedFieldVisible } from "@/lib/journey-config";
+import { fieldsForConfiguredStage, isConfiguredQuestionStage } from "@/lib/configured-stage-questions";
 import { smoothEase } from "@/lib/animations";
 import { cn } from "@/lib/utils";
 
@@ -163,13 +164,13 @@ function MobileStep() {
           {phase === "form" ? (
             <motion.div key="form" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-4">
               <label className="block space-y-2">
-                <span className="sr-only">Mobile number</span>
+                <span className="block text-sm font-medium text-foreground">Mobile number</span>
                 <input
                   type="tel"
                   inputMode="numeric"
                   value={answers.mobile}
                   onChange={(e) => setAnswer("mobile", e.target.value.replace(/\D/g, "").slice(0, 10))}
-                  placeholder="10-digit mobile"
+                  placeholder="Enter your 10-digit mobile number"
                   className="h-12 w-full rounded-2xl border border-white/[0.08] bg-white/[0.03] px-4 text-sm outline-none focus:border-primary/35 focus:ring-2 focus:ring-primary/20"
                 />
               </label>
@@ -350,12 +351,13 @@ function EmailStep() {
   return (
     <DiscoveryScreen stepKey="email">
       <QuestionHeader
-        heading="Where should we send this?"
-        helper="We use your email to save and send this result, and to continue your application."
+        heading="What is your email address?"
+        helper="We use your email to keep your application on file and contact you about it. You will give your consent separately before you submit."
       />
       <div className="mx-auto w-full max-w-md space-y-4">
         <input
           type="email"
+          aria-label="Email address"
           value={email}
           onChange={(event) => setAnswer("personalEmail", event.target.value)}
           placeholder="Email address"
@@ -542,6 +544,7 @@ export function DiscoveryJourney() {
     setAnswer,
     goNext,
     goBack,
+    activeFieldId,
     closeDiscovery,
     compassNudge,
     nudgeCompass,
@@ -1235,6 +1238,14 @@ export function DiscoveryJourney() {
     }
   };
 
+  const stageQuestions = activeFieldId && isConfiguredQuestionStage(step)
+    ? fieldsForConfiguredStage(step, journeyConfig).filter((field) => governedFieldVisible(field, answers.fieldAnswers ?? {}))
+    : [];
+  const questionIndex = stageQuestions.findIndex((field) => field.fieldId === activeFieldId);
+  const questionProgress = activeFieldId && questionIndex >= 0
+    ? { fieldId: activeFieldId, position: questionIndex + 1, total: stageQuestions.length }
+    : null;
+
   return (
     <motion.div
       className="fixed inset-0 z-50 flex flex-col overflow-x-hidden overflow-y-hidden bg-[#05070c]"
@@ -1260,7 +1271,7 @@ export function DiscoveryJourney() {
           ) : (
             <span className="w-10" />
           )}
-          <DiscoveryProgress step={step} productCode={productCode} />
+          <DiscoveryProgress step={step} productCode={productCode} question={questionProgress} />
           <button
             type="button"
             onClick={closeDiscovery}

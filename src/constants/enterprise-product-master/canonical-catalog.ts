@@ -30,6 +30,11 @@ export interface CanonicalProductMasterEntry {
    * Omit until Product Owner approves a ceiling — never invent one.
    */
   maxRequestedAmountRupees?: number;
+  /** Approved minimum customer enquiry amount in integer rupees. Not a lender programme limit. */
+  minRequestedAmountRupees?: number;
+  /** Approved customer enquiry tenure bounds in months. Lender programme tenure stays on each programme. */
+  minRequestedTenureMonths?: number;
+  maxRequestedTenureMonths?: number;
   /** Customer-facing “up to” phrasing family when a ceiling exists. */
   requestedAmountLimitKind?: "loan" | "funding";
 }
@@ -53,7 +58,10 @@ export const CANONICAL_PRODUCT_MASTER_SEED: CanonicalProductMasterEntry[] = [
       "home-loan",
       "prod_001",
     ],
-    maxRequestedAmountRupees: 10_00_00_000,
+    maxRequestedAmountRupees: 25_00_00_000,
+    minRequestedAmountRupees: 10_00_000,
+    minRequestedTenureMonths: 36,
+    maxRequestedTenureMonths: 360,
     requestedAmountLimitKind: "loan",
   },
   {
@@ -66,7 +74,10 @@ export const CANONICAL_PRODUCT_MASTER_SEED: CanonicalProductMasterEntry[] = [
     categoryCode: "LOAN_PRODUCTS",
     groupCode: "HOUSING_LOANS",
     aliases: ["home_loan_bt", "HOME-LOAN-BT"],
-    maxRequestedAmountRupees: 10_00_00_000,
+    maxRequestedAmountRupees: 25_00_00_000,
+    minRequestedAmountRupees: 10_00_000,
+    minRequestedTenureMonths: 36,
+    maxRequestedTenureMonths: 360,
     requestedAmountLimitKind: "loan",
   },
   {
@@ -88,6 +99,9 @@ export const CANONICAL_PRODUCT_MASTER_SEED: CanonicalProductMasterEntry[] = [
       "loan-against-property",
     ],
     maxRequestedAmountRupees: 25_00_00_000,
+    minRequestedAmountRupees: 10_00_000,
+    minRequestedTenureMonths: 36,
+    maxRequestedTenureMonths: 180,
     requestedAmountLimitKind: "funding",
   },
   {
@@ -158,6 +172,9 @@ export const CANONICAL_PRODUCT_MASTER_SEED: CanonicalProductMasterEntry[] = [
       "business-loan",
     ],
     maxRequestedAmountRupees: 5_00_00_000,
+    minRequestedAmountRupees: 10_00_000,
+    minRequestedTenureMonths: 12,
+    maxRequestedTenureMonths: 36,
     requestedAmountLimitKind: "loan",
   },
   {
@@ -205,6 +222,9 @@ export const CANONICAL_PRODUCT_MASTER_SEED: CanonicalProductMasterEntry[] = [
     groupCode: "UNSECURED_LOANS",
     aliases: ["personal_loan", "PL_STD", "PERSONAL-LOAN", "personal-loan"],
     maxRequestedAmountRupees: 1_00_00_000,
+    minRequestedAmountRupees: 5_00_000,
+    minRequestedTenureMonths: 12,
+    maxRequestedTenureMonths: 84,
     requestedAmountLimitKind: "loan",
   },
   {

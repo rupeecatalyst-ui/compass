@@ -97,7 +97,7 @@ export function useProgressNarrative({ onComplete }: UseProgressNarrativeOptions
     flowId,
     flow,
     steps,
-    headline: flow?.headline ?? "SARATHI Advisory",
+    headline: flow?.headline ?? "Sarthi Advisory",
     activeMessage,
     activeIndex,
     isComplete,

@@ -219,7 +219,7 @@ export function AdvantageConversationSection() {
                   <SarathiAvatar />
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
-                      Sarathi
+                      Sarthi
                     </p>
                     <p className="mt-1 text-lg font-semibold">
                       {homeLoanConversation.welcome.greeting}
@@ -260,7 +260,7 @@ export function AdvantageConversationSection() {
                 <SarathiAvatar size="sm" />
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
-                    Sarathi
+                    Sarthi
                   </p>
                   <p className="mt-2 text-lg font-medium text-foreground">{ackText}</p>
                 </div>
@@ -592,7 +592,7 @@ function ChatFrame({
     >
       <div className="flex items-center gap-3">
         <SarathiAvatar size="sm" />
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Sarathi</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Sarthi</p>
       </div>
       <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">{title}</h2>
       {helper ? <p className="text-sm text-muted-foreground leading-relaxed">{helper}</p> : null}

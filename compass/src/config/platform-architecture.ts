@@ -10,7 +10,7 @@ export const PLATFORM_LEVELS = {
   platform: "Homepage · Borrow · Invest · About · Contact",
   productDiscovery: "Customer Goal → Relevant Product Journey",
   productExperience:
-    "Discovery → Intelligence → Advantage → Recommendations → Sarathi → Application",
+    "Discovery → Intelligence → Advantage → Recommendations → Sarthi → Application",
 } as const;
 
 export const COMMUNICATION_STANDARD = {

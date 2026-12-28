@@ -15,6 +15,7 @@ export const PERSONAL_LOAN_BINDINGS: Record<string, string> = {
   residenceCity: "geographyCity",
   residenceAccommodation: "residenceClassification",
   fundingRequirement: "requestedAmount",
+  salariedScopeConfirmation: "captured_not_consumed",
   existingMonthlyEmi: "existingMonthlyObligations",
   cibilBand: "cibilScore",
   repaymentHistory: "repaymentHistory",

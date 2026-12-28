@@ -3,6 +3,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useDiscovery } from "@/components/home-loan-experience/discovery/discovery-context";
 import { GovernedMonetaryQuestion } from "@/components/home-loan-experience/discovery/governed-monetary-question";
+import { JourneyValueSlider } from "@/components/home-loan-experience/discovery/premium-slider";
+import { resolveSliderBounds, serialiseSliderValue, sliderValueError } from "@/lib/journey-slider";
 import {
   DiscoveryQuestionFrame,
   GOVERNED_CONTROL,
@@ -13,8 +15,10 @@ import { assessmentOutcomeFromExistingFields } from "@/lib/advantage-navigation"
 import { isGovernedMonetaryField } from "@/lib/governed-monetary-answer";
 import { unsupportedRequiredFieldDiagnostic } from "@/lib/published-field-diagnostic";
 import {
+  clearInapplicablePublishedAnswers,
   clearIncompatibleOccupationAnswer,
   governedConditionMatches,
+  presentProfileField,
   governedFieldVisible,
   isOccupationFieldId,
   occupationOptionsForEmployment,
@@ -37,7 +41,7 @@ function presentedLabel(
     const lender = answers.fieldLabels?.currentLendingInstitution?.trim();
     if (lender) return `What is your outstanding loan amount with ${lender}?`;
   }
-  if (isOccupationFieldId(field.fieldId)) {
+  if (isOccupationFieldId(field.fieldId) && !field.profileVariants?.length) {
     return occupationQuestionLabel(field, answers.fieldAnswers?.employmentTypeCode);
   }
   return field.label;
@@ -81,7 +85,7 @@ function RepeatableLoansQuestion({
   repeatableFields?: CompassJourneyConfigField["children"];
   onCommit: (next: string) => void;
 }) {
-  const fields = repeatableFields?.length
+  const fields: NonNullable<CompassJourneyConfigField["children"]> = repeatableFields?.length
     ? repeatableFields
     : [
         { fieldId: "lenderId", label: "Who is your existing lender?", fieldType: "searchable_master" },
@@ -121,7 +125,13 @@ function RepeatableLoansQuestion({
   }
   const childShown = (child: NonNullable<typeof repeatableFields>[number], row: RepeatableRow) =>
     !child.visibleWhen || governedConditionMatches(child.visibleWhen, row);
-  const complete = rows.length > 0 && rows.every((row) => fields.every((child) => !childShown(child, row) || (row[child.fieldId] ?? "").trim().length > 0));
+  const complete = rows.length > 0 && rows.every((row) => fields.every((child) => {
+    if (!childShown(child, row)) return true;
+    const entered = (row[child.fieldId] ?? "").trim();
+    if (!entered) return false;
+    if (!child.slider) return true;
+    return !sliderValueError(resolveSliderBounds({ ...child, slider: child.slider }, row), Number(entered));
+  }));
 
   return (
     <DiscoveryQuestionFrame
@@ -172,6 +182,21 @@ function RepeatableLoansQuestion({
                 <option value="">{child.label}</option>
                 {child.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
               </select>
+            ) : child.slider ? (
+              <div key={child.fieldId} className="space-y-2 pt-2">
+                <p className="text-sm text-muted-foreground">{child.label}</p>
+                <JourneyValueSlider
+                  compact
+                  bounds={resolveSliderBounds({ ...child, slider: child.slider }, row)}
+                  label={child.label}
+                  value={(row[child.fieldId] ?? "").trim() ? Number(row[child.fieldId]) : null}
+                  onChange={(next) =>
+                    commit(rows.map((item) => item.id === row.id
+                      ? { ...item, [child.fieldId]: next == null || !child.slider ? "" : serialiseSliderValue(child.slider.unit, next) }
+                      : item))
+                  }
+                />
+              </div>
             ) : (
               <input
                 key={child.fieldId}
@@ -200,6 +225,46 @@ function RepeatableLoansQuestion({
   );
 }
 
+function SliderQuestion({
+  field,
+  label,
+  answers,
+  required: isRequired,
+  onCommit,
+  onSkip,
+}: {
+  field: CompassJourneyConfigField & { slider: NonNullable<CompassJourneyConfigField["slider"]> };
+  label: string;
+  answers: Record<string, string>;
+  required: boolean;
+  onCommit: (value: string) => void;
+  onSkip: () => void;
+}) {
+  const bounds = useMemo(() => resolveSliderBounds(field, answers), [field, answers]);
+  const [value, setValue] = useState<number | null>(() => {
+    const stored = (answers[field.fieldId] ?? "").replace(/,/g, "").trim();
+    const parsed = stored ? Number(stored) : NaN;
+    return Number.isFinite(parsed) ? parsed : null;
+  });
+  const invalid = value == null || Boolean(sliderValueError(bounds, value));
+  return (
+    <DiscoveryQuestionFrame
+      label={label}
+      helpText={field.helpText}
+      action={{
+        label: "Continue",
+        disabled: invalid,
+        onClick: () => {
+          if (value != null && !invalid) onCommit(serialiseSliderValue(bounds.unit, value));
+        },
+      }}
+      skip={isRequired ? null : { onClick: onSkip }}
+    >
+      <JourneyValueSlider bounds={bounds} value={value} onChange={setValue} label={label} />
+    </DiscoveryQuestionFrame>
+  );
+}
+
 function required(field: CompassJourneyConfigField, answers: Record<string, string>): boolean {
   if (!visible(field, answers)) return false;
   if (field.notRequiredWhenFilled?.some((key) => (answers[key] ?? "").trim())) return false;
@@ -221,7 +286,17 @@ export function DiscoveryConfiguredQuestions({
   stageId?: string;
   fieldId?: string;
 }) {
-  const { journeyConfig, answers, setFieldAnswer, goNext, nudgeCompass, intelligence } = useDiscovery();
+  const {
+    journeyConfig,
+    answers,
+    setFieldAnswer,
+    goNext,
+    nudgeCompass,
+    intelligence,
+    revisitedFieldId,
+    setRevisitedFieldId,
+    setActiveFieldId,
+  } = useDiscovery();
   const [draft, setDraft] = useState("");
   const [multiDraft, setMultiDraft] = useState<string[] | null>(null);
   const [optionQuery, setOptionQuery] = useState("");
@@ -242,7 +317,7 @@ export function DiscoveryConfiguredQuestions({
       missingPublicFieldKeys: intelligence?.missingPublicFieldKeys,
     });
   }, [intelligence]);
-  const bag = answers.fieldAnswers ?? {};
+  const bag = useMemo(() => answers.fieldAnswers ?? {}, [answers.fieldAnswers]);
   const monetaryControl = (journeyConfig?.journeyVersion ?? 0) >= 2;
 
   const fields = useMemo(() => {
@@ -270,7 +345,16 @@ export function DiscoveryConfiguredQuestions({
     }
     return true;
   };
-  const field = fields.find((item) => questionStillOpen(item, bag, reviewedOpenFields)) ?? null;
+  const revisited = revisitedFieldId
+    ? fields.find((item) => item.fieldId === revisitedFieldId && visible(item, bag)) ?? null
+    : null;
+  const active = revisited ?? fields.find((item) => questionStillOpen(item, bag, reviewedOpenFields)) ?? null;
+  const field = useMemo(() => (active ? presentProfileField(active, bag) : null), [active, bag]);
+
+  useLayoutEffect(() => {
+    setActiveFieldId(active?.fieldId ?? null);
+    return () => setActiveFieldId(null);
+  }, [active?.fieldId, setActiveFieldId]);
 
   useLayoutEffect(() => {
     if (field) return;
@@ -285,9 +369,14 @@ export function DiscoveryConfiguredQuestions({
     setReviewedOpenFields([]);
   }, [purpose, stageId]);
 
+  const storedOnOpen = useRef("");
+  storedOnOpen.current = field && !field.options?.length && field.fieldType !== "city" && field.fieldId !== "currentLendingInstitution"
+    ? bag[field.fieldId] ?? ""
+    : "";
+
   useEffect(() => {
     saveInFlight.current = false;
-    setDraft("");
+    setDraft(storedOnOpen.current);
     setMultiDraft(null);
     setOptionQuery("");
     setCities([]);
@@ -342,7 +431,12 @@ export function DiscoveryConfiguredQuestions({
     );
   }
 
+  const slider = field.slider;
   const withinBounds = (value: string) => {
+    if (slider) {
+      const numeric = Number(value.replace(/,/g, ""));
+      return Boolean(value.trim()) && Number.isFinite(numeric) && !sliderValueError(resolveSliderBounds({ ...field, slider }, bag), numeric);
+    }
     if (field.fieldId === "companyName") {
       const name = value.trim().replace(/\s+/g, " ");
       return name.length >= 2 && name.length <= 160;
@@ -366,7 +460,11 @@ export function DiscoveryConfiguredQuestions({
     if (saveInFlight.current) return;
     if (!withinBounds(value)) return;
     saveInFlight.current = true;
-    const nextBag = clearIncompatibleOccupationAnswer(fields, { ...bag, [field.fieldId]: value });
+    const nextBag = clearInapplicablePublishedAnswers(
+      journeyConfig?.fields ?? fields,
+      clearIncompatibleOccupationAnswer(fields, { ...bag, [field.fieldId]: value }),
+    );
+    setRevisitedFieldId(null);
     for (const item of fields) {
       const wasFilled = Boolean((bag[item.fieldId] ?? "").trim());
       const stillFilled = Boolean((nextBag[item.fieldId] ?? "").trim());
@@ -391,6 +489,7 @@ export function DiscoveryConfiguredQuestions({
 
   const skipOptional = () => {
     if (!field || required(field, bag)) return;
+    setRevisitedFieldId(null);
     const nextSkipped = [...skipped, field.fieldId];
     setSkipped(nextSkipped);
     const remaining = fields.some((item) => {
@@ -409,6 +508,20 @@ export function DiscoveryConfiguredQuestions({
   const draftInvalid = Boolean(draft.trim()) && !withinBounds(draft.trim());
   const count = field.fieldId === "delayedEmiCount";
   const currency = field.fieldType === "currency" && !count;
+
+  if (slider) {
+    return (
+      <SliderQuestion
+        key={field.fieldId}
+        field={{ ...field, slider }}
+        label={presentedLabel(field, answers)}
+        answers={bag}
+        required={required(field, bag)}
+        onCommit={(value) => save(value)}
+        onSkip={skipOptional}
+      />
+    );
+  }
 
   if (monetaryControl && isGovernedMonetaryField(field.fieldId)) {
     const bounds =
@@ -448,6 +561,7 @@ export function DiscoveryConfiguredQuestions({
             nextBag[item.fieldId] = "";
             setFieldAnswer(item.fieldId, "");
           }
+          setRevisitedFieldId(null);
           setFieldAnswer(field.fieldId, exact);
           const reviewedNext = reviewedOpenFields.includes(field.fieldId)
             ? reviewedOpenFields
@@ -569,6 +683,15 @@ export function DiscoveryConfiguredQuestions({
       }
       skip={required(field, bag) ? null : { onClick: skipOptional }}
     >
+      {(field.fieldId === "currentLendingInstitution" || field.fieldType === "city") && (bag[field.fieldId] ?? "").trim() && !draft.trim() ? (
+        <button
+          type="button"
+          onClick={() => save(bag[field.fieldId], answers.fieldLabels?.[field.fieldId])}
+          className="mb-3 w-full rounded-2xl border border-primary/35 bg-primary/[0.08] p-4 text-left text-sm font-medium"
+        >
+          {answers.fieldLabels?.[field.fieldId] || bag[field.fieldId]}
+        </button>
+      ) : null}
       {field.fieldId === "currentLendingInstitution" ? (
         <div className="space-y-3">
           <input

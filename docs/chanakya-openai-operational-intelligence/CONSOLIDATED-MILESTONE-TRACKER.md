@@ -19,6 +19,7 @@ Revised remaining sequence: **07 → 05 → 06 → 08**
 | 08B | Hostinger deployment readiness | HOSTED BUSINESS ACCEPTANCE NOT READY — NO STAGING ENVIRONMENT |
 | 08A / 08B closure | Final readiness closure | PRESERVATION AND READ-ONLY PRODUCTION IDENTITY COMPLETE — STAGING NOT PROVISIONED — COMMIT NOT AUTHORISED |
 | 08C | Hosted staging acceptance preparation | STAGING TECHNICAL GAPS CLOSING — FOUNDER BUSINESS ACCEPTANCE OPEN |
+| 08C refinement | COMPASS final customer journey refinement | IMPLEMENTED ON STAGING — FOUNDER BUSINESS ACCEPTANCE OPEN. Calculator and live 2Factor OTP remain deferred. |
 | 08D | Production deployment | Not authorised; not started |
 
 ## Carry-forward observations

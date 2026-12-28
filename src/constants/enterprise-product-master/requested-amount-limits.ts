@@ -128,6 +128,41 @@ export function assertRequestedAmountWithinProductLimit(input: {
   return { ok: true, amount };
 }
 
+export type CustomerEnquiryRange = { min: number; max: number };
+
+function approvedRange(min: number | undefined, max: number | undefined): CustomerEnquiryRange | null {
+  if (typeof min !== "number" || typeof max !== "number") return null;
+  if (!Number.isInteger(min) || !Number.isInteger(max) || min <= 0 || max < min) return null;
+  return { min, max };
+}
+
+/** Customer enquiry amount range. Distinct from individual lender programme limits. */
+export function getApprovedCustomerEnquiryAmountRange(
+  enterpriseProductCode: string | null | undefined,
+): CustomerEnquiryRange | null {
+  const product = getCanonicalProductByCode(enterpriseProductCode);
+  return approvedRange(product?.minRequestedAmountRupees, product?.maxRequestedAmountRupees);
+}
+
+/** Customer enquiry tenure range in months. */
+export function getApprovedCustomerEnquiryTenureRange(
+  enterpriseProductCode: string | null | undefined,
+): CustomerEnquiryRange | null {
+  const product = getCanonicalProductByCode(enterpriseProductCode);
+  return approvedRange(product?.minRequestedTenureMonths, product?.maxRequestedTenureMonths);
+}
+
+/** Public discovery range in the exact-money form used by the assessment engines. */
+export function publicDiscoveryRangeFromProductMaster(enterpriseProductCode: string): { min: string; max: string } {
+  const range = getApprovedCustomerEnquiryAmountRange(enterpriseProductCode);
+  if (!range) throw new Error(`CUSTOMER_ENQUIRY_RANGE_MISSING:${enterpriseProductCode}`);
+  return { min: `${range.min}.00`, max: `${range.max}.00` };
+}
+
+export function customerEnquiryAmountMessage(range: CustomerEnquiryRange): string {
+  return `Enter an amount between ${formatRequestedAmountScaleLabel(range.min)} and ${formatRequestedAmountScaleLabel(range.max)}.`;
+}
+
 /** True when a range input with integer steps can land on `max`. */
 export function integerRangeReachesExactMax(min: number, max: number, step = 1): boolean {
   if (!Number.isInteger(min) || !Number.isInteger(max) || !Number.isInteger(step) || step <= 0) {

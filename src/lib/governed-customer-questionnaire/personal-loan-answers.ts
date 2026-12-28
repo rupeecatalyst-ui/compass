@@ -34,9 +34,19 @@ function text(bag: AnswerBag, key: string): string {
   return String(value).trim();
 }
 
+export const PERSONAL_LOAN_SALARIED_SCOPE_FIELD_ID = "salariedScopeConfirmation";
+
 function wholeNumber(raw: string): number | null {
   if (!/^\d+$/.test(raw)) return null;
   return Number(raw);
+}
+
+/** Years, optionally fractional, that land on a whole number of months. */
+export function experienceMonthsFromYears(raw: string): number | null {
+  if (!/^\d+(\.\d{1,4})?$/.test(raw)) return null;
+  const months = Number(raw) * 12;
+  const whole = Math.round(months);
+  return Math.abs(months - whole) < 0.01 ? whole : null;
 }
 
 function exactRupees(raw: string): string | null {
@@ -92,8 +102,10 @@ export function validatePersonalLoanAnswers(bag: AnswerBag, mode: "partial" | "c
 
   const totalYears = text(bag, "totalWorkExperienceYears");
   const currentYears = text(bag, "currentOrganisationExperienceYears");
-  const total = totalYears ? wholeNumber(totalYears) : null;
-  const current = currentYears ? wholeNumber(currentYears) : null;
+  const total = totalYears ? experienceMonthsFromYears(totalYears) : null;
+  const current = currentYears ? experienceMonthsFromYears(currentYears) : null;
+  const scope = text(bag, PERSONAL_LOAN_SALARIED_SCOPE_FIELD_ID);
+  if (scope && scope !== "yes" && scope !== "no") errors.push(`INVALID_OPTION:${PERSONAL_LOAN_SALARIED_SCOPE_FIELD_ID}`);
   if (totalYears && total == null) errors.push("EXPERIENCE_INVALID");
   if (currentYears && current == null) errors.push("EXPERIENCE_INVALID");
   if (total != null && current != null && current > total) errors.push("CURRENT_EXPERIENCE_EXCEEDS_TOTAL");
@@ -147,8 +159,8 @@ export function validatePersonalLoanAnswers(bag: AnswerBag, mode: "partial" | "c
   if (age != null) facts.ageYears = knownFact(age);
   const organisation = text(bag, "organisationType");
   if (organisation) facts.organisationClassification = knownFact(organisation);
-  if (total != null) facts.totalWorkExperienceMonths = knownFact(total * 12);
-  if (current != null) facts.currentOrganisationExperienceMonths = knownFact(current * 12);
+  if (total != null) facts.totalWorkExperienceMonths = knownFact(total);
+  if (current != null) facts.currentOrganisationExperienceMonths = knownFact(current);
   if (salary) facts.monthlyIncome = knownFact(salary);
   if (city) {
     facts.geographyCity = knownFact(city.id);

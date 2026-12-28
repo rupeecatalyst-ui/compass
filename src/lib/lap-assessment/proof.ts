@@ -256,7 +256,7 @@ const salaried = assessLap({
 assert.equal(salaried.scoped, false);
 if (!salaried.scoped) assert.equal(salaried.reason, "OUTSIDE_PUBLIC_BORROWER_SCOPE");
 
-const belowDiscovery = assessed({ requestedAmount: knownFact("1000000.00") });
+const belowDiscovery = assessed({ requestedAmount: knownFact("999999.00") });
 assert.equal(belowDiscovery.outcome, "outside_public_discovery_range");
 assert.equal(belowDiscovery.collateral.tentativeEligibleOffer, null);
 const custom = assessed({ requestedAmount: knownFact("5000000.00") });
@@ -313,7 +313,8 @@ assert.equal(lenderFilter.outcome, "failed_mandatory");
 const catalogLap = CANONICAL_PRODUCT_MASTER_SEED.find((row) => row.code === "LAP");
 assert.equal(catalogLap?.maxRequestedAmountRupees, 25_00_00_000);
 assert.equal(catalogLap?.customerSegment.includes("salaried"), true);
-assert.notEqual(String(catalogLap?.maxRequestedAmountRupees), LAP_PUBLIC_DISCOVERY.max.replace(".00", ""));
+assert.equal(String(catalogLap?.maxRequestedAmountRupees), LAP_PUBLIC_DISCOVERY.max.replace(".00", ""));
+assert.equal(String(catalogLap?.minRequestedAmountRupees), LAP_PUBLIC_DISCOVERY.min.replace(".00", ""));
 
 const complete = evaluateProgrammeCompleteness(payload());
 assert.equal(complete.complete, true, complete.errors.map((error) => `${error.field}:${error.message}`).join("; "));

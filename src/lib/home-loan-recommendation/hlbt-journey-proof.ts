@@ -80,7 +80,7 @@ const homeLoanSelfEmployed = customerInputFromCompassAnswers("home-loan", {
   incomeType: "self-employed-business",
   monthlyIncome: 100000,
 });
-assert.equal(homeLoanSelfEmployed.monthlyIncomeRupees, 100000);
+assert.equal(homeLoanSelfEmployed.monthlyIncomeRupees, null);
 
 const foir = calculateSalariedFoir({
   eligibleMonthlyIncomeRupees: 100000,

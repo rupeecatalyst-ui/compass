@@ -99,8 +99,8 @@ check("existing_record_unchanged", existing.requestedAmount === FIVE_HUNDRED_CRO
 check("reopened_amount_still_valid", accepts("HOME_LOAN", Number(reopened.requestedAmount)));
 
 check(
-  "programme_home_loan_ceiling_unchanged",
-  getApprovedMaxRequestedAmountRupees("HOME_LOAN") === TEN_CRORE,
+  "programme_home_loan_ceiling_matches_catalog",
+  getApprovedMaxRequestedAmountRupees("HOME_LOAN") === 25_00_00_000,
 );
 check(
   "programme_lap_ceiling_unchanged",
@@ -112,7 +112,7 @@ check(
 );
 const programmeReject = assertRequestedAmountWithinProductLimit({
   enterpriseProductCode: "HOME_LOAN",
-  amountRupees: TEN_CRORE + 1,
+  amountRupees: 25_00_00_000 + 1,
 });
 check(
   "programme_helper_still_rejects_above_catalog",

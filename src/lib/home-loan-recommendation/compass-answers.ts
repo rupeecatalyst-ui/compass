@@ -26,6 +26,11 @@ function firstFiniteAmount(values: unknown[]): number | null {
   return null;
 }
 
+function positiveMonths(value: unknown): number | null {
+  const months = num(value);
+  return months != null && months > 0 ? months : null;
+}
+
 function textAnswer(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const text = value.trim();
@@ -82,7 +87,11 @@ export function customerInputFromCompassAnswers(
     propertyValueIsCustomerDeclared: propertyValue.certainty !== "not_known",
     city: textAnswer(answers.propertyCity) ?? textAnswer(answers.city),
     pincode: typeof answers.pincode === "string" ? answers.pincode : null,
-    propertyType: typeof answers.propertyKind === "string" ? answers.propertyKind : typeof answers.propertyType === "string" ? answers.propertyType : null,
+    propertyType: typeof answers.propertyKind === "string"
+      ? answers.propertyKind
+      : typeof answers.propertyType === "string"
+        ? answers.propertyType
+        : textAnswer(answers.propertyCategory),
     occupancy: typeof answers.occupancy === "string" ? answers.occupancy : typeof answers.propertyUsage === "string" ? answers.propertyUsage : null,
     constructionStatus: typeof answers.constructionStatus === "string" ? answers.constructionStatus : null,
     loanPurpose: typeof answers.loanPurpose === "string" ? answers.loanPurpose : null,
@@ -90,13 +99,13 @@ export function customerInputFromCompassAnswers(
     dateOfBirth: typeof answers.dateOfBirth === "string" ? answers.dateOfBirth : null,
     ageYears: firstFiniteAmount([answers.ageYears, answers["assessment:borrower.ageYears"]]),
     employmentFamily,
-    constitution: typeof answers.constitution === "string" ? answers.constitution : null,
+    constitution: typeof answers.constitution === "string" ? answers.constitution : textAnswer(answers.businessConstitution),
     residency: textAnswer(answers.residency) ?? textAnswer(answers["assessment:borrower.residency"]),
     cibilBand: (answers.approxCibilScore as string | number | null) ?? null,
-    monthlyIncomeRupees:
-      productCode === "home-loan-balance-transfer" && selfEmployed
-        ? null
-        : firstFiniteAmount([answers.monthlyIncomeLabel, answers.monthlyIncome]),
+    monthlyIncomeRupees: selfEmployed
+      ? null
+      : firstFiniteAmount([answers.monthlyIncomeLabel, answers.monthlyIncome]),
+    customerSelectedTenureMonths: positiveMonths(answers.requestedTenureMonths),
     existingMonthlyEmiRupees: obligations,
     currentHomeLoanEmiRupees: emi.valueRupees,
     currentHomeLoanEmiCertainty: emi.certainty,
@@ -115,7 +124,7 @@ export function customerInputFromCompassAnswers(
       answers.repaymentTrack === "yes" || answers.repaymentTrack === "no" || answers.repaymentTrack === "not_sure"
         ? answers.repaymentTrack
         : null,
-    delayedEmiCount: num(answers.delayedEmiCount),
+    delayedEmiCount: answers.repaymentTrack === "yes" ? 0 : num(answers.delayedEmiCount),
     propertyKind: typeof answers.propertyKind === "string" ? answers.propertyKind : null,
     possessionStatus: typeof answers.possessionStatus === "string" ? answers.possessionStatus : null,
     registrationStatus: typeof answers.registrationStatus === "string" ? answers.registrationStatus : null,

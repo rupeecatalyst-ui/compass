@@ -26,6 +26,11 @@ export type PublicQuestionField = {
   requiredWhenValues?: string[];
   requiredWhen?: PublicFieldCondition;
   notRequiredWhenFilled?: string[];
+  profileVariants?: Array<{ when: PublicFieldCondition; options?: Array<{ value: string }> }>;
+  slider?: {
+    combinedWith?: { fieldId: string; min: number; max: number };
+    notAbove?: { fieldId: string };
+  };
 };
 
 export type PublicAnswerValue = string | number | boolean | null | undefined;
@@ -227,6 +232,23 @@ export function quarantineInapplicableAnswers<T extends Record<string, PublicAns
   for (const field of fields) {
     if (isPublicFieldVisible(field, answers)) continue;
     if (answerText(next[field.fieldId])) {
+      delete next[field.fieldId];
+      removedKeys.push(field.fieldId);
+    }
+  }
+  for (const field of fields) {
+    const value = answerText(next[field.fieldId]);
+    if (!value) continue;
+    const variant = field.profileVariants?.find((item) => conditionMatches(item.when, next));
+    const outsideProfile = Boolean(variant?.options?.length) && !variant?.options?.some((option) => option.value === value);
+    const numeric = Number(value);
+    const ceiling = field.slider?.notAbove ? answerText(next[field.slider.notAbove.fieldId]) : "";
+    const aboveCeiling = ceiling !== "" && numeric > Number(ceiling) + 1e-6;
+    const combined = field.slider?.combinedWith;
+    const other = combined ? answerText(next[combined.fieldId]) : "";
+    const total = other !== "" ? numeric + Number(other) : null;
+    const outsideCombined = combined != null && total != null && (total < combined.min || total > combined.max);
+    if (outsideProfile || aboveCeiling || outsideCombined) {
       delete next[field.fieldId];
       removedKeys.push(field.fieldId);
     }

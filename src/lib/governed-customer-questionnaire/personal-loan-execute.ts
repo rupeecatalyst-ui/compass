@@ -14,6 +14,7 @@ import {
 import { personalLoanLocalProgrammes } from "@/lib/governed-customer-questionnaire/personal-loan-fixtures";
 import { localUnpublishedJourneysEnabled } from "@/lib/governed-customer-questionnaire/personal-loan-project";
 import {
+  PERSONAL_LOAN_SALARIED_SCOPE_FIELD_ID,
   validatePersonalLoanAnswers,
   type AnswerBag,
 } from "@/lib/governed-customer-questionnaire/personal-loan-answers";
@@ -105,6 +106,29 @@ export function executePersonalLoanJourney(input: {
   roiRows?: readonly RoiCategoryConfigurationRow[];
   scoringRows?: readonly CommercialScoringConfigurationRow[];
 }): { recommendations: CompassRecommendationsDto; assessments: PersonalLoanAssessment[]; errors: string[] } {
+  if (String(input.answers[PERSONAL_LOAN_SALARIED_SCOPE_FIELD_ID] ?? "").trim() === "no") {
+    const body = "This Personal Loan is for salaried employees. A Rupee Catalyst specialist can help you find a loan that suits how you earn.";
+    return {
+      errors: [],
+      assessments: [],
+      recommendations: {
+        status: "pending",
+        message: body,
+        cards: [],
+        assistedOffer: {
+          headline: "Let's find the right loan for you",
+          body,
+          requestedAmountRupees: null,
+          ltvSupportedAmountRupees: null,
+          incomeSupportedAmountRupees: null,
+          eligibilityGapRupees: null,
+          enhancementRoutes: [],
+          specialistReviewRequired: true,
+        },
+        dtoSource: "enterprise_compass_recommendations",
+      },
+    };
+  }
   const validated = validatePersonalLoanAnswers(input.answers, "complete");
   if (!validated.ok) {
     return {

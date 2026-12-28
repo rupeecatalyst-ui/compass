@@ -30,6 +30,10 @@ import {
   getApprovedMaxRequestedAmountRupees,
   getApprovedRequestedAmountMaxLabel,
 } from "@/constants/enterprise-product-master";
+import {
+  getApprovedCustomerEnquiryAmountRange,
+  getApprovedCustomerEnquiryTenureRange,
+} from "@/constants/enterprise-product-master/requested-amount-limits";
 import { bootstrapProductJourneyFields } from "@/constants/product-journey/bootstrap";
 import { resolveJourneyFieldsSafe } from "@server/services/product-journey/product-journey-definition.service";
 import { journeyFieldMatchesIdcKey, resolveProductJourneyFieldLabel } from "@/lib/product-journey";
@@ -283,6 +287,8 @@ export async function buildCompassJourneyConfig(
     otpVerification: "off" as const,
     requestedAmountMax: getApprovedMaxRequestedAmountRupees(definition.enterpriseProductCode),
     requestedAmountMaxLabel: getApprovedRequestedAmountMaxLabel(definition.enterpriseProductCode),
+    requestedAmountMin: getApprovedCustomerEnquiryAmountRange(definition.enterpriseProductCode)?.min ?? null,
+    requestedTenureRange: getApprovedCustomerEnquiryTenureRange(definition.enterpriseProductCode),
   };
   const journeyCode = definition.enterpriseProductCode;
   const pinned = pinnedVersion != null ? await resolvePublishedJourney(organizationId, journeyCode, pinnedVersion) : null;
@@ -395,7 +401,9 @@ export async function buildCompassJourneyConfig(
     ...base,
     productLabel: published.productLabel,
     configVersion: `journey-v${published.journeyVersion}`,
-    fields: published.fields.map((field) => projectPublishedJourneyField(field, field.purpose || "application")),
+    fields: published.fields.map((field) =>
+      projectPublishedJourneyField(field, field.purpose || "application", definition.enterpriseProductCode),
+    ),
     mobileCapture,
     otpVerification,
     otpEnabled: otpVerification === "on" && compassOtpEnabled(),
@@ -445,10 +453,37 @@ function liveOccupationOptions(): NonNullable<CompassJourneyFieldDef["options"]>
   }));
 }
 
+function projectSlider(slider: JourneyFieldDraft["slider"]): CompassJourneyFieldDef["slider"] {
+  if (!slider) return undefined;
+  return {
+    unit: slider.unit,
+    min: slider.min,
+    max: slider.max,
+    ...(slider.responsiveTo ? { responsiveTo: slider.responsiveTo } : {}),
+    ...(slider.combinedWith ? { combinedWith: slider.combinedWith } : {}),
+    ...(slider.notAbove ? { notAbove: slider.notAbove } : {}),
+  };
+}
+
 function projectPublishedJourneyField(
   field: JourneyFieldDraft,
   purpose: CompassJourneyFieldDef["purpose"],
+  enterpriseProductCode?: string,
 ): CompassJourneyFieldDef {
+  const amountRange = getApprovedCustomerEnquiryAmountRange(enterpriseProductCode);
+  const limit = field.slider?.productLimit === "enquiry_amount"
+    ? amountRange
+    : field.slider?.productLimit === "enquiry_tenure"
+      ? getApprovedCustomerEnquiryTenureRange(enterpriseProductCode)
+      : null;
+  const slider = projectSlider(field.slider);
+  if (slider && limit) {
+    slider.min = limit.min;
+    slider.max = limit.max;
+  }
+  if (slider?.combinedWith && amountRange) {
+    slider.combinedWith = { ...slider.combinedWith, min: amountRange.min, max: amountRange.max };
+  }
   return {
     fieldId: field.fieldId,
     label: field.label,
@@ -466,9 +501,12 @@ function projectPublishedJourneyField(
       options: child.options,
       visibleWhen: child.visibleWhen,
       requiredWhen: child.requiredWhen,
+      ...(child.slider ? { min: child.min, max: child.max, slider: projectSlider(child.slider) } : {}),
     })),
-    min: field.min,
-    max: field.max,
+    min: limit?.min ?? field.min,
+    max: limit?.max ?? field.max,
+    ...(slider ? { slider } : {}),
+    ...(field.profileVariants?.length ? { profileVariants: field.profileVariants } : {}),
     sequence: field.sequence,
     groupId: field.stageId,
     purpose,
@@ -510,7 +548,11 @@ export async function buildPublishedProductJourneyConfig(
     borrowerKind: productFacts.borrowerKind,
     configVersion: `journey-v${published.journeyVersion}`,
     fields: published.fields.map((field) =>
-      projectPublishedJourneyField(field, field.purpose === "" ? undefined : field.purpose),
+      projectPublishedJourneyField(
+        field,
+        field.purpose === "" ? undefined : field.purpose,
+        productFacts.enterpriseProductCode,
+      ),
     ),
     mobileCapture,
     otpVerification,

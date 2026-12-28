@@ -1,4 +1,5 @@
 import { orderCustomerRecommendations, type CustomerRecommendationIdentity } from "@/lib/customer-recommendation-order/order";
+import { publicDiscoveryRangeFromProductMaster } from "@/constants/enterprise-product-master/requested-amount-limits";
 import {
   categoryGateAllows,
   cibilCategoryAllowance,
@@ -29,7 +30,7 @@ import type { RoiCategoryConfigurationRow } from "@/lib/lender-category-gate/roi
 import type { PublicCibilAnswer } from "@/lib/governed-customer-questionnaire/cibil-band";
 import type { StructuredProgrammePayload } from "@/types/product-programme-operations";
 
-export const PERSONAL_LOAN_PUBLIC_DISCOVERY = { min: "300000.00", max: "10000000.00" } as const;
+export const PERSONAL_LOAN_PUBLIC_DISCOVERY = publicDiscoveryRangeFromProductMaster("PERSONAL_LOAN");
 export const PERSONAL_LOAN_PUBLIC_EMPLOYMENT = "salaried" as const;
 export const PERSONAL_LOAN_ROI_CATEGORY_LIMITS = { categoryAAtMost: "13", categoryBAtMost: "18" } as const;
 

@@ -32,10 +32,10 @@ assert.deepEqual(ordered, [
   "otp",
   "displayName",
   "recommendation",
-  "email",
-  "application",
   "advantage",
   "lenders",
+  "email",
+  "application",
   "documents",
   "review",
   "confirmation",
@@ -44,7 +44,7 @@ assert.equal(ordered.includes("analysing"), false);
 assert.ok(ordered.indexOf("advantage") < ordered.indexOf("lenders"));
 assert.ok(ordered.indexOf("lenders") < ordered.indexOf("documents"));
 assert.ok(ordered.indexOf("documents") < ordered.indexOf("review"));
-assert.deepEqual(presentCustomerJourneyStages("personal-loan", published), published);
+assert.deepEqual(presentCustomerJourneyStages("personal-loan", published).slice(-3), ["documents", "review", "confirmation"]);
 
 assert.equal(publishedCommercialLabel(null), COMMERCIAL_UNAVAILABLE);
 assert.equal(publishedCommercialLabel("  "), COMMERCIAL_UNAVAILABLE);

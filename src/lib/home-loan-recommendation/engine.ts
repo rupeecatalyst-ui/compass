@@ -281,7 +281,15 @@ function valueAllowed(value: string | null | undefined, allowed: string[] | null
 }
 
 function assessProgrammePolicyFit(program: AssessableProgramme, customer: CustomerAssessmentInput): EligibilityMatchState | null {
+  const propertyKind = customer.propertyKind ?? customer.propertyType;
+  if (
+    (propertyKind === "commercial" || propertyKind === "plot") &&
+    !program.allowedPropertyKinds?.includes(propertyKind)
+  ) {
+    return "more_information_required";
+  }
   if (customer.journeyKind === "home_loan") return null;
+  if (customer.repaymentTrack === "not_sure") return "more_information_required";
   if (program.topUpAllowed === false && customer.journeyKind === "home_loan_balance_transfer_topup") {
     return "more_information_required";
   }
@@ -371,9 +379,8 @@ function assessOneProgramme(
   let coApplicantIncomeAccepted: boolean | null = null;
 
   if (customer.employmentFamily === "self_employed") {
-    if (program.selfEmployedMethodologyPresent !== true) {
-      matchState = "more_information_required";
-    }
+    // No approved self-employed income calculation exists yet, so affordability stays with a specialist.
+    matchState = "more_information_required";
   } else if (customer.employmentFamily === "salaried") {
     const applicantIncome = customer.monthlyIncomeRupees ?? null;
     const coIncome =

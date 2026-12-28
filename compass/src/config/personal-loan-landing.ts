@@ -81,7 +81,7 @@ export const personalLoanLanding = {
   },
   finalCta: {
     headline: "Want a faster Personal Loan conversation?",
-    subheadline: "No long forms. Just a few quick questions with Sarathi.",
+    subheadline: "No long forms. Just a few quick questions with Sarthi.",
     cta: "Let's Begin",
   },
 } as const;

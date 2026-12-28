@@ -18,6 +18,8 @@ export function projectGovernedCardCommercials(input: {
   programme: StructuredProgrammePayload | undefined;
   requestedAmount: unknown;
   offerAmount?: unknown;
+  /** Customer-confirmed tenure. Never extends a published programme tenure. */
+  requestedTenureMonths?: number | null;
 }): {
   estimatedEmiLabel: string | null;
   tenureLabel: string | null;
@@ -30,7 +32,10 @@ export function projectGovernedCardCommercials(input: {
   const source: PublishedProgrammeCommercialSource = {
     minRoiPercent: moneyNumber(programme.minRoiExact),
     maxFundingAmount: moneyNumber(programme.maxLoanAmountExact),
-    maxTenureMonths: programme.maxTenureMonths,
+    maxTenureMonths:
+      input.requestedTenureMonths && programme.maxTenureMonths
+        ? Math.min(programme.maxTenureMonths, input.requestedTenureMonths)
+        : programme.maxTenureMonths,
     averageTatDays: programme.averageTatDays,
   };
   const commercials = projectPublishedProgrammeCommercials({

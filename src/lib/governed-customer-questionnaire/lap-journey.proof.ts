@@ -64,7 +64,7 @@ const config = projectLapJourneyConfig({
   otpVerification: "off",
   otpEnabled: false,
 });
-assert.equal(config.requestedAmountMax, 1_000_000_000);
+assert.equal(config.requestedAmountMax, 250_000_000);
 assert.equal(config.advantageEnabled, false);
 assert.equal(config.stages.includes("otp"), false);
 assert.equal(config.fields.find((field) => field.fieldId === "propertyCity")?.fieldType, "city");

@@ -1,12 +1,22 @@
 "use client";
 
 import { Check } from "lucide-react";
-import { discoveryProgressStages, stepToStageIndex } from "@/config/home-loan-discovery";
+import { discoveryProgressStages, questionStageIndex, stepToStageIndex } from "@/config/home-loan-discovery";
 import { cn } from "@/lib/utils";
 
-export function DiscoveryProgress({ step, productCode }: { step: string; productCode?: string | null }) {
+export function DiscoveryProgress({
+  step,
+  productCode,
+  question,
+}: {
+  step: string;
+  productCode?: string | null;
+  question?: { fieldId: string; position: number; total: number } | null;
+}) {
   const stages = discoveryProgressStages(productCode);
-  const current = stepToStageIndex(step, productCode);
+  const current = question && step !== "application"
+    ? questionStageIndex(question.fieldId, productCode)
+    : stepToStageIndex(step, productCode);
 
   return (
     <nav aria-label="Journey progress" className="min-w-0 flex-1">
@@ -46,6 +56,19 @@ export function DiscoveryProgress({ step, productCode }: { step: string; product
           );
         })}
       </ol>
+      {question ? (
+        <div className="mx-auto mt-2 flex max-w-xs items-center gap-2" data-question-progress>
+          <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/[0.08]">
+            <div
+              className="h-full rounded-full bg-primary/70 transition-[width] duration-300"
+              style={{ width: `${Math.round((question.position / Math.max(question.total, 1)) * 100)}%` }}
+            />
+          </div>
+          <span className="whitespace-nowrap text-[11px] tabular-nums text-muted-foreground">
+            {question.position} of {question.total}
+          </span>
+        </div>
+      ) : null}
     </nav>
   );
 }

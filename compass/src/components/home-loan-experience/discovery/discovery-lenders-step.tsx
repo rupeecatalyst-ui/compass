@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, Check, LoaderCircle } from "lucide-react";
 import { useDiscovery } from "@/components/home-loan-experience/discovery/discovery-context";
-import { discoveryCopy } from "@/config/home-loan-discovery";
+import { COMPASS_PRODUCT_LABELS, discoveryCopy } from "@/config/home-loan-discovery";
 import type { LenderRecommendationResult } from "@/services/catalyst-one/types";
 import { COMMERCIAL_UNAVAILABLE, publishedCommercialLabel } from "@/lib/customer-journey-order";
 import { LENDER_MATCH_LOADING_MESSAGES } from "@/lib/lender-match-request";
@@ -162,6 +162,7 @@ export function DiscoveryLendersStep() {
     intelligence?.assessmentOutcome === "technical_failure" ||
     intelligence?.recommendationsStatus === "unavailable";
   const showAssisted = !technicalFailure && Boolean(assisted) && lenders.length === 0;
+  const outsideProductScope = showAssisted && answers.fieldAnswers?.salariedScopeConfirmation === "no";
   const unavailable =
     !intelligenceLoading &&
     !showAssisted &&
@@ -190,6 +191,23 @@ export function DiscoveryLendersStep() {
           <div className="flex flex-col items-center py-10 text-center" aria-live="polite" aria-busy="true">
             <LoaderCircle className={`h-6 w-6 text-primary ${reduceMotion ? "" : "animate-spin"}`} />
             <p className="mt-4 max-w-sm text-sm text-muted-foreground">{LENDER_MATCH_LOADING_MESSAGES[0]}</p>
+          </div>
+        ) : outsideProductScope ? (
+          <div className="mx-auto max-w-md space-y-4">
+            <p className="text-center text-sm font-medium text-foreground">Explore another loan</p>
+            <div className="grid gap-3">
+              {(["business-loan", "loan-against-property", "home-loan", "home-loan-balance-transfer"] as const).map((code) => (
+                <a
+                  key={code}
+                  href={`/apply/${code}`}
+                  className="flex w-full items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4 text-sm font-medium text-foreground hover:border-primary/30"
+                >
+                  {COMPASS_PRODUCT_LABELS[code]}
+                  <ArrowRight className="h-4 w-4 shrink-0" />
+                </a>
+              ))}
+            </div>
+            <TalkToExpertPanel />
           </div>
         ) : showAssisted ? (
           <TalkToExpertPanel />
@@ -246,7 +264,7 @@ export function DiscoveryLendersStep() {
         ) : null}
       </div>
 
-      {(lenders.length > 0 || showAssisted) && !technicalFailure ? (
+      {(lenders.length > 0 || showAssisted) && !technicalFailure && !outsideProductScope ? (
         <div className="mt-8 flex justify-center">
           <Button
             size="lg"

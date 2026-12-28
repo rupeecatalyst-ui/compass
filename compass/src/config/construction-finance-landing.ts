@@ -85,7 +85,7 @@ export const constructionFinanceLanding: ProductLandingConfig = {
   },
   finalCta: {
     headline: "Ready for a disciplined construction finance conversation?",
-    subheadline: "No long forms. Just a few questions with Sarathi.",
+    subheadline: "No long forms. Just a few questions with Sarthi.",
     cta: "Discover My Strategy",
   },
 };

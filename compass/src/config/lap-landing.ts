@@ -85,7 +85,7 @@ export const lapLanding: ProductLandingConfig = {
   },
   finalCta: {
     headline: "Ready for a thoughtful LAP conversation?",
-    subheadline: "No long forms. Just a few questions with Sarathi.",
+    subheadline: "No long forms. Just a few questions with Sarthi.",
     cta: "Let's Begin",
   },
 };

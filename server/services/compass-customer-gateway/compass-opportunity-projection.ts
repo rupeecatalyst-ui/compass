@@ -147,6 +147,7 @@ export function answersToSnapshotFields(
     "outstandingLoanAmountLabel",
     "propertyCategory",
     "constructionStatus",
+    "requestedTenureMonths",
   ]);
 
   for (const [key, raw] of Object.entries(answers)) {
@@ -190,6 +191,11 @@ export function answersToSnapshotFields(
     }
     if (key === "incomeType" || key === "employmentTypeCode") {
       borrowerFields.employmentTypeCode = normalizeEcmEmploymentTypeId(value) ?? value;
+      continue;
+    }
+    if (key === "salariedScopeConfirmation") {
+      borrowerFields.salariedScopeConfirmation = value;
+      if (value === "yes") borrowerFields.employmentTypeCode = PERSONAL_LOAN_PUBLIC_EMPLOYMENT_HIDDEN;
       continue;
     }
     if (key === "organisationType") {
@@ -255,12 +261,15 @@ export function answersToSnapshotFields(
     }
   }
 
-  if (requestedAmount == null) {
-    const outstanding = toIntegerRupees(
-      productFields.outstandingLoanAmountLabel || productFields.outstandingLoanAmount,
-    );
-    if (outstanding != null) requestedAmount = outstanding;
+  const outstanding = toIntegerRupees(
+    productFields.outstandingLoanAmountLabel || productFields.outstandingLoanAmount,
+  );
+  const additional = toIntegerRupees(productFields.additionalFunding);
+  if (outstanding != null && additional != null && borrowerFields.fundingIntent === "balance_transfer_top_up") {
+    requestedAmount = outstanding + additional;
+    productFields.requestedAmountLabel = String(requestedAmount);
   }
+  if (requestedAmount == null && outstanding != null) requestedAmount = outstanding;
 
   return { borrowerFields, productFields, requestedAmount, city };
 }

@@ -82,6 +82,32 @@ export type JourneyStageDraft = {
   sequence: number;
 };
 
+/** Profile-specific wording and option subset for one published question. */
+export type JourneyProfileVariant = {
+  when: JourneyCondition;
+  label?: string;
+  helpText?: string;
+  /** Ordered subset of the field's own option values, with optional profile labels. */
+  options?: { value: string; label?: string }[];
+};
+
+export type JourneySliderUnit = "currency" | "months" | "years" | "years_months" | "count";
+
+/** Display range for the slider beside an exact-value input. Hard limits stay on min and max. */
+export type JourneySliderConfig = {
+  unit: JourneySliderUnit;
+  min: number;
+  max: number;
+  /** Size the display range from another captured answer. */
+  responsiveTo?: { fieldIds: string[]; multiplier: number };
+  /** This value plus another answer must fall inside the product enquiry range. */
+  combinedWith?: { fieldId: string; min: number; max: number };
+  /** This value cannot exceed another captured answer. */
+  notAbove?: { fieldId: string; message: string };
+  /** Read the hard limits from the Product Master customer enquiry configuration. */
+  productLimit?: "enquiry_amount" | "enquiry_tenure";
+};
+
 export type JourneyFieldDraft = {
   fieldId: string;
   stageId: string;
@@ -98,6 +124,8 @@ export type JourneyFieldDraft = {
   includeOnReview?: boolean;
   min?: number;
   max?: number;
+  profileVariants?: JourneyProfileVariant[];
+  slider?: JourneySliderConfig;
   /** Child questions for a repeatable group. No business count cap is implied. */
   children?: JourneyFieldDraft[];
 };
@@ -446,9 +474,20 @@ export function validateJourneyDraft(draft: JourneyDraft | null): { ok: boolean;
     if (field.min != null && !Number.isFinite(field.min)) errors.push("FIELD_MIN_INVALID");
     if (field.max != null && !Number.isFinite(field.max)) errors.push("FIELD_MAX_INVALID");
     if (field.min != null && field.max != null && field.min > field.max) errors.push("FIELD_RANGE_INVALID");
+    if (field.slider) {
+      if (field.fieldType !== "currency" && field.fieldType !== "number") errors.push("FIELD_SLIDER_TYPE_INVALID");
+      if (!Number.isFinite(field.slider.min) || !Number.isFinite(field.slider.max) || field.slider.min > field.slider.max) {
+        errors.push("FIELD_SLIDER_RANGE_INVALID");
+      }
+    }
     const refs: string[] = [];
     conditionFields(field.visibleWhen, refs);
     conditionFields(field.requiredWhen, refs);
+    for (const variant of field.profileVariants ?? []) {
+      conditionFields(variant.when, refs);
+      const allowed = new Set((field.options ?? []).map((option) => option.value));
+      if (variant.options?.some((option) => !allowed.has(option.value))) errors.push("PROFILE_OPTION_UNKNOWN");
+    }
     if (refs.some((ref) => !knownFields.has(ref) && ref !== field.fieldId)) {
       errors.push("CONDITION_UNKNOWN_FIELD");
     }

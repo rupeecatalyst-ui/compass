@@ -108,7 +108,7 @@ export const homepageV2 = {
       },
       {
         id: "t2",
-        quote: "The combination of Sarathi's guidance and a human specialist made a complex business loan feel manageable.",
+        quote: "The combination of Sarthi's guidance and a human specialist made a complex business loan feel manageable.",
         author: "Amit M.",
         context: "Business Loan · Mumbai",
         initials: "AM",

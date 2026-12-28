@@ -245,9 +245,9 @@ assert.equal(aboveDiscovery.outcome, "outside_public_discovery_range");
 const belowApprovedMinimum = assessed({ requestedAmount: knownFact("250000.00") });
 assert.equal(belowApprovedMinimum.outcome, "outside_public_discovery_range");
 assert.equal(belowApprovedMinimum.funding.tentativeEligibleOffer, null);
-const customAmount = assessed({ requestedAmount: knownFact("300000.00") });
+const customAmount = assessed({ requestedAmount: knownFact("500000.00") });
 assert.equal(customAmount.outcome, "fully_assessed_eligible");
-assert.equal(customAmount.funding.tentativeEligibleOffer, "300000.00");
+assert.equal(customAmount.funding.tentativeEligibleOffer, "500000.00");
 assert.equal(customAmount.funding.discoveryRange?.min, PERSONAL_LOAN_PUBLIC_DISCOVERY.min);
 assert.equal(customAmount.funding.discoveryRange?.max, PERSONAL_LOAN_PUBLIC_DISCOVERY.max);
 

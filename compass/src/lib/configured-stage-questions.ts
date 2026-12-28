@@ -30,7 +30,12 @@ export function storedAnswerHidesQuestion(
   return Boolean((answers[fieldId] ?? "").trim());
 }
 
-function fieldsForConfiguredStage(
+/** Stages whose questions are shown one at a time by the configured-question screen. */
+export function isConfiguredQuestionStage(stageId: string): boolean {
+  return stageId !== "companyName" && CONFIGURED_STAGE_IDS.has(stageId);
+}
+
+export function fieldsForConfiguredStage(
   stageId: string,
   config: CompassJourneyConfig | null | undefined,
 ): CompassJourneyConfigField[] {
@@ -51,6 +56,21 @@ export function configuredStageHasRemainingQuestion(
   return fieldsForConfiguredStage(stageId, config).some((item) => {
     return visible(item, bag) && !storedAnswerHidesQuestion(item.fieldId, bag, openFieldIds);
   });
+}
+
+/** The answered question immediately before `beforeFieldId`, or the last answered one. */
+export function previousAnsweredFieldId(
+  fields: readonly CompassJourneyConfigField[],
+  fieldAnswers: Record<string, string> | undefined,
+  beforeFieldId?: string | null,
+): string | null {
+  const bag = fieldAnswers ?? {};
+  const end = beforeFieldId ? fields.findIndex((item) => item.fieldId === beforeFieldId) : fields.length;
+  for (let index = end - 1; index >= 0; index -= 1) {
+    const item = fields[index];
+    if (visible(item, bag) && (bag[item.fieldId] ?? "").trim()) return item.fieldId;
+  }
+  return null;
 }
 
 /** A published configured stage with nothing left to ask is not a customer action. */

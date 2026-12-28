@@ -1,4 +1,5 @@
 import { categoryFromMinimumRoi, type LenderRoiCategory } from "@/lib/lender-category-gate/category";
+import { publicDiscoveryRangeFromProductMaster } from "@/constants/enterprise-product-master/requested-amount-limits";
 import type { RoiCategoryConfigurationRow } from "@/lib/lender-category-gate/roi-category-configuration";
 import type { PublicCibilAnswer } from "@/lib/governed-customer-questionnaire/cibil-band";
 import { cibilMarks, roiCategoryMarks, standardConductMarks } from "@/lib/commercial-intelligence/bands";
@@ -16,7 +17,7 @@ import type { FundingAssessment } from "@/lib/lender-policy-evaluation/funding";
 import { canonicalPolicyProductCode, isHomeLoanPolicyProduct } from "@/lib/lender-policy-evaluation/products";
 import type { StructuredProgrammePayload } from "@/types/product-programme-operations";
 
-export const UNSECURED_BUSINESS_LOAN_PUBLIC_DISCOVERY = { min: "500000.00", max: "50000000.00" } as const;
+export const UNSECURED_BUSINESS_LOAN_PUBLIC_DISCOVERY = publicDiscoveryRangeFromProductMaster("BUSINESS_LOAN_UNSECURED");
 export const UNSECURED_BUSINESS_LOAN_ROI_CATEGORY_LIMITS = { categoryAAtMost: "15", categoryBAtMost: "20" } as const;
 
 export type UnsecuredBusinessLoanAssessment = {

@@ -21,7 +21,13 @@ import {
   type LenderPreference,
 } from "@/lib/lender-preferences";
 import { persistDiscoveryAnswers, persistJourneyToken, restoreDiscoveryAnswers, restoreJourneyToken } from "@/lib/discovery-session";
-import { notReadyOpenFieldIds, shouldBypassEmptyConfiguredStage } from "@/lib/configured-stage-questions";
+import {
+  fieldsForConfiguredStage,
+  isConfiguredQuestionStage,
+  notReadyOpenFieldIds,
+  previousAnsweredFieldId,
+  shouldBypassEmptyConfiguredStage,
+} from "@/lib/configured-stage-questions";
 import { ANALYSIS_CUSTOMER_WAIT_MS } from "@/lib/lender-match-request";
 import {
   decideWelcomeContinuation,
@@ -207,6 +213,11 @@ type DiscoveryContextValue = {
   beginFromWelcome: () => void;
   retryJourneyConfig: () => void;
   goBack: () => void;
+  /** An answered question reopened through Back. */
+  revisitedFieldId: string | null;
+  setRevisitedFieldId: (fieldId: string | null) => void;
+  activeFieldId: string | null;
+  setActiveFieldId: (fieldId: string | null) => void;
   nudgeCompass: () => void;
   completeJourney: () => void;
   startJourneySession: (otpVerificationToken?: string) => Promise<void>;
@@ -291,6 +302,8 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
   const [otpRequired, setOtpRequired] = useState(false);
   const [mobileVerified, setMobileVerified] = useState(false);
   const [intelligence, setIntelligence] = useState<DiscoveryIntelligenceResult | null>(null);
+  const [revisitedFieldId, setRevisitedFieldId] = useState<string | null>(null);
+  const [activeFieldId, setActiveFieldId] = useState<string | null>(null);
   const openAssessmentFields = useMemo(
     () =>
       notReadyOpenFieldIds({
@@ -515,6 +528,11 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
   }, [productCode, journeySessionToken, journeyConfig]);
 
   const setFieldAnswer = useCallback((fieldId: string, value: string, displayLabel?: string) => {
+    const changedField = journeyConfig?.fields.find((field) => field.fieldId === fieldId);
+    if (changedField?.purpose === "recommendation" && (answersRef.current.fieldAnswers?.[fieldId] ?? "") !== value) {
+      setIntelligence(null);
+      setIntelligenceError(null);
+    }
     setAnswers((prev) => {
       const fieldLabels = { ...prev.fieldLabels };
       if (!value.trim()) delete fieldLabels[fieldId];
@@ -638,7 +656,19 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
   }, [step]);
 
   const goBack = useCallback(() => {
-    setStep((current) => {
+    if (isConfiguredQuestionStage(step) && activeFieldId) {
+      const previous = previousAnsweredFieldId(
+        fieldsForConfiguredStage(step, journeyConfig),
+        answers.fieldAnswers,
+        activeFieldId,
+      );
+      if (previous) {
+        setRevisitedFieldId(previous);
+        return;
+      }
+    }
+    let reopen: string | null = null;
+    const target = ((current: string) => {
       const order = resolveStepOrder(productCode, journeyConfig, configUnavailable);
       if (!order) return current;
       const idx = order.indexOf(current);
@@ -646,6 +676,11 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
         const candidate = order[i];
         if (shouldSkipAnsweredStage(candidate, answers, mobileVerified)) continue;
         if (isVacantApplicationStage(candidate, journeyConfig)) continue;
+        if (isConfiguredQuestionStage(candidate)) {
+          reopen = previousAnsweredFieldId(fieldsForConfiguredStage(candidate, journeyConfig), answers.fieldAnswers);
+          if (!reopen) continue;
+          return candidate;
+        }
         if (shouldBypassEmptyConfiguredStage(candidate, journeyConfig, answers.fieldAnswers, openAssessmentFields)) continue;
         if (
           candidate === "advantage" &&
@@ -679,8 +714,10 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
         return candidate ?? current;
       }
       return current;
-    });
-  }, [configUnavailable, productCode, journeyConfig, answers, mobileVerified, intelligence, openAssessmentFields]);
+    })(step);
+    setRevisitedFieldId(reopen);
+    setStep(target);
+  }, [configUnavailable, productCode, journeyConfig, answers, mobileVerified, intelligence, openAssessmentFields, step, activeFieldId]);
 
   const beginFromWelcome = useCallback(() => {
     const decision = decideWelcomeContinuation({
@@ -993,6 +1030,10 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
       beginFromWelcome,
       retryJourneyConfig,
       goBack,
+      revisitedFieldId,
+      setRevisitedFieldId,
+      activeFieldId,
+      setActiveFieldId,
       nudgeCompass,
       completeJourney,
       startJourneySession,
@@ -1044,6 +1085,10 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
       beginFromWelcome,
       retryJourneyConfig,
       goBack,
+      revisitedFieldId,
+      setRevisitedFieldId,
+      activeFieldId,
+      setActiveFieldId,
       nudgeCompass,
       completeJourney,
       startJourneySession,

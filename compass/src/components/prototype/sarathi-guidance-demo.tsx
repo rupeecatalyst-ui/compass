@@ -43,7 +43,7 @@ export function SarathiGuidanceDemo() {
       <div className="relative mx-auto flex w-full max-w-3xl flex-col items-center px-5 py-14 sm:px-8 sm:py-18">
         <p className="text-xs font-semibold uppercase tracking-[0.22em] text-primary/80">Prototype</p>
         <h1 className="mt-3 text-center text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-          SARATHI Guidance
+          Sarthi Guidance
         </h1>
         <p className="mt-3 max-w-xl text-center text-sm text-muted-foreground sm:text-base">
           Progress Narrative with Living Compass — prototype only, not production.
@@ -78,7 +78,7 @@ export function SarathiGuidanceDemo() {
               <div className="mx-auto max-w-md rounded-2xl border border-white/8 bg-white/[0.02] px-6 py-10 text-center">
                 <p className="text-lg font-medium text-foreground">Ready when you are</p>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  Choose a journey below. SARATHI will guide you step by step — you will always know
+                  Choose a journey below. Sarthi will guide you step by step — you will always know
                   what is happening.
                 </p>
               </div>

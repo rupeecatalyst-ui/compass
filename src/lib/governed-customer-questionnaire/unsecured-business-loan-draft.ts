@@ -16,6 +16,7 @@ export const UNSECURED_BUSINESS_LOAN_BINDINGS: Record<string, string> = {
   hasExistingBusinessLoans: "captured_not_consumed",
   existingBusinessLoans: "captured_not_consumed",
   fundingRequirement: "requestedAmount",
+  requestedTenureMonths: "captured_not_consumed",
   cibilBand: "cibilScore",
   repaymentHistory: "repaymentHistory",
   delayedEmiCount: "delayedEmiCount",

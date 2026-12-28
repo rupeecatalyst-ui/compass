@@ -86,7 +86,7 @@ export function HlSarathiAdvisory({ preservedSearch = "" }: { preservedSearch?: 
               <MessageCircle className="mx-auto h-10 w-10 text-primary/70" />
               <p className="mt-4 text-lg font-medium text-foreground">Your advisor awaits.</p>
               <p className="mt-2 text-sm text-muted-foreground">
-                Review your matches first — Sarathi joins when you&apos;re ready.
+                Review your matches first — Sarthi joins when you&apos;re ready.
               </p>
               <Button size="lg" className="mt-8 h-12" asChild>
                 <DiscoverLaunchAnchor preservedSearch={preservedSearch} onClick={onDiscoverClick}>

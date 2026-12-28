@@ -61,6 +61,15 @@ export function governedFieldVisible(
   return (field.visibleWhenValues ?? []).includes(answers[field.visibleWhenField] ?? "");
 }
 
+export type CompassJourneySlider = {
+  unit: "currency" | "months" | "years" | "years_months" | "count";
+  min: number;
+  max: number;
+  responsiveTo?: { fieldIds: string[]; multiplier: number };
+  combinedWith?: { fieldId: string; min: number; max: number };
+  notAbove?: { fieldId: string; message: string };
+};
+
 export type CompassJourneyConfigField = {
   fieldId: string;
   label: string;
@@ -78,9 +87,19 @@ export type CompassJourneyConfigField = {
     options?: { value: string; label: string }[];
     visibleWhen?: GovernedCondition;
     requiredWhen?: GovernedCondition;
+    min?: number;
+    max?: number;
+    slider?: CompassJourneySlider;
   }>;
   min?: number;
   max?: number;
+  slider?: CompassJourneySlider;
+  profileVariants?: Array<{
+    when: GovernedCondition;
+    label?: string;
+    helpText?: string;
+    options?: { value: string; label?: string }[];
+  }>;
   visibleWhenField?: string;
   visibleWhenValues?: string[];
   requiredWhenField?: string;
@@ -120,8 +139,32 @@ export type CompassJourneyConfig = {
   };
   requestedAmountMax?: number | null;
   requestedAmountMaxLabel?: string | null;
+  requestedAmountMin?: number | null;
+  requestedTenureRange?: { min: number; max: number } | null;
   dtoSource: string;
 };
+
+/** Apply the published wording and option subset for the customer's profile. */
+export function presentProfileField(
+  field: CompassJourneyConfigField,
+  answers: Record<string, string>,
+): CompassJourneyConfigField {
+  const variant = field.profileVariants?.find((item) => governedConditionMatches(item.when, answers));
+  if (!variant) return field;
+  const source = new Map((field.options ?? []).map((option) => [option.value, option]));
+  const options = variant.options?.length
+    ? variant.options.flatMap((item) => {
+        const option = source.get(item.value);
+        return option ? [{ ...option, label: item.label ?? option.label }] : [];
+      })
+    : field.options;
+  return {
+    ...field,
+    label: variant.label ?? field.label,
+    helpText: variant.helpText ?? field.helpText,
+    options,
+  };
+}
 
 export function findJourneyField(
   config: CompassJourneyConfig | null | undefined,
@@ -259,6 +302,32 @@ export function clearInapplicablePublishedAnswers(
         changed = true;
       }
     }
+    for (const field of fields) {
+      const value = (next[field.fieldId] ?? "").trim();
+      if (!value || !field.profileVariants?.length) continue;
+      const presented = presentProfileField(field, next);
+      if (presented === field || !presented.options?.length) continue;
+      if (!presented.options.some((option) => option.value === value)) {
+        delete next[field.fieldId];
+        changed = true;
+      }
+    }
+    for (const field of fields) {
+      const value = (next[field.fieldId] ?? "").trim();
+      if (!value || !field.slider) continue;
+      const numeric = Number(value);
+      const ceiling = field.slider.notAbove ? (next[field.slider.notAbove.fieldId] ?? "").trim() : "";
+      const combined = field.slider.combinedWith;
+      const other = combined ? (next[combined.fieldId] ?? "").trim() : "";
+      const total = other ? numeric + Number(other) : null;
+      if (
+        (ceiling && numeric > Number(ceiling) + 1e-6) ||
+        (combined && total != null && (total < combined.min || total > combined.max))
+      ) {
+        delete next[field.fieldId];
+        changed = true;
+      }
+    }
   }
   return clearIncompatibleOccupationAnswer(fields, next);
 }
@@ -348,7 +417,7 @@ export function resolveRequestedAmountBounds(
   const approvedMax = config?.requestedAmountMax ?? field?.max ?? null;
   const hasApprovedMax = typeof approvedMax === "number" && Number.isInteger(approvedMax) && approvedMax > 0;
   const max = hasApprovedMax ? approvedMax : fallback.max;
-  const min = field?.min ?? fallback.min;
+  const min = field?.min ?? config?.requestedAmountMin ?? fallback.min;
   return {
     min,
     max,

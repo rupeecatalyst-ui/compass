@@ -38,8 +38,8 @@ const {
 } = await import("../compass/src/lib/discovery-session.ts");
 
 const APPROVED = [
-  { compass: "home-loan", enterprise: "HOME_LOAN", max: 10_00_00_000, kind: "loan", label: "Loan amount up to ₹10 crore" },
-  { compass: "home-loan-balance-transfer", enterprise: "HOME_LOAN_BT", max: 10_00_00_000, kind: "loan", label: "Loan amount up to ₹10 crore" },
+  { compass: "home-loan", enterprise: "HOME_LOAN", max: 25_00_00_000, kind: "loan", label: "Loan amount up to ₹25 crore" },
+  { compass: "home-loan-balance-transfer", enterprise: "HOME_LOAN_BT", max: 25_00_00_000, kind: "loan", label: "Loan amount up to ₹25 crore" },
   { compass: "loan-against-property", enterprise: "LAP", max: 25_00_00_000, kind: "funding", label: "Funding up to ₹25 crore" },
   { compass: "business-loan", enterprise: "BUSINESS_LOAN_UNSECURED", max: 5_00_00_000, kind: "loan", label: "Loan amount up to ₹5 crore" },
   { compass: "working-capital", enterprise: "WORKING_CAPITAL_SECURED", max: 50_00_00_000, kind: "funding", label: "Funding up to ₹50 crore" },

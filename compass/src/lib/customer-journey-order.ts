@@ -14,14 +14,15 @@ const LAUNCH_PRODUCTS = new Set([
 ]);
 
 /**
- * After the published assessment and identity stages: Advantage, then lender matches.
- * Email and application stay where the published journey placed them among those stages.
- * A vacant application stage is skipped by navigation. The scripted analysing stage
- * is not shown; Best Lender Match runs the live request.
+ * After the published assessment and identity stages: Advantage, lender matches,
+ * then email and application details. A vacant application stage is skipped by
+ * navigation. The scripted analysing stage is not shown; Best Lender Match runs the live request.
  */
 const RESULT_ORDER = [
   "advantage",
   "lenders",
+  "email",
+  "application",
   "documents",
   "review",
   "confirmation",

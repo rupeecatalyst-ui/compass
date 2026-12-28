@@ -8,6 +8,8 @@ import { useDiscovery } from "@/components/home-loan-experience/discovery/discov
 import { COMPASS_PRODUCT_LABELS, discoveryCopy } from "@/config/home-loan-discovery";
 import { isCompassCatalogProduct } from "@/config/compass-lending-products";
 import { buildReviewDeclarationRows } from "@/lib/declarable-journey-answers";
+import { presentProfileField } from "@/lib/journey-config";
+import { reviewValueFor } from "@/lib/journey-slider";
 import { lenderPreferencesFromAnswers } from "@/lib/lender-preferences";
 import { journeyConsent } from "@/config/legal";
 import { Button } from "@/components/ui/button";
@@ -37,7 +39,14 @@ export function DiscoveryReviewStep() {
   const [consentDeclarations, setConsentDeclarations] = useState(false);
 
   const canSubmit = consentPrivacy && consentLender && consentDeclarations && !submitting;
-  const declarationRows = buildReviewDeclarationRows(answers, journeyConfig?.fields ?? []);
+  const bag = answers.fieldAnswers ?? {};
+  const reviewFields = (journeyConfig?.fields ?? []).map((field) => presentProfileField(field, bag));
+  const reviewLabels = { ...answers.fieldLabels };
+  for (const field of reviewFields) {
+    const value = reviewValueFor(field, bag[field.fieldId] ?? "");
+    if (value) reviewLabels[field.fieldId] = value;
+  }
+  const declarationRows = buildReviewDeclarationRows({ ...answers, fieldLabels: reviewLabels }, reviewFields);
 
   const consent = {
     consentAccepted: consentPrivacy,

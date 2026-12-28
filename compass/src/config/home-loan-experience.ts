@@ -183,7 +183,7 @@ export const homeLoanExperience = {
       },
       {
         title: "Human when it matters",
-        body: "Sarathi and our specialists step in when complexity needs a conversation.",
+        body: "Sarthi and our specialists step in when complexity needs a conversation.",
       },
     ],
   },

@@ -17,6 +17,15 @@ export type CompassJourneyFieldType =
   | "city"
   | "repeatable";
 
+export type CompassJourneySliderDef = {
+  unit: "currency" | "months" | "years" | "years_months" | "count";
+  min: number;
+  max: number;
+  responsiveTo?: { fieldIds: string[]; multiplier: number };
+  combinedWith?: { fieldId: string; min: number; max: number };
+  notAbove?: { fieldId: string; message: string };
+};
+
 export type CompassJourneyFieldDef = {
   fieldId: string;
   label: string;
@@ -34,9 +43,19 @@ export type CompassJourneyFieldDef = {
     options?: { value: string; label: string }[];
     visibleWhen?: { op: string; fieldId?: string; value?: string | number | boolean; conditions?: unknown[] };
     requiredWhen?: { op: string; fieldId?: string; value?: string | number | boolean; conditions?: unknown[] };
+    min?: number;
+    max?: number;
+    slider?: CompassJourneySliderDef;
   }>;
   min?: number;
   max?: number;
+  slider?: CompassJourneySliderDef;
+  profileVariants?: Array<{
+    when: { op: string; fieldId?: string; value?: string | number | boolean; conditions?: unknown[] };
+    label?: string;
+    helpText?: string;
+    options?: { value: string; label?: string }[];
+  }>;
   sequence: number;
   groupId: string;
   visibleWhenField?: string;
@@ -87,6 +106,10 @@ export type CompassJourneyConfigDto = {
   requestedAmountMax: number | null;
   /** Customer-facing “up to” copy from Product Library. Null when no ceiling is approved. */
   requestedAmountMaxLabel: string | null;
+  /** Approved minimum customer enquiry amount in integer rupees. */
+  requestedAmountMin?: number | null;
+  /** Approved customer enquiry tenure bounds in months. */
+  requestedTenureRange?: { min: number; max: number } | null;
   dtoSource: "enterprise_initial_data_collection" | "published_product_journey" | "local_unpublished_journey";
 };
 
