@@ -46,6 +46,7 @@ import {
 } from "@/lib/document-requests/operational-email-api";
 import {
   emptyQuickLodOverlay,
+  governedDocumentPeriod,
   isDurationDocument,
   periodFromLabel,
   readQuickLodOverlay,
@@ -309,18 +310,25 @@ export function QuickLodWorkflow({
       const ref = requestRefOf(item);
       nextIncluded[ref] = !item.excluded;
       if (item.exclusionReason) nextReasons[ref] = item.exclusionReason;
-      nextPeriods[ref] = item.period || periodFromLabel(item.label) || "";
+      nextPeriods[ref] =
+        governedDocumentPeriod(item.period) ||
+        periodFromLabel(item.label) ||
+        governedDocumentPeriod(masterRecords.find((record) => record.code === item.typeRef)?.requirementPeriod) ||
+        "";
     }
     for (const exclusion of overlay.exclusions) {
       nextIncluded[exclusion.requestRef] = false;
       nextReasons[exclusion.requestRef] = exclusion.reason;
     }
-    for (const period of overlay.periods) nextPeriods[period.requestRef] = period.period;
+    for (const period of overlay.periods) {
+      const governed = governedDocumentPeriod(period.period);
+      if (governed) nextPeriods[period.requestRef] = governed;
+    }
     setIncluded(nextIncluded);
     setReasons(nextReasons);
     setPeriods(nextPeriods);
     setError(null);
-  }, [file.customerName, file.employmentType, opportunity, opportunityId, participants, persistedItems]);
+  }, [file.customerName, file.employmentType, masterRecords, opportunity, opportunityId, participants, persistedItems]);
 
   const openEditor = () => {
     seedDraft();
@@ -453,7 +461,13 @@ export function QuickLodWorkflow({
       for (const item of preview.lodItems) {
         const ref = requestRefOf(item);
         if (nextIncluded[ref] === undefined) nextIncluded[ref] = !item.excluded;
-        if (!nextPeriods[ref]) nextPeriods[ref] = item.period || periodFromLabel(item.label) || "";
+        if (!nextPeriods[ref]) {
+          nextPeriods[ref] =
+            governedDocumentPeriod(item.period) ||
+            periodFromLabel(item.label) ||
+            governedDocumentPeriod(masterRecords.find((record) => record.code === item.typeRef)?.requirementPeriod) ||
+            "";
+        }
       }
       setIncluded(nextIncluded);
       setPeriods(nextPeriods);
@@ -1030,7 +1044,7 @@ export function QuickLodWorkflow({
                                   </span>
                                   <Input
                                     value={periods[ref] || ""}
-                                    placeholder={master?.requirementPeriod || "e.g. last 12 months"}
+                                    placeholder={governedDocumentPeriod(master?.requirementPeriod) || "e.g. last 12 months"}
                                     onChange={(event) =>
                                       setPeriods((current) => ({ ...current, [ref]: event.target.value }))
                                     }

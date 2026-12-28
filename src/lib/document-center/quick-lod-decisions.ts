@@ -126,11 +126,15 @@ export function applyQuickLodOverlay(
     const requestRef = item.requestRef || item.typeRef;
     const custom = customByRef.get(requestRef);
     const exclusion = exclusions.get(requestRef);
-    const period = periods.get(requestRef) || custom?.period || item.period || periodFromLabel(item.label);
+    const period =
+      governedDocumentPeriod(periods.get(requestRef)) ||
+      governedDocumentPeriod(custom?.period) ||
+      governedDocumentPeriod(item.period) ||
+      periodFromLabel(item.label);
     const excluded = Boolean(exclusion || custom?.excluded);
     return {
       ...item,
-      period: period || item.period,
+      period: period || governedDocumentPeriod(item.period),
       label: applyPeriodToLabel(item.label, period),
       excluded,
       exclusionReason: exclusion?.reason || custom?.exclusionReason,
@@ -167,13 +171,21 @@ export function customerFacingLodItems(items: DocumentRequestItemState[]): Docum
   return items.filter((item) => !item.excluded);
 }
 
+export function isGovernedDocumentPeriod(value?: string | null): boolean {
+  const tail = (value || "").trim();
+  if (!tail) return false;
+  return /\d/.test(tail) && /(month|year|fy|financial|day|latest|last)/i.test(tail);
+}
+
+export function governedDocumentPeriod(value?: string | null): string | undefined {
+  const trimmed = (value || "").trim();
+  return isGovernedDocumentPeriod(trimmed) ? trimmed : undefined;
+}
+
 export function periodFromLabel(label: string): string | undefined {
   const parts = label.split(" — ");
   if (parts.length < 2) return undefined;
-  const tail = parts[parts.length - 1]?.trim();
-  if (!tail) return undefined;
-  if (/\d/.test(tail) && /(month|year|fy|financial|day|latest|last)/i.test(tail)) return tail;
-  return undefined;
+  return governedDocumentPeriod(parts[parts.length - 1]);
 }
 
 export function isDurationDocument(input: {
@@ -182,7 +194,7 @@ export function isDurationDocument(input: {
   period?: string;
   masterPeriod?: string | null;
 }): boolean {
-  if (input.period || input.masterPeriod) return true;
+  if (governedDocumentPeriod(input.period) || governedDocumentPeriod(input.masterPeriod)) return true;
   const haystack = `${input.typeRef} ${input.label}`.toLowerCase();
   return /bank.?statement|salary.?slip|financial.?statement|income.?tax|itr|form.?16|gst.?return/.test(haystack);
 }

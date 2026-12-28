@@ -9,6 +9,7 @@ import {
   resolveDocumentScopeForTypeRef,
 } from "@/constants/opportunity-document-center";
 import { isLodItemReceived } from "@/lib/document-requests/lod-item-received";
+import { governedDocumentPeriod } from "@/lib/document-center/quick-lod-decisions";
 import type { DocumentRequestItemState } from "@/types/document-requests";
 import type { EnterpriseDocumentMasterRecord } from "@/types/enterprise-document-master";
 import type { LoanParticipant } from "@/types/loan-participant";
@@ -66,8 +67,10 @@ export function groupQuickLodItems(input: {
   const participants = input.participants ?? [];
   return input.items.map((item) => {
     const moduleId = resolveLodModuleId(item, input.masterRecords);
-    const masterPeriod = input.masterRecords?.find((row) => row.code === item.typeRef)?.requirementPeriod;
-    const casePeriod = item.period || undefined;
+    const masterPeriod = governedDocumentPeriod(
+      input.masterRecords?.find((row) => row.code === item.typeRef)?.requirementPeriod,
+    );
+    const casePeriod = governedDocumentPeriod(item.period);
     const displayItem = {
       ...item,
       period: casePeriod || masterPeriod || undefined,
