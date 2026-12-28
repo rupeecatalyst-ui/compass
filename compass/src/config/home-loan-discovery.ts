@@ -274,7 +274,7 @@ export const discoveryCopy = {
   lenders: {
     heading: "Best Lender Match",
     subtitle: "Suitable lenders for your profile, in recommendation order.",
-    continueCta: "Continue to Documents",
+    continueCta: "Continue",
   },
   documents: {
     heading: "Documents",

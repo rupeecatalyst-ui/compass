@@ -99,7 +99,11 @@ function RepeatableLoansQuestion({
       return [];
     }
   }, [value]);
-  const [rows, setRows] = useState<RepeatableRow[]>(initial);
+  const [rows, setRows] = useState<RepeatableRow[]>(() =>
+    initial.length
+      ? initial
+      : [{ id: "entry-1", ...Object.fromEntries(fields.map((child) => [child.fieldId, ""])) }],
+  );
   const [query, setQuery] = useState("");
   const [lenders, setLenders] = useState<Array<{ id: string; label: string }>>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -218,7 +222,9 @@ function RepeatableLoansQuestion({
           className="w-full rounded-2xl border border-white/[0.08] p-4 text-sm font-medium"
           onClick={() => commit([...rows, { id: `entry-${rows.length + 1}-${Date.now()}`, ...Object.fromEntries(fields.map((child) => [child.fieldId, ""])) }])}
         >
-          {fields.some((child) => child.fieldId === "originalAmount") ? "Add Another Loan" : "Add Another"}
+          {fields.some((child) => child.fieldId === "originalAmount")
+            ? rows.length ? "Add Another Loan" : "Add a Loan"
+            : rows.length ? "Add Another" : "Add"}
         </button>
       </div>
     </DiscoveryQuestionFrame>

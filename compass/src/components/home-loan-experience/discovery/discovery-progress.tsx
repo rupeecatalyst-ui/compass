@@ -20,7 +20,13 @@ export function DiscoveryProgress({
 
   return (
     <nav aria-label="Journey progress" className="min-w-0 flex-1">
-      <ol className="flex items-center justify-center gap-1 overflow-x-auto pb-1">
+      <p className="flex items-center justify-center gap-2 text-center text-xs font-medium text-foreground sm:hidden">
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-primary/40 bg-primary/[0.1] text-[10px] text-primary">
+          {Math.min(current + 1, stages.length)}
+        </span>
+        <span className="min-w-0">{stages[Math.min(current, stages.length - 1)]}</span>
+      </p>
+      <ol className="hidden flex-wrap items-center justify-center gap-1 pb-1 sm:flex">
         {stages.map((label, index) => {
           const done = index < current;
           const active = index === current;
@@ -46,7 +52,7 @@ export function DiscoveryProgress({
                 <span
                   className={cn(
                     "whitespace-nowrap text-[10px] font-medium",
-                    active ? "text-foreground" : "hidden text-muted-foreground sm:inline",
+                    active ? "text-foreground" : "hidden text-muted-foreground lg:inline",
                   )}
                 >
                   {label}

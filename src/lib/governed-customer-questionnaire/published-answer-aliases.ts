@@ -55,7 +55,7 @@ export function projectGovernedAnalyzeAnswers(
     if (text(next, "transactionType") === "fresh" && !text(next, "existingMortgage")) {
       next.existingMortgage = "no";
     }
-    if (text(next, "existingMortgage") === "no" || text(next, "transactionType") === "fresh") {
+    if (text(next, "existingMortgage") === "no") {
       copyIfEmpty(next, "freshFunding", ["requestedAmountLabel", "loanAmount"]);
     }
   }
