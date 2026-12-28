@@ -102,7 +102,7 @@ export async function loadPersistedOpportunityLod(input: {
         if (doc.typeRef !== mapped.typeRef) return false;
         const itemParticipant = mapped.participantId?.trim() || "";
         const docParticipant = doc.participantId?.trim() || "";
-        if (itemParticipant && docParticipant && itemParticipant !== docParticipant) return false;
+        if (itemParticipant && docParticipant && !sameLodParticipant(itemParticipant, docParticipant)) return false;
         return true;
       });
       const status = match
@@ -129,6 +129,12 @@ export async function loadPersistedOpportunityLod(input: {
   };
 }
 
+function sameLodParticipant(left: string, right: string): boolean {
+  if (left === right) return true;
+  const normalize = (value: string) => value.replace(/^opp-primary-/, "").replace(/^opp-company-/, "");
+  return normalize(left) === normalize(right);
+}
+
 function findPriorLodItem(
   prior: DocumentRequestItemState[],
   item: DocumentRequestItemState,
@@ -139,7 +145,7 @@ function findPriorLodItem(
     prior.find(
       (row) =>
         row.typeRef === item.typeRef &&
-        (row.participantId || "") === (item.participantId || ""),
+        sameLodParticipant(row.participantId || "", item.participantId || ""),
     ) ||
     prior.find((row) => row.typeRef === item.typeRef && !row.participantId && Boolean(item.participantId))
   );
@@ -160,7 +166,7 @@ async function remapDurableLodIdentity(input: {
       existing.items.find(
         (row) =>
           row.typeRef === item.typeRef &&
-          (row.participantId || "") === (item.participantId || "") &&
+          sameLodParticipant(row.participantId || "", item.participantId || "") &&
           !used.has(row.id),
       ) ||
       existing.items.find(

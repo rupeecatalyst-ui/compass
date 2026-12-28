@@ -283,6 +283,9 @@ export function DocumentCenterWorkspace() {
         if (cancelled) return;
         if (state?.lodItems?.length) {
           setPersistedLodItems(state.lodItems);
+          if (state.participants?.length) {
+            setFile((prev) => (prev ? { ...prev, participants: state.participants } : prev));
+          }
           return;
         }
         setPersistedLodItems([]);

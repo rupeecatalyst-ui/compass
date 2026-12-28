@@ -170,6 +170,7 @@ export interface DocumentRequestWorkspaceState {
   opportunityId: string;
   lodGeneratedAt?: string;
   lodItems: DocumentRequestItemState[];
+  participants?: import("@/types/loan-participant").LoanParticipant[];
   /** Immutable LOD version history — never overwrite prior versions */
   lodVersions?: DocumentRequestLodVersionSnapshot[];
   activeLodVersionId?: string;

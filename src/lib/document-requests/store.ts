@@ -484,14 +484,22 @@ export async function hydrateOpportunityLodFromServer(
   );
   const json = (await res.json()) as {
     success?: boolean;
-    data?: { items?: DocumentRequestItemState[]; lodVersionId?: string | null } | null;
+    data?: {
+      items?: DocumentRequestItemState[];
+      lodVersionId?: string | null;
+      participants?: import("@/types/loan-participant").LoanParticipant[];
+    } | null;
   };
   if (!res.ok || !json.success || !json.data?.items?.length) return null;
-  return hydrateDocumentRequestStateFromServer(
+  const hydrated = hydrateDocumentRequestStateFromServer(
     opportunityId,
     json.data.items.map((item) => ({ ...item, status: item.status || "pending" })),
     json.data.lodVersionId,
   );
+  return {
+    ...hydrated,
+    participants: json.data.participants,
+  };
 }
 
 export function getActiveLodVersion(

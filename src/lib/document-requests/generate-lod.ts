@@ -322,7 +322,10 @@ export function generateOpportunityLod(input: GenerateOpportunityLodInput): Docu
       borrowerCategory: company ? "company" : employmentType,
       constitution: company
         ? participant.constitution
-        : participant.constitution || input.constitution,
+        : participant.role === "primary_applicant"
+          ? participant.constitution || input.constitution
+          : participant.constitution ||
+            (employmentType === "salaried" ? "individual" : null),
     }).filter((item) => !isSharedRequirement(item));
 
     return resolved.map((item) => ({

@@ -67,9 +67,10 @@ export function groupQuickLodItems(input: {
   return input.items.map((item) => {
     const moduleId = resolveLodModuleId(item, input.masterRecords);
     const masterPeriod = input.masterRecords?.find((row) => row.code === item.typeRef)?.requirementPeriod;
+    const casePeriod = item.period || undefined;
     const displayItem = {
       ...item,
-      period: item.period || masterPeriod || undefined,
+      period: casePeriod || masterPeriod || undefined,
     };
     const scope =
       resolveDocumentScopeForModule(moduleId) === "shared" ||
@@ -77,7 +78,8 @@ export function groupQuickLodItems(input: {
         ? "shared"
         : "applicant";
     const ownerParticipant = item.participantId
-      ? participants.find((row) => row.id === item.participantId)
+      ? participants.find((row) => row.id === item.participantId) ||
+        participants.find((row) => row.entityId === item.participantId)
       : undefined;
     const companyOwned =
       moduleId === "business_constitution" ||
@@ -97,7 +99,9 @@ export function groupQuickLodItems(input: {
           : "applicant";
     const participant = ownerParticipant
       ? ownerParticipant
-      : participants.find((row) => row.role === "primary_applicant") ?? participants[0];
+      : item.participantId || item.ownerName
+        ? undefined
+        : participants.find((row) => row.role === "primary_applicant") ?? participants[0];
     const applicantIndex = participant
       ? participants.filter((row) => row.entityType !== "company").findIndex((row) => row.id === participant.id)
       : -1;
