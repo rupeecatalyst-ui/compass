@@ -8,6 +8,7 @@
  * Contact ID. Never show another participant's Contact documents.
  */
 import {
+  DOCUMENT_CENTER_ALL_SCOPE_KEY,
   DOCUMENT_CENTER_SHARED_SCOPE_KEY,
   parseParticipantScopeKey,
   resolveDocumentScopeForTypeRef,
@@ -56,6 +57,9 @@ export function recordMatchesDocumentOwnerScope(
   const participantId = record.links.participantId?.trim() || "";
   const contactId = record.links.contactId?.trim() || "";
 
+  if (documentOwnerScope === DOCUMENT_CENTER_ALL_SCOPE_KEY) {
+    return docScope !== "lender";
+  }
   if (documentOwnerScope === DOCUMENT_CENTER_SHARED_SCOPE_KEY) {
     return docScope === "shared";
   }

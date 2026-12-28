@@ -91,6 +91,8 @@ export type DispatchOperationalTransactionEmailInput = {
   initiation?: "operator" | "system";
   /** Stable id so a retry records the same communication instead of a second send. */
   sourceEventId?: string;
+  /** Staging hosts must never deliver live customer mail. */
+  forceIsolatedTransport?: boolean;
 };
 
 function resolveCustomersProfile(
@@ -128,7 +130,10 @@ export function isIsolatedOperationalTransport(): boolean {
     isolated === "isolated" ||
     compass === "isolated" ||
     appUrl.includes("127.0.0.1") ||
-    appUrl.includes("localhost")
+    appUrl.includes("localhost") ||
+    appUrl.includes("staging-") ||
+    appUrl.includes("hostingersite.com") ||
+    process.env.NEXT_PUBLIC_CATALYST_DEPLOYMENT_ENV?.trim().toLowerCase() === "preview"
   );
 }
 
@@ -219,7 +224,9 @@ export async function dispatchOperationalTransactionEmail(
     });
   }
 
-  if (!isIsolatedOperationalTransport() && !isOperationalSmtpDeliveryEnabled()) {
+  const isolatedTransport = isIsolatedOperationalTransport() || Boolean(input.forceIsolatedTransport);
+
+  if (!isolatedTransport && !isOperationalSmtpDeliveryEnabled()) {
     await recordOperationalEmailActivity({
       input,
       sourceEventId,
@@ -315,24 +322,28 @@ export async function dispatchOperationalTransactionEmail(
     signatureName = initiatingUser.displayName ?? "";
   }
 
-  if (isIsolatedOperationalTransport()) {
-    mkdirSync(isolatedMailDir(), { recursive: true });
-    const file = join(
-      isolatedMailDir(),
-      `${input.eventType}-${input.opportunityId}-${sourceEventId.replace(/[^a-zA-Z0-9._-]/g, "_")}.txt`,
-    );
-    writeFileSync(
-      file,
-      [
-        "FROM: connect@rupeecatalyst.com",
-        `TO: ${recipients.to.join(", ")}`,
-        `CC: ${recipients.cc.join(", ")}`,
-        `SUBJECT: ${subject}`,
-        "",
-        appendTransactionEmailSignature(textBody, signatureName),
-      ].join("\n"),
-      "utf8",
-    );
+  if (isolatedTransport) {
+    try {
+      mkdirSync(isolatedMailDir(), { recursive: true });
+      const file = join(
+        isolatedMailDir(),
+        `${input.eventType}-${input.opportunityId}-${sourceEventId.replace(/[^a-zA-Z0-9._-]/g, "_")}.txt`,
+      );
+      writeFileSync(
+        file,
+        [
+          "FROM: connect@rupeecatalyst.com",
+          `TO: ${recipients.to.join(", ")}`,
+          `CC: ${recipients.cc.join(", ")}`,
+          `SUBJECT: ${subject}`,
+          "",
+          appendTransactionEmailSignature(textBody, signatureName),
+        ].join("\n"),
+        "utf8",
+      );
+    } catch {
+      // Isolated capture is best-effort. Staging still must not fall through to live SMTP.
+    }
     await recordOperationalEmailActivity({
       input,
       sourceEventId,
@@ -561,6 +572,7 @@ export async function dispatchDocumentRequestOperationalEmail(input: {
   documentSummary?: string;
   initiation?: "operator" | "system";
   sourceEventId?: string;
+  forceIsolatedTransport?: boolean;
 }): Promise<OperationalEmailDispatchResult> {
   const subjectTemplate = input.testSubject?.trim()
     ? input.testSubject.trim()
@@ -598,6 +610,7 @@ export async function dispatchDocumentRequestOperationalEmail(input: {
     sourceSystem: "document_request",
     initiation: input.initiation,
     sourceEventId: input.sourceEventId,
+    forceIsolatedTransport: input.forceIsolatedTransport,
   });
 }
 

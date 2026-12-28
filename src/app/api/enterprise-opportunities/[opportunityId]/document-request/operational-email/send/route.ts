@@ -14,6 +14,18 @@ import { dispatchDocumentRequestOperationalEmail } from "@server/services/enterp
 
 type Ctx = { params: Promise<{ opportunityId: string }> };
 
+function requestHostIsStaging(request: Request): boolean {
+  const host = (request.headers.get("x-forwarded-host") || request.headers.get("host") || "")
+    .split(",")[0]
+    ?.trim()
+    .toLowerCase();
+  return Boolean(
+    host?.startsWith("staging-") ||
+      host?.includes("staging-catalyst-one") ||
+      host?.endsWith(".hostingersite.com"),
+  );
+}
+
 /** POST — server-side document_request operational email (RecipientRouter + SMTP). */
 export async function POST(request: Request, context: Ctx) {
   try {
@@ -33,6 +45,7 @@ export async function POST(request: Request, context: Ctx) {
       testSubject?: string;
       documentSummary?: string;
       dealId?: string;
+      sourceEventId?: string;
     };
 
     const uploadUrl = String(body.uploadUrl || "").trim();
@@ -62,6 +75,8 @@ export async function POST(request: Request, context: Ctx) {
       asReminder: Boolean(body.asReminder),
       testSubject: body.testSubject ? String(body.testSubject) : undefined,
       documentSummary: body.documentSummary ? String(body.documentSummary) : undefined,
+      sourceEventId: body.sourceEventId ? String(body.sourceEventId) : undefined,
+      forceIsolatedTransport: requestHostIsStaging(request),
     });
 
     return successResponse(result);

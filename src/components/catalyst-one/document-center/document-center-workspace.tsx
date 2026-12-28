@@ -90,13 +90,21 @@ import {
 } from "@/constants/edie-certified/document-catalog";
 import { DOCUMENT_REGISTRY_ACCEPT } from "@/constants/document-registry";
 import {
+  DOCUMENT_CENTER_ALL_SCOPE_KEY,
   DOCUMENT_CENTER_SHARED_SCOPE_KEY,
   buildDocumentCenterScopeOptions,
   documentCenterActiveOwner,
   parseParticipantScopeKey,
   resolveDocumentScopeForModule,
+  resolveDocumentScopeForTypeRef,
   type DocumentCenterScopeKey,
 } from "@/constants/opportunity-document-center";
+import { QuickLodWorkflow } from "@/components/catalyst-one/document-center/quick-lod-workflow";
+import { QuickLodDocumentList } from "@/components/catalyst-one/document-center/quick-lod-document-list";
+import {
+  deriveMandatoryLodCompletion,
+  groupQuickLodItems,
+} from "@/lib/document-center/quick-lod";
 import { ROUTES } from "@/constants/routes";
 import { useAuthContext } from "@/components/providers/auth-provider";
 import { Button } from "@/components/ui/button";
@@ -127,7 +135,6 @@ export function DocumentCenterWorkspace() {
   const [file, setFile] = useState<LoanFile | null>(null);
   const [masterRecords, setMasterRecords] = useState<EnterpriseDocumentMasterRecord[]>([]);
   const [persistedLodItems, setPersistedLodItems] = useState<DocumentRequestItemState[] | null>(null);
-  const [lodWarning, setLodWarning] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [receipts, setReceipts] = useState<Record<string, boolean>>({});
   const [addressChoice, setAddressChoice] = useState<string | undefined>();
@@ -149,7 +156,7 @@ export function DocumentCenterWorkspace() {
   const [uploadBusy, setUploadBusy] = useState(false);
   const [analyzeBusy, setAnalyzeBusy] = useState(false);
   const [documentOwnerScope, setDocumentOwnerScope] =
-    useState<DocumentCenterScopeKey>(DOCUMENT_CENTER_SHARED_SCOPE_KEY);
+    useState<DocumentCenterScopeKey>(DOCUMENT_CENTER_ALL_SCOPE_KEY);
   const [pendingUpload, setPendingUpload] = useState<{
     typeRef: string;
     label: string;
@@ -179,7 +186,7 @@ export function DocumentCenterWorkspace() {
   useEffect(() => {
     const opts = buildDocumentCenterScopeOptions(participants);
     if (!opts.some((o) => o.key === documentOwnerScope)) {
-      setDocumentOwnerScope(opts[0]?.key ?? DOCUMENT_CENTER_SHARED_SCOPE_KEY);
+      setDocumentOwnerScope(opts[0]?.key ?? DOCUMENT_CENTER_ALL_SCOPE_KEY);
     }
   }, [participants, documentOwnerScope]);
 
@@ -275,29 +282,9 @@ export function DocumentCenterWorkspace() {
       if (cancelled) return;
       if (state?.lodItems?.length) {
         setPersistedLodItems(state.lodItems);
-        setLodWarning(null);
         return;
       }
-      const res = await authenticatedJsonFetch(
-        `/api/enterprise-opportunities/${encodeURIComponent(opportunityIdForLod)}/lod`,
-        { method: "POST", body: JSON.stringify({}) },
-      );
-      const json = (await res.json()) as {
-        success?: boolean;
-        data?: { items?: DocumentRequestItemState[] };
-        error?: { message?: string };
-      };
-      if (cancelled) return;
-      if (res.ok && json.success && json.data?.items?.length) {
-        setPersistedLodItems(json.data.items.map((item) => ({ ...item, status: item.status || "pending" })));
-        setLodWarning(null);
-        return;
-      }
-      setPersistedLodItems(null);
-      setLodWarning(
-        json.error?.message ||
-          "The List of Documents could not be generated. Complete the product, borrower profile and constitution, then review the Enterprise Document Master.",
-      );
+      setPersistedLodItems([]);
     })();
     return () => {
       cancelled = true;
@@ -329,7 +316,7 @@ export function DocumentCenterWorkspace() {
         const opts = buildDocumentCenterScopeOptions(
           resolveLoanParticipants(next),
         );
-        setDocumentOwnerScope(opts[0]?.key ?? DOCUMENT_CENTER_SHARED_SCOPE_KEY);
+        setDocumentOwnerScope(opts[0]?.key ?? DOCUMENT_CENTER_ALL_SCOPE_KEY);
       }
       setLoading(false);
     });
@@ -510,6 +497,7 @@ export function DocumentCenterWorkspace() {
       },
       fileCountByType: attachmentCountFor,
     });
+    if (documentOwnerScope === DOCUMENT_CENTER_ALL_SCOPE_KEY) return rows;
     const wantShared = documentOwnerScope === DOCUMENT_CENTER_SHARED_SCOPE_KEY;
     return rows.filter((row) => {
       const scope = resolveDocumentScopeForModule(row.moduleId);
@@ -592,10 +580,15 @@ export function DocumentCenterWorkspace() {
       setUploadProgress({ phase: "reading", percent: 5, message: `Uploading ${uploadFile.name}…` });
 
       try {
-        const isShared = documentOwnerScope === DOCUMENT_CENTER_SHARED_SCOPE_KEY;
+        const isShared =
+          documentOwnerScope === DOCUMENT_CENTER_SHARED_SCOPE_KEY ||
+          resolveDocumentScopeForTypeRef(typeRef) === "shared";
         const participantId = isShared
           ? null
-          : parseParticipantScopeKey(documentOwnerScope);
+          : parseParticipantScopeKey(documentOwnerScope) ||
+            participants.find((p) => p.role === "primary_applicant")?.id ||
+            participants[0]?.id ||
+            null;
         const ownerParticipant = participantId
           ? participants.find((p) => p.id === participantId)
           : undefined;
@@ -724,7 +717,10 @@ export function DocumentCenterWorkspace() {
     const isShared = documentOwnerScope === DOCUMENT_CENTER_SHARED_SCOPE_KEY;
     const participantId = isShared
       ? null
-      : parseParticipantScopeKey(documentOwnerScope);
+      : parseParticipantScopeKey(documentOwnerScope) ||
+        participants.find((p) => p.role === "primary_applicant")?.id ||
+        participants[0]?.id ||
+        null;
     const ownerParticipant = participantId
       ? participants.find((p) => p.id === participantId)
       : undefined;
@@ -995,6 +991,63 @@ export function DocumentCenterWorkspace() {
             />
           ) : null}
 
+          {registryListKeys.opportunityId || opportunityId || file.enterpriseOpportunityId ? (
+            <QuickLodWorkflow
+              opportunityId={
+                registryListKeys.opportunityId ||
+                opportunityId ||
+                file.enterpriseOpportunityId ||
+                ""
+              }
+              file={file}
+              participants={participants}
+              persistedItems={persistedLodItems}
+              masterRecords={masterRecords}
+              actorName={uploaderName}
+              onLodItems={setPersistedLodItems}
+              onNotice={flash}
+            />
+          ) : null}
+
+          {persistedLodItems?.length ? (
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-teal-700 dark:text-teal-300">
+                    Required documents
+                  </p>
+                  <p className="text-sm font-semibold">Consolidated List of Documents</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    Mandatory {deriveMandatoryLodCompletion(persistedLodItems).mandatoryComplete}/
+                    {deriveMandatoryLodCompletion(persistedLodItems).mandatoryTotal} complete ·
+                    optional documents do not reduce this score
+                  </p>
+                </div>
+              </div>
+              <QuickLodDocumentList
+                rows={groupQuickLodItems({
+                  items: persistedLodItems,
+                  masterRecords,
+                  participants,
+                }).filter((row) => {
+                  if (documentOwnerScope === DOCUMENT_CENTER_ALL_SCOPE_KEY) return true;
+                  if (documentOwnerScope === DOCUMENT_CENTER_SHARED_SCOPE_KEY) {
+                    return row.groupId === "shared" || row.groupId === "transaction";
+                  }
+                  const selected = parseParticipantScopeKey(documentOwnerScope);
+                  if (!selected) return row.groupId === "applicant" || row.groupId === "company";
+                  return (
+                    row.groupId !== "shared" &&
+                    row.groupId !== "transaction" &&
+                    (!row.item.participantId || row.item.participantId === selected)
+                  );
+                })}
+                onUpload={(typeRef, label) => uploadDocument(typeRef, label)}
+                onView={(typeRef, label) => openAttachments(typeRef, label)}
+              />
+            </div>
+          ) : null}
+
           <DocumentCenterParticipantSelector
             participants={participants}
             value={documentOwnerScope}
@@ -1039,7 +1092,10 @@ export function DocumentCenterWorkspace() {
 
           <div
             data-dc-layout="enterprise-v2"
-            className="space-y-3 rounded-xl border border-border/70 bg-card p-3 shadow-sm"
+            className={cn(
+              "space-y-3 rounded-xl border border-border/70 bg-card p-3 shadow-sm",
+              !persistedLodItems?.length && "opacity-80",
+            )}
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
               <div className="min-w-0">
@@ -1096,7 +1152,12 @@ export function DocumentCenterWorkspace() {
                   type="button"
                   data-dc-action="upload-files"
                   onClick={() => bulkFilesInputRef.current?.click()}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-teal-600/40 bg-gradient-to-r from-teal-700 to-cyan-700 px-3 text-[12px] font-semibold text-white shadow-sm"
+                  className={cn(
+                    "inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[12px] font-semibold shadow-sm",
+                    persistedLodItems?.length
+                      ? "border border-teal-600/40 bg-gradient-to-r from-teal-700 to-cyan-700 text-white"
+                      : "border border-border bg-background text-foreground hover:bg-muted/50",
+                  )}
                 >
                   <Upload className="h-3.5 w-3.5" />
                   + Upload Files
@@ -1113,10 +1174,9 @@ export function DocumentCenterWorkspace() {
               </div>
             </div>
 
-            {lodWarning || (!masterRecords.length && !persistedLodItems?.length) ? (
+            {!masterRecords.length && !persistedLodItems?.length ? (
               <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-950 dark:text-amber-100">
-                {lodWarning ||
-                  "Enterprise Document Master configuration is missing. Document requirements cannot be generated."}
+                Enterprise Document Master configuration is missing. Document requirements cannot be generated.
               </p>
             ) : null}
 

@@ -66,6 +66,7 @@ export async function sendDocumentRequestOperationalEmail(input: {
   testSubject?: string;
   documentSummary?: string;
   dealId?: string | null;
+  sourceEventId?: string;
 }): Promise<DocumentRequestOperationalEmailResult> {
   const res = await authenticatedJsonFetch(
     `/api/enterprise-opportunities/${encodeURIComponent(input.opportunityId)}/document-request/operational-email/send`,
@@ -81,6 +82,7 @@ export async function sendDocumentRequestOperationalEmail(input: {
         testSubject: input.testSubject,
         documentSummary: input.documentSummary,
         dealId: input.dealId ?? null,
+        sourceEventId: input.sourceEventId,
       }),
     },
   );

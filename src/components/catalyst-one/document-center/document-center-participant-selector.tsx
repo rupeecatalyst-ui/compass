@@ -38,7 +38,7 @@ export function DocumentCenterParticipantSelector({
           Document Owner
         </p>
         <p className="text-[10px] text-muted-foreground">
-          Applicant docs · Shared Opportunity docs
+          All Documents · Applicant · Shared
         </p>
       </div>
       <div className="flex flex-wrap gap-1.5">

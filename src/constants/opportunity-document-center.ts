@@ -10,10 +10,11 @@ import { LOAN_PARTICIPANT_ROLE_LABELS } from "@/types/loan-participant";
 /** Document ownership scope — frozen constitutional model. */
 export type OpportunityDocumentScope = "applicant" | "shared";
 
-/** Selector value: participant id, or shared Opportunity bucket. */
-export type DocumentCenterScopeKey = `participant:${string}` | "shared";
+/** Selector value: all documents, participant id, or shared Opportunity bucket. */
+export type DocumentCenterScopeKey = `participant:${string}` | "shared" | "all";
 
 export const DOCUMENT_CENTER_SHARED_SCOPE_KEY: DocumentCenterScopeKey = "shared";
+export const DOCUMENT_CENTER_ALL_SCOPE_KEY: DocumentCenterScopeKey = "all";
 
 /** EDIE modules that belong to Shared Opportunity Documents. */
 export const SHARED_OPPORTUNITY_DOCUMENT_MODULES: readonly EdieDocumentModuleId[] = [
@@ -83,7 +84,7 @@ export function participantScopeKey(participantId: string): DocumentCenterScopeK
 export function parseParticipantScopeKey(
   key: DocumentCenterScopeKey,
 ): string | null {
-  if (key === "shared") return null;
+  if (key === "shared" || key === "all") return null;
   if (key.startsWith("participant:")) return key.slice("participant:".length);
   return null;
 }
@@ -93,6 +94,7 @@ export function documentCenterScopeLabel(
   key: DocumentCenterScopeKey,
   participants: LoanParticipant[],
 ): string {
+  if (key === "all") return "All Documents";
   if (key === "shared") return "Shared Opportunity Documents";
   const id = parseParticipantScopeKey(key);
   const hit = participants.find((p) => p.id === id);
@@ -105,6 +107,13 @@ export function documentCenterActiveOwner(
   key: DocumentCenterScopeKey,
   participants: LoanParticipant[],
 ): { roleLabel: string; name: string; isShared: boolean } {
+  if (key === "all") {
+    return {
+      roleLabel: "All Documents",
+      name: "Opportunity",
+      isShared: false,
+    };
+  }
   if (key === "shared") {
     return {
       roleLabel: "Shared Opportunity Documents",
@@ -138,12 +147,13 @@ export function buildDocumentCenterScopeOptions(
     return rank(a.role) - rank(b.role) || a.name.localeCompare(b.name);
   });
 
-  const opts: Array<{ key: DocumentCenterScopeKey; label: string }> = people.map(
-    (p) => ({
+  const opts: Array<{ key: DocumentCenterScopeKey; label: string }> = [
+    { key: DOCUMENT_CENTER_ALL_SCOPE_KEY, label: "All Documents" },
+    ...people.map((p) => ({
       key: participantScopeKey(p.id),
       label: documentCenterScopeLabel(participantScopeKey(p.id), participants),
-    }),
-  );
+    })),
+  ];
 
   if (opts.length === 0) {
     opts.push({

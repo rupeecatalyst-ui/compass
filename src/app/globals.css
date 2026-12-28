@@ -254,3 +254,24 @@
     transition: none !important;
   }
 }
+
+@keyframes quick-lod-breathe {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(45, 212, 191, 0.18), 0 10px 28px rgba(13, 148, 136, 0.18);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(45, 212, 191, 0.08), 0 14px 34px rgba(13, 148, 136, 0.28);
+  }
+}
+
+.quick-lod-attention {
+  animation: quick-lod-breathe 2.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .quick-lod-attention {
+    animation: none;
+    box-shadow: 0 0 0 2px rgba(45, 212, 191, 0.35);
+  }
+}
