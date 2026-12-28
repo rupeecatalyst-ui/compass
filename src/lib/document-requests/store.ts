@@ -441,6 +441,9 @@ export function generateAndPersistLod(input: {
 export async function generateAndPersistLodAuthoritative(input: {
   opportunityId: string;
   regenerate?: boolean;
+  preview?: boolean;
+  participants?: import("@/types/loan-participant").LoanParticipant[];
+  overlay?: import("@/lib/document-center/quick-lod-decisions").QuickLodOverlay;
 }): Promise<DocumentRequestWorkspaceState> {
   const { authenticatedJsonFetch } = await import("@/lib/api-client");
   const res = await authenticatedJsonFetch(
@@ -448,7 +451,12 @@ export async function generateAndPersistLodAuthoritative(input: {
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ regenerate: Boolean(input.regenerate) }),
+      body: JSON.stringify({
+        regenerate: Boolean(input.regenerate),
+        preview: Boolean(input.preview),
+        participants: input.participants,
+        overlay: input.overlay,
+      }),
     },
   );
   const json = (await res.json()) as {

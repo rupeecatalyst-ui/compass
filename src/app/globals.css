@@ -275,3 +275,19 @@
     box-shadow: 0 0 0 2px rgba(45, 212, 191, 0.35);
   }
 }
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  [data-surface="quick-lod-preview"],
+  [data-surface="quick-lod-preview"] * {
+    visibility: visible;
+  }
+  [data-surface="quick-lod-preview"] {
+    position: absolute;
+    inset: 0;
+    max-height: none;
+    overflow: visible;
+  }
+}

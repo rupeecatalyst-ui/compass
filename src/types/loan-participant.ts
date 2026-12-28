@@ -29,6 +29,8 @@ export interface LoanParticipant {
   status?: LoanParticipantStatus;
   /** Company-only — constitution from registry/contact profile when available. */
   constitution?: string;
+  /** Case-specific applicant profile used by Quick LOD / EDIE applicability. */
+  employmentType?: string;
   /**
    * Collateral ownership flag — not a separate participant type.
    * When true, ownershipPercentage should be captured.

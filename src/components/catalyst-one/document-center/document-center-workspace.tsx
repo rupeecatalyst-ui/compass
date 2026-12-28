@@ -1009,6 +1009,9 @@ export function DocumentCenterWorkspace() {
               masterRecords={masterRecords}
               actorName={uploaderName}
               onLodItems={setPersistedLodItems}
+              onParticipants={(next) =>
+                setFile((prev) => (prev ? { ...prev, participants: next } : prev))
+              }
               onNotice={flash}
             />
           ) : null}

@@ -32,6 +32,10 @@ import {
   type ProgrammeLodOverlayLike,
 } from "@/lib/product-programme-operations/lod-merge";
 import {
+  resolveDocumentScopeForModule,
+  resolveDocumentScopeForTypeRef,
+} from "@/constants/opportunity-document-center";
+import {
   LOAN_PARTICIPANT_ROLE_LABELS,
   type LoanParticipant,
 } from "@/types/loan-participant";
@@ -75,6 +79,8 @@ export type GenerateOpportunityLodInput = {
   securedFacility?: boolean;
   /** Persisted Enterprise Document Master. Runtime server paths must pass this. */
   masterRecords?: EnterpriseDocumentMasterRecord[];
+  /** Opportunity participants used for independent applicant applicability. */
+  participants?: LoanParticipant[];
 };
 
 export const DOCUMENT_MASTER_UNAVAILABLE =
@@ -101,6 +107,25 @@ function isSecurityRequirement(item: DocumentRequestLodItem): boolean {
     moduleId.includes("security") ||
     moduleId.includes("collateral")
   );
+}
+
+function isSharedRequirement(item: DocumentRequestLodItem): boolean {
+  return (
+    isSecurityRequirement(item) ||
+    resolveDocumentScopeForModule(item.moduleId) === "shared" ||
+    resolveDocumentScopeForTypeRef(item.typeRef) === "shared"
+  );
+}
+
+function participantEmploymentType(
+  participant: LoanParticipant,
+  input: GenerateOpportunityLodInput,
+): string | null {
+  if (participant.entityType === "company") return "company";
+  const own = participant.employmentType?.trim();
+  if (own) return own;
+  if (participant.role === "primary_applicant") return input.employmentType ?? null;
+  return null;
 }
 
 function assertCertifiedLodContext(input: GenerateOpportunityLodInput): {
@@ -266,8 +291,9 @@ function resolveMasterLod(
 }
 
 export function generateOpportunityLod(input: GenerateOpportunityLodInput): DocumentRequestLodItem[] {
-  const participants =
-    input.runtimeFile?.participants?.filter((participant) => participant.status !== "inactive") ?? [];
+  const participants = (input.participants ?? input.runtimeFile?.participants ?? []).filter(
+    (participant) => participant.status !== "inactive",
+  );
 
   // Preserve the certified opportunity-level path when Loan Structure participants
   // have not been captured yet.
@@ -275,13 +301,29 @@ export function generateOpportunityLod(input: GenerateOpportunityLodInput): Docu
 
   const participantItems = participants.flatMap((participant) => {
     const company = participant.entityType === "company";
+    const employmentType = participantEmploymentType(participant, input);
+    if (!company && !employmentType) {
+      throw new EdieLodCertificationError(
+        `${participant.name} needs an employment or business profile before documents can be generated.`,
+        [
+          {
+            field: "edie.applicantProfile",
+            label: "Applicant profile",
+            detail: "Each applicant must have an independent profile. The primary applicant profile is not applied to other applicants.",
+          },
+        ],
+      );
+    }
     const resolved = resolveMasterLod({
       ...input,
       runtimeFile: null,
-      employmentType: company ? "company" : input.employmentType,
-      borrowerCategory: company ? "company" : input.borrowerCategory,
-      constitution: company ? participant.constitution : input.constitution,
-    }).filter((item) => !isSecurityRequirement(item));
+      participants: undefined,
+      employmentType,
+      borrowerCategory: company ? "company" : employmentType,
+      constitution: company
+        ? participant.constitution
+        : participant.constitution || input.constitution,
+    }).filter((item) => !isSharedRequirement(item));
 
     return resolved.map((item) => ({
       ...item,
@@ -294,18 +336,18 @@ export function generateOpportunityLod(input: GenerateOpportunityLodInput): Docu
     }));
   });
 
-  if (input.runtimeFile?.lendingType !== "secured") return participantItems;
-
-  const securityItems = resolveMasterLod(input, "soft_approval")
-    .filter(isSecurityRequirement)
+  const sharedItems = resolveMasterLod(input, input.runtimeFile?.lendingType === "secured" ? "soft_approval" : "before_lender_login")
+    .filter(isSharedRequirement)
     .map((item) => ({
       ...item,
       requestRef: `security:${item.typeRef}`,
       ownerScope: "security" as const,
-      ownerName: "COLLATERAL / SECURITY DOCUMENTS",
-      ownerRoleLabel: "Security",
-      ownerTypeLabel: "Collateral",
+      ownerName: isSecurityRequirement(item)
+        ? "COLLATERAL / SECURITY DOCUMENTS"
+        : "SHARED OPPORTUNITY DOCUMENTS",
+      ownerRoleLabel: "Shared",
+      ownerTypeLabel: "Opportunity",
     }));
 
-  return [...participantItems, ...securityItems];
+  return [...participantItems, ...sharedItems];
 }

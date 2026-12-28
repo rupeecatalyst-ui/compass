@@ -145,6 +145,25 @@ export async function persistLodChecklistItems(input: {
   const existingRefs = new Set(
     existing.items.filter((row) => nextRefs.has(row.requestRef)).map((row) => row.requestRef),
   );
+  for (const item of input.lodItems) {
+    const requestRef = getDocumentRequestRef(item);
+    if (!existingRefs.has(requestRef)) continue;
+    await prisma.enterpriseDocumentCustomerRequestItem.updateMany({
+      where: {
+        organizationId: input.organizationId,
+        requestId: existing.id,
+        requestRef,
+      },
+      data: {
+        label: item.label,
+        categoryLabel: item.label,
+        mandatory: item.mandatory,
+        participantId: item.participantId || null,
+        ownerLabel: item.ownerName || null,
+        ownerKind: ownerKindFromRole(item.ownerRoleLabel || "", item.ownerTypeLabel),
+      },
+    });
+  }
   const creates = input.lodItems.filter((item) => !existingRefs.has(getDocumentRequestRef(item)));
   if (creates.length) {
     await prisma.enterpriseDocumentCustomerRequestItem.createMany({

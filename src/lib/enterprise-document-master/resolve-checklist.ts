@@ -82,9 +82,10 @@ export function resolveMasterChecklistItems(
     const mandatory = gstMandatory || (!optional && record.mandatory);
     return {
       typeRef: record.code,
-      label: record.requirementPeriod
-        ? `${record.label}${record.label.includes(record.requirementPeriod) ? "" : ""}`
-        : record.label,
+      label:
+        record.requirementPeriod && !record.label.includes(record.requirementPeriod)
+          ? `${record.label} — ${record.requirementPeriod}`
+          : record.label,
       moduleId: moduleIdOf(record),
       moduleLabel: record.lodRules?.moduleLabel || EDIE_MODULE_LABELS[moduleIdOf(record)],
       severity: record.lodRules?.critical ? "critical" : mandatory ? "mandatory" : "required",

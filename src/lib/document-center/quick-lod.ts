@@ -71,10 +71,15 @@ export function groupQuickLodItems(input: {
       resolveDocumentScopeForTypeRef(item.typeRef) === "shared"
         ? "shared"
         : "applicant";
+    const ownerParticipant = item.participantId
+      ? participants.find((row) => row.id === item.participantId)
+      : undefined;
     const companyOwned =
-      input.primaryBorrowerKind === "company" ||
+      ownerParticipant?.entityType === "company" ||
       item.ownerTypeLabel === "company" ||
-      item.ownerRoleLabel === "company";
+      item.ownerRoleLabel === "company" ||
+      (item.ownerRoleLabel || "").toLowerCase().includes("company") ||
+      (input.primaryBorrowerKind === "company" && !item.participantId);
     const transaction =
       moduleId === "existing_loan" || item.typeRef.toLowerCase().includes("bt-");
     const groupId: QuickLodGroupId = transaction
@@ -84,19 +89,29 @@ export function groupQuickLodItems(input: {
         : companyOwned
           ? "company"
           : "applicant";
-    const participant = item.participantId
-      ? participants.find((row) => row.id === item.participantId)
+    const participant = ownerParticipant
+      ? ownerParticipant
       : participants.find((row) => row.role === "primary_applicant") ?? participants[0];
+    const applicantIndex = participant
+      ? participants.filter((row) => row.entityType !== "company").findIndex((row) => row.id === participant.id)
+      : -1;
     const groupLabel =
       groupId === "transaction"
         ? "Transaction-specific documents"
         : groupId === "shared"
           ? "Shared Opportunity documents"
           : groupId === "company"
-            ? "Company documents"
-            : "Individual applicant documents";
+            ? `Company documents${participant?.name ? ` — ${participant.name}` : ""}`
+            : participant
+              ? `Applicant ${Math.max(applicantIndex, 0) + 1} — ${participant.name}`
+              : item.ownerName
+                ? `Applicant — ${item.ownerName}`
+                : "Individual applicant documents";
     return {
-      item,
+      item: {
+        ...item,
+        label: item.period && !item.label.includes(item.period) ? `${item.label} — ${item.period}` : item.label,
+      },
       groupId,
       groupLabel,
       ownerLabel:
@@ -122,9 +137,12 @@ export function deriveMandatoryLodCompletion(items: DocumentRequestItemState[]):
   optionalComplete: number;
   percent: number;
 } {
-  const mandatory = items.filter((item) => item.mandatory || item.critical);
-  const optional = items.filter((item) => !(item.mandatory || item.critical));
-  const mandatoryComplete = mandatory.filter((item) => isLodItemReceived(item.status)).length;
+  const governed = items.filter((item) => !item.excluded || item.mandatory || item.critical);
+  const mandatory = governed.filter((item) => item.mandatory || item.critical);
+  const optional = items.filter((item) => !(item.mandatory || item.critical) && !item.excluded);
+  const mandatoryComplete = mandatory.filter(
+    (item) => !item.excluded && isLodItemReceived(item.status),
+  ).length;
   const optionalComplete = optional.filter((item) => isLodItemReceived(item.status)).length;
   return {
     mandatoryTotal: mandatory.length,
@@ -133,6 +151,45 @@ export function deriveMandatoryLodCompletion(items: DocumentRequestItemState[]):
     optionalComplete,
     percent: mandatory.length ? Math.round((mandatoryComplete / mandatory.length) * 100) : 0,
   };
+}
+
+export function customerFacingQuickLodRows(rows: QuickLodRow[]): QuickLodRow[] {
+  return rows.filter((row) => !row.item.excluded);
+}
+
+export function formatQuickLodPlainText(input: {
+  customerName: string;
+  opportunityReference: string;
+  productLabel: string;
+  applicantProfile: string;
+  constitutionLabel: string;
+  rows: QuickLodRow[];
+}): string {
+  const visible = customerFacingQuickLodRows(input.rows);
+  const groups = [...new Set(visible.map((row) => row.groupLabel))];
+  const sections = groups.map((groupLabel) => {
+    const groupRows = visible.filter((row) => row.groupLabel === groupLabel);
+    const profileLine = groupRows[0]?.ownerLabel ? `${groupRows[0].ownerLabel}` : "";
+    const lines = groupRows.map((row, index) => {
+      const period = row.item.period && !row.item.label.includes(row.item.period) ? ` — ${row.item.period}` : "";
+      return `${index + 1}. [${row.classification}] ${row.item.label}${period}`;
+    });
+    return [groupLabel, profileLine, ...lines].filter(Boolean).join("\n");
+  });
+  return [
+    "Rupee Catalyst",
+    "List of Documents",
+    "",
+    `Customer: ${input.customerName}`,
+    `Opportunity: ${input.opportunityReference}`,
+    `Product: ${input.productLabel}`,
+    `Applicant profile: ${input.applicantProfile}`,
+    `Business constitution: ${input.constitutionLabel || "Not applicable"}`,
+    "",
+    ...sections.flatMap((section) => [section, ""]),
+  ]
+    .join("\n")
+    .trim();
 }
 
 function pdfEscape(value: string): string {
@@ -147,31 +204,34 @@ export function buildQuickLodPdfBytes(input: {
   constitutionLabel: string;
   rows: QuickLodRow[];
 }): Uint8Array {
-  const lines = [
-    "Rupee Catalyst — List of Documents",
-    `Customer: ${input.customerName}`,
-    `Opportunity: ${input.opportunityReference}`,
-    `Product: ${input.productLabel}`,
-    `Applicant profile: ${input.applicantProfile}`,
-    `Business constitution: ${input.constitutionLabel || "Not applicable"}`,
-    "",
-    ...input.rows.map(
-      (row, index) =>
-        `${index + 1}. [${row.classification}] ${row.item.label} · ${row.groupLabel} · ${row.statusLabel}`,
-    ),
-  ];
-  const content = lines
-    .map((line, index) => `BT /F1 10 Tf 40 ${780 - index * 14} Td (${pdfEscape(line.slice(0, 110))}) Tj ET`)
-    .join("\n");
+  const lines = formatQuickLodPlainText({
+    ...input,
+    rows: input.rows.filter((row) => !row.item.excluded),
+  }).split("\n");
+  const pages: string[][] = [];
+  for (let index = 0; index < lines.length; index += 48) {
+    pages.push(lines.slice(index, index + 48));
+  }
+  const fontId = 3 + pages.length * 2;
+  const kids = pages.map((_, pageIndex) => `${3 + pageIndex * 2} 0 R`).join(" ");
   const objects = [
     "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj",
-    "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj",
-    "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj",
-    `4 0 obj << /Length ${content.length} >> stream\n${content}\nendstream endobj`,
-    "5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj",
+    `2 0 obj << /Type /Pages /Kids [${kids}] /Count ${pages.length} >> endobj`,
+    ...pages.flatMap((pageLines, pageIndex) => {
+      const content = pageLines
+        .map((line, index) => `BT /F1 10 Tf 40 ${760 - index * 14} Td (${pdfEscape(line.slice(0, 110))}) Tj ET`)
+        .join("\n");
+      const pageId = 3 + pageIndex * 2;
+      const contentId = pageId + 1;
+      return [
+        `${pageId} 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents ${contentId} 0 R /Resources << /Font << /F1 ${fontId} 0 R >> >> >> endobj`,
+        `${contentId} 0 obj << /Length ${content.length} >> stream\n${content}\nendstream endobj`,
+      ];
+    }),
+    `${fontId} 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj`,
   ];
   let offset = 9;
-  const offsets = [0];
+  const offsets: number[] = [0];
   const body = objects
     .map((object) => {
       offsets.push(offset);
@@ -182,10 +242,10 @@ export function buildQuickLodPdfBytes(input: {
   const xrefStart = 9 + body.length + 1;
   const xref = [
     "xref",
-    "0 6",
+    `0 ${objects.length + 1}`,
     "0000000000 65535 f ",
     ...offsets.slice(1).map((value) => `${String(value).padStart(10, "0")} 00000 n `),
-    "trailer << /Size 6 /Root 1 0 R >>",
+    `trailer << /Size ${objects.length + 1} /Root 1 0 R >>`,
     "startxref",
     String(xrefStart),
     "%%EOF",

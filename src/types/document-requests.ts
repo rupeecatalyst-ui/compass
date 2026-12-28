@@ -105,6 +105,11 @@ export interface DocumentRequestItemState extends DocumentRequestLodItem {
   custom?: boolean;
   addedAt?: string;
   addedBy?: string;
+  /** Governed or case-amended document period shown on customer-facing outputs. */
+  period?: string;
+  /** Case-specific exclusion from the customer-facing LOD. Original applicability is preserved. */
+  excluded?: boolean;
+  exclusionReason?: string;
 }
 
 export interface DocumentRequestCommEvent {
