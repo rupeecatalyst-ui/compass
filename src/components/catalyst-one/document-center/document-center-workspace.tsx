@@ -278,13 +278,17 @@ export function DocumentCenterWorkspace() {
     }
     let cancelled = false;
     void (async () => {
-      const state = await hydrateOpportunityLodFromServer(opportunityIdForLod);
-      if (cancelled) return;
-      if (state?.lodItems?.length) {
-        setPersistedLodItems(state.lodItems);
-        return;
+      try {
+        const state = await hydrateOpportunityLodFromServer(opportunityIdForLod);
+        if (cancelled) return;
+        if (state?.lodItems?.length) {
+          setPersistedLodItems(state.lodItems);
+          return;
+        }
+        setPersistedLodItems([]);
+      } catch {
+        if (!cancelled) setPersistedLodItems([]);
       }
-      setPersistedLodItems([]);
     })();
     return () => {
       cancelled = true;

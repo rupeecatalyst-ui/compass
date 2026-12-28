@@ -119,6 +119,7 @@ export function QuickLodWorkflow({
   } | null>(null);
   const [duplicateAck, setDuplicateAck] = useState(false);
 
+  const lodLoading = persistedItems === null;
   const hasLod = Boolean(persistedItems?.length);
   const profile = borrowerProfileLabel(
     opportunity?.employmentTypeCode || file.employmentType,
@@ -324,7 +325,7 @@ export function QuickLodWorkflow({
         data-surface="quick-lod-panel"
         className={cn(
           "rounded-2xl border px-4 py-4 shadow-sm transition-all",
-          hasLod
+          hasLod || lodLoading
             ? "border-teal-500/25 bg-teal-500/5"
             : "quick-lod-attention border-teal-400/50 bg-gradient-to-r from-teal-600/20 via-teal-500/10 to-cyan-500/10",
         )}
@@ -335,16 +336,24 @@ export function QuickLodWorkflow({
               First required action
             </p>
             <h2 className="mt-1 text-base font-semibold text-foreground">
-              {hasLod ? "List of Documents is ready" : "Generate the List of Documents"}
+              {lodLoading
+                ? "Checking the List of Documents"
+                : hasLod
+                  ? "List of Documents is ready"
+                  : "Generate the List of Documents"}
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              {hasLod
-                ? `Review ${persistedItems?.length ?? 0} required documents, email the customer, then collect uploads. Mandatory completion ${completion.mandatoryComplete}/${completion.mandatoryTotal}.`
-                : "Confirm the applicant details, generate the LOD, review it, and email the customer before collecting documents."}
+              {lodLoading
+                ? "Retrieving any List of Documents already saved for this Opportunity."
+                : hasLod
+                  ? `Review ${persistedItems?.length ?? 0} required documents, email the customer, then collect uploads. Mandatory completion ${completion.mandatoryComplete}/${completion.mandatoryTotal}.`
+                  : "Confirm the applicant details, generate the LOD, review it, and email the customer before collecting documents."}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {hasLod ? (
+            {lodLoading ? (
+              <p className="text-sm text-muted-foreground">Loading…</p>
+            ) : hasLod ? (
               <>
                 <Button type="button" className="h-10 bg-teal-600 text-white hover:bg-teal-500" onClick={openExisting}>
                   <FileText className="h-4 w-4" />

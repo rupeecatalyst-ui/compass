@@ -151,6 +151,7 @@ export async function previewOperationalTransactionEmail(input: {
   includePrimaryTo?: EmailRecipientSelections["includePrimaryTo"];
   toRecipients?: EmailRecipientSelections["toRecipients"];
   ccRecipients?: EmailRecipientSelections["ccRecipients"];
+  fallbackManagerUserId?: string | null;
 }): Promise<OperationalEmailPreviewResult> {
   const primaryToRole = input.primaryToRole ?? "customer";
   const recipientResolution = await loadAndResolveTransactionOperationalRecipients({
@@ -163,6 +164,7 @@ export async function previewOperationalTransactionEmail(input: {
     includePrimaryTo: input.includePrimaryTo,
     toRecipients: input.toRecipients,
     ccRecipients: input.ccRecipients,
+    fallbackManagerUserId: input.fallbackManagerUserId ?? null,
   });
 
   const profile = await loadCustomersProfile();
@@ -260,6 +262,8 @@ export async function dispatchOperationalTransactionEmail(
     includePrimaryTo: input.includePrimaryTo,
     toRecipients: input.toRecipients,
     ccRecipients: input.ccRecipients,
+    fallbackManagerUserId:
+      input.eventType === "document_request" ? input.actorUserId : null,
   });
 
   if (!recipients.ok) {
@@ -618,6 +622,7 @@ export async function previewDocumentRequestOperationalEmail(input: {
   organizationId: string;
   opportunityId: string;
   dealId?: string | null;
+  actorUserId?: string | null;
 }): Promise<OperationalEmailPreviewResult> {
   return previewOperationalTransactionEmail({
     organizationId: input.organizationId,
@@ -625,6 +630,7 @@ export async function previewDocumentRequestOperationalEmail(input: {
     opportunityId: input.opportunityId,
     dealId: input.dealId ?? null,
     primaryToRole: "customer",
+    fallbackManagerUserId: input.actorUserId ?? null,
   });
 }
 

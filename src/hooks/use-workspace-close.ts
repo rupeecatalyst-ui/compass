@@ -76,6 +76,7 @@ export function useWorkspaceClose({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       if (confirmOpen) return;
+      if (document.querySelector('[role="dialog"]')) return;
       e.preventDefault();
       requestClose();
     };

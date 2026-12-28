@@ -18,7 +18,7 @@ type Ctx = { params: Promise<{ opportunityId: string }> };
 export async function POST(request: Request, context: Ctx) {
   try {
     enterpriseOpportunityApiGuard();
-    requireAccessToken(request);
+    const actor = requireAccessToken(request);
     const { opportunityId } = await context.params;
     const body = (await request.json().catch(() => ({}))) as { dealId?: string };
     const opp = await enterpriseOpportunityService.getOpportunity(opportunityId);
@@ -26,6 +26,7 @@ export async function POST(request: Request, context: Ctx) {
       organizationId: opp.organizationId,
       opportunityId: opp.id,
       dealId: body.dealId?.trim() || null,
+      actorUserId: actor.userId,
     });
     return successResponse(preview);
   } catch (err) {

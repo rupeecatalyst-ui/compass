@@ -46,8 +46,8 @@ export function QuickLodDocumentList({
                   className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground">{row.item.label}</p>
-                    <p className="truncate text-[11px] text-muted-foreground">
+                    <p className="break-words text-sm font-medium text-foreground">{row.item.label}</p>
+                    <p className="break-words text-[11px] text-muted-foreground">
                       {row.ownerLabel} · {row.moduleLabel} · {row.classification}
                     </p>
                   </div>

@@ -29,6 +29,8 @@ export type LoadRecipientRouterInput = {
   dealId?: string | null;
   primaryToRole?: TransactionPrimaryToRole;
   internalUserId?: string | null;
+  /** Document-request only: signed-in employee when Opportunity has no RM/owner. */
+  fallbackManagerUserId?: string | null;
   includePrimaryTo?: EmailRecipientSelections["includePrimaryTo"];
   toRecipients?: EmailRecipientSelections["toRecipients"];
   ccRecipients?: EmailRecipientSelections["ccRecipients"];
@@ -155,6 +157,22 @@ export async function loadAndResolveTransactionOperationalRecipients(
       if (deal) deal = { ...deal, primaryContactId: companyContact.id };
     }
   }
+  const fallbackManagerUserId = input.fallbackManagerUserId?.trim() || null;
+  if (
+    input.eventType === "document_request" &&
+    fallbackManagerUserId &&
+    !deal?.relationshipManagerUserId?.trim() &&
+    !deal?.primaryOwnerUserId?.trim() &&
+    !opportunity?.relationshipManagerUserId?.trim() &&
+    !opportunity?.primaryOwnerUserId?.trim()
+  ) {
+    if (opportunity) {
+      opportunity = { ...opportunity, primaryOwnerUserId: fallbackManagerUserId };
+    } else if (deal) {
+      deal = { ...deal, primaryOwnerUserId: fallbackManagerUserId };
+    }
+  }
+
   const contactIds = new Set<string>();
   const userIds = new Set<string>();
   const wpIds = new Set<string>();
