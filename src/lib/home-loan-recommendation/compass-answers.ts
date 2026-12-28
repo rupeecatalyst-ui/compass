@@ -1,3 +1,4 @@
+import { capturedIncumbentLender } from "@/lib/compass-customer-gateway/transfer-incumbent-lender";
 import type { CustomerAssessmentInput, HlBtJourneyKind } from "./assisted-offer";
 import {
   parseCertaintyAmount,
@@ -81,6 +82,10 @@ export function customerInputFromCompassAnswers(
   const selfEmployed = employmentFamily === "self_employed";
   return {
     journeyKind: journeyKindFromProduct(productCode, answers),
+    incumbentLenderId:
+      productCode === "home-loan-balance-transfer"
+        ? capturedIncumbentLender(answers)?.replace(/^lender:/i, "") ?? null
+        : null,
     requiredAmountRupees: required,
     topUpAmountRupees: answers.topUpChoice === "with_topup" ? topUp.valueRupees : null,
     propertyValueRupees: propertyValue.valueRupees,

@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { SaarathiLink } from "@/components/saarathi/saarathi-link";
 import { SaarathiPortrait } from "@/components/saarathi/saarathi-portrait";
-import { SAARATHI_BRAND, saarathiHref } from "@/config/saarathi-entry";
+import { SAARATHI_BRAND } from "@/config/saarathi-entry";
 
 export function QuickCompareHomeSection() {
   return (
@@ -17,17 +17,17 @@ export function QuickCompareHomeSection() {
           <p className="mt-2 text-lg text-white">{SAARATHI_BRAND.title}</p>
           <p className="mt-1 text-lg text-[#d4af6a]">{SAARATHI_BRAND.line}</p>
           <p className="mt-4 max-w-xl text-sm leading-6 text-slate-300">
-            A short conversation about your current loans, cash flow and options. Sarthi uses only the figures you share
+            A short conversation about your current loans, cash flow and options. {SAARATHI_BRAND.name} uses only the figures you share
             and published programme information. Powered by Rupee Catalyst.
           </p>
         </div>
-        <Link
-          href={saarathiHref("home")}
+        <SaarathiLink
+          context="home"
           className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#14b8a6] px-7 text-sm font-semibold text-[#04211c] transition hover:bg-[#2dd4bf]"
         >
           Loan Fitness Check
           <ArrowRight className="h-4 w-4" />
-        </Link>
+        </SaarathiLink>
       </div>
     </section>
   );

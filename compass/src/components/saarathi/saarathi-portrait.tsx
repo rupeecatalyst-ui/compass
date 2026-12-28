@@ -14,7 +14,7 @@ export function SaarathiPortrait({
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={SAARATHI_BRAND.asset}
-        alt="Sarthi, Your Loan Specialist"
+        alt={`${SAARATHI_BRAND.name}, ${SAARATHI_BRAND.title}`}
         className={cn("h-full w-full", variant === "face" ? "object-cover object-[center_12%]" : "object-contain object-bottom")}
       />
     </div>

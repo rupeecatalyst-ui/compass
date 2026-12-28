@@ -11,6 +11,8 @@ export type HlBtJourneyKind = "home_loan" | "home_loan_balance_transfer" | "home
 
 export type CustomerAssessmentInput = {
   journeyKind: HlBtJourneyKind;
+  /** Enterprise Lender Registry id of the lender holding the loan being transferred. */
+  incumbentLenderId?: string | null;
   requiredAmountRupees: number | null;
   topUpAmountRupees?: number | null;
   propertyValueRupees: number | null;

@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
+import { SaarathiLink } from "@/components/saarathi/saarathi-link";
 import { SaarathiPortrait } from "@/components/saarathi/saarathi-portrait";
-import { SAARATHI_BRAND, SAARATHI_OPENERS, saarathiHref, type SaarathiContext } from "@/config/saarathi-entry";
+import { SAARATHI_BRAND, SAARATHI_OPENERS, type SaarathiContext } from "@/config/saarathi-entry";
 
 export function SaarathiBanner({
   context,
@@ -11,7 +11,6 @@ export function SaarathiBanner({
   context: SaarathiContext;
   action?: "talk" | "compare";
 }) {
-  const href = saarathiHref(context);
   const label = "Loan Fitness Check";
   const prompt = action === "compare" ? "Not sure which loan is right for you?" : SAARATHI_OPENERS[context];
 
@@ -27,12 +26,13 @@ export function SaarathiBanner({
           </div>
           <p className="mt-1 min-w-0 text-sm leading-5 text-slate-200 sm:mt-0 sm:border-l sm:border-white/15 sm:pl-4">{prompt}</p>
         </div>
-        <Link
-          href={href}
+        <SaarathiLink
+          context={context}
+          data-saarathi-entry="in-page"
           className="inline-flex h-10 shrink-0 items-center justify-center rounded-full bg-[#2dd4bf] px-4 text-sm font-semibold text-[#04211c] transition hover:bg-[#5eead4]"
         >
           {label}
-        </Link>
+        </SaarathiLink>
       </div>
     </section>
   );

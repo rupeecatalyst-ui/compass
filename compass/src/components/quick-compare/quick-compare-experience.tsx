@@ -4,12 +4,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { MessageCircle, Send, X } from "lucide-react";
 import { SaarathiPortrait } from "@/components/saarathi/saarathi-portrait";
-import { readSaarathiContext, SAARATHI_BRAND, SAARATHI_OPENERS } from "@/config/saarathi-entry";
-import { resolveStartAttribution } from "@/lib/digital-attribution";
+import { resolveSaarathiAttribution, SAARATHI_BRAND, SAARATHI_OPENERS, type SaarathiContext } from "@/config/saarathi-entry";
 
 function customerFacingSarthi(text?: string | null) {
   if (!text) return "";
-  return text.replaceAll("SAARATHI", "Sarthi").replaceAll("Saarathi", "Sarthi");
+  return text.replace(/\b(?:SAARATHI|Saarathi|Sarthi)\b/g, SAARATHI_BRAND.name);
 }
 
 type Session = {
@@ -74,7 +73,7 @@ function TypingIndicator() {
   );
 }
 
-export function QuickCompareExperience() {
+export function QuickCompareExperience({ context = "home" }: { context?: SaarathiContext }) {
   const [session, setSession] = useState<Session | null>(null);
   const [visibleCount, setVisibleCount] = useState(0);
   const [draft, setDraft] = useState("");
@@ -104,7 +103,7 @@ export function QuickCompareExperience() {
 
   const attribution = useMemo(() => {
     if (typeof window === "undefined") return {};
-    const firstTouch = resolveStartAttribution(
+    const firstTouch = resolveSaarathiAttribution(
       window.sessionStorage,
       window.location.search,
       window.location.pathname,
@@ -123,10 +122,7 @@ export function QuickCompareExperience() {
     };
   }, []);
 
-  const opener = useMemo(() => {
-    if (typeof window === "undefined") return SAARATHI_OPENERS.home;
-    return SAARATHI_OPENERS[readSaarathiContext(new URLSearchParams(window.location.search).get("context"))];
-  }, []);
+  const opener = SAARATHI_OPENERS[context];
 
   useEffect(() => {
     const existing = sessionStorage.getItem(TOKEN_KEY);
@@ -344,14 +340,14 @@ export function QuickCompareExperience() {
                     ? "You"
                     : message.role === "system"
                       ? "System"
-                      : "Sarthi"}
+                      : SAARATHI_BRAND.name}
               </p>
               {customerFacingSarthi(message.body)}
             </div>
           ))}
           {typing ? (
             <div className="max-w-[90%] rounded-2xl bg-[#0f1c2e] px-4 py-3 text-sm text-slate-300">
-              <p className="mb-1 text-[10px] uppercase tracking-[0.18em] text-[#d4af6a]">Sarthi</p>
+              <p className="mb-1 text-[10px] uppercase tracking-[0.18em] text-[#d4af6a]">{SAARATHI_BRAND.name}</p>
               <TypingIndicator />
             </div>
           ) : null}
@@ -556,7 +552,7 @@ export function QuickCompareExperience() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              aria-label={askOpen ? "Close Sarthi Ask" : "Ask Sarthi"}
+              aria-label={askOpen ? "Close Saarthi Ask" : "Ask Saarthi"}
               aria-expanded={askOpen}
               onClick={() => {
                 setAskOpen((open) => {
@@ -589,8 +585,8 @@ export function QuickCompareExperience() {
                   ref={askRef}
                   value={naturalDraft}
                   onChange={(event) => setNaturalDraft(event.target.value)}
-                  placeholder="Ask Sarthi anything about your loans..."
-                  aria-label="Ask Sarthi anything about your loans"
+                  placeholder="Ask Saarthi anything about your loans..."
+                  aria-label="Ask Saarthi anything about your loans"
                   tabIndex={askOpen ? 0 : -1}
                   rows={2}
                   className="w-full resize-none rounded-2xl border-2 border-[#d4af6a] bg-[#121a28] px-4 py-3 pr-14 text-base leading-6 text-[#f6edd8] outline-none placeholder:text-[#c4a46a] focus:border-[#e6c98a] focus:ring-2 focus:ring-[#d4af6a]/40"

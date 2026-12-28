@@ -6,6 +6,17 @@
  * collected answers and published field answers only.
  */
 
+export const LENDER_PREFERENCE_ANSWER_KEYS = [
+  "selectedLenderRef",
+  "selectedLenderName",
+  "selectedProgrammeRef",
+  "selectedLenderPreferences",
+] as const;
+
+function isLenderPreferenceAnswerKey(key: string): boolean {
+  return (LENDER_PREFERENCE_ANSWER_KEYS as readonly string[]).includes(key);
+}
+
 export const DISCOVERY_VISUAL_DEFAULTS = {
   loanAmount: 50_00_000,
   propertyValue: 75_00_000,
@@ -316,7 +327,11 @@ export function buildCompassAnswersPayload(
           programmeRef: item.programmeRef,
         })))
       : undefined,
-    ...answers.fieldAnswers,
+    ...Object.fromEntries(
+      Object.entries(answers.fieldAnswers ?? {}).filter(
+        ([key]) => !(Array.isArray(answers.selectedLenderPreferences) && isLenderPreferenceAnswerKey(key)),
+      ),
+    ),
   };
   const payload: Record<string, string | number | boolean> = {};
   for (const [key, value] of Object.entries(raw)) {

@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@server/lib/prisma";
+import { resolveTransferIncumbentLenderId } from "@server/services/compass-customer-gateway/compass-incumbent-lender.service";
 import { runHomeLoanRecommendationEngine, type AssessableProgramme } from "@/lib/home-loan-recommendation/engine";
 import { isPublishedCommercialProgram } from "@/lib/enterprise-lender-registry/program-architecture";
 import {
@@ -117,16 +118,19 @@ function mapProgram(row: {
   } as AssessableProgramme;
 }
 
-export async function evaluateAndPersistCompassHomeLoanAssessment(input: {
+export async function evaluateCompassHomeLoanAssessment(input: {
   organizationId: string;
-  opportunityId: string;
   productCode: CompassProductCode;
   snapshot: unknown;
-  journeySessionRef?: string | null;
 }) {
   const snapshot = asRecord(input.snapshot);
   const answers = asRecord(snapshot.compassAnswers);
   const customer = customerInputFromCompassAnswers(input.productCode, answers);
+  if (customer.incumbentLenderId) {
+    customer.incumbentLenderId =
+      (await resolveTransferIncumbentLenderId(input.organizationId, input.productCode, answers)) ??
+      customer.incumbentLenderId;
+  }
 
   const now = new Date();
   const [programs, categoryRows, overrides, activeRule] = await Promise.all([
@@ -183,6 +187,17 @@ export async function evaluateAndPersistCompassHomeLoanAssessment(input: {
     now,
     categoryRuleVersion: activeRule ? `v${activeRule.versionNumber}` : null,
   });
+  return { result, customer, answers, snapshot, now };
+}
+
+export async function evaluateAndPersistCompassHomeLoanAssessment(input: {
+  organizationId: string;
+  opportunityId: string;
+  productCode: CompassProductCode;
+  snapshot: unknown;
+  journeySessionRef?: string | null;
+}) {
+  const { result, customer, answers, snapshot, now } = await evaluateCompassHomeLoanAssessment(input);
 
   const existing = await prisma.compassHomeLoanAssessment.findUnique({
     where: { opportunityId: input.opportunityId },

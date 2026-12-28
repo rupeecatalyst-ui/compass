@@ -110,7 +110,10 @@ import {
 } from "@/lib/product-journey/publication";
 import { ProductJourneyStoreError } from "@/lib/product-journey/store";
 import { computeCompassAdvantage } from "./compass-advantage.service";
-import { evaluateAndPersistCompassHomeLoanAssessment } from "./compass-hl-bt-assessment.service";
+import {
+  evaluateAndPersistCompassHomeLoanAssessment,
+  evaluateCompassHomeLoanAssessment,
+} from "./compass-hl-bt-assessment.service";
 import { toPublicCibilBand } from "@/lib/governed-customer-questionnaire/cibil-band";
 import { executePersonalLoanJourney } from "@/lib/governed-customer-questionnaire/personal-loan-execute";
 import {
@@ -154,8 +157,15 @@ import {
   attachPublicSelectionIdentities,
   compassPreferenceSubmission,
   preferenceAnswers,
+  readCompassSelectedLenders,
   resolveAnswerSaveLenderSelection,
+  type CompassSelectedLender,
 } from "@/lib/compass-customer-gateway/borrower-lender-selection";
+import { transferIncumbentReference } from "@/lib/compass-customer-gateway/transfer-incumbent-lender";
+import {
+  loadTransferIncumbentGuard,
+  resolveTransferIncumbentLenderId,
+} from "./compass-incumbent-lender.service";
 import { lenderRegistryService } from "@server/services/lender-registry/lender-registry.service";
 import { isPublishedCommercialProgram } from "@/lib/enterprise-lender-registry/program-architecture";
 import {
@@ -452,6 +462,145 @@ async function loadRegistryRecommendationCards(input: {
     programs,
     requestedAmount: input.requestedAmount,
   });
+}
+
+const GOVERNED_SELECTION_PRODUCTS = new Set(["PERSONAL_LOAN", "LAP", "BUSINESS_LOAN_UNSECURED"]);
+
+function usesGovernedSelectionCatalogue(enterpriseProductCode: string): boolean {
+  return GOVERNED_SELECTION_PRODUCTS.has(enterpriseProductCode) || usesHomeLoanRecommendationEngine(enterpriseProductCode);
+}
+
+function snapshotAnswerFields(
+  borrowerFields: Record<string, string>,
+  productFields: Record<string, string>,
+): Record<string, string | number | undefined> {
+  return {
+    ...borrowerFields,
+    ...productFields,
+    loanAmount: parseLoanAmount(productFields.requestedAmountLabel),
+    propertyType: productFields.propertyType,
+    monthlyIncome: parseLoanAmount(borrowerFields.monthlyIncomeLabel),
+    propertyValue: parseLoanAmount(productFields.propertyValueLabel),
+    existingEmi: parseLoanAmount(borrowerFields.existingEmiLabel),
+  };
+}
+
+function analysisAnswers(input: {
+  enterpriseProductCode: string;
+  storedAnswers: Record<string, string | number | boolean | null>;
+  snapshotAnswers: Record<string, string | number | undefined>;
+  mobile: string | null | undefined;
+  displayName: string | null | undefined;
+  fields: Parameters<typeof projectAuthenticatedSessionIdentity>[2];
+}) {
+  const readinessAnswers = projectAuthenticatedSessionIdentity(
+    {
+      ...input.storedAnswers,
+      ...input.snapshotAnswers,
+    },
+    {
+      mobile: input.mobile,
+      displayName: input.displayName,
+    },
+    input.fields,
+  );
+  const publishedCibil =
+    readinessAnswers.cibilBand ?? readinessAnswers.approxCibilScore ?? input.storedAnswers.approxCibilScore;
+  const mappedCibil = toPublicCibilBand(
+    publishedCibil == null ? "" : String(publishedCibil),
+  );
+  if (mappedCibil) {
+    readinessAnswers.cibilBand = mappedCibil;
+  }
+  Object.assign(
+    readinessAnswers,
+    projectGovernedAnalyzeAnswers(input.enterpriseProductCode, readinessAnswers),
+  );
+  return readinessAnswers;
+}
+
+/** The same governed recommendations the customer is shown, recomputed for preference validation. */
+async function loadGovernedSelectionCards(input: {
+  organizationId: string;
+  productCode: CompassProductCode;
+  answers: Record<string, string | number | boolean | null>;
+  borrowerFields: Record<string, string>;
+  productFields: Record<string, string>;
+  mobile: string | null | undefined;
+  displayName: string | null | undefined;
+  fields: Parameters<typeof projectAuthenticatedSessionIdentity>[2];
+}) {
+  const { enterpriseProductCode } = getCompassProductDefinition(input.productCode);
+  const readinessAnswers = analysisAnswers({
+    enterpriseProductCode,
+    storedAnswers: input.answers,
+    snapshotAnswers: snapshotAnswerFields(input.borrowerFields, input.productFields),
+    mobile: input.mobile,
+    displayName: input.displayName,
+    fields: input.fields,
+  });
+  if (!recommendationReadiness(input.fields as PublicQuestionField[], readinessAnswers).ready) return [];
+  if (usesHomeLoanRecommendationEngine(enterpriseProductCode)) {
+    const { result } = await evaluateCompassHomeLoanAssessment({
+      organizationId: input.organizationId,
+      productCode: input.productCode,
+      snapshot: { compassAnswers: input.answers },
+    });
+    return projectHlBtEngineRecommendations(result).cards;
+  }
+  const [programmes, roiRows, scoringRows] = await Promise.all([
+    loadPublishedFoundationProgrammes(input.organizationId, [enterpriseProductCode]),
+    loadRoiCategoryRows(input.organizationId),
+    loadCommercialScoringRows(input.organizationId),
+  ]);
+  const governedInput = { answers: readinessAnswers, programmes, roiRows, scoringRows };
+  const governed =
+    enterpriseProductCode === "LAP"
+      ? executeLapJourney({
+          ...governedInput,
+          incumbentLenderId: await resolveTransferIncumbentLenderId(input.organizationId, input.productCode, input.answers),
+        })
+      : enterpriseProductCode === "PERSONAL_LOAN"
+        ? executePersonalLoanJourney(governedInput)
+        : executeUnsecuredBusinessLoanJourney(governedInput);
+  return governed.errors.length > 0 ? [] : governed.recommendations.cards;
+}
+
+async function withoutTransferIncumbent(
+  organizationId: string,
+  productCode: string,
+  answers: Record<string, unknown>,
+  selections: readonly CompassSelectedLender[],
+): Promise<CompassSelectedLender[]> {
+  if (selections.length === 0 || !transferIncumbentReference(productCode, answers)) return [...selections];
+  const guard = await loadTransferIncumbentGuard(organizationId, productCode, answers);
+  return guard ? selections.filter((selection) => !guard.excludes(selection)) : [...selections];
+}
+
+async function revalidatedResumeAnswers(
+  organizationId: string,
+  productCode: string,
+  row: { id: string; snapshot: unknown },
+  answers: Record<string, unknown>,
+) {
+  const saved = readCompassSelectedLenders(row.snapshot);
+  const kept = await withoutTransferIncumbent(organizationId, productCode, answers, saved);
+  if (kept.length === saved.length) return answers;
+  const corrected = preferenceAnswers(kept);
+  if (!snapshotHasOperationalHandoff(row.snapshot)) {
+    const current = row.snapshot as Record<string, unknown>;
+    const snapshot = stampCompassCustomerSelection({
+      ...current,
+      compassAnswers: { ...(current.compassAnswers as Record<string, unknown>), ...corrected },
+      compassSelectedLender: kept[0] ?? null,
+      compassSelectedLenders: kept,
+    }, kept, new Date().toISOString());
+    await enterpriseOpportunityRepository.updateOpportunity(organizationId, row.id, {
+      snapshot: JSON.parse(JSON.stringify(snapshot)),
+      updatedBy: "compass-customer-gateway",
+    });
+  }
+  return { ...answers, ...corrected };
 }
 
 async function buildDetail(organizationId: string, opportunityId: string) {
@@ -1058,10 +1207,23 @@ export const compassJourneyService = {
     }
 
     const preferenceSubmission = compassPreferenceSubmission(patch.answers);
-    const selectedLenders = await resolveAnswerSaveLenderSelection({
+    const resolvedLenders = await resolveAnswerSaveLenderSelection({
       snapshot: row.snapshot,
       submitted: patch.answers,
       loadEligible: async () => {
+        if (usesGovernedSelectionCatalogue(definition.enterpriseProductCode)) {
+          if (String(patch.answers.selectedLenderPreferences ?? "").trim() === "[]") return [];
+          return loadGovernedSelectionCards({
+            organizationId,
+            productCode: claims.productCode,
+            answers: sanitizedAnswers,
+            borrowerFields: mapped.borrowerFields,
+            productFields: mapped.productFields,
+            mobile: row.primaryContactMobile,
+            displayName: row.primaryContactName,
+            fields: config.fields,
+          });
+        }
         const requestedForSelection =
           validatedRequestedAmountRupees(sanitizedAnswers.loanAmount) ??
           validatedRequestedAmountRupees(sanitizedAnswers.requestedAmountLabel) ??
@@ -1077,7 +1239,13 @@ export const compassJourneyService = {
         return eligible.cards;
       },
     });
-    if (preferenceSubmission !== "absent" || selectedLenders.length > 0) {
+    const selectedLenders = await withoutTransferIncumbent(
+      organizationId,
+      claims.productCode,
+      sanitizedAnswers,
+      resolvedLenders,
+    );
+    if (preferenceSubmission !== "absent" || selectedLenders.length > 0 || resolvedLenders.length > 0) {
       Object.assign(sanitizedAnswers, preferenceAnswers(selectedLenders));
     }
     const selectedLender = selectedLenders[0] ?? null;
@@ -1169,7 +1337,12 @@ export const compassJourneyService = {
       row.snapshot && typeof row.snapshot === "object" && "compassAnswers" in row.snapshot
         ? ((row.snapshot as { compassAnswers?: Record<string, unknown> }).compassAnswers ?? {})
         : {};
-    const answers = omitSensitiveResumeAnswers(stored);
+    const answers = await revalidatedResumeAnswers(
+      organizationId,
+      claims.productCode,
+      row,
+      omitSensitiveResumeAnswers(stored),
+    );
     const name = isCompassPlaceholderName(row.primaryContactName) ? null : row.primaryContactName;
     return sanitizePublicPayload({
       opportunityRef: row.opportunityNumber,
@@ -1190,15 +1363,7 @@ export const compassJourneyService = {
     const detail = await buildDetail(organizationId, row.id);
     const snapshotAnswers: Record<string, string | number | undefined> =
       detail.productFields && detail.borrowerFields
-        ? {
-            ...detail.borrowerFields,
-            ...detail.productFields,
-            loanAmount: parseLoanAmount(detail.productFields.requestedAmountLabel),
-            propertyType: detail.productFields.propertyType,
-            monthlyIncome: parseLoanAmount(detail.borrowerFields.monthlyIncomeLabel),
-            propertyValue: parseLoanAmount(detail.productFields.propertyValueLabel),
-            existingEmi: parseLoanAmount(detail.borrowerFields.existingEmiLabel),
-          }
+        ? snapshotAnswerFields(detail.borrowerFields, detail.productFields)
         : {};
 
     const definition = getCompassProductDefinition(claims.productCode);
@@ -1209,29 +1374,14 @@ export const compassJourneyService = {
         ? ((row.snapshot as { compassAnswers?: Record<string, string | number | boolean | null> })
             .compassAnswers ?? {})
         : {};
-    const readinessAnswers = projectAuthenticatedSessionIdentity(
-      {
-        ...storedAnswers,
-        ...snapshotAnswers,
-      },
-      {
-        mobile: row.primaryContactMobile,
-        displayName: row.primaryContactName,
-      },
-      config.fields,
-    );
-    const publishedCibil =
-      readinessAnswers.cibilBand ?? readinessAnswers.approxCibilScore ?? storedAnswers.approxCibilScore;
-    const mappedCibil = toPublicCibilBand(
-      publishedCibil == null ? "" : String(publishedCibil),
-    );
-    if (mappedCibil) {
-      readinessAnswers.cibilBand = mappedCibil;
-    }
-    Object.assign(
-      readinessAnswers,
-      projectGovernedAnalyzeAnswers(definition.enterpriseProductCode, readinessAnswers),
-    );
+    const readinessAnswers = analysisAnswers({
+      enterpriseProductCode: definition.enterpriseProductCode,
+      storedAnswers,
+      snapshotAnswers,
+      mobile: row.primaryContactMobile,
+      displayName: row.primaryContactName,
+      fields: config.fields,
+    });
     const readiness = recommendationReadiness(config.fields as PublicQuestionField[], readinessAnswers);
     if (
       definition.enterpriseProductCode === "WORKING_CAPITAL_SECURED" ||
@@ -1312,7 +1462,13 @@ export const compassJourneyService = {
       advantage = null;
     } else if (definition.enterpriseProductCode === "LAP") {
       const programmes = await loadPublishedFoundationProgrammes(organizationId, ["LAP"]);
-      const governed = executeLapJourney({ answers: readinessAnswers, programmes, roiRows: roiCategoryRows, scoringRows });
+      const governed = executeLapJourney({
+        answers: readinessAnswers,
+        programmes,
+        roiRows: roiCategoryRows,
+        scoringRows,
+        incumbentLenderId: await resolveTransferIncumbentLenderId(organizationId, claims.productCode, storedAnswers),
+      });
       if (governed.errors.length > 0) {
         throw new CompassJourneyError(
           governed.errors[0] ?? "INVALID_ANSWER",
@@ -1386,8 +1542,14 @@ export const compassJourneyService = {
           journeySessionRef: row.id,
         });
         recommendations = projectHlBtEngineRecommendations(assessed.result);
-        const selectedLenderRef =
+        const storedLenderRef =
           typeof storedAnswers.selectedLenderRef === "string" ? storedAnswers.selectedLenderRef : null;
+        const selectedLenderRef =
+          storedLenderRef &&
+          transferIncumbentReference(claims.productCode, storedAnswers) &&
+          !assessed.result.cards.some((card) => `lender:${card.lenderId}` === storedLenderRef)
+            ? null
+            : storedLenderRef;
         const base = authoritativeAdvantageBase({
           result: assessed.result,
           selectedLenderRef,
@@ -1728,6 +1890,23 @@ export const compassJourneyService = {
         string,
         string | number | boolean | null
       >) || {};
+    if (transferIncumbentReference(claims.productCode, storedAnswers)) {
+      const incumbent = await loadTransferIncumbentGuard(organizationId, claims.productCode, storedAnswers);
+      const destinations = [
+        ...readCompassSelectedLenders(row.snapshot),
+        {
+          lenderRef: String(storedAnswers.selectedLenderRef ?? ""),
+          programmeRef: String(storedAnswers.selectedProgrammeRef ?? ""),
+        },
+      ];
+      if (incumbent && destinations.some((destination) => incumbent.excludes(destination))) {
+        throw new CompassJourneyError(
+          "INCUMBENT_LENDER_NOT_TRANSFER_DESTINATION",
+          "Your existing lender cannot be a transfer destination. Please choose another lender.",
+          409,
+        );
+      }
+    }
     const pin = pinnedJourneyVersion(row.snapshot);
     const pinnedConfig =
       pin == null

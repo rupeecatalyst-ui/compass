@@ -18,7 +18,7 @@ export function projectGovernedCardCommercials(input: {
   programme: StructuredProgrammePayload | undefined;
   requestedAmount: unknown;
   offerAmount?: unknown;
-  /** Customer-confirmed tenure. Never extends a published programme tenure. */
+  /** Customer-confirmed or assessed tenure. Never extends a published programme tenure. */
   requestedTenureMonths?: number | null;
 }): {
   estimatedEmiLabel: string | null;

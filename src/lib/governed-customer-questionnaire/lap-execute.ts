@@ -1,7 +1,7 @@
 import type { CompassRecommendationCardDto, CompassRecommendationsDto } from "@/types/compass-customer-gateway";
 import { categoryGateAllows } from "@/lib/lender-category-gate/category";
 import { orderCustomerRecommendations } from "@/lib/customer-recommendation-order/order";
-import { assessLap, type LapAssessment } from "@/lib/lap-assessment";
+import { assessLap, lapApplicableTenureMonths, type LapAssessment } from "@/lib/lap-assessment";
 import {
   cibilBandCategoryAllowance,
   compareCibilBandToMinimum,
@@ -70,6 +70,8 @@ export function executeLapJourney(input: {
   programmes?: Array<{ lenderName: string; programme: StructuredProgrammePayload }>;
   roiRows?: readonly RoiCategoryConfigurationRow[];
   scoringRows?: readonly CommercialScoringConfigurationRow[];
+  /** Canonical Enterprise Lender Registry id resolved from currentLendingInstitution. */
+  incumbentLenderId?: string | null;
 }): { recommendations: CompassRecommendationsDto; assessments: LapAssessment[]; errors: string[] } {
   const validated = validateLapAnswers(input.answers, "complete");
   if (!validated.ok) {
@@ -96,9 +98,18 @@ export function executeLapJourney(input: {
       cibilBand: validated.cibilBand,
     });
     if (!assessed.scoped) return [];
-    return [{ lenderName: row.lenderName, assessment: applyBand(assessed, validated.cibilBand, row.programme.minCibil) }];
+    return [{
+      lenderId: row.programme.lenderId,
+      lenderName: row.lenderName,
+      assessment: applyBand(assessed, validated.cibilBand, row.programme.minCibil),
+    }];
   });
+  const incumbentLenderId =
+    validated.transaction === "balance_transfer" || validated.transaction === "balance_transfer_top_up"
+      ? input.incumbentLenderId ?? validated.facts.existingLender.value?.replace(/^lender:/i, "") ?? null
+      : null;
   const visible = assessedRows.filter((row) => {
+    if (incumbentLenderId && row.lenderId === incumbentLenderId) return false;
     const outcome = row.assessment.outcome;
     if (outcome !== "preliminary" && outcome !== "unverified_mandatory") return false;
     return row.assessment.categoryGate !== "excluded" && row.assessment.collateral.collateralSupportedFunding != null;
@@ -122,10 +133,12 @@ export function executeLapJourney(input: {
     const caption = unverified
       ? "Collateral-supported funding. This CIBIL band does not establish the lender minimum."
       : "Collateral-supported funding. This is not a confirmed offer.";
+    const programme = publishedByCode.get(source.assessment.programmeId);
     const commercials = projectGovernedCardCommercials({
-      programme: publishedByCode.get(source.assessment.programmeId),
+      programme,
       requestedAmount: source.assessment.funding.requestedAmount,
       offerAmount: supported,
+      requestedTenureMonths: programme ? lapApplicableTenureMonths(programme, validated.facts) : null,
     });
     return [{
       lenderRef: `lender:${source.assessment.programmeId}`,

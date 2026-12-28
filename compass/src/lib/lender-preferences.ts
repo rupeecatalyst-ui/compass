@@ -1,5 +1,13 @@
 export const MAX_LENDER_PREFERENCES = 3;
 
+/** Keep saved preferences that are still among the current recommendations. */
+export function retainEligibleLenderPreferences(
+  current: readonly LenderPreference[],
+  eligible: readonly LenderPreference[],
+): LenderPreference[] {
+  return current.filter((item) => eligible.some((option) => sameLenderPreference(item, option)));
+}
+
 export type LenderPreference = {
   lenderRef: string;
   lenderName: string;

@@ -95,22 +95,33 @@ function policy(id: string, verdict: PolicyEvaluation["verdict"], reason: string
   return { id, verdict, reason };
 }
 
+function lapPropertyTenureCap(facts: FoundationCustomerFacts): number | null {
+  if (facts.propertyCategory.state !== "known" || !facts.propertyCategory.value) return null;
+  const category = token(facts.propertyCategory.value);
+  return category === "commercial"
+    ? LAP_PROPERTY_MAX_TENURE_MONTHS.commercial
+    : category === "residential"
+      ? LAP_PROPERTY_MAX_TENURE_MONTHS.residential
+      : null;
+}
+
+/** Published programme tenure limited by the approved ceiling for the property category. */
+export function lapApplicableTenureMonths(programme: StructuredProgrammePayload, facts: FoundationCustomerFacts): number | null {
+  const productCap = lapPropertyTenureCap(facts);
+  if (productCap == null || programme.maxTenureMonths == null || programme.maxTenureMonths <= 0) return null;
+  return Math.min(programme.maxTenureMonths, productCap);
+}
+
 function lapTenurePolicy(programme: StructuredProgrammePayload, facts: FoundationCustomerFacts): PolicyEvaluation {
   if (facts.propertyCategory.state === "missing") return policy("tenure", "missing", "propertyCategory");
   if (facts.propertyCategory.state !== "known" || !facts.propertyCategory.value) {
     return policy("tenure", "explicitly_unknown", "propertyCategory");
   }
-  const category = token(facts.propertyCategory.value);
-  const productCap = category === "commercial"
-    ? LAP_PROPERTY_MAX_TENURE_MONTHS.commercial
-    : category === "residential"
-      ? LAP_PROPERTY_MAX_TENURE_MONTHS.residential
-      : null;
-  if (productCap == null) return policy("tenure", "invalid", "UNKNOWN_PROPERTY_CATEGORY");
-  if (programme.maxTenureMonths == null || programme.maxTenureMonths <= 0) {
+  if (lapPropertyTenureCap(facts) == null) return policy("tenure", "invalid", "UNKNOWN_PROPERTY_CATEGORY");
+  const applicable = lapApplicableTenureMonths(programme, facts);
+  if (applicable == null) {
     return policy("tenure", "invalid", "MISSING_PUBLISHED_TENURE");
   }
-  const applicable = Math.min(programme.maxTenureMonths, productCap);
   if (programme.minTenureMonths != null && programme.minTenureMonths > applicable) {
     return policy("tenure", "fail", "TENURE_BELOW_MINIMUM");
   }

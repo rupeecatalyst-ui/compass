@@ -6,7 +6,7 @@ import { ArrowRight } from "lucide-react";
 import { SectionReveal } from "@/components/homepage/shared/section-reveal";
 import { Button } from "@/components/ui/button";
 import { homepageV2 } from "@/config/homepage";
-import { saarathiHref } from "@/config/saarathi-entry";
+import { SaarathiLink } from "@/components/saarathi/saarathi-link";
 import { ROUTES } from "@/constants/routes";
 
 export function FinalCtaSection() {
@@ -33,7 +33,7 @@ export function FinalCtaSection() {
               </Link>
             </Button>
             <Button size="lg" variant="outline" className="h-12 border-border/80 bg-transparent hover:bg-white/5" asChild>
-              <Link href={saarathiHref("home")}>{finalCta.secondaryCta}</Link>
+              <SaarathiLink context="home">{finalCta.secondaryCta}</SaarathiLink>
             </Button>
           </div>
         </div>

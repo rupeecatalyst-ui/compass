@@ -4,13 +4,14 @@ import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { useDiscovery } from "@/components/home-loan-experience/discovery/discovery-context";
 import { discoveryCopy } from "@/config/home-loan-discovery";
-import { publicWhatsAppHref, siteConfig } from "@/config/site";
+import { siteConfig } from "@/config/site";
+import { readSaarathiContext } from "@/config/saarathi-entry";
+import { SaarathiLink } from "@/components/saarathi/saarathi-link";
 import { Button } from "@/components/ui/button";
 import { smoothEase } from "@/lib/animations";
-import { PUBLIC_WHATSAPP_LINK_REL, PUBLIC_WHATSAPP_LINK_TARGET } from "@/lib/public-whatsapp";
 
 export function DiscoveryConfirmationStep() {
-  const { submissionResult, closeDiscovery } = useDiscovery();
+  const { submissionResult, closeDiscovery, productCode } = useDiscovery();
   const reduceMotion = useReducedMotion();
   const c = discoveryCopy.confirmation;
 
@@ -74,14 +75,14 @@ export function DiscoveryConfirmationStep() {
           {c.doneCta}
         </Button>
         <Button size="lg" variant="outline" className="h-12 bg-transparent px-10" asChild>
-          <a
-            href={publicWhatsAppHref}
-            target={PUBLIC_WHATSAPP_LINK_TARGET}
-            rel={PUBLIC_WHATSAPP_LINK_REL}
+          <SaarathiLink
+            context={readSaarathiContext(productCode)}
+            data-saarathi-entry="post-application"
+            onClick={closeDiscovery}
           >
             {c.sarathiCta}
             <ArrowRight className="h-4 w-4" />
-          </a>
+          </SaarathiLink>
         </Button>
       </div>
     </motion.div>

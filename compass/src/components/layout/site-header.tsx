@@ -9,7 +9,7 @@ import { PublicContactActions } from "@/components/contact/public-contact-action
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { mainNavigation } from "@/config/navigation";
-import { saarathiHref } from "@/config/saarathi-entry";
+import { SaarathiLink } from "@/components/saarathi/saarathi-link";
 import { ROUTES } from "@/constants/routes";
 import { cn } from "@/lib/utils";
 
@@ -23,9 +23,9 @@ function FitnessCheckActions({
   return (
     <div className={cn("flex gap-2", stacked ? "mt-4 flex-col" : "items-center")}>
       <Button asChild className={stacked ? "w-full" : undefined}>
-        <Link href={saarathiHref("home")} onClick={onNavigate} aria-label="Loan Fitness Check">
+        <SaarathiLink onClick={onNavigate} aria-label="Loan Fitness Check" data-saarathi-entry="header">
           Loan Fitness Check
-        </Link>
+        </SaarathiLink>
       </Button>
       <Button asChild variant="outline" className={cn("border-[#d4af6a]/40 text-[#d4af6a]", stacked ? "w-full" : undefined)}>
         <Link href="/contact" aria-label="Talk to us about investing">

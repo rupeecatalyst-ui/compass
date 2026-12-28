@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { SaarathiLink } from "@/components/saarathi/saarathi-link";
 import type { MotionValue } from "framer-motion";
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform } from "framer-motion";
 import { ArrowRight, Building2, Shield, TrendingUp } from "lucide-react";
@@ -225,11 +226,11 @@ export function PlatformHeroSection() {
 
             <motion.div variants={staggerItem} className="flex flex-col gap-3 sm:flex-row">
               <Button size="lg" className="h-12 bg-[#14b8a6] px-5 text-[#04211c] hover:bg-[#2dd4bf]" asChild>
-                <Link href="/quick-compare?context=home&utm_campaign=quick-compare&utm_source=home" className="inline-flex items-center gap-2">
+                <SaarathiLink context="home" className="inline-flex items-center gap-2">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src="/brand/saarathi-character.png" alt="" className="h-8 w-6 object-contain object-top" />
                   Loan Fitness Check
-                </Link>
+                </SaarathiLink>
               </Button>
               <Button size="lg" variant="outline" className="h-12 px-8" asChild>
                 <Link href={ROUTES.BORROW}>

@@ -17,6 +17,7 @@ import {
   lenderPreferencesFromAnswers,
   parseLenderPreferences,
   preferenceAnswerFields,
+  retainEligibleLenderPreferences,
   toggleLenderPreference,
   type LenderPreference,
 } from "@/lib/lender-preferences";
@@ -246,6 +247,14 @@ type DiscoveryContextValue = {
 
 const DiscoveryContext = createContext<DiscoveryContextValue | null>(null);
 
+const GOVERNED_PREFERENCE_PRODUCTS = new Set<string>([
+  "home-loan",
+  "home-loan-balance-transfer",
+  "loan-against-property",
+  "personal-loan",
+  "business-loan",
+]);
+
 function stringAnswer(
   answers: Record<string, string | number | boolean | null> | undefined,
   key: string,
@@ -399,6 +408,13 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
       setLod(null);
       setSubmissionResult(null);
       setApplicationConsent(null);
+      setMobileVerified(false);
+      setOtpRequired(false);
+      setRevisitedFieldId(null);
+      setActiveFieldId(null);
+      setIntelligenceError(null);
+      setLodError(null);
+      setSubmissionError(null);
       const stored =
         typeof window !== "undefined"
           ? restoreDiscoveryAnswers(window.sessionStorage, resolved)
@@ -445,7 +461,7 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
             const selection = resumedPreferences.length > 0 || Object.prototype.hasOwnProperty.call(resume.answers ?? {}, "selectedLenderPreferences")
               ? preferenceAnswerFields(resumedPreferences)
               : {};
-            return {
+            const next = {
             ...prev,
             ...selection,
             displayName: resume.displayName ?? prev.displayName,
@@ -459,6 +475,8 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
               ),
             },
           };
+            if (Object.keys(selection).length > 0) persistDiscoveryAnswers(window.sessionStorage, resolved, next);
+            return next;
           });
         })
         .catch(() => undefined);
@@ -867,6 +885,27 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
           );
           return false;
         }
+        if (
+          GOVERNED_PREFERENCE_PRODUCTS.has(productCode) &&
+          (outcome === "lender_recommendations" || outcome === "assisted_offer")
+        ) {
+          const current = lenderPreferencesFromAnswers(answersRef.current);
+          const kept = retainEligibleLenderPreferences(
+            current,
+            result.lenders.map((lender) => ({
+              lenderRef: lender.id,
+              lenderName: lender.name,
+              programmeRef: lender.programmeRef ?? "",
+            })),
+          );
+          if (kept.length !== current.length) {
+            const next = { ...answersRef.current, ...preferenceAnswerFields(kept) };
+            answersRef.current = next;
+            setAnswers(next);
+            persistDiscoveryAnswers(window.sessionStorage, productCode, next);
+            void persistCompassAnswers(journeySessionToken, productCode, next, governedJourneyFieldIds(journeyConfig));
+          }
+        }
         return true;
       } catch (err) {
         const analysisFailed =
@@ -893,7 +932,7 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
     } finally {
       intelligenceRequest.current = null;
     }
-  }, [answers, clearAnalysisWait, clearPersistenceWait, journeySessionToken, productCode]);
+  }, [answers, clearAnalysisWait, clearPersistenceWait, journeyConfig, journeySessionToken, productCode]);
 
   const loadLod = useCallback(async () => {
     if (!journeySessionToken) {
@@ -949,6 +988,15 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
       setSubmitting(true);
       setSubmissionError(null);
       try {
+        // Submit only after the reviewed answers and preferences are stored.
+        await persistCompassAnswers(
+          journeySessionToken,
+          productCode,
+          answersRef.current,
+          governedJourneyFieldIds(journeyConfig),
+        ).catch(() => {
+          throw new Error("We could not save your latest details. Please try submitting again.");
+        });
         const result = await submitCompassApplication(journeySessionToken, {
           consentAccepted: input.consentAccepted,
           lenderShareAccepted: input.lenderShareAccepted,
@@ -963,7 +1011,7 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
         setSubmitting(false);
       }
     },
-    [journeySessionToken],
+    [journeyConfig, journeySessionToken, productCode],
   );
 
   const requestTalkToExpert = useCallback(async () => {

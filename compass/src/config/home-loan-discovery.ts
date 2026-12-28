@@ -303,7 +303,7 @@ export const discoveryCopy = {
     referenceLabel: "Reference",
     nextStepsTitle: "What happens next",
     doneCta: "Done",
-    sarathiCta: "Talk to Sarthi",
+    sarathiCta: "Talk to Saarthi",
   },
   sarathiBridge: {
     name: "Sarthi",

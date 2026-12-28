@@ -12,8 +12,18 @@ import { useDiscovery } from "@/components/home-loan-experience/discovery/discov
 
 /** Converts legacy hash/query links into overlay launch — never scroll to sections. */
 export function DiscoveryLaunchBridge() {
-  const { launchDiscovery } = useDiscovery();
+  const { launchDiscovery, closeDiscovery, isOpen, productCode } = useDiscovery();
   const autoLaunched = useRef(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onHistoryNavigation = () => {
+      const routeProduct = readProductCodeFromPathname(window.location.pathname, window.location.search);
+      if (routeProduct !== productCode) closeDiscovery();
+    };
+    window.addEventListener("popstate", onHistoryNavigation);
+    return () => window.removeEventListener("popstate", onHistoryNavigation);
+  }, [closeDiscovery, isOpen, productCode]);
 
   useEffect(() => {
     const onLaunch = () => launchDiscovery();

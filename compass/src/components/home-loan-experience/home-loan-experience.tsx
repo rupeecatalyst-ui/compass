@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { PageAmbientIntelligence } from "@/components/ambient-intelligence/home-loan-ambient";
 import { HlBestMatch } from "@/components/home-loan-experience/hl-best-match";
 import { HlDocumentsGate } from "@/components/home-loan-experience/hl-documents-gate";
@@ -19,18 +18,12 @@ export function HomeLoanExperience({
 }: {
   launchProduct?: "home-loan-balance-transfer";
 }) {
-  const [context, setContext] = useState<SaarathiContext>(
-    launchProduct === "home-loan-balance-transfer" ? "home-loan-balance-transfer" : "home-loan",
-  );
-  useEffect(() => {
-    const product = new URLSearchParams(window.location.search).get("product");
-    if (product === "home-loan-balance-transfer") setContext("home-loan-balance-transfer");
-  }, []);
-  const balanceTransfer =
-    launchProduct === "home-loan-balance-transfer" || context === "home-loan-balance-transfer";
+  // Derived from the route on every render so client navigation between products cannot keep stale content.
+  const balanceTransfer = launchProduct === "home-loan-balance-transfer";
+  const context: SaarathiContext = balanceTransfer ? "home-loan-balance-transfer" : "home-loan";
   const preservedSearch = balanceTransfer ? "product=home-loan-balance-transfer" : "";
   return (
-    <div className="bg-[#05070c]">
+    <div key={context} className="bg-[#05070c]" data-product-experience={context}>
       <HlHero preservedSearch={preservedSearch} balanceTransfer={balanceTransfer} />
       <div className="mx-auto w-full max-w-6xl px-5 sm:px-8">
         <SaarathiBanner context={context} />

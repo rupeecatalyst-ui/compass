@@ -189,6 +189,7 @@ export function executePersonalLoanJourney(input: {
       programme: publishedByCode.get(source.assessment.programmeId),
       requestedAmount: source.assessment.funding.requestedAmount,
       offerAmount: offer,
+      requestedTenureMonths: source.assessment.financial.appliedTenureMonths,
     });
     return [{
       lenderRef: `lender:${source.assessment.programmeId}`,

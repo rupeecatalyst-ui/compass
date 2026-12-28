@@ -154,9 +154,12 @@ export function runHomeLoanRecommendationEngine(input: {
     ? calculateRegulatoryMaxLoanAmount({ propertyValueRupees: input.customer.propertyValueRupees })
     : null;
 
+  const incumbentLenderId =
+    input.customer.journeyKind !== "home_loan" ? input.customer.incumbentLenderId ?? null : null;
   const available = input.programmes.filter((program) => {
     const gate = isProgrammeAvailableForPublicRecommendation(program, input.now);
     if (!gate.passed) return false;
+    if (incumbentLenderId && program.lenderId === incumbentLenderId) return false;
     if (!program.lenderCategory || !cibilGate.permittedCategories.includes(program.lenderCategory)) {
       return false;
     }
