@@ -791,7 +791,20 @@ export function QuickLodWorkflow({
 
   const copyLod = async () => {
     try {
-      await navigator.clipboard.writeText(plainText);
+      try {
+        await navigator.clipboard.writeText(plainText);
+      } catch {
+        const area = document.createElement("textarea");
+        area.value = plainText;
+        area.setAttribute("readonly", "");
+        area.style.position = "fixed";
+        area.style.left = "-9999px";
+        document.body.appendChild(area);
+        area.select();
+        const copied = document.execCommand("copy");
+        document.body.removeChild(area);
+        if (!copied) throw new Error("copy failed");
+      }
       setCopyNotice("List of Documents copied. You can paste it into WhatsApp.");
       onNotice("List of Documents copied.");
     } catch {
