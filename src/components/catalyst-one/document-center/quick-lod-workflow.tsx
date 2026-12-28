@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Copy, Download, FileText, Mail, Plus, Printer, Sparkles } from "lucide-react";
 import { getEcmMasterLabel } from "@/constants/enterprise-contact-master";
 import {
@@ -174,6 +174,7 @@ export function QuickLodWorkflow({
   onNotice: (message: string) => void;
 }) {
   const [opportunity, setOpportunity] = useState<EnterpriseOpportunityApiRecord | null>(null);
+  const opportunityRef = useRef<EnterpriseOpportunityApiRecord | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
@@ -257,6 +258,7 @@ export function QuickLodWorkflow({
     let cancelled = false;
     void enterpriseOpportunityApiClient.getOpportunity(opportunityId).then((row) => {
       if (cancelled) return;
+      opportunityRef.current = row;
       setOpportunity(row);
     }).catch(() => {
       if (!cancelled) setOpportunity(null);
@@ -403,20 +405,22 @@ export function QuickLodWorkflow({
       }
       next.push({ ...participant, entityId: participant.id, name: participant.name.trim() });
     }
+    const currentOpportunity = opportunityRef.current;
     const lendingExtension = buildLendingExtensionWithParticipants(
-      opportunity?.lendingExtension,
+      currentOpportunity?.lendingExtension,
       next,
     );
     const primary = next.find((row) => row.role === "primary_applicant") || next[0];
     const updated = await enterpriseOpportunityApiClient.updateOpportunity(opportunityId, {
-      borrowerLegalConstitution: primary?.constitution || opportunity?.borrowerLegalConstitution || undefined,
-      employmentTypeCode: primary?.employmentType || opportunity?.employmentTypeCode || undefined,
+      borrowerLegalConstitution: primary?.constitution || currentOpportunity?.borrowerLegalConstitution || undefined,
+      employmentTypeCode: primary?.employmentType || currentOpportunity?.employmentTypeCode || undefined,
       lendingExtension: {
         ...lendingExtension,
-        quickLod: readQuickLodOverlay(opportunity?.lendingExtension),
+        quickLod: readQuickLodOverlay(currentOpportunity?.lendingExtension),
       },
-      rowVersion: opportunity?.rowVersion,
+      rowVersion: currentOpportunity?.rowVersion,
     });
+    opportunityRef.current = updated;
     setOpportunity(updated);
     onParticipants?.(next);
     setDraftParticipants(next);
@@ -514,6 +518,11 @@ export function QuickLodWorkflow({
         participants: governed,
         overlay,
       });
+      const refreshed = await enterpriseOpportunityApiClient.getOpportunity(opportunityId).catch(() => null);
+      if (refreshed) {
+        opportunityRef.current = refreshed;
+        setOpportunity(refreshed);
+      }
       onLodItems(next.lodItems);
       setConfirmOpen(false);
       setPreviewOpen(true);
