@@ -75,11 +75,19 @@ export function groupQuickLodItems(input: {
       ...item,
       period: casePeriod || masterPeriod || undefined,
     };
-    const scope =
-      resolveDocumentScopeForModule(moduleId) === "shared" ||
-      resolveDocumentScopeForTypeRef(item.typeRef) === "shared"
-        ? "shared"
-        : "applicant";
+    const customShared =
+      Boolean(item.custom) &&
+      (item.ownerScope === "security" ||
+        item.ownerRoleLabel === "Shared" ||
+        (!item.participantId && /shared opportunity/i.test(item.ownerName || "")));
+    const scope = customShared
+      ? "shared"
+      : item.custom
+        ? "applicant"
+        : resolveDocumentScopeForModule(moduleId) === "shared" ||
+            resolveDocumentScopeForTypeRef(item.typeRef) === "shared"
+          ? "shared"
+          : "applicant";
     const ownerParticipant = item.participantId
       ? participants.find((row) => row.id === item.participantId) ||
         participants.find((row) => row.entityId === item.participantId)
