@@ -9,7 +9,7 @@ import {
   resolveDocumentScopeForTypeRef,
 } from "@/constants/opportunity-document-center";
 import { isLodItemReceived } from "@/lib/document-requests/lod-item-received";
-import { governedDocumentPeriod } from "@/lib/document-center/quick-lod-decisions";
+import { governedDocumentPeriod, stripNonDurationPeriodSuffix } from "@/lib/document-center/quick-lod-decisions";
 import type { DocumentRequestItemState } from "@/types/document-requests";
 import type { EnterpriseDocumentMasterRecord } from "@/types/enterprise-document-master";
 import type { LoanParticipant } from "@/types/loan-participant";
@@ -73,6 +73,7 @@ export function groupQuickLodItems(input: {
     const casePeriod = governedDocumentPeriod(item.period);
     const displayItem = {
       ...item,
+      label: stripNonDurationPeriodSuffix(item.label),
       period: casePeriod || masterPeriod || undefined,
     };
     const customShared =
@@ -93,12 +94,18 @@ export function groupQuickLodItems(input: {
         participants.find((row) => row.entityId === item.participantId)
       : undefined;
     const companyOwned =
-      moduleId === "business_constitution" ||
       ownerParticipant?.entityType === "company" ||
       item.ownerTypeLabel === "company" ||
       item.ownerRoleLabel === "company" ||
       (item.ownerRoleLabel || "").toLowerCase().includes("company") ||
+      (moduleId === "business_constitution" &&
+        (input.primaryBorrowerKind === "company" ||
+          ownerParticipant?.role === "primary_applicant" ||
+          !item.participantId)) ||
       (input.primaryBorrowerKind === "company" && !item.participantId);
+    const companyName =
+      participants.find((row) => row.entityType === "company")?.name ||
+      (ownerParticipant?.entityType === "company" ? ownerParticipant.name : undefined);
     const transaction =
       moduleId === "existing_loan" || item.typeRef.toLowerCase().includes("bt-");
     const groupId: QuickLodGroupId = transaction
@@ -122,7 +129,7 @@ export function groupQuickLodItems(input: {
         : groupId === "shared"
           ? "Shared Opportunity documents"
           : groupId === "company"
-            ? `Company documents${participant?.name ? ` — ${participant.name}` : ""}`
+            ? `Company documents${companyName ? ` — ${companyName}` : ""}`
             : participant
               ? `Applicant ${Math.max(applicantIndex, 0) + 1} — ${participant.name}`
               : item.ownerName
@@ -141,9 +148,11 @@ export function groupQuickLodItems(input: {
       ownerLabel:
         groupId === "shared" || groupId === "transaction"
           ? "Shared Opportunity"
-          : participant
-            ? `${participant.role === "primary_applicant" ? "Primary Applicant" : participant.role || "Applicant"} · ${participant.name}`
-            : item.ownerName || "Applicant",
+          : groupId === "company"
+            ? companyName || "Company"
+            : participant
+              ? `${participant.role === "primary_applicant" ? "Primary Applicant" : participant.role || "Applicant"} · ${participant.name}`
+              : item.ownerName || "Applicant",
       moduleLabel:
         (moduleId && moduleId in EDIE_MODULE_LABELS
           ? EDIE_MODULE_LABELS[moduleId as keyof typeof EDIE_MODULE_LABELS]
@@ -151,6 +160,16 @@ export function groupQuickLodItems(input: {
       classification: item.mandatory || item.critical ? "Mandatory" : "Optional",
       statusLabel: lodStatusLabel(item.status),
     };
+  }).sort((left, right) => {
+    const rank = (row: QuickLodRow) => {
+      const applicant = row.groupLabel.match(/^Applicant (\d+)/i);
+      if (applicant) return Number(applicant[1]);
+      if (row.groupId === "company") return 100;
+      if (row.groupId === "shared") return 200;
+      if (row.groupId === "transaction") return 300;
+      return 400;
+    };
+    return rank(left) - rank(right);
   });
 }
 
@@ -177,8 +196,20 @@ export function deriveMandatoryLodCompletion(items: DocumentRequestItemState[]):
   };
 }
 
+export function sortQuickLodRows(rows: QuickLodRow[]): QuickLodRow[] {
+  const rank = (row: QuickLodRow) => {
+    const applicant = row.groupLabel.match(/^Applicant (\d+)/i);
+    if (applicant) return Number(applicant[1]);
+    if (row.groupId === "company") return 100;
+    if (row.groupId === "shared") return 200;
+    if (row.groupId === "transaction") return 300;
+    return 400;
+  };
+  return [...rows].sort((left, right) => rank(left) - rank(right));
+}
+
 export function customerFacingQuickLodRows(rows: QuickLodRow[]): QuickLodRow[] {
-  return rows.filter((row) => !row.item.excluded);
+  return sortQuickLodRows(rows.filter((row) => !row.item.excluded));
 }
 
 export function formatQuickLodPlainText(input: {

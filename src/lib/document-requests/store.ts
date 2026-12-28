@@ -488,6 +488,7 @@ export async function hydrateOpportunityLodFromServer(
       items?: DocumentRequestItemState[];
       lodVersionId?: string | null;
       participants?: import("@/types/loan-participant").LoanParticipant[];
+      overlay?: import("@/lib/document-center/quick-lod-decisions").QuickLodOverlay;
     } | null;
   };
   if (!res.ok || !json.success || !json.data?.items?.length) return null;
@@ -499,6 +500,7 @@ export async function hydrateOpportunityLodFromServer(
   return {
     ...hydrated,
     participants: json.data.participants,
+    overlay: json.data.overlay,
   };
 }
 

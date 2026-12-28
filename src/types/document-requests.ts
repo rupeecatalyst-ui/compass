@@ -171,6 +171,7 @@ export interface DocumentRequestWorkspaceState {
   lodGeneratedAt?: string;
   lodItems: DocumentRequestItemState[];
   participants?: import("@/types/loan-participant").LoanParticipant[];
+  overlay?: import("@/lib/document-center/quick-lod-decisions").QuickLodOverlay;
   /** Immutable LOD version history — never overwrite prior versions */
   lodVersions?: DocumentRequestLodVersionSnapshot[];
   activeLodVersionId?: string;

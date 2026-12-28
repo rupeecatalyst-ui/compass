@@ -176,6 +176,8 @@ export function QuickLodWorkflow({
 }) {
   const [opportunity, setOpportunity] = useState<EnterpriseOpportunityApiRecord | null>(null);
   const opportunityRef = useRef<EnterpriseOpportunityApiRecord | null>(null);
+  const lodOverlayRef = useRef<QuickLodOverlay | null>(null);
+  const lodParticipantsRef = useRef<LoanParticipant[]>([]);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [emailOpen, setEmailOpen] = useState(false);
@@ -254,6 +256,17 @@ export function QuickLodWorkflow({
   const includedCount = draftItems.filter((item) => included[requestRefOf(item)] !== false).length;
   const excludedCount = draftItems.length - includedCount;
 
+  const refreshLodSnapshot = useCallback(async () => {
+    if (!opportunityId) return;
+    const { authenticatedJsonFetch } = await import("@/lib/api-client");
+    const res = await authenticatedJsonFetch(`/api/enterprise-opportunities/${encodeURIComponent(opportunityId)}/lod`);
+    const json = (await res.json()) as {
+      data?: { overlay?: QuickLodOverlay; participants?: LoanParticipant[] };
+    };
+    if (json.data?.overlay) lodOverlayRef.current = json.data.overlay;
+    if (json.data?.participants?.length) lodParticipantsRef.current = json.data.participants;
+  }, [opportunityId]);
+
   useEffect(() => {
     if (!opportunityId) return;
     let cancelled = false;
@@ -264,14 +277,19 @@ export function QuickLodWorkflow({
     }).catch(() => {
       if (!cancelled) setOpportunity(null);
     });
+    void refreshLodSnapshot().catch(() => undefined);
     return () => {
       cancelled = true;
     };
-  }, [opportunityId]);
+  }, [opportunityId, refreshLodSnapshot]);
 
   const seedDraft = useCallback(() => {
     const stored = readOpportunityParticipantsFromExtension(opportunity?.lendingExtension);
-    const source = stored.length ? stored : participants;
+    const source = stored.length
+      ? stored
+      : lodParticipantsRef.current.length
+        ? lodParticipantsRef.current
+        : participants;
     const primaryName = opportunity?.primaryContactName || file.customerName || "Applicant 1";
     const seeded = source.length
       ? source.map((participant, index) => ({
@@ -299,9 +317,25 @@ export function QuickLodWorkflow({
             constitution: opportunity?.borrowerLegalConstitution || undefined,
           },
         ];
-    const overlay = readQuickLodOverlay(opportunity?.lendingExtension);
+    const overlay = lodOverlayRef.current ?? readQuickLodOverlay(opportunity?.lendingExtension);
+    const customFromItems = (persistedItems ?? [])
+      .filter((item) => item.custom || item.typeRef.startsWith("custom:"))
+      .map((item) => ({
+        requestRef: requestRefOf(item),
+        typeRef: item.typeRef,
+        label: item.label.replace(/\s+—\s+.*$/, ""),
+        mandatory: Boolean(item.mandatory || item.critical),
+        participantId: item.participantId,
+        ownerScope: item.ownerScope === "security" ? ("security" as const) : ("participant" as const),
+        ownerName: item.ownerName || "Shared Opportunity",
+        ownerRoleLabel: item.ownerRoleLabel || "Shared",
+        ownerTypeLabel: item.ownerTypeLabel || "Opportunity",
+        period: item.period,
+        excluded: item.excluded,
+        exclusionReason: item.exclusionReason,
+      }));
     setDraftParticipants(seeded);
-    setCustomDocuments(overlay.customDocuments);
+    setCustomDocuments(overlay.customDocuments.length ? overlay.customDocuments : customFromItems);
     setDraftItems(persistedItems ?? []);
     const nextIncluded: Record<string, boolean> = {};
     const nextReasons: Record<string, string> = {};
@@ -330,7 +364,8 @@ export function QuickLodWorkflow({
     setError(null);
   }, [file.customerName, file.employmentType, masterRecords, opportunity, opportunityId, participants, persistedItems]);
 
-  const openEditor = () => {
+  const openEditor = async () => {
+    await refreshLodSnapshot().catch(() => undefined);
     seedDraft();
     setConfirmOpen(true);
   };
@@ -534,6 +569,8 @@ export function QuickLodWorkflow({
         opportunityRef.current = refreshed;
         setOpportunity(refreshed);
       }
+      lodOverlayRef.current = overlay;
+      await refreshLodSnapshot().catch(() => undefined);
       onLodItems(next.lodItems);
       setConfirmOpen(false);
       setPreviewOpen(true);
@@ -547,7 +584,7 @@ export function QuickLodWorkflow({
 
   const openExisting = () => {
     if (hasLod) setPreviewOpen(true);
-    else openEditor();
+    else void openEditor();
   };
 
   const addOrUpdateCustom = () => {
@@ -809,7 +846,7 @@ export function QuickLodWorkflow({
                   <Mail className="h-4 w-4" />
                   Send LOD
                 </Button>
-                <Button type="button" variant="ghost" className="h-10" onClick={openEditor}>
+                <Button type="button" variant="ghost" className="h-10" onClick={() => void openEditor()}>
                   Revise LOD
                 </Button>
               </>
@@ -817,7 +854,7 @@ export function QuickLodWorkflow({
               <Button
                 type="button"
                 className="h-11 bg-teal-600 px-5 text-sm font-semibold text-white hover:bg-teal-500"
-                onClick={openEditor}
+                onClick={() => void openEditor()}
               >
                 <Sparkles className="h-4 w-4" />
                 Generate Quick LOD
@@ -1197,7 +1234,7 @@ export function QuickLodWorkflow({
             <Button type="button" variant="outline" onClick={() => setPreviewOpen(false)}>
               Close
             </Button>
-            <Button type="button" variant="outline" onClick={openEditor}>
+            <Button type="button" variant="outline" onClick={() => void openEditor()}>
               Revise LOD
             </Button>
             <Button type="button" variant="outline" onClick={() => void prepareEmail()} disabled={busy}>

@@ -174,7 +174,19 @@ export function customerFacingLodItems(items: DocumentRequestItemState[]): Docum
 export function isGovernedDocumentPeriod(value?: string | null): boolean {
   const tail = (value || "").trim();
   if (!tail) return false;
-  return /\d/.test(tail) && /(month|year|fy|financial|day|latest|last)/i.test(tail);
+  const hasQuantity = /\d/.test(tail) || /\b(one|two|three|four|five|six|twelve)\b/i.test(tail);
+  return hasQuantity && /(month|year|fy|financial|day|latest|last)/i.test(tail);
+}
+
+export function stripNonDurationPeriodSuffix(label: string): string {
+  const parts = label.split(" — ");
+  if (parts.length < 2) return label;
+  const tail = parts[parts.length - 1] || "";
+  if (isGovernedDocumentPeriod(tail)) return label;
+  if (/account|proof|copy|original|statement/i.test(tail) && !/\d/.test(tail)) {
+    return parts.slice(0, -1).join(" — ");
+  }
+  return label;
 }
 
 export function governedDocumentPeriod(value?: string | null): string | undefined {
