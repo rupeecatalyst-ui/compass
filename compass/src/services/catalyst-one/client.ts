@@ -13,6 +13,7 @@ import type {
 import { buildCompassAnswersPayload, compassSubmitDeclarationBody } from "@/lib/declarable-journey-answers";
 import { enqueueJourneyAnswerSave } from "@/services/catalyst-one/answer-save-queue";
 import { recallCampaignToken, rememberCampaignToken } from "@/lib/campaign-entry";
+import { recallSarthiCampaignToken } from "@/lib/sarthi-handover";
 import { resolveStartAttribution } from "@/lib/digital-attribution";
 import { readProductCodeFromPathname } from "@/config/compass-lending-products";
 import type { CompassJourneyConfig } from "@/lib/journey-config";
@@ -120,13 +121,18 @@ function readOpaqueCampaignToken(): string | undefined {
     if (product) rememberCampaignToken(window.sessionStorage, product, token);
     return token;
   }
-  return product ? recallCampaignToken(window.sessionStorage, product) ?? undefined : undefined;
+  const stored = product ? recallCampaignToken(window.sessionStorage, product) : null;
+  if (stored) return stored;
+  const sarthiCampaign = recallSarthiCampaignToken(window.sessionStorage);
+  if (sarthiCampaign && product) rememberCampaignToken(window.sessionStorage, product, sarthiCampaign);
+  return sarthiCampaign;
 }
 
 export async function startCompassJourney(input: {
   productCode: string;
   mobile: string;
   city?: string;
+  displayName?: string;
   consentAccepted?: boolean;
   otpVerificationToken?: string;
 }): Promise<JourneyStartResponse> {
@@ -136,6 +142,9 @@ export async function startCompassJourney(input: {
     window.location.search,
     window.location.pathname,
   );
+  const sarthiSessionToken =
+    window.sessionStorage.getItem("compass.sarthi.token") || window.sessionStorage.getItem("compass.quick-compare.token");
+  const referralRef = window.sessionStorage.getItem("compass.sarthi.referralRef");
   const response = await fetch("/api/journey/start", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -143,8 +152,11 @@ export async function startCompassJourney(input: {
       productCode: input.productCode,
       mobile: input.mobile,
       city: input.city,
+      ...(input.displayName ? { displayName: input.displayName } : {}),
       otpVerificationToken: input.otpVerificationToken,
       ...(campaignToken ? { campaignToken } : {}),
+      ...(sarthiSessionToken ? { sarthiSessionToken } : {}),
+      ...(referralRef && /^[A-Za-z0-9_-]{8,64}$/.test(referralRef) ? { referralRef } : {}),
       ...firstTouch,
     }),
   });

@@ -62,6 +62,9 @@ export function emptyQuickCompareProfile(): QuickCompareProfile {
     hasProperty: null,
     requestedLaunchProduct: null,
     nextStep: "objective",
+    entryMode: "fitness",
+    language: "en",
+    pendingAmount: null,
   };
 }
 

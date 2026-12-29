@@ -19,6 +19,7 @@ export async function POST(request: NextRequest) {
       text?: string;
       consentContact?: boolean;
       consentPromo?: boolean;
+      language?: string;
     };
     const data = await quickCompareService.turn({ sessionToken: token, ...body });
     return compassGatewaySuccess(data);

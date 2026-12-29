@@ -25,18 +25,33 @@ export function displayStructuredAnswer(field: string, value: string): string {
 export function parseMoney(value: string): number | null {
   const cleaned = value.replace(/[₹,\s]/g, "").toLowerCase();
   if (!cleaned || cleaned === "unknown" || cleaned === "skip" || cleaned === "notsure") return null;
-  const lakh = cleaned.match(/^(\d+(?:\.\d+)?)l(akh)?$/);
+  const crore = cleaned.match(/^(\d+(?:\.\d+)?)(crores?|cr|करोड़)$/);
+  if (crore) return Math.round(Number(crore[1]) * 10000000);
+  const lakh = cleaned.match(/^(\d+(?:\.\d+)?)(lakhs?|lacs?|l|लाख)$/);
   if (lakh) return Math.round(Number(lakh[1]) * 100000);
   const numeric = Number(cleaned);
   return Number.isFinite(numeric) && numeric >= 0 ? numeric : null;
 }
 
+function parseSpokenAmountToken(text: string): number | null {
+  const spoken =
+    text.match(/(\d+(?:\.\d+)?)\s*(crores?|cr|करोड़|lakhs?|lacs?|लाख|l)\b/i) ??
+    text.match(/(\d+(?:\.\d+)?)\s*(करोड़|लाख)/);
+  if (spoken) return parseMoney(`${spoken[1]}${spoken[2]}`);
+  const numeric = text.match(/(\d[\d,]*(?:\.\d+)?)/);
+  return numeric ? parseMoney(numeric[1]) : null;
+}
+
 export function extractNaturalFacts(text: string): Partial<QuickCompareProfile> {
   const next: Partial<QuickCompareProfile> = {};
-  const income = text.match(/(?:income|salary|earn(?:ing)?)\D{0,12}(\d[\d,]*)/i);
-  const emi = text.match(/(?:emi)\D{0,12}(\d[\d,]*)/i);
+  const income = text.match(/(?:income|salary|earn(?:ing)?|सैलरी|वेतन|आय)\D{0,16}([₹\d,.\s]+(?:crores?|cr|करोड़|lakhs?|lacs?|l|लाख)?)/i);
+  const emi = text.match(/(?:emi|किस्त)\D{0,16}([₹\d,.\s]+(?:crores?|cr|करोड़|lakhs?|lacs?|l|लाख)?)/i);
+  const funding = text.match(/(?:loan(?:\s+amount)?|need|chahiye|requirement|funding)\D{0,16}([₹\d,.\s]+(?:crores?|cr|करोड़|lakhs?|lacs?|l|लाख)?)/i);
   const roi = text.match(/(\d+(?:\.\d+)?)\s*%/);
-  if (income) next.monthlyIncome = parseMoney(income[1]);
+  const incomeValue = income ? parseSpokenAmountToken(income[1]) : null;
+  const fundingValue = funding ? parseSpokenAmountToken(funding[1]) : null;
+  if (incomeValue != null) next.monthlyIncome = incomeValue;
+  if (fundingValue != null) next.additionalFunding = fundingValue;
   if (/self[-\s]?employed|business/i.test(text)) next.employmentType = "self-employed";
   if (/salaried|salary/i.test(text) && !next.employmentType) next.employmentType = "salaried";
   if (/home\s*loan\s*balance\s*transfer|balance\s*transfer/i.test(text)) {
@@ -50,12 +65,14 @@ export function extractNaturalFacts(text: string): Partial<QuickCompareProfile> 
   } else if (/home\s*loan|buy(?:ing)?\s+(?:a\s+)?(?:home|house|flat)/i.test(text)) {
     next.requestedLaunchProduct = "HOME_LOAN";
   }
-  if (emi || roi) {
+  const emiValue = emi ? parseSpokenAmountToken(emi[1]) : null;
+  const roiValue = roi ? Number(roi[1]) : null;
+  if (emiValue != null || (roiValue != null && Number.isFinite(roiValue))) {
     next.loans = [
       {
         lender: null,
-        monthlyEmi: emi ? parseMoney(emi[1]) : null,
-        roiPercent: roi ? Number(roi[1]) : null,
+        monthlyEmi: emiValue,
+        roiPercent: roiValue != null && Number.isFinite(roiValue) ? roiValue : null,
         outstanding: null,
         remainingTenureMonths: null,
       },
@@ -418,4 +435,13 @@ function emptyLoan() {
 
 export function welcomeProfile(): QuickCompareProfile {
   return emptyQuickCompareProfile();
+}
+
+export function welcomeUniversalProfile(language: QuickCompareProfile["language"] = "en"): QuickCompareProfile {
+  return {
+    ...emptyQuickCompareProfile(),
+    entryMode: "universal",
+    language,
+    nextStep: "open",
+  };
 }

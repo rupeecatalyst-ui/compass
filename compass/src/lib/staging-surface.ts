@@ -5,6 +5,7 @@
 const STAGING_HOSTS = new Set([
   "staging-catalyst-one.rupeecatalyst.com",
   "staging-compass.rupeecatalyst.com",
+  "staging-sarthi.rupeecatalyst.com",
 ]);
 
 export function normalizeHostname(hostname: string | null | undefined): string {

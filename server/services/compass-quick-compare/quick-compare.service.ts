@@ -20,7 +20,22 @@ import {
   normalizeQuickCompareProfile,
   promptForStep,
   welcomeProfile,
+  welcomeUniversalProfile,
 } from "@/lib/compass-quick-compare/conversation";
+import {
+  amountConfirmPrompt,
+  continueJourneyCopy,
+  detectSarthiLanguageSwitch,
+  evaluateUniversalSarathiGate,
+  findUnconfirmedAmount,
+  isAmountConfirmation,
+  languageSwitchedCopy,
+  mapSarthiStarter,
+  normalizeSarthiLanguage,
+  outageCopy,
+  universalFallbackReply,
+  universalOpening,
+} from "@/lib/compass-quick-compare/universal";
 import { buildQuickCompareReport, type PublishedRateHint } from "@/lib/compass-quick-compare/finance";
 import { completeQuickCompareTurn, sanitizeQuickComparePrompt } from "@/lib/compass-quick-compare/openai";
 import {
@@ -63,6 +78,43 @@ function asUsage(value: Prisma.JsonValue): QuickCompareUsage {
 function bankerAvailable(organizationId: string): boolean {
   const until = bankerAvailability.get(organizationId) ?? 0;
   return until > Date.now();
+}
+
+function sanitizeReferralRef(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const next = value.trim();
+  return /^[A-Za-z0-9_-]{8,64}$/.test(next) ? next : null;
+}
+
+function applyConfirmedAmount(profile: QuickCompareProfile, pending: NonNullable<QuickCompareProfile["pendingAmount"]>): QuickCompareProfile {
+  const next = { ...profile, loans: [...profile.loans], pendingAmount: null };
+  if (pending.field === "monthlyIncome") next.monthlyIncome = pending.value;
+  if (pending.field === "additionalFunding") next.additionalFunding = pending.value;
+  if (pending.field === "monthlyEmi") {
+    next.hasExistingLoans = true;
+    next.loans = [
+      {
+        lender: next.loans[0]?.lender ?? null,
+        monthlyEmi: pending.value,
+        roiPercent: next.loans[0]?.roiPercent ?? null,
+        outstanding: next.loans[0]?.outstanding ?? null,
+        remainingTenureMonths: next.loans[0]?.remainingTenureMonths ?? null,
+      },
+    ];
+  }
+  if (pending.field === "outstanding") {
+    next.hasExistingLoans = true;
+    next.loans = [
+      {
+        lender: next.loans[0]?.lender ?? null,
+        monthlyEmi: next.loans[0]?.monthlyEmi ?? null,
+        roiPercent: next.loans[0]?.roiPercent ?? null,
+        outstanding: pending.value,
+        remainingTenureMonths: next.loans[0]?.remainingTenureMonths ?? null,
+      },
+    ];
+  }
+  return next;
 }
 
 function dailyBudgetInr(): number {
@@ -166,7 +218,10 @@ async function toDto(sessionId: string, sessionToken: string): Promise<QuickComp
       body: row.body,
       createdAt: row.createdAt.toISOString(),
     })),
-    control: session.conversationStatus === "human" ? { kind: "none" } : nextControl(profile),
+    control:
+      session.conversationStatus === "human" || profile.entryMode === "universal"
+        ? { kind: "none" }
+        : nextControl(profile),
     report: (session.reportJson as QuickCompareReport | null) ?? null,
     usage: asUsage(session.usageJson),
     disclosure: QUICK_COMPARE_DISCLOSURE,
@@ -215,11 +270,198 @@ async function reconcileContact(organizationId: string, profile: QuickComparePro
   return created.id;
 }
 
+async function turnUniversal(input: {
+  session: { id: string; organizationId: string; contactId: string | null; linkedOpportunityId: string | null };
+  sessionToken: string;
+  profile: QuickCompareProfile;
+  usage: QuickCompareUsage;
+  text: string;
+  language?: string;
+}) {
+  let profile = { ...input.profile, loans: [...input.profile.loans], cards: [...input.profile.cards] };
+  let usage = input.usage;
+  const previousProduct = profile.requestedLaunchProduct;
+  if (input.language) profile.language = normalizeSarthiLanguage(input.language);
+  const language = normalizeSarthiLanguage(profile.language);
+  const rawCustomer = input.text.trim();
+  const customerText = sanitizeQuickComparePrompt(rawCustomer);
+  if (customerText) await appendMessage(input.session.id, "customer", customerText);
+  const messageCount = await prisma.quickCompareMessage.count({ where: { sessionId: input.session.id } });
+  if (messageCount > QUICK_COMPARE_LIMITS.maxTurns * 2) {
+    throw new Error("TURN_LIMIT");
+  }
+
+  const switched = detectSarthiLanguageSwitch(customerText);
+  if (switched) {
+    profile.language = switched;
+    await appendMessage(input.session.id, "saarathi", languageSwitchedCopy(switched));
+  } else if (profile.pendingAmount && isAmountConfirmation(customerText) === "yes") {
+    profile = applyConfirmedAmount(profile, profile.pendingAmount);
+    await appendMessage(
+      input.session.id,
+      "saarathi",
+      language === "hi"
+        ? "राशि की पुष्टि हो गई है।"
+        : language === "hinglish"
+          ? "Amount confirm ho gaya hai."
+          : "The amount is confirmed.",
+    );
+    if (profile.requestedLaunchProduct) {
+      const hrefKey = Object.entries({
+        HOME_LOAN: "home-loan",
+        HOME_LOAN_BT: "home-loan-balance-transfer",
+        PERSONAL_LOAN: "personal-loan",
+        LAP: "loan-against-property",
+        BUSINESS_LOAN_UNSECURED: "business-loan",
+      }).find(([code]) => code === profile.requestedLaunchProduct)?.[1];
+      if (hrefKey) {
+        const label = QUICK_COMPARE_PRODUCT_LABELS[hrefKey as keyof typeof QUICK_COMPARE_PRODUCT_LABELS];
+        if (label) await appendMessage(input.session.id, "saarathi", continueJourneyCopy(language, label));
+      }
+    }
+  } else if (profile.pendingAmount && isAmountConfirmation(customerText) === "no") {
+    profile.pendingAmount = null;
+    await appendMessage(
+      input.session.id,
+      "saarathi",
+      language === "hi"
+        ? "कृपया सही राशि फिर से बताएँ।"
+        : language === "hinglish"
+          ? "Please sahi amount dobara batayein."
+          : "Please share the correct amount.",
+    );
+  } else {
+    const gate = evaluateUniversalSarathiGate(customerText);
+    if (gate.action === "refuse" || gate.action === "clarify_launch" || gate.action === "clarify_ambiguous") {
+      await appendMessage(input.session.id, "saarathi", gate.facingText ?? "");
+    } else {
+      const pending = findUnconfirmedAmount(customerText);
+      if (pending) {
+        const previousIncome = profile.monthlyIncome;
+        const previousFunding = profile.additionalFunding;
+        const previousLoans = profile.loans;
+        profile = applyExtractedFacts(profile, extractNaturalFacts(customerText));
+        if (pending.field === "monthlyIncome") profile.monthlyIncome = previousIncome;
+        if (pending.field === "additionalFunding") profile.additionalFunding = previousFunding;
+        if (pending.field === "monthlyEmi" || pending.field === "outstanding") profile.loans = previousLoans;
+        profile.pendingAmount = pending;
+        await appendMessage(input.session.id, "saarathi", amountConfirmPrompt(pending, language));
+      } else {
+        const starter = mapSarthiStarter(customerText);
+        if (starter?.objective) profile.objective = starter.objective;
+        if (starter?.requestedLaunchProduct) profile.requestedLaunchProduct = starter.requestedLaunchProduct;
+        profile = applyExtractedFacts(profile, extractNaturalFacts(customerText));
+        if (gate.facingText && gate.action === "greeting") {
+          await appendMessage(input.session.id, "saarathi", gate.facingText);
+        } else {
+          const spendToday = await organizationSpendToday(input.session.organizationId);
+          let replied = false;
+          if (
+            usage.openaiCalls < 8 &&
+            usage.promptTokens + usage.completionTokens < QUICK_COMPARE_LIMITS.maxSessionTokens &&
+            spendToday < dailyBudgetInr()
+          ) {
+            try {
+              const llm = await completeQuickCompareTurn({
+                purpose: "dialogue",
+                prompt: `Language: ${language}. Known confirmed profile: ${JSON.stringify({
+                  objective: profile.objective,
+                  employmentType: profile.employmentType,
+                  monthlyIncome: profile.monthlyIncome,
+                  additionalFunding: profile.additionalFunding,
+                  requestedLaunchProduct: profile.requestedLaunchProduct,
+                  loans: profile.loans,
+                })}. Customer said: ${customerText}. Reply in the customer's language. Do not invent rates, eligibility, sanction amounts, processing times, or document requirements. Do not ask for information already confirmed.`,
+              });
+              usage = {
+                ...usage,
+                provider: llm.usage.provider,
+                promptTokens: usage.promptTokens + llm.usage.promptTokens,
+                completionTokens: usage.completionTokens + llm.usage.completionTokens,
+                reasoningTokens: (usage.reasoningTokens ?? 0) + (llm.usage.reasoningTokens ?? 0),
+                dialoguePromptTokens: (usage.dialoguePromptTokens ?? 0) + llm.usage.promptTokens,
+                dialogueCompletionTokens: (usage.dialogueCompletionTokens ?? 0) + llm.usage.completionTokens,
+                estimatedCostInr: usage.estimatedCostInr + llm.usage.estimatedCostInr,
+                openaiCalls: usage.openaiCalls + (llm.usage.liveOpenAi ? 1 : 0),
+                liveOpenAi: llm.usage.liveOpenAi,
+              };
+              if (llm.usage.liveOpenAi) {
+                const publishedRates = await loadPublishedRates(input.session.organizationId);
+                const authorised = publishedRates
+                  .map((row) => row.minRoiPercent)
+                  .filter((rate): rate is number => typeof rate === "number");
+                const validated = validateCustomerSarathiFacingText(llm.text, authorised);
+                await appendMessage(input.session.id, "saarathi", validated.facingText);
+                replied = true;
+              }
+            } catch {
+              await appendMessage(input.session.id, "system", outageCopy(language));
+            }
+          }
+          if (!replied) {
+            await appendMessage(
+              input.session.id,
+              "saarathi",
+              universalFallbackReply({ language, profile, customerText }),
+            );
+          }
+        }
+      }
+    }
+  }
+
+  let contactId = input.session.contactId;
+  if (profile.fullName && profile.mobile) {
+    contactId = await reconcileContact(input.session.organizationId, profile);
+  }
+
+  if (
+    profile.requestedLaunchProduct &&
+    profile.requestedLaunchProduct !== previousProduct &&
+    !profile.pendingAmount
+  ) {
+    const hrefKey = Object.entries({
+      HOME_LOAN: "home-loan",
+      HOME_LOAN_BT: "home-loan-balance-transfer",
+      PERSONAL_LOAN: "personal-loan",
+      LAP: "loan-against-property",
+      BUSINESS_LOAN_UNSECURED: "business-loan",
+    }).find(([code]) => code === profile.requestedLaunchProduct)?.[1];
+    if (hrefKey) {
+      const label = QUICK_COMPARE_PRODUCT_LABELS[hrefKey as keyof typeof QUICK_COMPARE_PRODUCT_LABELS];
+      if (label) await appendMessage(input.session.id, "saarathi", continueJourneyCopy(language, label));
+    }
+  }
+
+  await prisma.quickCompareSession.update({
+    where: { id: input.session.id },
+    data: {
+      contactId,
+      status: contactId ? "soft_lead" : "anonymous",
+      objective: profile.objective,
+      employmentType: profile.employmentType,
+      profileJson: profile as unknown as Prisma.InputJsonValue,
+      usageJson: usage as unknown as Prisma.InputJsonValue,
+      lastInteractionAt: new Date(),
+      conversationStatus: "active",
+    },
+  });
+  return toDto(input.session.id, input.sessionToken);
+}
+
 export const quickCompareService = {
-  async start(input: { attribution?: Record<string, string | undefined> }) {
+  async start(input: {
+    attribution?: Record<string, string | undefined>;
+    entry?: string;
+    language?: string;
+    referralRef?: string;
+  }) {
     const organizationId = await resolveCompassGatewayOrganizationId();
     const sessionToken = randomBytes(24).toString("hex");
-    const profile = welcomeProfile();
+    const universal = input.entry === "universal";
+    const language = normalizeSarthiLanguage(input.language);
+    const profile = universal ? welcomeUniversalProfile(language) : welcomeProfile();
+    const referralRef = sanitizeReferralRef(input.referralRef ?? input.attribution?.referralRef ?? input.attribution?.ref);
     const session = await prisma.quickCompareSession.create({
       data: {
         organizationId,
@@ -228,18 +470,23 @@ export const quickCompareService = {
         attributionJson: {
           ...(typeof input.attribution?.source === "string" && input.attribution.source.trim()
             ? { source: input.attribution.source.trim().slice(0, 80) }
-            : { source: "compass-quick-compare" }),
+            : { source: universal ? "compass-sarthi" : "compass-quick-compare" }),
           ...toQuickCompareAttributionJson(sanitizeDigitalAttribution(input.attribution ?? {})),
+          ...(referralRef ? { referralRef } : {}),
         } as Prisma.InputJsonValue,
         usageJson: emptyQuickCompareUsage() as unknown as Prisma.InputJsonValue,
       },
     });
-    await appendMessage(
-      session.id,
-      "saarathi",
-      "Welcome to Loan Fitness Check. I am Sarthi, your loan specialist. I will ask one question at a time and will not invent missing figures.",
-    );
-    await appendMessage(session.id, "saarathi", promptForStep(profile));
+    if (universal) {
+      await appendMessage(session.id, "saarathi", universalOpening(language));
+    } else {
+      await appendMessage(
+        session.id,
+        "saarathi",
+        "Welcome to Loan Fitness Check. I am Sarthi, your loan specialist. I will ask one question at a time and will not invent missing figures.",
+      );
+      await appendMessage(session.id, "saarathi", promptForStep(profile));
+    }
     return toDto(session.id, sessionToken);
   },
 
@@ -295,6 +542,7 @@ export const quickCompareService = {
     text?: string;
     consentContact?: boolean;
     consentPromo?: boolean;
+    language?: string;
   }) {
     const session = await findSessionByToken(input.sessionToken);
     if (session.conversationStatus === "human") {
@@ -308,6 +556,16 @@ export const quickCompareService = {
 
     let profile = asProfile(session.profileJson);
     let usage = asUsage(session.usageJson);
+    if (profile.entryMode === "universal") {
+      return turnUniversal({
+        session,
+        sessionToken: input.sessionToken,
+        profile,
+        usage,
+        text: input.text ?? input.value ?? "",
+        language: input.language,
+      });
+    }
     const rawCustomer = (input.value ?? input.text ?? "").trim();
     const customerText = sanitizeQuickComparePrompt(
       input.field ? displayStructuredAnswer(input.field, rawCustomer) : rawCustomer,
@@ -655,6 +913,7 @@ export const quickCompareService = {
     if ((await journeyPublicationState(session.organizationId, definition.enterpriseProductCode)) !== "effective") {
       throw new Error("PRODUCT_JOURNEY_UNAVAILABLE");
     }
+    const profile = asProfile(session.profileJson);
     await appendMessage(
       session.id,
       "system",
@@ -662,10 +921,28 @@ export const quickCompareService = {
     );
     await prisma.quickCompareSession.update({
       where: { id: session.id },
-      data: { lastInteractionAt: new Date() },
+      data: {
+        lastInteractionAt: new Date(),
+        profileJson: {
+          ...profile,
+          requestedLaunchProduct: definition.enterpriseProductCode,
+        } as unknown as Prisma.InputJsonValue,
+      },
     });
     auditQuickCompare("quick_compare_handoff", session.id);
-    return { href, productCode, label };
+    return {
+      href,
+      productCode,
+      label,
+      confirmed: {
+        fullName: profile.fullName,
+        employmentType: profile.employmentType,
+        monthlyIncome: profile.monthlyIncome,
+        additionalFunding: profile.additionalFunding,
+        monthlyEmi: profile.loans[0]?.monthlyEmi ?? null,
+        outstanding: profile.loans[0]?.outstanding ?? null,
+      },
+    };
   },
 
   async redactSession(sessionId: string, organizationId: string) {

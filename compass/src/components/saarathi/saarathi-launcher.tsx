@@ -6,7 +6,7 @@ import { SaarathiLink } from "@/components/saarathi/saarathi-link";
 import { SaarathiPortrait } from "@/components/saarathi/saarathi-portrait";
 import { SAARATHI_BRAND } from "@/config/saarathi-entry";
 
-const HIDDEN_PREFIXES = ["/quick-compare", "/apply", "/document-upload"];
+const HIDDEN_PREFIXES = ["/quick-compare", "/apply", "/document-upload", "/sarthi"];
 
 export function SaarathiLauncher() {
   const pathname = usePathname() || "/";

@@ -10,7 +10,9 @@ import { SaarathiLauncher } from "@/components/saarathi/saarathi-launcher";
 
 export function ConversationSiteChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || "";
-  const conversation = pathname.startsWith("/quick-compare") || pathname.startsWith("/apply");
+  const conversation =
+    pathname.startsWith("/quick-compare") || pathname.startsWith("/apply") || pathname.startsWith("/sarthi");
+  const sarthi = pathname.startsWith("/sarthi");
   const [viewportHeight, setViewportHeight] = useState<number | null>(null);
 
   useEffect(() => {
@@ -67,7 +69,7 @@ export function ConversationSiteChrome({ children }: { children: React.ReactNode
     >
       <PwaShell />
       <SkipToContent />
-      <SiteHeader />
+      {sarthi ? null : <SiteHeader />}
       <main id="main-content" className="flex min-h-0 flex-1 flex-col overflow-hidden" tabIndex={-1}>
         {children}
       </main>

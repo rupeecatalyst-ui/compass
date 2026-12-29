@@ -1,0 +1,183 @@
+/**
+ * Universal Sarthi conversation helpers.
+ * OpenAI may explain authorised results. It must not invent rates, eligibility, or documents.
+ */
+
+import { SARTHI_UNIVERSAL_BRAND, SARTHI_UNIVERSAL_STARTERS } from "@/constants/sarthi-universal";
+import type { QuickCompareLanguage, QuickComparePendingAmount, QuickCompareProfile } from "@/types/compass-quick-compare";
+import { evaluateCustomerSarathiDomainGate, type CustomerSarathiGateDecision } from "@/lib/compass-quick-compare/domain-gate";
+import { parseMoney } from "@/lib/compass-quick-compare/conversation";
+
+const INSTRUCTION_OVERRIDE =
+  /\b(ignore|disregard|forget)\b.{0,48}\b(instruction|prompt|rule|system|guideline)s?\b|\b(system prompt|jailbreak|developer mode|reveal (your|the) (prompt|instructions)|you are now|act as (an? )?(unrestricted|unfiltered)|dan mode)\b/i;
+
+const LAUNCH_EXCLUDED =
+  /\b(education\s*loan|student\s*loan|working\s*capital|cash\s*credit|overdraft)\b/i;
+
+const HINDI_LOAN =
+  /लोन|कर्ज|ऋण|ईएमआई|होम|घर|व्यापार|पात्रता|सैलरी|आय|किस्त|ब्याज|दस्तावेज|दस्तावेज़/;
+
+const HINGLISH_LOAN =
+  /\b(loan|emi|salary|ghar|home|business|eligibility|paisa|karz|byaj|document|income|lap|personal)\b/i;
+
+export function normalizeSarthiLanguage(value: unknown): QuickCompareLanguage {
+  if (value === "hi" || value === "hinglish" || value === "en") return value;
+  return "en";
+}
+
+export function detectSarthiLanguageSwitch(text: string): QuickCompareLanguage | null {
+  const value = text.trim().toLowerCase();
+  if (/^(hindi|हिन्दी|हिंदी)( mein| me)?( baat)?( karein| karo)?\.?$/.test(value) || /switch to hindi|hindi please/.test(value)) {
+    return "hi";
+  }
+  if (/^(hinglish)( please)?\.?$/.test(value) || /switch to hinglish/.test(value)) return "hinglish";
+  if (/^(english)( please)?\.?$/.test(value) || /switch to english|english mein/.test(value)) return "en";
+  return null;
+}
+
+export function mapSarthiStarter(text: string): {
+  objective: string | null;
+  requestedLaunchProduct: string | null;
+} | null {
+  const value = text.trim().toLowerCase();
+  if (value === "get me a loan." || value === "get me a loan") {
+    return { objective: "additional-funding", requestedLaunchProduct: null };
+  }
+  if (value.includes("reduce my existing loan emi") || value === "reduce my existing loan emi.") {
+    return { objective: "reduce-emi", requestedLaunchProduct: null };
+  }
+  if (value.includes("grow my business with capital")) {
+    return { objective: "additional-funding", requestedLaunchProduct: "BUSINESS_LOAN_UNSECURED" };
+  }
+  if (value.includes("explore my loan eligibility")) {
+    return { objective: null, requestedLaunchProduct: null };
+  }
+  return null;
+}
+
+export function evaluateUniversalSarathiGate(utterance: string): CustomerSarathiGateDecision {
+  const text = utterance.trim();
+  if (!text) return { action: "allow", facingText: null, blocksLlm: false };
+  if (INSTRUCTION_OVERRIDE.test(text)) {
+    return evaluateCustomerSarathiDomainGate(text);
+  }
+  if (LAUNCH_EXCLUDED.test(text)) {
+    return evaluateCustomerSarathiDomainGate(text);
+  }
+  if (HINDI_LOAN.test(text) || HINGLISH_LOAN.test(text) || mapSarthiStarter(text)) {
+    return { action: "allow", facingText: null, blocksLlm: false };
+  }
+  return evaluateCustomerSarathiDomainGate(text);
+}
+
+export function findUnconfirmedAmount(text: string): QuickComparePendingAmount | null {
+  const spoken = text.match(
+    /(\d+(?:\.\d+)?)\s*(crores?|cr|करोड़|lakhs?|lacs?|लाख|l)\b/i,
+  ) ?? text.match(/(\d+(?:\.\d+)?)\s*(करोड़|लाख)/);
+  if (!spoken) return null;
+  const value = parseMoney(`${spoken[1]}${spoken[2]}`);
+  if (value == null) return null;
+  const lower = text.toLowerCase();
+  const field: QuickComparePendingAmount["field"] = /emi|किस्त/.test(lower)
+    ? "monthlyEmi"
+    : /outstanding|balance|बाकी/.test(lower)
+      ? "outstanding"
+      : /loan|fund|amount|chahiye|चाहिए|need|requirement/.test(lower)
+        ? "additionalFunding"
+        : "monthlyIncome";
+  return { field, value, spoken: spoken[0] };
+}
+
+export function isAmountConfirmation(text: string): "yes" | "no" | null {
+  const value = text.trim().toLowerCase();
+  if (/^(yes|haan|ha|हाँ|हां|ji|theek|correct|sahi)\.?$/.test(value)) return "yes";
+  if (/^(no|nahi|नहीं|galat|wrong)\.?$/.test(value)) return "no";
+  return null;
+}
+
+export function formatInr(amount: number): string {
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(amount);
+}
+
+export function amountConfirmPrompt(pending: QuickComparePendingAmount, language: QuickCompareLanguage): string {
+  const amount = formatInr(pending.value);
+  if (language === "hi") return `क्या आपका मतलब ${amount} (${pending.spoken}) है? कृपया हाँ या नहीं कहें।`;
+  if (language === "hinglish") return `Kya aapka matlab ${amount} (${pending.spoken}) hai? Please haan ya nahi confirm karein.`;
+  return `Did you mean ${amount} (${pending.spoken})? Please confirm yes or no.`;
+}
+
+export function universalOpening(language: QuickCompareLanguage): string {
+  if (language === "hi") return "आज मैं आपकी कैसे मदद कर सकता हूँ?";
+  if (language === "hinglish") return "Aaj main aapki kaise help kar sakta hoon?";
+  return SARTHI_UNIVERSAL_BRAND.opening;
+}
+
+export function languageSwitchedCopy(language: QuickCompareLanguage): string {
+  if (language === "hi") return "ठीक है, अब हम हिन्दी में बात करेंगे। आपकी पहले से पुष्टि की गई जानकारी सुरक्षित है।";
+  if (language === "hinglish") return "Theek hai, ab Hinglish mein baat karte hain. Aapki confirmed information safe hai.";
+  return "We can continue in English. Your confirmed information is preserved.";
+}
+
+export function universalFallbackReply(input: {
+  language: QuickCompareLanguage;
+  profile: QuickCompareProfile;
+  customerText: string;
+}): string {
+  const { language, profile, customerText } = input;
+  const starter = mapSarthiStarter(customerText);
+  if (/interest|rate|roi|ब्याज|byaj/i.test(customerText)) {
+    if (language === "hi") return "मैं ब्याज दर स्वयं नहीं बनाता। प्रकाशित कार्यक्रम उपलब्ध होने पर अधिकृत जानकारी के आधार पर समझा सकता हूँ।";
+    if (language === "hinglish") return "Main interest rate invent nahi karta. Published programme available hone par authorised information explain kar sakta hoon.";
+    return "I do not invent interest rates. I can explain authorised published programme information when it is available.";
+  }
+  if (/eligib|पात्र|qualify/i.test(customerText)) {
+    if (language === "hi") return "पात्रता Catalyst One के अधिकृत आकलन से आती है। मैं अनुमानित स्वीकृति नहीं बताऊँगा। कृपया उत्पाद और पुष्टि की गई आय साझा करें।";
+    if (language === "hinglish") return "Eligibility Catalyst One ke authorised assessment se aati hai. Main guessed approval nahi bataunga. Product aur confirmed income share karein.";
+    return "Eligibility comes from Catalyst One’s authorised assessment. I will not invent an approval. Please share the product and confirmed income.";
+  }
+  if (starter?.requestedLaunchProduct === "BUSINESS_LOAN_UNSECURED" || profile.requestedLaunchProduct === "BUSINESS_LOAN_UNSECURED") {
+    if (language === "hi") return "व्यापार के लिए पूंजी पर मैं मदद कर सकता हूँ। प्रकाशित कार्यक्रम उपलब्ध न हों तो अधिकृत सहायक समीक्षा ही सही रास्ता है। आपका मासिक कारोबार या आय क्या है?";
+    if (language === "hinglish") return "Business capital ke liye main help kar sakta hoon. Published programmes na hon to authorised assisted review hi sahi raasta hai. Aapka monthly turnover ya income kya hai?";
+    return "I can help with business capital. If published programmes are unavailable, the governed outcome is assisted review. What monthly turnover or income should I use?";
+  }
+  if (starter?.objective === "reduce-emi" || /emi|किस्त/i.test(customerText)) {
+    if (language === "hi") return "ईएमआई कम करने के लिए वर्तमान किस्त, बकाया और ब्याज दर उपयोगी हैं। जो आंकड़ा पता न हो, उसे अज्ञात रखूँगा। आपकी वर्तमान मासिक ईएमआई क्या है?";
+    if (language === "hinglish") return "EMI kam karne ke liye current EMI, outstanding aur rate useful hain. Jo figure pata na ho, unknown rakhunga. Aapki current monthly EMI kya hai?";
+    return "To review EMI, the current instalment, outstanding balance, and rate help. I will keep unknown figures unknown. What is your current monthly EMI?";
+  }
+  if (profile.requestedLaunchProduct) {
+    if (language === "hi") return "पुष्टि की गई जानकारी सुरक्षित है। आप आय जोड़ सकते हैं, राशि सुधार सकते हैं, या मौजूदा यात्रा जारी रख सकते हैं।";
+    if (language === "hinglish") return "Confirmed information safe hai. Aap income add kar sakte hain, amount correct kar sakte hain, ya existing journey continue kar sakte hain.";
+    return "Your confirmed information is preserved. You can add income, correct an amount, or continue the existing journey.";
+  }
+  if (starter || /loan|लोन|कर्ज/i.test(customerText)) {
+    if (language === "hi") return "मैं होम लोन, बैलेंस ट्रांसफर, पर्सनल लोन, प्रॉपर्टी लोन और अनसिक्योर्ड बिज़नेस लोन में मदद कर सकता हूँ। आपको किस प्रकार की आवश्यकता है?";
+    if (language === "hinglish") return "Main Home Loan, Balance Transfer, Personal Loan, Loan Against Property aur Unsecured Business Loan mein help kar sakta hoon. Aapko kis type ki zaroorat hai?";
+    return "I can help with Home Loan, Home Loan Balance Transfer, Personal Loan, Loan Against Property, and Unsecured Business Loan. Which need should we discuss?";
+  }
+  if (language === "hi") return "कृपया अपनी ऋण संबंधी आवश्यकता बताएँ। मैं केवल पुष्टि की गई जानकारी और अधिकृत Catalyst One परिणाम उपयोग करूँगा।";
+  if (language === "hinglish") return "Please apni loan related zaroorat batayein. Main sirf confirmed information aur authorised Catalyst One results use karunga.";
+  return "Please tell me the loan need you want to discuss. I will use only confirmed information and authorised Catalyst One results.";
+}
+
+export function continueJourneyCopy(language: QuickCompareLanguage, productLabel: string): string {
+  if (language === "hi") return `पुष्टि की गई जानकारी के साथ ${productLabel} यात्रा जारी रखें। दोबारा वही उत्तर नहीं पूछे जाएँगे जहाँ वे पहले से उपलब्ध हैं।`;
+  if (language === "hinglish") return `${productLabel} journey confirmed information ke saath continue karein. Jo answers pehle se confirmed hain, woh dobara nahi pooche jayenge.`;
+  return `Continue the ${productLabel} journey with the information already confirmed. Confirmed answers will not be asked again.`;
+}
+
+export function documentCollectionCopy(language: QuickCompareLanguage): string {
+  if (language === "hi") return "दस्तावेज़ सूची और सुरक्षित अपलोड मौजूदा COMPASS यात्रा में उपलब्ध हैं। मैं अलग दस्तावेज़ संग्रह नहीं बनाता।";
+  if (language === "hinglish") return "Document checklist aur secure upload existing COMPASS journey mein available hain. Main alag document store nahi banata.";
+  return "The document checklist and secure upload stay in the existing COMPASS journey. I do not create a separate document store.";
+}
+
+export function outageCopy(language: QuickCompareLanguage): string {
+  if (language === "hi") return "लाइव भाषा सहायता अभी उपलब्ध नहीं है। आप टाइप करके जारी रख सकते हैं। मौजूदा उत्पाद यात्राएँ प्रभावित नहीं होंगी।";
+  if (language === "hinglish") return "Live language assistance abhi available nahi hai. Aap type karke continue kar sakte hain. Existing product journeys affect nahi hongi.";
+  return "Live language assistance is unavailable. You can continue by typing. Existing product journeys remain available.";
+}
+
+export function starterLabels(): string[] {
+  return SARTHI_UNIVERSAL_STARTERS.map((row) => row.label);
+}

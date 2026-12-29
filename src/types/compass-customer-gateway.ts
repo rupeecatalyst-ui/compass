@@ -131,6 +131,8 @@ export type CompassJourneyStartRequest = {
   fbclid?: string;
   landingPath?: string;
   entryPath?: string;
+  sarthiSessionToken?: string;
+  referralRef?: string;
 };
 
 export type CompassJourneyStartResponse = {

@@ -960,6 +960,49 @@ export const compassJourneyService = {
           data: { linkedOpportunityId: row.id },
         });
       }
+      const sarthiToken = input.sarthiSessionToken?.trim();
+      if (sarthiToken) {
+        const hashed = createHash("sha256").update(sarthiToken).digest("hex");
+        const sarthiSession = await prisma.quickCompareSession.findUnique({
+          where: { publicTokenHash: hashed },
+        });
+        if (
+          sarthiSession &&
+          sarthiSession.organizationId === organizationIdForJourney &&
+          sarthiSession.status !== "redacted" &&
+          (!sarthiSession.linkedOpportunityId || sarthiSession.linkedOpportunityId === row.id) &&
+          (!sarthiSession.contactId || sarthiSession.contactId === contact.id)
+        ) {
+          await prisma.quickCompareSession.update({
+            where: { id: sarthiSession.id },
+            data: { linkedOpportunityId: row.id, contactId: contact.id },
+          });
+          const attribution =
+            sarthiSession.attributionJson &&
+            typeof sarthiSession.attributionJson === "object" &&
+            !Array.isArray(sarthiSession.attributionJson)
+              ? (sarthiSession.attributionJson as Record<string, unknown>)
+              : {};
+          const referralRef =
+            typeof attribution.referralRef === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(attribution.referralRef)
+              ? attribution.referralRef
+              : input.referralRef && /^[A-Za-z0-9_-]{8,64}$/.test(input.referralRef)
+                ? input.referralRef
+                : null;
+          if (referralRef) {
+            const current =
+              row.snapshot && typeof row.snapshot === "object" && !Array.isArray(row.snapshot)
+                ? (row.snapshot as Record<string, unknown>)
+                : {};
+            if (typeof current.referralRef !== "string") {
+              await enterpriseOpportunityRepository.updateOpportunity(organizationId, row.id, {
+                snapshot: { ...current, referralRef } as typeof row.snapshot,
+                updatedBy: "compass-customer-gateway",
+              });
+            }
+          }
+        }
+      }
     } catch {
       /* Linking a Saarathi session must not block COMPASS journey start. */
     }

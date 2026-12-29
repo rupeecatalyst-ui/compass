@@ -28,6 +28,12 @@ function governedJourneyStartBody(raw: unknown): Record<string, unknown> {
     ...(typeof body.fbclid === "string" && body.fbclid.trim() ? { fbclid: body.fbclid.trim() } : {}),
     ...(typeof body.landingPath === "string" && body.landingPath.trim() ? { landingPath: body.landingPath.trim() } : {}),
     ...(typeof body.entryPath === "string" && body.entryPath.trim() ? { entryPath: body.entryPath.trim() } : {}),
+    ...(typeof body.sarthiSessionToken === "string" && body.sarthiSessionToken.trim()
+      ? { sarthiSessionToken: body.sarthiSessionToken.trim() }
+      : {}),
+    ...(typeof body.referralRef === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(body.referralRef.trim())
+      ? { referralRef: body.referralRef.trim() }
+      : {}),
   };
 }
 

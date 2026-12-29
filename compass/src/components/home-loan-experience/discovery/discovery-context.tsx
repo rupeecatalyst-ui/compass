@@ -7,7 +7,7 @@ import {
   isCompassCatalogProduct,
   readProductCodeFromPathname,
 } from "@/config/compass-lending-products";
-import { authoritativeRequestedAmountRupees, isDeclarableNumericKey } from "@/lib/declarable-journey-answers";
+import { authoritativeRequestedAmountRupees, isAuthoritativeNumeric, isDeclarableNumericKey } from "@/lib/declarable-journey-answers";
 import {
   assessmentOutcomeFromExistingFields,
   publishedAdvantageIsDisplayable,
@@ -22,6 +22,7 @@ import {
   type LenderPreference,
 } from "@/lib/lender-preferences";
 import { persistDiscoveryAnswers, persistJourneyToken, restoreDiscoveryAnswers, restoreJourneyToken } from "@/lib/discovery-session";
+import { mapSarthiFactsToDiscoveryAnswers, recallSarthiToken } from "@/lib/sarthi-handover";
 import {
   fieldsForConfiguredStage,
   isConfiguredQuestionStage,
@@ -159,6 +160,23 @@ function shouldSkipAnsweredStage(candidate: string, merged: DiscoveryAnswers, mo
   if (candidate === "delayedEmiCount" && merged.repaymentTrack !== "no") return true;
   if (mobileVerified && (candidate === "mobile" || candidate === "otp")) return true;
   if (candidate === "displayName" && (merged.displayName ?? "").trim().length >= 2) return true;
+  if (candidate === "incomeType" && String(merged.incomeType || "").trim()) return true;
+  if (candidate === "loanAmount" && isAuthoritativeNumeric("loanAmount", merged.loanAmount, merged.collectedFacts)) return true;
+  if (
+    candidate === "monthlyIncome" &&
+    isAuthoritativeNumeric("monthlyIncome", merged.monthlyIncome, merged.collectedFacts)
+  ) {
+    return true;
+  }
+  if (candidate === "existingEmi" && isAuthoritativeNumeric("existingEmi", merged.existingEmi, merged.collectedFacts)) {
+    return true;
+  }
+  if (
+    candidate === "outstandingLoanAmount" &&
+    isAuthoritativeNumeric("outstandingLoanAmount", merged.outstandingLoanAmount, merged.collectedFacts)
+  ) {
+    return true;
+  }
   if (
     candidate === "email" &&
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((merged.personalEmail ?? "").trim())
@@ -420,6 +438,53 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
           ? restoreDiscoveryAnswers(window.sessionStorage, resolved)
           : null;
       setAnswers(mergeStoredAnswers(stored));
+      const sarthiToken =
+        typeof window !== "undefined" ? recallSarthiToken(window.sessionStorage) : null;
+      if (sarthiToken) {
+        void fetch("/api/quick-compare/turn", {
+          headers: { Authorization: `Bearer ${sarthiToken}` },
+        })
+          .then((response) => (response.ok ? response.json() : null))
+          .then((session: { profile?: Parameters<typeof mapSarthiFactsToDiscoveryAnswers>[0] } | null) => {
+            if (!session?.profile) return;
+            const mapped = mapSarthiFactsToDiscoveryAnswers(session.profile);
+            setAnswers((prev) => ({
+              ...prev,
+              ...(typeof mapped.loanAmount === "number" ? { loanAmount: mapped.loanAmount } : {}),
+              ...(typeof mapped.monthlyIncome === "number" ? { monthlyIncome: mapped.monthlyIncome } : {}),
+              ...(typeof mapped.existingEmi === "number" ? { existingEmi: mapped.existingEmi } : {}),
+              ...(typeof mapped.outstandingLoanAmount === "number"
+                ? { outstandingLoanAmount: mapped.outstandingLoanAmount }
+                : {}),
+              ...(typeof mapped.incomeType === "string" ? { incomeType: mapped.incomeType } : {}),
+              ...(typeof mapped.displayName === "string" ? { displayName: mapped.displayName } : {}),
+              collectedFacts: {
+                ...prev.collectedFacts,
+                ...(typeof mapped.loanAmount === "number" ? { loanAmount: true as const } : {}),
+                ...(typeof mapped.monthlyIncome === "number" ? { monthlyIncome: true as const } : {}),
+                ...(typeof mapped.existingEmi === "number" ? { existingEmi: true as const } : {}),
+                ...(typeof mapped.outstandingLoanAmount === "number"
+                  ? { outstandingLoanAmount: true as const }
+                  : {}),
+              },
+              fieldAnswers: {
+                ...prev.fieldAnswers,
+                ...Object.fromEntries(
+                  Object.entries(mapped)
+                    .filter(([, value]) => value != null && String(value).trim())
+                    .map(([key, value]) => [key, String(value)]),
+                ),
+                ...(typeof mapped.loanAmount === "number"
+                  ? { requestedAmountLabel: String(mapped.loanAmount), loanAmount: String(mapped.loanAmount) }
+                  : {}),
+                ...(typeof mapped.monthlyIncome === "number"
+                  ? { monthlyIncomeLabel: String(mapped.monthlyIncome), monthlyIncome: String(mapped.monthlyIncome) }
+                  : {}),
+              },
+            }));
+          })
+          .catch(() => undefined);
+      }
       setJourneyConfig(null);
       setConfigUnavailable(false);
       rememberedWelcome.current = false;
@@ -796,10 +861,12 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
     if (journeySessionToken || sessionStartInFlight.current) return;
     sessionStartInFlight.current = true;
     try {
+    const currentAnswers = answersRef.current;
     const started = await startCompassJourney({
       productCode,
-      mobile: answers.mobile,
-      city: answers.city || undefined,
+      mobile: currentAnswers.mobile,
+      city: currentAnswers.city || undefined,
+      displayName: currentAnswers.displayName,
       otpVerificationToken,
     });
     setJourneySessionToken(started.journeySessionToken);
@@ -815,6 +882,11 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
     }
     if (started.campaignEmail?.value && started.campaignEmail.independentlyVerified === false) {
       setAnswer("personalEmail", started.campaignEmail.value);
+    }
+    try {
+      await persistCompassAnswers(started.journeySessionToken, productCode, answersRef.current);
+    } catch {
+      /* Prefill persistence must not block the existing journey start. */
     }
     } finally {
       sessionStartInFlight.current = false;

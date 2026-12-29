@@ -23,6 +23,14 @@ export type QuickCompareCardObligation = {
   monthlyEmi: number | null;
 };
 
+export type QuickCompareLanguage = "en" | "hi" | "hinglish";
+
+export type QuickComparePendingAmount = {
+  field: "monthlyIncome" | "monthlyEmi" | "additionalFunding" | "outstanding";
+  value: number;
+  spoken: string;
+};
+
 export type QuickCompareProfile = {
   objective: string | null;
   employmentType: "salaried" | "self-employed" | null;
@@ -38,6 +46,9 @@ export type QuickCompareProfile = {
   hasProperty: boolean | null;
   requestedLaunchProduct: string | null;
   nextStep: string;
+  entryMode?: "fitness" | "universal";
+  language?: QuickCompareLanguage;
+  pendingAmount?: QuickComparePendingAmount | null;
 };
 
 export type QuickCompareMessageDto = {

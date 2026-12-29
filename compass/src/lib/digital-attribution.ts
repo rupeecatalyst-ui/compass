@@ -17,6 +17,7 @@ export type CompassCapturedAttribution = {
   fbclid?: string;
   landingPath?: string;
   entryPath?: string;
+  referralRef?: string;
 };
 
 function clip(value: string | null): string | undefined {
@@ -37,6 +38,10 @@ export function readAttributionFromSearch(search: string, pathname: string): Com
     fbclid: clip(params.get("fbclid")),
     landingPath: pathname.startsWith("/") ? pathname.slice(0, MAX_LEN) : undefined,
     entryPath: pathname.startsWith("/") ? pathname.slice(0, MAX_LEN) : undefined,
+    referralRef: (() => {
+      const value = params.get("ref")?.trim();
+      return value && /^[A-Za-z0-9_-]{8,64}$/.test(value) ? value.slice(0, MAX_LEN) : undefined;
+    })(),
   };
 }
 

@@ -45,6 +45,14 @@ export function middleware(request: NextRequest) {
     forwardedHost: request.headers.get("x-forwarded-host"),
   });
   const staging = isStagingRequest(hostname);
+  const sarthiHost = hostname === "sarthi.rupeecatalyst.com" || hostname === "staging-sarthi.rupeecatalyst.com";
+  const rewriteSarthiRoot = sarthiHost && (request.nextUrl.pathname === "/" || request.nextUrl.pathname === "");
+  if (!staging && !sarthiHost) return NextResponse.next();
+  if (!staging && rewriteSarthiRoot) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/sarthi";
+    return NextResponse.rewrite(url);
+  }
   if (!staging) return NextResponse.next();
 
   if (request.nextUrl.pathname === "/robots.txt") {
@@ -80,6 +88,12 @@ export function middleware(request: NextRequest) {
       true,
       request,
     );
+  }
+
+  if (rewriteSarthiRoot) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/sarthi";
+    return withRobots(NextResponse.rewrite(url), true, request);
   }
 
   return withRobots(NextResponse.next(), true, request);
