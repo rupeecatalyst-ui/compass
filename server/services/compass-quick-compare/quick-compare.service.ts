@@ -393,7 +393,11 @@ async function turnUniversal(input: {
         const volunteeredName = extractVolunteeredName(customerText, lastAssistant?.body);
         const parsedName = volunteeredName ? parseCompassDisplayName(volunteeredName) : null;
         const ageYears = extractAgeYears(customerText, lastAssistant?.body);
-        const tenureMonths = extractRequestedTenureMonths(customerText, lastAssistant?.body);
+        const tenureMonths = extractRequestedTenureMonths(
+          customerText,
+          lastAssistant?.body,
+          Boolean(profile.requestedLaunchProduct || profile.objective),
+        );
         if (parsedName?.ok && !profile.fullName) {
           profile.pendingFact = { kind: "name", value: parsedName.value };
           await appendMessage(input.session.id, "saarathi", factConfirmPrompt(profile.pendingFact, language));

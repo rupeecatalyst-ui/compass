@@ -114,8 +114,14 @@ export function extractAgeYears(text: string, lastAssistant?: string | null): nu
   return Number.isInteger(years) && years >= 18 && years <= 75 ? years : null;
 }
 
-export function extractRequestedTenureMonths(text: string, lastAssistant?: string | null): number | null {
-  const asked = Boolean(lastAssistant && /tenure|tenor|अवधि|kitne saal|how many years|कितने साल/i.test(lastAssistant));
+export function extractRequestedTenureMonths(
+  text: string,
+  lastAssistant?: string | null,
+  loanContext = false,
+): number | null {
+  const asked = Boolean(
+    loanContext || (lastAssistant && /tenure|tenor|अवधि|kitne saal|how many years|कितने साल/i.test(lastAssistant)),
+  );
   const months = text.match(/(\d{1,3})\s*(?:months?|महीने|mahine)/i);
   if (months) {
     const value = Number(months[1]);

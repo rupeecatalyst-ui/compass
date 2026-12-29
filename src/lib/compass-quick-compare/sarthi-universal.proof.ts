@@ -49,6 +49,15 @@ assert.equal(
 assert.equal(findUnconfirmedAmount("50 lakh.", { lastAssistant: "How much loan do you require?" })?.field, "additionalFunding");
 assert.equal(findUnconfirmedAmount("1.2 lakh", { lastAssistant: "What is your monthly income?" })?.field, "monthlyIncome");
 assert.equal(findUnconfirmedAmount("18 lakh", { lastAssistant: "What is the outstanding loan amount?" })?.field, "outstanding");
+assert.equal(
+  findUnconfirmedAmount("1.2 lakh", {
+    lastAssistant: "That information is confirmed.",
+    profile: { ...welcomeUniversalProfile(), objective: "additional-funding", requestedLaunchProduct: "HOME_LOAN", additionalFunding: 5000000 },
+  })?.field,
+  "monthlyIncome",
+);
+assert.equal(extractRequestedTenureMonths("20 years", "Continue the Home Loan journey.", true), 240);
+assert.equal(evaluateUniversalSarathiGate("20 years", { lastAssistant: "Continue the Home Loan journey.", profile: { ...welcomeUniversalProfile(), requestedLaunchProduct: "HOME_LOAN" } }).action, "allow");
 assert.equal(extractVolunteeredName("My name is Rahul Kapoor"), "Rahul Kapoor");
 assert.equal(extractAgeYears("32", "What is your age?"), 32);
 assert.equal(extractRequestedTenureMonths("20 years", "What tenure do you prefer?"), 240);

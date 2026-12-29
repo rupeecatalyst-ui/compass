@@ -72,10 +72,44 @@ function lastAssistantAskedAmountField(
   if (/emi|किस्त/i.test(text)) return "monthlyEmi";
   if (/outstanding|balance|बाकी|बकाया/i.test(text)) return "outstanding";
   if (/income|salary|सैलरी|आय|earn/i.test(text)) return "monthlyIncome";
-  if (/how much loan|loan (?:do you )?require|loan amount|कितना लोन|kitna loan|राशि|requirement|funding|need/i.test(text)) {
+  if (/how much loan|loan (?:do you )?require|loan amount|कितना लोन|kitna loan|राशि|requirement|funding/i.test(text)) {
     return "additionalFunding";
   }
   return null;
+}
+
+function inferUnconfirmedAmountField(
+  text: string,
+  context?: UniversalSarathiTurnContext,
+): QuickComparePendingAmount["field"] {
+  const lower = text.toLowerCase();
+  const fromUtterance: QuickComparePendingAmount["field"] | null = /emi|किस्त/.test(lower)
+    ? "monthlyEmi"
+    : /outstanding|balance|बाकी/.test(lower)
+      ? "outstanding"
+      : /income|salary|सैलरी|आय/.test(lower)
+        ? "monthlyIncome"
+        : /loan|fund|amount|chahiye|चाहिए|need|requirement/.test(lower)
+          ? "additionalFunding"
+          : null;
+  if (fromUtterance) return fromUtterance;
+  const asked = lastAssistantAskedAmountField(context?.lastAssistant);
+  if (asked) return asked;
+  const profile = context?.profile;
+  if (profile?.objective === "reduce-emi") {
+    if (profile.loans?.[0]?.monthlyEmi == null) return "monthlyEmi";
+    if (profile.loans?.[0]?.outstanding == null) return "outstanding";
+  }
+  if (
+    profile?.additionalFunding == null &&
+    (profile?.objective === "additional-funding" || Boolean(profile?.requestedLaunchProduct))
+  ) {
+    return "additionalFunding";
+  }
+  if (profile?.monthlyIncome == null) return "monthlyIncome";
+  if (profile?.loans?.[0]?.outstanding == null && profile?.hasExistingLoans) return "outstanding";
+  if (profile?.additionalFunding == null) return "additionalFunding";
+  return "monthlyIncome";
 }
 
 function isGovernedShortReply(text: string, context?: UniversalSarathiTurnContext): boolean {
@@ -83,7 +117,7 @@ function isGovernedShortReply(text: string, context?: UniversalSarathiTurnContex
   if (isAmountConfirmation(text)) return true;
   if (extractVolunteeredName(text, context?.lastAssistant)) return true;
   if (extractAgeYears(text, context?.lastAssistant) != null) return true;
-  if (extractRequestedTenureMonths(text, context?.lastAssistant) != null) return true;
+  if (extractRequestedTenureMonths(text, context?.lastAssistant, Boolean(context?.profile?.requestedLaunchProduct || context?.profile?.objective)) != null) return true;
   return /^(salaried|self[-\s]?employed)\.?$/i.test(text);
 }
 
@@ -118,20 +152,7 @@ export function findUnconfirmedAmount(
   if (!spoken) return null;
   const value = parseMoney(`${spoken[1]}${spoken[2]}`);
   if (value == null) return null;
-  const lower = text.toLowerCase();
-  const fromUtterance: QuickComparePendingAmount["field"] | null = /emi|किस्त/.test(lower)
-    ? "monthlyEmi"
-    : /outstanding|balance|बाकी/.test(lower)
-      ? "outstanding"
-      : /income|salary|सैलरी|आय/.test(lower)
-        ? "monthlyIncome"
-        : /loan|fund|amount|chahiye|चाहिए|need|requirement/.test(lower)
-          ? "additionalFunding"
-          : null;
-  const field =
-    fromUtterance ??
-    lastAssistantAskedAmountField(context?.lastAssistant) ??
-    (context?.profile?.objective === "additional-funding" ? "additionalFunding" : "monthlyIncome");
+  const field = inferUnconfirmedAmountField(text, context);
   return { field, value, spoken: spoken[0] };
 }
 
