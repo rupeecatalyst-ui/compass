@@ -26,6 +26,8 @@ assert(custom.from === "2026-12-10" && custom.to === "2026-12-20", "Custom range
 
 assert(classifyOpportunityAcquisition("website_compass") === "digital", "COMPASS website is digital");
 assert(classifyOpportunityAcquisition("digital_marketing") === "digital", "Digital marketing is digital");
+assert(classifyOpportunityAcquisition("marketing_email") === "digital", "Email campaign COMPASS starts are digital");
+assert(classifyOpportunityAcquisition("campaign") === "digital", "Campaign-token COMPASS starts are digital");
 assert(classifyOpportunityAcquisition("walk_in") === "offline", "Walk-in is offline");
 assert(classifyOpportunityAcquisition("direct") === "offline", "Direct banker capture is offline");
 assert(classifyOpportunityAcquisition("marketing") === "offline", "Attributed marketing source is offline");

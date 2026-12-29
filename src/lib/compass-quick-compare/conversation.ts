@@ -82,6 +82,61 @@ export function extractNaturalFacts(text: string): Partial<QuickCompareProfile> 
   return next;
 }
 
+const NAME_STOP =
+  /\b(loan|emi|salary|home|personal|business|lakh|crore|yes|no|hindi|hinglish|english|salaried|employed)\b/i;
+
+export function extractVolunteeredName(text: string, lastAssistant?: string | null): string | null {
+  const introduced = text.match(
+    /(?:my name is|i am|this is|mera naam|मेरा नाम)\s+([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s.]{1,58})/i,
+  );
+  let raw = introduced?.[1]?.trim() ?? "";
+  if (
+    !raw &&
+    lastAssistant &&
+    /name|नाम|naam/i.test(lastAssistant) &&
+    /^[A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s.]{1,58}$/.test(text.trim())
+  ) {
+    raw = text.trim();
+  }
+  if (!raw || raw.length < 2 || NAME_STOP.test(raw) || /\d/.test(raw)) return null;
+  return raw.replace(/\s+/g, " ").slice(0, 60);
+}
+
+export function extractAgeYears(text: string, lastAssistant?: string | null): number | null {
+  const explicit =
+    text.match(/(?:age|aged|years?\s*old|उम्र|umar)\D{0,8}(\d{2})/i) ??
+    text.match(/\b(?:i am|i'm|main)\s+(\d{2})\b/i);
+  const contextual =
+    lastAssistant && /age|उम्र|umar|how old|kitni umar/i.test(lastAssistant)
+      ? text.match(/^\s*(\d{2})\s*(?:years?|साल)?\.?\s*$/i)
+      : null;
+  const years = Number((explicit ?? contextual)?.[1]);
+  return Number.isInteger(years) && years >= 18 && years <= 75 ? years : null;
+}
+
+export function extractRequestedTenureMonths(text: string, lastAssistant?: string | null): number | null {
+  const asked = Boolean(lastAssistant && /tenure|tenor|अवधि|kitne saal|how many years|कितने साल/i.test(lastAssistant));
+  const months = text.match(/(\d{1,3})\s*(?:months?|महीने|mahine)/i);
+  if (months) {
+    const value = Number(months[1]);
+    return value >= 6 && value <= 360 ? value : null;
+  }
+  const years = text.match(/(\d{1,2})\s*(?:years?|yrs|साल|saal)/i);
+  if (years && (asked || /tenure|tenor|अवधि/i.test(text))) {
+    const value = Number(years[1]) * 12;
+    return value >= 6 && value <= 360 ? value : null;
+  }
+  if (asked) {
+    const bare = text.match(/^\s*(\d{1,3})\s*$/);
+    if (bare) {
+      const value = Number(bare[1]);
+      if (value >= 6 && value <= 40) return value * 12;
+      if (value >= 41 && value <= 360) return value;
+    }
+  }
+  return null;
+}
+
 export function mergeProfile(base: QuickCompareProfile, patch: Partial<QuickCompareProfile>): QuickCompareProfile {
   return {
     ...base,

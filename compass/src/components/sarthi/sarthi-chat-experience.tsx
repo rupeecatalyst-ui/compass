@@ -32,6 +32,7 @@ type Session = {
     language?: "en" | "hi" | "hinglish";
     requestedLaunchProduct?: string | null;
     pendingAmount?: { field: string; value: number; spoken: string } | null;
+    pendingFact?: { kind: string; value: string | number } | null;
     fullName?: string | null;
     employmentType?: "salaried" | "self-employed" | null;
     monthlyIncome?: number | null;
@@ -98,6 +99,8 @@ export function SarthiChatExperience() {
             headers: { Authorization: `Bearer ${token}` },
           }).then(readJson);
           if (resumed.profile) {
+            const referralRef = sanitizeReferralRef(params.get("ref"));
+            if (referralRef) window.sessionStorage.setItem("compass.sarthi.referralRef", referralRef);
             setSession(resumed);
             if (resumed.profile.language) setLanguage(resumed.profile.language);
             return;
@@ -242,9 +245,9 @@ export function SarthiChatExperience() {
   };
 
   const productCode =
-    session?.profile.requestedLaunchProduct && !session.profile.pendingAmount
+    session?.profile.requestedLaunchProduct && !session.profile.pendingAmount && !session.profile.pendingFact
       ? SARTHI_PRODUCT_BY_ENTERPRISE[session.profile.requestedLaunchProduct]
-      : !session?.profile.pendingAmount
+      : !session?.profile.pendingAmount && !session?.profile.pendingFact
         ? recallSarthiHandoff(typeof window === "undefined" ? { getItem: () => null } : window.sessionStorage)?.productCode
         : undefined;
 

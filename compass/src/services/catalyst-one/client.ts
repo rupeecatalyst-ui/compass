@@ -156,7 +156,7 @@ export async function startCompassJourney(input: {
       otpVerificationToken: input.otpVerificationToken,
       ...(campaignToken ? { campaignToken } : {}),
       ...(sarthiSessionToken ? { sarthiSessionToken } : {}),
-      ...(referralRef && /^[A-Za-z0-9_-]{8,64}$/.test(referralRef) ? { referralRef } : {}),
+      ...(referralRef && /^[A-Za-z0-9_-]{4,64}$/.test(referralRef) ? { referralRef } : {}),
       ...firstTouch,
     }),
   });

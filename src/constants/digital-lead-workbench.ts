@@ -98,7 +98,13 @@ export function isDigitalLeadWorkbenchRole(role: string | null | undefined): boo
   return Boolean(role && (DIGITAL_LEAD_ROLES as readonly string[]).includes(role));
 }
 
-export const DIGITAL_COMPASS_SOURCE_CODES = ["website_compass", "digital_marketing"] as const;
+/** Digital COMPASS / campaign sources that belong on Digital Workbench. Historical rows keep their original sourceCode. */
+export const DIGITAL_COMPASS_SOURCE_CODES = [
+  "website_compass",
+  "digital_marketing",
+  "marketing_email",
+  "campaign",
+] as const;
 
 export function isDigitalLeadDropReason(value: string | null | undefined): value is DigitalLeadDropReasonId {
   return DIGITAL_LEAD_DROP_REASONS.some((row) => row.id === value);

@@ -33,8 +33,13 @@ export function resolveAcquisitionChannel(input: {
     if (text(input.campaignId) || lower(input.compassChannel) === "campaign") {
       return "other_governed";
     }
-    if (lower(input.sourceCode) === "website_compass" || lower(input.compassChannel) === "website") {
-      return "direct_website";
+    if (
+      lower(input.sourceCode) === "website_compass" ||
+      lower(input.sourceCode) === "marketing_email" ||
+      lower(input.sourceCode) === "campaign" ||
+      lower(input.compassChannel) === "website"
+    ) {
+      return lower(input.sourceCode) === "marketing_email" ? "email_campaign" : "direct_website";
     }
     return "unknown";
   }
@@ -63,7 +68,13 @@ export function resolveEntryPoint(input: {
   if (input.hasCompassOpportunity || lower(input.sourceCode) === "website_compass") {
     return "compass_direct_product_journey";
   }
-  if (lower(input.sourceCode) === "digital_marketing") return "other_governed_digital";
+  if (
+    lower(input.sourceCode) === "digital_marketing" ||
+    lower(input.sourceCode) === "marketing_email" ||
+    lower(input.sourceCode) === "campaign"
+  ) {
+    return "other_governed_digital";
+  }
   return "other_governed_digital";
 }
 

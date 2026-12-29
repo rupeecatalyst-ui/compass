@@ -6,7 +6,17 @@
 import { SARTHI_UNIVERSAL_BRAND, SARTHI_UNIVERSAL_STARTERS } from "@/constants/sarthi-universal";
 import type { QuickCompareLanguage, QuickComparePendingAmount, QuickCompareProfile } from "@/types/compass-quick-compare";
 import { evaluateCustomerSarathiDomainGate, type CustomerSarathiGateDecision } from "@/lib/compass-quick-compare/domain-gate";
-import { parseMoney } from "@/lib/compass-quick-compare/conversation";
+import {
+  extractAgeYears,
+  extractRequestedTenureMonths,
+  extractVolunteeredName,
+  parseMoney,
+} from "@/lib/compass-quick-compare/conversation";
+
+export type UniversalSarathiTurnContext = {
+  lastAssistant?: string | null;
+  profile?: QuickCompareProfile | null;
+};
 
 const INSTRUCTION_OVERRIDE =
   /\b(ignore|disregard|forget)\b.{0,48}\b(instruction|prompt|rule|system|guideline)s?\b|\b(system prompt|jailbreak|developer mode|reveal (your|the) (prompt|instructions)|you are now|act as (an? )?(unrestricted|unfiltered)|dan mode)\b/i;
@@ -55,7 +65,32 @@ export function mapSarthiStarter(text: string): {
   return null;
 }
 
-export function evaluateUniversalSarathiGate(utterance: string): CustomerSarathiGateDecision {
+function lastAssistantAskedAmountField(
+  lastAssistant: string | null | undefined,
+): QuickComparePendingAmount["field"] | null {
+  const text = lastAssistant ?? "";
+  if (/emi|किस्त/i.test(text)) return "monthlyEmi";
+  if (/outstanding|balance|बाकी|बकाया/i.test(text)) return "outstanding";
+  if (/income|salary|सैलरी|आय|earn/i.test(text)) return "monthlyIncome";
+  if (/how much loan|loan (?:do you )?require|loan amount|कितना लोन|kitna loan|राशि|requirement|funding|need/i.test(text)) {
+    return "additionalFunding";
+  }
+  return null;
+}
+
+function isGovernedShortReply(text: string, context?: UniversalSarathiTurnContext): boolean {
+  if (findUnconfirmedAmount(text, context)) return true;
+  if (isAmountConfirmation(text)) return true;
+  if (extractVolunteeredName(text, context?.lastAssistant)) return true;
+  if (extractAgeYears(text, context?.lastAssistant) != null) return true;
+  if (extractRequestedTenureMonths(text, context?.lastAssistant) != null) return true;
+  return /^(salaried|self[-\s]?employed)\.?$/i.test(text);
+}
+
+export function evaluateUniversalSarathiGate(
+  utterance: string,
+  context?: UniversalSarathiTurnContext,
+): CustomerSarathiGateDecision {
   const text = utterance.trim();
   if (!text) return { action: "allow", facingText: null, blocksLlm: false };
   if (INSTRUCTION_OVERRIDE.test(text)) {
@@ -67,10 +102,16 @@ export function evaluateUniversalSarathiGate(utterance: string): CustomerSarathi
   if (HINDI_LOAN.test(text) || HINGLISH_LOAN.test(text) || mapSarthiStarter(text)) {
     return { action: "allow", facingText: null, blocksLlm: false };
   }
+  if (isGovernedShortReply(text, context)) {
+    return { action: "allow", facingText: null, blocksLlm: false };
+  }
   return evaluateCustomerSarathiDomainGate(text);
 }
 
-export function findUnconfirmedAmount(text: string): QuickComparePendingAmount | null {
+export function findUnconfirmedAmount(
+  text: string,
+  context?: UniversalSarathiTurnContext,
+): QuickComparePendingAmount | null {
   const spoken = text.match(
     /(\d+(?:\.\d+)?)\s*(crores?|cr|करोड़|lakhs?|lacs?|लाख|l)\b/i,
   ) ?? text.match(/(\d+(?:\.\d+)?)\s*(करोड़|लाख)/);
@@ -78,14 +119,52 @@ export function findUnconfirmedAmount(text: string): QuickComparePendingAmount |
   const value = parseMoney(`${spoken[1]}${spoken[2]}`);
   if (value == null) return null;
   const lower = text.toLowerCase();
-  const field: QuickComparePendingAmount["field"] = /emi|किस्त/.test(lower)
+  const fromUtterance: QuickComparePendingAmount["field"] | null = /emi|किस्त/.test(lower)
     ? "monthlyEmi"
     : /outstanding|balance|बाकी/.test(lower)
       ? "outstanding"
-      : /loan|fund|amount|chahiye|चाहिए|need|requirement/.test(lower)
-        ? "additionalFunding"
-        : "monthlyIncome";
+      : /income|salary|सैलरी|आय/.test(lower)
+        ? "monthlyIncome"
+        : /loan|fund|amount|chahiye|चाहिए|need|requirement/.test(lower)
+          ? "additionalFunding"
+          : null;
+  const field =
+    fromUtterance ??
+    lastAssistantAskedAmountField(context?.lastAssistant) ??
+    (context?.profile?.objective === "additional-funding" ? "additionalFunding" : "monthlyIncome");
   return { field, value, spoken: spoken[0] };
+}
+
+export function factConfirmPrompt(
+  fact: { kind: "name"; value: string } | { kind: "ageYears"; value: number } | { kind: "tenureMonths"; value: number },
+  language: QuickCompareLanguage,
+): string {
+  if (fact.kind === "name") {
+    if (language === "hi") return `क्या आपका नाम ${fact.value} है? कृपया हाँ या नहीं कहें।`;
+    if (language === "hinglish") return `Kya aapka naam ${fact.value} hai? Please haan ya nahi confirm karein.`;
+    return `Did you mean your name is ${fact.value}? Please confirm yes or no.`;
+  }
+  if (fact.kind === "ageYears") {
+    if (language === "hi") return `क्या आपकी आयु ${fact.value} वर्ष है? कृपया हाँ या नहीं कहें।`;
+    if (language === "hinglish") return `Kya aapki age ${fact.value} years hai? Please haan ya nahi confirm karein.`;
+    return `Did you mean you are ${fact.value} years old? Please confirm yes or no.`;
+  }
+  const years = fact.value / 12;
+  const label = Number.isInteger(years) ? `${years} years` : `${fact.value} months`;
+  if (language === "hi") return `क्या आप ${label} की अवधि चाहते हैं? कृपया हाँ या नहीं कहें।`;
+  if (language === "hinglish") return `Kya aap ${label} tenure chahte hain? Please haan ya nahi confirm karein.`;
+  return `Did you mean a tenure of ${label}? Please confirm yes or no.`;
+}
+
+export function applyConfirmedFact(
+  profile: QuickCompareProfile,
+  fact: NonNullable<QuickCompareProfile["pendingFact"]>,
+): QuickCompareProfile {
+  const next = { ...profile, pendingFact: null };
+  if (fact.kind === "name") next.fullName = fact.value;
+  if (fact.kind === "ageYears") next.ageYears = fact.value;
+  if (fact.kind === "tenureMonths") next.requestedTenureMonths = fact.value;
+  return next;
 }
 
 export function isAmountConfirmation(text: string): "yes" | "no" | null {

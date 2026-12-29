@@ -12,6 +12,8 @@ export type SarthiConfirmedFacts = {
   additionalFunding?: number | null;
   monthlyEmi?: number | null;
   outstanding?: number | null;
+  ageYears?: number | null;
+  requestedTenureMonths?: number | null;
   loans?: { monthlyEmi?: number | null; outstanding?: number | null }[];
 };
 
@@ -54,6 +56,10 @@ export function mapSarthiFactsToDiscoveryAnswers(facts: SarthiConfirmedFacts): R
   if (typeof monthlyEmi === "number" && monthlyEmi >= 0) next.existingEmi = monthlyEmi;
   if (typeof outstanding === "number" && outstanding > 0) next.outstandingLoanAmount = outstanding;
   if (facts.fullName?.trim()) next.displayName = facts.fullName.trim();
+  if (typeof facts.ageYears === "number" && facts.ageYears >= 18) next.ageYears = facts.ageYears;
+  if (typeof facts.requestedTenureMonths === "number" && facts.requestedTenureMonths > 0) {
+    next.requestedTenureMonths = facts.requestedTenureMonths;
+  }
   return next;
 }
 
@@ -72,11 +78,18 @@ export function applySarthiFactsToDiscovery(
     ...(typeof mapped.monthlyIncome === "number" ? { monthlyIncome: true as const } : {}),
     ...(typeof mapped.existingEmi === "number" ? { existingEmi: true as const } : {}),
     ...(typeof mapped.outstandingLoanAmount === "number" ? { outstandingLoanAmount: true as const } : {}),
+    ...(typeof mapped.ageYears === "number" ? { ageYears: true as const } : {}),
+    ...(typeof mapped.requestedTenureMonths === "number" ? { requestedTenureMonths: true as const } : {}),
   };
   const fieldAnswers = {
     ...((existing.fieldAnswers && typeof existing.fieldAnswers === "object"
       ? existing.fieldAnswers
       : {}) as Record<string, string>),
+    ...(typeof mapped.displayName === "string" ? { displayName: mapped.displayName } : {}),
+    ...(typeof mapped.ageYears === "number" ? { ageYears: String(mapped.ageYears) } : {}),
+    ...(typeof mapped.requestedTenureMonths === "number"
+      ? { requestedTenureMonths: String(mapped.requestedTenureMonths) }
+      : {}),
     ...(typeof mapped.loanAmount === "number"
       ? { requestedAmountLabel: String(mapped.loanAmount), loanAmount: String(mapped.loanAmount) }
       : {}),
@@ -91,7 +104,7 @@ export function applySarthiFactsToDiscovery(
 
 export function sanitizeReferralRef(value: string | null | undefined): string | undefined {
   const next = value?.trim();
-  if (!next || !/^[A-Za-z0-9_-]{8,64}$/.test(next)) return undefined;
+  if (!next || !/^[A-Za-z0-9_-]{4,64}$/.test(next)) return undefined;
   return next;
 }
 

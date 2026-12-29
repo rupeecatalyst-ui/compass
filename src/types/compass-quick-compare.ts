@@ -31,6 +31,11 @@ export type QuickComparePendingAmount = {
   spoken: string;
 };
 
+export type QuickComparePendingFact =
+  | { kind: "name"; value: string }
+  | { kind: "ageYears"; value: number }
+  | { kind: "tenureMonths"; value: number };
+
 export type QuickCompareProfile = {
   objective: string | null;
   employmentType: "salaried" | "self-employed" | null;
@@ -49,6 +54,9 @@ export type QuickCompareProfile = {
   entryMode?: "fitness" | "universal";
   language?: QuickCompareLanguage;
   pendingAmount?: QuickComparePendingAmount | null;
+  ageYears?: number | null;
+  requestedTenureMonths?: number | null;
+  pendingFact?: QuickComparePendingFact | null;
 };
 
 export type QuickCompareMessageDto = {

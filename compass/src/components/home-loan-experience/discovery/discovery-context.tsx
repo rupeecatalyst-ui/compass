@@ -458,6 +458,10 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
                 : {}),
               ...(typeof mapped.incomeType === "string" ? { incomeType: mapped.incomeType } : {}),
               ...(typeof mapped.displayName === "string" ? { displayName: mapped.displayName } : {}),
+              ...(typeof mapped.ageYears === "number" ? { ageYears: mapped.ageYears } : {}),
+              ...(typeof mapped.requestedTenureMonths === "number"
+                ? { requestedTenureMonths: mapped.requestedTenureMonths }
+                : {}),
               collectedFacts: {
                 ...prev.collectedFacts,
                 ...(typeof mapped.loanAmount === "number" ? { loanAmount: true as const } : {}),
@@ -465,6 +469,10 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
                 ...(typeof mapped.existingEmi === "number" ? { existingEmi: true as const } : {}),
                 ...(typeof mapped.outstandingLoanAmount === "number"
                   ? { outstandingLoanAmount: true as const }
+                  : {}),
+                ...(typeof mapped.ageYears === "number" ? { ageYears: true as const } : {}),
+                ...(typeof mapped.requestedTenureMonths === "number"
+                  ? { requestedTenureMonths: true as const }
                   : {}),
               },
               fieldAnswers: {

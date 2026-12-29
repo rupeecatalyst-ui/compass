@@ -32,6 +32,11 @@ import {
 } from "@/lib/compass-customer-gateway/recommendation-history";
 import { queueCompassApplicationConfirmation } from "./compass-application-confirmation.service";
 import { prisma } from "@server/lib/prisma";
+import {
+  compassReferralSnapshotFields,
+  resolveCompassReferralRef,
+  sanitizeGovernedReferralRef,
+} from "./resolve-compass-referral";
 import { resolveCompassGatewayOrganizationId } from "./compass-organization.resolver";
 import { ecmContactRepository } from "@server/repositories/ecm/contact.repository";
 import { enterpriseOpportunityRepository } from "@server/repositories/enterprise-opportunity/enterprise-opportunity.repository";
@@ -984,19 +989,31 @@ export const compassJourneyService = {
               ? (sarthiSession.attributionJson as Record<string, unknown>)
               : {};
           const referralRef =
-            typeof attribution.referralRef === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(attribution.referralRef)
-              ? attribution.referralRef
-              : input.referralRef && /^[A-Za-z0-9_-]{8,64}$/.test(input.referralRef)
-                ? input.referralRef
-                : null;
+            sanitizeGovernedReferralRef(attribution.referralRef) ??
+            sanitizeGovernedReferralRef(input.referralRef);
           if (referralRef) {
             const current =
               row.snapshot && typeof row.snapshot === "object" && !Array.isArray(row.snapshot)
                 ? (row.snapshot as Record<string, unknown>)
                 : {};
             if (typeof current.referralRef !== "string") {
+              const resolved = await resolveCompassReferralRef(organizationId, referralRef);
+              const snapshot = { ...current, ...compassReferralSnapshotFields(referralRef, resolved) };
               await enterpriseOpportunityRepository.updateOpportunity(organizationId, row.id, {
-                snapshot: { ...current, referralRef } as typeof row.snapshot,
+                snapshot: snapshot as typeof row.snapshot,
+                ...(resolved?.kind === "wealth_partner" && !row.sourceWealthPartnerId
+                  ? {
+                      sourceWealthPartnerId: resolved.partnerId,
+                      sourceContactId: resolved.contactId,
+                      sourceContactName: resolved.displayName,
+                    }
+                  : {}),
+                ...(resolved?.kind === "employee" && !row.sourceContactId
+                  ? {
+                      sourceContactId: resolved.contactId,
+                      sourceContactName: resolved.displayName,
+                    }
+                  : {}),
                 updatedBy: "compass-customer-gateway",
               });
             }
@@ -1005,6 +1022,40 @@ export const compassJourneyService = {
       }
     } catch {
       /* Linking a Saarathi session must not block COMPASS journey start. */
+    }
+
+    const journeyReferralRef = sanitizeGovernedReferralRef(input.referralRef);
+    if (journeyReferralRef) {
+      const current =
+        row.snapshot && typeof row.snapshot === "object" && !Array.isArray(row.snapshot)
+          ? (row.snapshot as Record<string, unknown>)
+          : {};
+      if (typeof current.referralRef !== "string") {
+        try {
+          const resolved = await resolveCompassReferralRef(organizationId, journeyReferralRef);
+          const snapshot = { ...current, ...compassReferralSnapshotFields(journeyReferralRef, resolved) };
+          await enterpriseOpportunityRepository.updateOpportunity(organizationId, row.id, {
+            snapshot: snapshot as typeof row.snapshot,
+            ...(resolved?.kind === "wealth_partner" && !row.sourceWealthPartnerId
+              ? {
+                  sourceWealthPartnerId: resolved.partnerId,
+                  sourceContactId: resolved.contactId,
+                  sourceContactName: resolved.displayName,
+                }
+              : {}),
+            ...(resolved?.kind === "employee" && !row.sourceContactId
+              ? {
+                  sourceContactId: resolved.contactId,
+                  sourceContactName: resolved.displayName,
+                }
+              : {}),
+            updatedBy: "compass-customer-gateway",
+          });
+          row = { ...row, snapshot: snapshot as typeof row.snapshot };
+        } catch {
+          /* Referral resolution must not block journey start. */
+        }
+      }
     }
 
     const incomingAttribution = sanitizeDigitalAttribution(input as unknown as Record<string, unknown>);

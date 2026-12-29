@@ -31,7 +31,7 @@ function governedJourneyStartBody(raw: unknown): Record<string, unknown> {
     ...(typeof body.sarthiSessionToken === "string" && body.sarthiSessionToken.trim()
       ? { sarthiSessionToken: body.sarthiSessionToken.trim() }
       : {}),
-    ...(typeof body.referralRef === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(body.referralRef.trim())
+    ...(typeof body.referralRef === "string" && /^[A-Za-z0-9_-]{4,64}$/.test(body.referralRef.trim())
       ? { referralRef: body.referralRef.trim() }
       : {}),
   };

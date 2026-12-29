@@ -65,6 +65,9 @@ export function emptyQuickCompareProfile(): QuickCompareProfile {
     entryMode: "fitness",
     language: "en",
     pendingAmount: null,
+    ageYears: null,
+    requestedTenureMonths: null,
+    pendingFact: null,
   };
 }
 

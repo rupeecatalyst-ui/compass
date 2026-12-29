@@ -40,7 +40,7 @@ export function readAttributionFromSearch(search: string, pathname: string): Com
     entryPath: pathname.startsWith("/") ? pathname.slice(0, MAX_LEN) : undefined,
     referralRef: (() => {
       const value = params.get("ref")?.trim();
-      return value && /^[A-Za-z0-9_-]{8,64}$/.test(value) ? value.slice(0, MAX_LEN) : undefined;
+      return value && /^[A-Za-z0-9_-]{4,64}$/.test(value) ? value.slice(0, MAX_LEN) : undefined;
     })(),
   };
 }
