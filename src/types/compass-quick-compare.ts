@@ -26,7 +26,7 @@ export type QuickCompareCardObligation = {
 export type QuickCompareLanguage = "en" | "hi" | "mr" | "gu" | "hinglish";
 
 export type QuickComparePendingAmount = {
-  field: "monthlyIncome" | "monthlyEmi" | "additionalFunding" | "outstanding";
+  field: "monthlyIncome" | "monthlyEmi" | "additionalFunding" | "outstanding" | "annualTurnover";
   value: number;
   spoken: string;
   period?: "monthly" | "annual";
@@ -45,6 +45,7 @@ export type QuickCompareProfile = {
   mobile: string | null;
   email: string | null;
   monthlyIncome: number | null;
+  annualTurnover?: number | null;
   monthlyExpenses: number | null;
   hasExistingLoans: boolean | null;
   loans: QuickCompareLoanObligation[];
@@ -68,6 +69,8 @@ export type QuickCompareProfile = {
   consentContact?: boolean | null;
   assistedReview?: boolean;
   productUndecided?: boolean;
+  conversationSummary?: string | null;
+  businessNature?: string | null;
 };
 
 export type QuickCompareMessageDto = {

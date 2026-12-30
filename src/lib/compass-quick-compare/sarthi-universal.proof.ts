@@ -164,7 +164,7 @@ const afterProduct = applyOnboardingAnswer(
 ).profile;
 assert.equal(afterProduct.requestedLaunchProduct, "BUSINESS_LOAN_UNSECURED");
 assert.equal(afterProduct.fullName, "Asha Staging Probe");
-assert.match(universalFallbackReply({ language: "en", profile: welcomeUniversalProfile(), customerText: "What is the interest rate?" }), /do not invent interest rates/i);
+assert.match(universalFallbackReply({ language: "en", profile: welcomeUniversalProfile(), customerText: "What is the interest rate?" }), /will not invent an interest rate/i);
 assert.match(
   universalFallbackReply({
     language: "en",

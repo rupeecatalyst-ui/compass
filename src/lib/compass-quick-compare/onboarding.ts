@@ -117,11 +117,11 @@ const COPY = {
     hinglish: "Please list se city choose karein, ya city ka naam dobara likhein.",
   },
   assisted: {
-    en: "I have captured this enquiry. Published assessment is not available for this product, so an authorised assisted review is the next step.",
-    hi: "मैंने यह पूछताछ दर्ज कर ली है। इस उत्पाद के लिए प्रकाशित आकलन उपलब्ध नहीं है, इसलिए अगला कदम अधिकृत सहायक समीक्षा है।",
-    mr: "मी ही चौकशी नोंदवली आहे. या उत्पादनासाठी प्रकाशित मूल्यांकन उपलब्ध नाही, म्हणून पुढील पाऊल अधिकृत सहाय्यक पुनरावलोकन आहे.",
-    gu: "મેં આ પૂછપરછ નોંધી છે. આ ઉત્પાદન માટે પ્રકાશિત મૂલ્યાંકન ઉપલબ્ધ નથી, તેથી આગળનું પગલું અધિકૃત સહાયક સમીક્ષા છે.",
-    hinglish: "Maine yeh enquiry capture kar li hai. Is product ke liye published assessment available nahi hai, isliye next step authorised assisted review hai.",
+    en: "I have noted this enquiry. A published lender option is not available for this product yet, so a Rupee Catalyst adviser can review it with you.",
+    hi: "मैंने यह पूछताछ नोट कर ली है। इस उत्पाद के लिए अभी कोई ऋणदाता विकल्प उपलब्ध नहीं है, इसलिए एक सलाहकार आपके साथ समीक्षा कर सकता है।",
+    mr: "मी ही चौकशी नोंदवली आहे. या उत्पादनासाठी आत्ता कर्जदार पर्याय उपलब्ध नाही, म्हणून सल्लागार तुमच्यासोबत पुनरावलोकन करू शकतो.",
+    gu: "મેં આ પૂછપરછ નોંધી છે. આ ઉત્પાદન માટે હમણાં લેન્ડર વિકલ્પ ઉપલબ્ધ નથી, તેથી સલાહકાર તમારી સાથે સમીક્ષા કરી શકે છે.",
+    hinglish: "Maine yeh enquiry note kar li hai. Is product ke liye abhi koi lender option available nahi hai, isliye advisor aapke saath review kar sakta hai.",
   },
 } as const satisfies Record<string, Copy>;
 
@@ -381,6 +381,7 @@ export function applyVolunteeredOnboardingFacts(profile: QuickCompareProfile, te
   const facts = extractNaturalFacts(text);
   if (!next.employmentType && facts.employmentType) next.employmentType = facts.employmentType;
   if (next.monthlyIncome == null && facts.monthlyIncome != null) next.monthlyIncome = facts.monthlyIncome;
+  if (next.annualTurnover == null && facts.annualTurnover != null) next.annualTurnover = facts.annualTurnover;
   if (next.additionalFunding == null && facts.additionalFunding != null) next.additionalFunding = facts.additionalFunding;
   if (facts.loans?.length) {
     const current = next.loans[0];
@@ -597,6 +598,7 @@ export function applyOnboardingCorrections(profile: QuickCompareProfile, text: s
   const facts = extractNaturalFacts(text);
   if (facts.employmentType) next.employmentType = facts.employmentType;
   if (facts.monthlyIncome != null) next.monthlyIncome = facts.monthlyIncome;
+  if (facts.annualTurnover != null) next.annualTurnover = facts.annualTurnover;
   if (facts.additionalFunding != null) next.additionalFunding = facts.additionalFunding;
   if (facts.loans?.length) {
     next.loans = [
@@ -637,8 +639,11 @@ export function applyOnboardingCorrections(profile: QuickCompareProfile, text: s
 export function applySarthiDialogueFacts(profile: QuickCompareProfile, text: string): QuickCompareProfile {
   let next = applyVolunteeredOnboardingFacts(profile, text);
   const facts = extractNaturalFacts(text);
-  if (facts.monthlyIncome != null && (profile.monthlyIncome == null || /income|salary|earn|turnover|सैलरी|आय|वेतन|પગાર|कमाई|टर्नओवर/i.test(text))) {
+  if (facts.monthlyIncome != null && (profile.monthlyIncome == null || /income|salary|earn|सैलरी|आय|वेतन|પગાર|कमाई/i.test(text))) {
     next.monthlyIncome = facts.monthlyIncome;
+  }
+  if (facts.annualTurnover != null && (profile.annualTurnover == null || /turnover|टर्नओवर|karobar|कारोबार/i.test(text))) {
+    next.annualTurnover = facts.annualTurnover;
   }
   const loanRestated =
     /loan|need|requirement|funding|लोन|कर्ज|ऋण|chahiye|चाहिए/i.test(text) ||

@@ -24,7 +24,11 @@ export async function POST(request: NextRequest) {
     const data = await quickCompareService.turn({ sessionToken: token, ...body });
     return compassGatewaySuccess(data);
   } catch {
-    return compassGatewayError(400, "QUICK_COMPARE_TURN_FAILED", "Unable to continue this comparison right now.");
+    return compassGatewayError(
+      400,
+      "QUICK_COMPARE_TURN_FAILED",
+      "I could not complete that reply. Your earlier information is saved. Please send the last message again, or continue the loan journey.",
+    );
   }
 }
 

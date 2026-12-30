@@ -23,6 +23,7 @@ function expectFacts(
   expected: {
     additionalFunding?: number | null;
     monthlyIncome?: number | null;
+    annualTurnover?: number | null;
     emi?: number | null;
     outstanding?: number | null;
     employmentType?: "salaried" | "self-employed" | null;
@@ -43,6 +44,14 @@ function expectFacts(
     const actual = facts.monthlyIncome ?? null;
     checks.push(`income ${actual} expected ${expected.monthlyIncome ?? null}`);
     if (actual !== (expected.monthlyIncome ?? null)) {
+      record(financialRows, id, false, checks.join("; "));
+      return;
+    }
+  }
+  if ("annualTurnover" in expected) {
+    const actual = facts.annualTurnover ?? null;
+    checks.push(`turnover ${actual} expected ${expected.annualTurnover ?? null}`);
+    if (actual !== (expected.annualTurnover ?? null)) {
       record(financialRows, id, false, checks.join("; "));
       return;
     }
@@ -124,7 +133,8 @@ expectFacts("outstanding-and-emi", "Outstanding loan is 40 lakh and EMI is 35000
 });
 expectFacts("turnover-and-business-loan", "My annual turnover is 80 lakh and I need a business loan of 50 lakh.", {
   additionalFunding: 5000000,
-  monthlyIncome: Math.round(8000000 / 12),
+  monthlyIncome: null,
+  annualTurnover: 8000000,
   product: "BUSINESS_LOAN_UNSECURED",
 });
 expectFacts("lap-indian-currency", "I need a loan against property of ₹1.2 crore. Salary is ₹1,50,000.", {

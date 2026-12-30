@@ -67,13 +67,27 @@ function gpt6ChatToolsUnsupported(model: string): boolean {
   return /^(gpt-6\.1-terra|gpt-6\.2-sol|gpt-6\.1-sol|gpt-6\.3-astra|gpt-6-astra)$/i.test(model);
 }
 
+export type QuickCompareAnalysisKind = "summary" | "extract" | "continuity";
+
+function analysisSystemPrompt(kind: QuickCompareAnalysisKind): string {
+  if (kind === "extract") {
+    return "You extract proposed loan facts as a JSON object. Use only figures present in the customer message. Keep turnover separate from income. Do not invent lenders, rates, eligibility, offers or approvals. Unknown values must be null.";
+  }
+  if (kind === "continuity") {
+    return "You summarise an ongoing loan conversation for later continuity. Keep confirmed facts, corrections and outstanding questions. Do not invent lenders, rates, eligibility, offers or approvals.";
+  }
+  return "You are Sarthi, a Rupee Catalyst loan specialist. Speak naturally. Never invent rates, eligibility, lender offers or approvals. Never mention internal system wording.";
+}
+
 function buildQuickCompareChatBody(
   purpose: "dialogue" | "analysis",
   prompt: string,
   history: { role: "user" | "assistant"; content: string }[] = [],
+  analysisKind: QuickCompareAnalysisKind = "summary",
 ): Record<string, unknown> {
   const model = selectedQuickCompareModel(purpose);
   const gpt6 = /^gpt-6/i.test(model);
+  const structured = purpose === "analysis" && analysisKind === "extract";
   const body: Record<string, unknown> = {
     model,
     max_completion_tokens: QUICK_COMPARE_LIMITS.maxOutputTokens,
@@ -81,12 +95,15 @@ function buildQuickCompareChatBody(
       {
         role: "system",
         content:
-          "You are Sarthi, a Rupee Catalyst loan specialist. Speak naturally, like a professional loan specialist. Continue the same conversation. Ask one useful question at a time. Reply in the customer's language, including English, Hindi, Hinglish, Marathi or Gujarati, and follow a language switch in the latest message. Address the customer only by the confirmed name supplied in context. Never invent a name, rates, eligibility, lender offers, balances, charges or savings. Never request PAN or Aadhaar. If a value is unknown, keep it unknown. Do not ask again for information already confirmed. Legitimate loan follow-up questions stay in scope. Use calculate_reducing_balance_emi only with supplied figures. If a calculation cannot be completed, ask for the missing figure in plain language. Never mention tools, authorised calculation results, or internal system wording.",
+          purpose === "analysis"
+            ? analysisSystemPrompt(analysisKind)
+            : "You are Sarthi, a Rupee Catalyst loan specialist. Speak naturally, like a professional loan specialist. Continue the same conversation. Ask one useful question at a time. Reply in the customer's language, including English, Hindi, Hinglish, Marathi or Gujarati, and follow a language switch in the latest message. Address the customer only by the confirmed name supplied in context. Never invent a name, rates, eligibility, lender offers, balances, charges or savings. Never request PAN or Aadhaar. If a value is unknown, keep it unknown. Do not ask again for information already confirmed. Legitimate loan follow-up questions stay in scope. Use calculate_reducing_balance_emi only with supplied figures. If a calculation cannot be completed, ask for the missing figure in plain language. Never mention tools, authorised calculation results, or internal system wording.",
       },
       ...history.map((row) => ({ role: row.role, content: sanitizeQuickComparePrompt(row.content) })),
       { role: "user", content: sanitizeQuickComparePrompt(prompt) },
     ],
   };
+  if (structured) body.response_format = { type: "json_object" };
   if (gpt6) {
     const effortNone = !gpt6RejectsReasoningNone(model);
     body.reasoning_effort = effortNone ? "none" : "low";
@@ -129,6 +146,7 @@ async function completeQuickCompareTurnOnce(input: {
   purpose: "dialogue" | "analysis";
   prompt: string;
   history?: { role: "user" | "assistant"; content: string }[];
+  analysisKind?: QuickCompareAnalysisKind;
 }): Promise<QuickCompareLlmResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), QUICK_COMPARE_LIMITS.timeoutMs);
@@ -140,7 +158,7 @@ async function completeQuickCompareTurnOnce(input: {
         Authorization: `Bearer ${liveKey()}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(buildQuickCompareChatBody(input.purpose, input.prompt, input.history ?? [])),
+      body: JSON.stringify(buildQuickCompareChatBody(input.purpose, input.prompt, input.history ?? [], input.analysisKind ?? "summary")),
     });
     if (!response.ok) {
       throw new Error("OPENAI_UNAVAILABLE");
@@ -174,7 +192,7 @@ async function completeQuickCompareTurnOnce(input: {
         args = {};
       }
       const toolResult = runAuthorisedTool(toolCall.function.name, args);
-      const followBody = buildQuickCompareChatBody(input.purpose, "", input.history ?? []);
+      const followBody = buildQuickCompareChatBody(input.purpose, "", input.history ?? [], input.analysisKind ?? "summary");
       const followMessages = [
         ...((followBody.messages as { role: string; content: string }[]) ?? []),
         {
@@ -232,7 +250,11 @@ async function completeQuickCompareTurnOnce(input: {
       }
     }
     return {
-      text: text || "Please continue with the next loan detail.",
+      text:
+        text ||
+        (input.purpose === "analysis" && input.analysisKind === "extract"
+          ? "{}"
+          : "Please continue with the next loan detail."),
       usage: {
         provider: "openai",
         promptTokens: promptTokens + followPromptTokens,
@@ -255,6 +277,7 @@ export async function completeQuickCompareTurn(input: {
   purpose: "dialogue" | "analysis";
   prompt: string;
   history?: { role: "user" | "assistant"; content: string }[];
+  analysisKind?: QuickCompareAnalysisKind;
 }): Promise<QuickCompareLlmResult> {
   if (process.env.QUICK_COMPARE_OPENAI_MODE === "outage") {
     throw new Error("OPENAI_UNAVAILABLE");
@@ -263,7 +286,9 @@ export async function completeQuickCompareTurn(input: {
     return {
       text:
         input.purpose === "analysis"
-          ? "TEST DOUBLE — live OpenAI analysis is pending authorised credentials. The structured report below uses only supplied figures and published rates."
+          ? input.analysisKind === "extract"
+            ? "{}"
+            : "TEST DOUBLE — live OpenAI analysis is pending authorised credentials. The structured report below uses only supplied figures and published rates."
           : "TEST DOUBLE — I can continue with the structured questions. Live OpenAI conversation is pending authorised credentials.",
       usage: {
         provider: "test-double",

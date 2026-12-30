@@ -88,6 +88,7 @@ function lastAssistantAskedAmountField(
   const text = lastAssistant ?? "";
   if (/emi|किस्त/i.test(text)) return "monthlyEmi";
   if (/outstanding|balance|बाकी|बकाया/i.test(text)) return "outstanding";
+  if (/turnover|टर्नओवर|karobar|कारोबार/i.test(text)) return "annualTurnover";
   if (/income|salary|सैलरी|आय|earn/i.test(text)) return "monthlyIncome";
   if (/how much loan|loan (?:do you )?require|loan amount|कितना लोन|kitna loan|राशि|requirement|funding/i.test(text)) {
     return "additionalFunding";
@@ -105,14 +106,17 @@ function inferUnconfirmedAmountField(
     ? "monthlyEmi"
     : /outstanding|principal|बाकी|बकाया/.test(lower)
       ? "outstanding"
-      : /income|salary|सैलरी|आय|earn/.test(lower)
-        ? "monthlyIncome"
-        : /loan|fund|amount|chahiye|चाहिए|need|requirement/.test(lower)
+      : /turnover|टर्नओवर|karobar|कारोबार/.test(lower)
+        ? "annualTurnover"
+        : /income|salary|सैलरी|आय|earn/.test(lower)
+          ? "monthlyIncome"
+          : /loan|fund|amount|chahiye|चाहिए|need|requirement/.test(lower)
           ? "additionalFunding"
           : null;
   if (fromUtterance) return fromUtterance;
   if (!nearby) {
     const whole = text.toLowerCase();
+    if (/turnover|टर्नओवर|karobar|कारोबार/.test(whole) && !/income|salary/.test(whole)) return "annualTurnover";
     if (/income|salary|सैलरी|आय/.test(whole) && !/loan|need|requirement|funding/.test(whole)) return "monthlyIncome";
     if (/loan|need|requirement|funding/.test(whole) && !/income|salary/.test(whole)) return "additionalFunding";
   }
@@ -128,6 +132,9 @@ function inferUnconfirmedAmountField(
     (profile?.objective === "additional-funding" || Boolean(profile?.requestedLaunchProduct))
   ) {
     return "additionalFunding";
+  }
+  if (profile?.annualTurnover == null && /business|turnover|self-employed/i.test(String(profile?.requestedLaunchProduct ?? ""))) {
+    return "annualTurnover";
   }
   if (profile?.monthlyIncome == null) return "monthlyIncome";
   if (profile?.loans?.[0]?.outstanding == null && profile?.hasExistingLoans) return "outstanding";
@@ -157,7 +164,7 @@ function amountLooksApproximate(nearby: string): boolean {
 }
 
 function incomePeriod(nearby: string, text: string): "monthly" | "annual" {
-  if (/(?:a year|per year|annual(?:ly)?|annum|yearly|p\.?\s*a\.?|प्रति वर्ष|सालाना)/i.test(nearby + " " + text)) {
+  if (/(?:a year|per year|annual(?:ly)?|annum|yearly|saalana|salana|p\.?\s*a\.?|प्रति वर्ष|सालाना)/i.test(nearby + " " + text)) {
     return "annual";
   }
   return "monthly";
@@ -246,15 +253,20 @@ export function findUnconfirmedAmount(
   );
   const clearlyLabelled =
     labelled.length === 1 &&
-    /income|salary|loan|emi|outstanding|need|requirement|सैलरी|आय|वेतन|तनख्वाह|लोन|कर्ज|किस्त|बाकी/i.test(target.nearby);
+    /income|salary|loan|emi|outstanding|need|requirement|turnover|सैलरी|आय|वेतन|तनख्वाह|लोन|कर्ज|किस्त|बाकी|टर्नओवर/i.test(target.nearby);
   if (!target.approximate && clearlyLabelled && !replyIsBareAmount) return null;
   if (!target.approximate && facts.monthlyIncome != null && facts.additionalFunding != null && labelled.length > 1) {
     return null;
   }
   if (!target.approximate && !replyIsBareAmount && !asked && clearlyLabelled) return null;
-  const period = target.field === "monthlyIncome" ? incomePeriod(target.nearby, text) : undefined;
+  const period =
+    target.field === "monthlyIncome" || target.field === "annualTurnover" ? incomePeriod(target.nearby, text) : undefined;
   const storedValue =
-    target.field === "monthlyIncome" && period === "annual" ? Math.round(target.value / 12) : target.value;
+    target.field === "monthlyIncome" && period === "annual"
+      ? Math.round(target.value / 12)
+      : target.field === "annualTurnover" && period === "monthly"
+        ? Math.round(target.value * 12)
+        : target.value;
   return {
     field: target.field,
     value: storedValue,
@@ -323,6 +335,10 @@ function amountPurposeLabel(pending: QuickComparePendingAmount, language: QuickC
   }
   if (pending.field === "monthlyEmi") return language === "hi" ? "मासिक ईएमआई" : "monthly EMI";
   if (pending.field === "outstanding") return language === "hi" ? "बकाया मूलधन" : "outstanding principal";
+  if (pending.field === "annualTurnover") {
+    if (pending.period === "monthly") return language === "hi" ? "मासिक टर्नओवर" : "monthly turnover";
+    return language === "hi" ? "वार्षिक टर्नओवर" : "annual turnover";
+  }
   return language === "hi" ? "लोन राशि" : "requested loan amount";
 }
 
@@ -357,19 +373,19 @@ export function universalFallbackReply(input: {
   const { language, profile, customerText } = input;
   const starter = mapSarthiStarter(customerText);
   if (/interest|rate|roi|ब्याज|byaj/i.test(customerText)) {
-    if (language === "hi") return "मैं ब्याज दर स्वयं नहीं बनाता। प्रकाशित कार्यक्रम उपलब्ध होने पर अधिकृत जानकारी के आधार पर समझा सकता हूँ।";
-    if (language === "hinglish") return "Main interest rate invent nahi karta. Published programme available hone par authorised information explain kar sakta hoon.";
-    return "I do not invent interest rates. I can explain authorised published programme information when it is available.";
+    if (language === "hi") return "मैं कोई ब्याज दर नहीं गढ़ूँगा। उपलब्ध जानकारी के आधार पर ही बता सकता हूँ। आगे कौन-सी डिटेल साझा करना चाहेंगे?";
+    if (language === "hinglish") return "Main koi interest rate invent nahi karunga. Jo information available hai, usi ke basis par bata sakta hoon. Aage kaunsi detail share karna chahenge?";
+    return "I will not invent an interest rate. I can explain only the figures already available. Which detail should we cover next?";
   }
   if (/eligib|पात्र|qualify/i.test(customerText)) {
-    if (language === "hi") return "पात्रता Catalyst One के अधिकृत आकलन से आती है। मैं अनुमानित स्वीकृति नहीं बताऊँगा। कृपया उत्पाद और पुष्टि की गई आय साझा करें।";
-    if (language === "hinglish") return "Eligibility Catalyst One ke authorised assessment se aati hai. Main guessed approval nahi bataunga. Product aur confirmed income share karein.";
-    return "Eligibility comes from Catalyst One’s authorised assessment. I will not invent an approval. Please share the product and confirmed income.";
+    if (language === "hi") return "मैं स्वीकृति या पात्रता का अनुमान नहीं लगाऊँगा। जरूरत की जानकारी समझने के बाद उपयुक्त विकल्प देखे जा सकते हैं। उत्पाद और आय बता सकते हैं?";
+    if (language === "hinglish") return "Main approval ya eligibility guess nahi karunga. Zaroori details samajhne ke baad suitable options dekhe ja sakte hain. Product aur income bata sakte hain?";
+    return "I will not guess eligibility or approval. After the necessary details are understood, suitable options can be reviewed. Can you share the product and income?";
   }
   if (starter?.requestedLaunchProduct === "BUSINESS_LOAN_UNSECURED" || profile.requestedLaunchProduct === "BUSINESS_LOAN_UNSECURED") {
-    if (language === "hi") return "व्यापार के लिए पूंजी पर मैं मदद कर सकता हूँ। प्रकाशित कार्यक्रम उपलब्ध न हों तो अधिकृत सहायक समीक्षा ही सही रास्ता है। आपका मासिक कारोबार या आय क्या है?";
-    if (language === "hinglish") return "Business capital ke liye main help kar sakta hoon. Published programmes na hon to authorised assisted review hi sahi raasta hai. Aapka monthly turnover ya income kya hai?";
-    return "I can help with business capital. If published programmes are unavailable, the governed outcome is assisted review. What monthly turnover or income should I use?";
+    if (language === "hi") return "मैं व्यापार ऋण की जरूरत समझने में मदद कर सकता हूँ। अगर अभी कोई ऋणदाता विकल्प उपलब्ध न हो, तो एक सलाहकार आपके साथ समीक्षा कर सकता है। वार्षिक टर्नओवर और आय अलग-अलग बता सकते हैं?";
+    if (language === "hinglish") return "Main business loan ki zaroorat samajhne mein help kar sakta hoon. Agar abhi koi lender option available na ho, to advisor aapke saath review kar sakta hai. Annual turnover aur income alag-alag bata sakte hain?";
+    return "I can help with the business loan requirement. If a lender option is not available yet, a Rupee Catalyst adviser can review this with you. Can you share annual turnover and income separately?";
   }
   if (starter?.objective === "reduce-emi" || /emi|किस्त/i.test(customerText)) {
     if (language === "hi") return "ईएमआई कम करने के लिए वर्तमान किस्त, बकाया और ब्याज दर उपयोगी हैं। जो आंकड़ा पता न हो, उसे अज्ञात रखूँगा। आपकी वर्तमान मासिक ईएमआई क्या है?";
@@ -386,9 +402,26 @@ export function universalFallbackReply(input: {
     if (language === "hinglish") return "Main Home Loan, Balance Transfer, Personal Loan, Loan Against Property aur Unsecured Business Loan mein help kar sakta hoon. Aapko kis type ki zaroorat hai?";
     return "I can help with Home Loan, Home Loan Balance Transfer, Personal Loan, Loan Against Property, and Unsecured Business Loan. Which need should we discuss?";
   }
-  if (language === "hi") return "कृपया अपनी ऋण संबंधी आवश्यकता बताएँ। मैं केवल पुष्टि की गई जानकारी और अधिकृत Catalyst One परिणाम उपयोग करूँगा।";
-  if (language === "hinglish") return "Please apni loan related zaroorat batayein. Main sirf confirmed information aur authorised Catalyst One results use karunga.";
-  return "Please tell me the loan need you want to discuss. I will use only confirmed information and authorised Catalyst One results.";
+  if (language === "hi") return "कृपया अपनी ऋण संबंधी आवश्यकता बताएँ। मैं केवल पुष्टि की गई जानकारी का उपयोग करूँगा।";
+  if (language === "hinglish") return "Please apni loan related zaroorat batayein. Main sirf confirmed information use karunga.";
+  return "Please tell me the loan need you want to discuss. I will use only the information you have confirmed.";
+}
+
+export function continuityRecoveryCopy(language: QuickCompareLanguage): string {
+  if (language === "hi") return "यह संदेश पूरा नहीं हो सका। आपकी पहले की जानकारी सुरक्षित है। कृपया वही संदेश फिर भेजें, या लोन यात्रा जारी रखें।";
+  if (language === "hinglish") return "Yeh message complete nahi ho saka. Aapki pehle ki information safe hai. Please wahi message dobara bhejein, ya loan journey continue karein.";
+  return "I could not complete that reply. Your earlier information is saved. Please send the last message again, or continue the loan journey.";
+}
+
+export function budgetContinuityCopy(language: QuickCompareLanguage, profile: QuickCompareProfile): string {
+  const product = profile.requestedLaunchProduct ? "this loan requirement" : "your loan need";
+  if (language === "hi") {
+    return `मैं ${product === "this loan requirement" ? "इस ऋण आवश्यकता" : "आपकी ऋण जरूरत"} पर बात जारी रख सकता हूँ। पुष्टि की गई जानकारी सुरक्षित है। एक सलाहकार भी समीक्षा में मदद कर सकता है। आगे कौन-सी डिटेल साझा करना चाहेंगे?`;
+  }
+  if (language === "hinglish") {
+    return "Main is loan requirement par baat continue kar sakta hoon. Confirmed information safe hai. Ek advisor review mein bhi help kar sakta hai. Aage kaunsi detail share karna chahenge?";
+  }
+  return `I can continue with ${product}. Your confirmed information is saved. A Rupee Catalyst adviser can also review this with you. Which detail should we cover next?`;
 }
 
 export function continueJourneyCopy(language: QuickCompareLanguage, productLabel: string): string {
@@ -404,9 +437,9 @@ export function documentCollectionCopy(language: QuickCompareLanguage): string {
 }
 
 export function outageCopy(language: QuickCompareLanguage): string {
-  if (language === "hi") return "लाइव भाषा सहायता अभी उपलब्ध नहीं है। आप टाइप करके जारी रख सकते हैं। मौजूदा उत्पाद यात्राएँ प्रभावित नहीं होंगी।";
-  if (language === "hinglish") return "Live language assistance abhi available nahi hai. Aap type karke continue kar sakte hain. Existing product journeys affect nahi hongi.";
-  return "Live language assistance is unavailable. You can continue by typing. Existing product journeys remain available.";
+  if (language === "hi") return "अभी बातचीत पूरी तरह उपलब्ध नहीं है। आप टाइप करके जारी रख सकते हैं, या एक सलाहकार से समीक्षा माँग सकते हैं।";
+  if (language === "hinglish") return "Abhi conversation poori tarah available nahi hai. Aap type karke continue kar sakte hain, ya advisor se review maang sakte hain.";
+  return "Conversation help is limited just now. You can continue by typing, or ask a Rupee Catalyst adviser to review this with you.";
 }
 
 export function starterLabels(): string[] {

@@ -8,13 +8,16 @@ import type { QuickCompareLoanObligation } from "@/types/compass-quick-compare";
 
 export type ClassifiedFinancialFacts = {
   monthlyIncome?: number;
+  annualTurnover?: number;
   additionalFunding?: number;
   loans?: QuickCompareLoanObligation[];
   hasExistingLoans?: boolean;
   ambiguousFunding?: boolean;
+  ambiguousIncome?: boolean;
+  ambiguousTurnover?: boolean;
 };
 
-type AmountField = "monthlyIncome" | "additionalFunding" | "monthlyEmi" | "outstanding" | "unknown";
+type AmountField = "monthlyIncome" | "annualTurnover" | "additionalFunding" | "monthlyEmi" | "outstanding" | "unknown";
 
 type AmountHit = {
   index: number;
@@ -132,7 +135,8 @@ const HINDI_NUMBER_WORDS: ReadonlyArray<readonly [string, string]> = [
 ];
 
 const INCOME_CUE =
-  /income|salary|earn(?:ing)?|turnover|सैलरी|वेतन|आय|तनख्वाह|कमाई|टर्नओवर|kamai|pagar|પગાર/i;
+  /income|salary|earn(?:ing)?|सैलरी|वेतन|आय|तनख्वाह|कमाई|kamai|pagar|પગાર/i;
+const TURNOVER_CUE = /turnover|टर्नओवर|टर्नओव्हर|karobar|कारोबार|व्यापार\s*का\s*टर्न/i;
 const EMI_CUE = /\bemi\b|किस्त|instal+ments?|monthly\s+emi/i;
 const OUTSTANDING_CUE =
   /outstanding(?:\s+(?:principal|loan|amount))?|principal\s+outstanding|balance\s+outstanding|बाकी|बकाया|बकाया राशि/i;
@@ -144,7 +148,7 @@ const PRODUCT_AFTER_AMOUNT =
 const CORRECTION_CUE =
   /\b(actually|correction|correct that|change|changed|update|instead|switch|galat|wrong)\b|असल में|दरअसल/i;
 const ANNUAL_CUE =
-  /(?:a year|per year|annual(?:ly)?|annum|yearly|p\.?\s*a\.?|प्रति वर्ष|सालाना|वार्षिक)/i;
+  /(?:a year|per year|annual(?:ly)?|annum|yearly|saalana|salana|p\.?\s*a\.?|प्रति वर्ष|सालाना|वार्षिक)/i;
 
 export function parseMoneyAmount(value: string): number | null {
   const cleaned = value.replace(/[₹,\s]/g, "").toLowerCase();
@@ -253,20 +257,32 @@ function classifyAmount(text: string, index: number, spoken: string): AmountFiel
     monthlyEmi: nearestCueDistance(window, EMI_CUE, amountOffset),
     outstanding: nearestCueDistance(window, OUTSTANDING_CUE, amountOffset),
     monthlyIncome: nearestCueDistance(window, INCOME_CUE, amountOffset),
+    annualTurnover: nearestCueDistance(window, TURNOVER_CUE, amountOffset),
     additionalFunding: nearestCueDistance(window, FUNDING_CUE, amountOffset),
     topUp: nearestCueDistance(window, TOP_UP_CUE, amountOffset),
   };
   const prefix = text.slice(clause.start, index);
-  if (OUTSTANDING_CUE.test(prefix.slice(-36)) && !INCOME_CUE.test(prefix.slice(-24))) return "outstanding";
+  if (OUTSTANDING_CUE.test(prefix.slice(-36)) && !INCOME_CUE.test(prefix.slice(-24)) && !TURNOVER_CUE.test(prefix.slice(-24))) {
+    return "outstanding";
+  }
   if (EMI_CUE.test(prefix.slice(-28))) return "monthlyEmi";
   if (/(?:loan(?:\s+amount)?|need|requirement|funding|chahiye|चाहिए)\s+(?:of\s+|for\s+)?$/i.test(prefix.slice(-28))) {
     return "additionalFunding";
   }
-  if (INCOME_CUE.test(prefix.slice(-36)) && !PRODUCT_AFTER_AMOUNT.test(after)) return "monthlyIncome";
+  const windowPrefix = prefix.slice(-42);
+  let lastTurnover = -1;
+  let lastIncome = -1;
+  for (const match of windowPrefix.matchAll(/turnover|टर्नओवर|karobar|कारोबार/gi)) lastTurnover = match.index ?? lastTurnover;
+  for (const match of windowPrefix.matchAll(/income|salary|earn(?:ing)?|सैलरी|वेतन|आय|कमाई|kamai/gi)) {
+    lastIncome = match.index ?? lastIncome;
+  }
+  if (lastTurnover >= 0 && lastTurnover > lastIncome && !PRODUCT_AFTER_AMOUNT.test(after)) return "annualTurnover";
+  if (lastIncome >= 0 && lastIncome > lastTurnover && !PRODUCT_AFTER_AMOUNT.test(after)) return "monthlyIncome";
 
   const specific: Array<{ field: AmountField; distance: number }> = [];
   if (distances.monthlyEmi != null) specific.push({ field: "monthlyEmi", distance: distances.monthlyEmi });
   if (distances.outstanding != null) specific.push({ field: "outstanding", distance: distances.outstanding });
+  if (distances.annualTurnover != null) specific.push({ field: "annualTurnover", distance: distances.annualTurnover });
   if (distances.monthlyIncome != null) specific.push({ field: "monthlyIncome", distance: distances.monthlyIncome });
   specific.sort((left, right) => left.distance - right.distance);
   const fundingDistance =
@@ -291,27 +307,47 @@ function uniqueFieldValue(hits: AmountHit[], field: AmountField): number | null 
 
 function incomeLooksAnnual(text: string, incomeHit?: AmountHit): boolean {
   if (!incomeHit) return ANNUAL_CUE.test(text) && INCOME_CUE.test(text);
+  const clause = clauseBounds(text, incomeHit.index);
   const nearby = text.slice(
-    Math.max(0, incomeHit.index - 48),
-    Math.min(text.length, incomeHit.index + incomeHit.spoken.length + 32),
+    Math.max(clause.start, incomeHit.index - 48),
+    Math.min(clause.end, incomeHit.index + incomeHit.spoken.length + 32),
   );
-  return ANNUAL_CUE.test(nearby) || (INCOME_CUE.test(text) && ANNUAL_CUE.test(text) && /turnover|टर्नओवर|income|आय/i.test(text));
+  return ANNUAL_CUE.test(nearby);
+}
+
+function turnoverLooksAnnual(text: string, turnoverHit?: AmountHit): boolean {
+  if (!turnoverHit) return !( /(?:per month|monthly|a month|महीने|mahine)/i.test(text) && TURNOVER_CUE.test(text));
+  const clause = clauseBounds(text, turnoverHit.index);
+  const nearby = text.slice(
+    Math.max(clause.start, turnoverHit.index - 48),
+    Math.min(clause.end, turnoverHit.index + turnoverHit.spoken.length + 32),
+  );
+  if (/(?:per month|monthly|a month|महीने|mahine)/i.test(nearby) && !ANNUAL_CUE.test(nearby)) return false;
+  return true;
 }
 
 export function extractClassifiedFinancialFacts(text: string): ClassifiedFinancialFacts {
   const hits = collectAmountHits(text);
   const next: ClassifiedFinancialFacts = {};
   const incomeValue = uniqueFieldValue(hits, "monthlyIncome");
+  const turnoverValue = uniqueFieldValue(hits, "annualTurnover");
   const fundingValue = uniqueFieldValue(hits, "additionalFunding");
   const emiValue = uniqueFieldValue(hits, "monthlyEmi");
   const outstandingValue = uniqueFieldValue(hits, "outstanding");
   const unknownHits = hits.filter((hit) => hit.field === "unknown");
 
   if (incomeValue === "ambiguous") {
-    // Leave income unset so the conversation can ask rather than guess.
+    next.ambiguousIncome = true;
   } else if (typeof incomeValue === "number") {
     const incomeHit = hits.find((hit) => hit.field === "monthlyIncome");
     next.monthlyIncome = incomeLooksAnnual(text, incomeHit) ? Math.round(incomeValue / 12) : incomeValue;
+  }
+
+  if (turnoverValue === "ambiguous") {
+    next.ambiguousTurnover = true;
+  } else if (typeof turnoverValue === "number") {
+    const turnoverHit = hits.find((hit) => hit.field === "annualTurnover");
+    next.annualTurnover = turnoverLooksAnnual(text, turnoverHit) ? turnoverValue : Math.round(turnoverValue * 12);
   }
 
   if (fundingValue === "ambiguous") {
@@ -333,6 +369,7 @@ export function extractClassifiedFinancialFacts(text: string): ClassifiedFinanci
     hits.length === 1 &&
     FUNDING_CUE.test(text) &&
     !INCOME_CUE.test(text) &&
+    !TURNOVER_CUE.test(text) &&
     !EMI_CUE.test(text) &&
     !OUTSTANDING_CUE.test(text)
   ) {
@@ -344,6 +381,7 @@ export function extractClassifiedFinancialFacts(text: string): ClassifiedFinanci
     unknownHits.length === 1 &&
     hits.length === 1 &&
     INCOME_CUE.test(text) &&
+    !TURNOVER_CUE.test(text) &&
     !FUNDING_CUE.test(text)
   ) {
     const value = unknownHits[0]?.value;
@@ -357,7 +395,7 @@ export function extractClassifiedFinancialFacts(text: string): ClassifiedFinanci
     !next.ambiguousFunding &&
     CORRECTION_CUE.test(text) &&
     unknownHits.length === 1 &&
-    hits.filter((hit) => hit.field === "monthlyIncome" || hit.field === "monthlyEmi" || hit.field === "outstanding")
+    hits.filter((hit) => hit.field === "monthlyIncome" || hit.field === "annualTurnover" || hit.field === "monthlyEmi" || hit.field === "outstanding")
       .length === 0
   ) {
     next.additionalFunding = unknownHits[0]?.value;

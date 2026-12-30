@@ -35,11 +35,23 @@ import {
   inferSarthiConversationLanguage,
   isAmountConfirmation,
   languageSwitchedCopy,
+  budgetContinuityCopy,
+  continuityRecoveryCopy,
   normalizeSarthiLanguage,
   outageCopy,
   universalFallbackReply,
   universalOpening,
 } from "@/lib/compass-quick-compare/universal";
+import {
+  applyAuthorizedSarthiFacts,
+  authorizeSarthiAnalysisProposal,
+  liveSarthiAiAllowed,
+  parseSarthiAnalysisProposal,
+  sarthiAnalysisExtractPrompt,
+  sarthiContinuitySummaryPrompt,
+  shouldInvokeSarthiAnalysis,
+  shouldSummarizeSarthiContext,
+} from "@/lib/compass-quick-compare/analysis-facts";
 import {
   compassReferralSnapshotFields,
   resolveCompassReferralRef,
@@ -112,6 +124,7 @@ function sanitizeReferralRef(value: unknown): string | null {
 function applyConfirmedAmount(profile: QuickCompareProfile, pending: NonNullable<QuickCompareProfile["pendingAmount"]>): QuickCompareProfile {
   const next = { ...profile, loans: [...profile.loans], pendingAmount: null };
   if (pending.field === "monthlyIncome") next.monthlyIncome = pending.value;
+  if (pending.field === "annualTurnover") next.annualTurnover = pending.value;
   if (pending.field === "additionalFunding") next.additionalFunding = pending.value;
   if (pending.field === "monthlyEmi") {
     next.hasExistingLoans = true;
@@ -323,6 +336,147 @@ async function applyPublicationAssistance(
   return next;
 }
 
+function addQuickCompareLlmUsage(
+  usage: QuickCompareUsage & { lastOverrideReason: string | null },
+  llm: Awaited<ReturnType<typeof completeQuickCompareTurn>>,
+  purpose: "dialogue" | "analysis",
+): QuickCompareUsage & { lastOverrideReason: string | null } {
+  return {
+    ...usage,
+    provider: llm.usage.provider,
+    promptTokens: usage.promptTokens + llm.usage.promptTokens,
+    completionTokens: usage.completionTokens + llm.usage.completionTokens,
+    reasoningTokens: (usage.reasoningTokens ?? 0) + (llm.usage.reasoningTokens ?? 0),
+    dialoguePromptTokens:
+      purpose === "dialogue" ? (usage.dialoguePromptTokens ?? 0) + llm.usage.promptTokens : usage.dialoguePromptTokens,
+    dialogueCompletionTokens:
+      purpose === "dialogue"
+        ? (usage.dialogueCompletionTokens ?? 0) + llm.usage.completionTokens
+        : usage.dialogueCompletionTokens,
+    analysisPromptTokens:
+      purpose === "analysis" ? (usage.analysisPromptTokens ?? 0) + llm.usage.promptTokens : usage.analysisPromptTokens,
+    analysisCompletionTokens:
+      purpose === "analysis"
+        ? (usage.analysisCompletionTokens ?? 0) + llm.usage.completionTokens
+        : usage.analysisCompletionTokens,
+    estimatedCostInr: usage.estimatedCostInr + llm.usage.estimatedCostInr,
+    openaiCalls: usage.openaiCalls + (llm.usage.liveOpenAi ? 1 : 0),
+    liveOpenAi: llm.usage.liveOpenAi,
+  };
+}
+
+async function maybeAnalyzeCustomerFacts(input: {
+  organizationId: string;
+  profile: QuickCompareProfile;
+  usage: QuickCompareUsage & { lastOverrideReason: string | null };
+  customerText: string;
+}): Promise<{ profile: QuickCompareProfile; usage: QuickCompareUsage & { lastOverrideReason: string | null } }> {
+  let profile = input.profile;
+  let usage = input.usage;
+  if (!shouldInvokeSarthiAnalysis(input.customerText)) return { profile, usage };
+  if (usage.lastOverrideReason === "analysis_validated") return { profile, usage };
+  const spendToday = await organizationSpendToday(input.organizationId);
+  if (
+    !liveSarthiAiAllowed({
+      openaiCalls: usage.openaiCalls,
+      maxCalls: QUICK_COMPARE_LIMITS.maxUniversalOpenAiCalls,
+      spendToday,
+      dailyBudget: dailyBudgetInr(),
+    })
+  ) {
+    usage.lastOverrideReason = usage.lastOverrideReason ?? "analysis_deferred";
+    return { profile, usage };
+  }
+  try {
+    const llm = await completeQuickCompareTurn({
+      purpose: "analysis",
+      analysisKind: "extract",
+      prompt: sarthiAnalysisExtractPrompt(input.customerText, profile),
+    });
+    usage = addQuickCompareLlmUsage(usage, llm, "analysis");
+    if (!llm.usage.liveOpenAi) return { profile, usage };
+    const proposal = parseSarthiAnalysisProposal(llm.text);
+    if (!proposal) {
+      usage.lastOverrideReason = "analysis_unparsed";
+      return { profile, usage };
+    }
+    const authorized = authorizeSarthiAnalysisProposal({
+      utterance: input.customerText,
+      proposal,
+      profile,
+    });
+    profile = applyAuthorizedSarthiFacts(profile, authorized);
+    usage.lastOverrideReason = "analysis_validated";
+  } catch {
+    usage.lastOverrideReason = "analysis_unavailable";
+  }
+  return { profile, usage };
+}
+
+async function maybeSummarizeConversation(input: {
+  sessionId: string;
+  organizationId: string;
+  profile: QuickCompareProfile;
+  usage: QuickCompareUsage & { lastOverrideReason: string | null };
+}): Promise<{ profile: QuickCompareProfile; usage: QuickCompareUsage & { lastOverrideReason: string | null } }> {
+  let profile = input.profile;
+  let usage = input.usage;
+  const messageCount = await prisma.quickCompareMessage.count({ where: { sessionId: input.sessionId } });
+  if (
+    !shouldSummarizeSarthiContext({
+      messageCount,
+      promptTokens: usage.promptTokens,
+      completionTokens: usage.completionTokens,
+      maxSessionTokens: QUICK_COMPARE_LIMITS.maxSessionTokens,
+    })
+  ) {
+    return { profile, usage };
+  }
+  const spendToday = await organizationSpendToday(input.organizationId);
+  if (
+    !liveSarthiAiAllowed({
+      openaiCalls: usage.openaiCalls,
+      maxCalls: QUICK_COMPARE_LIMITS.maxUniversalOpenAiCalls,
+      spendToday,
+      dailyBudget: dailyBudgetInr(),
+    })
+  ) {
+    return { profile, usage };
+  }
+  const older = await prisma.quickCompareMessage.findMany({
+    where: { sessionId: input.sessionId, role: { in: ["customer", "saarathi"] } },
+    orderBy: { createdAt: "asc" },
+    select: { role: true, body: true },
+  });
+  if (older.length <= 12) return { profile, usage };
+  try {
+    const llm = await completeQuickCompareTurn({
+      purpose: "analysis",
+      analysisKind: "continuity",
+      prompt: sarthiContinuitySummaryPrompt({
+        summary: profile.conversationSummary,
+        facts: {
+          product: profile.requestedLaunchProduct,
+          additionalFunding: profile.additionalFunding,
+          monthlyIncome: profile.monthlyIncome,
+          annualTurnover: profile.annualTurnover ?? null,
+          city: profile.city,
+          emi: profile.loans[0]?.monthlyEmi ?? null,
+        },
+        olderMessages: older.slice(0, -12).map((row) => `${row.role}: ${row.body}`),
+      }),
+    });
+    usage = addQuickCompareLlmUsage(usage, llm, "analysis");
+    if (llm.usage.liveOpenAi && llm.text.trim()) {
+      profile = { ...profile, conversationSummary: llm.text.trim().slice(0, 1200) };
+      usage.lastOverrideReason = "continuity_summary";
+    }
+  } catch {
+    usage.lastOverrideReason = usage.lastOverrideReason ?? "continuity_summary_unavailable";
+  }
+  return { profile, usage };
+}
+
 async function appendUniversalDialogueReply(input: {
   sessionId: string;
   organizationId: string;
@@ -330,8 +484,23 @@ async function appendUniversalDialogueReply(input: {
   usage: QuickCompareUsage & { lastOverrideReason: string | null };
   customerText: string;
   language: ReturnType<typeof sarthiLanguage>;
-}): Promise<QuickCompareUsage & { lastOverrideReason: string | null }> {
+}): Promise<{ usage: QuickCompareUsage & { lastOverrideReason: string | null }; profile: QuickCompareProfile }> {
   let usage = { ...input.usage, lastOverrideReason: input.usage.lastOverrideReason ?? null };
+  const analyzed = await maybeAnalyzeCustomerFacts({
+    organizationId: input.organizationId,
+    profile: input.profile,
+    usage,
+    customerText: input.customerText,
+  });
+  usage = analyzed.usage;
+  const summarized = await maybeSummarizeConversation({
+    sessionId: input.sessionId,
+    organizationId: input.organizationId,
+    profile: analyzed.profile,
+    usage,
+  });
+  usage = summarized.usage;
+  const profile = summarized.profile;
   const historyRows = await prisma.quickCompareMessage.findMany({
     where: { sessionId: input.sessionId, role: { in: ["customer", "saarathi"] } },
     orderBy: { createdAt: "asc" },
@@ -347,7 +516,7 @@ async function appendUniversalDialogueReply(input: {
       const publishedJourneys = await loadPublishedJourneyProductCodes(input.organizationId);
       const governed = await loadGovernedQuickCompareRecommendations({
         organizationId: input.organizationId,
-        profile: input.profile,
+        profile,
         publishedJourneyProductCodes: publishedJourneys,
       });
       governedNote = governed.cards.length
@@ -359,32 +528,37 @@ async function appendUniversalDialogueReply(input: {
   }
   const spendToday = await organizationSpendToday(input.organizationId);
   let replied = false;
-  if (
-    usage.openaiCalls < QUICK_COMPARE_LIMITS.maxUniversalOpenAiCalls &&
-    usage.promptTokens + usage.completionTokens < QUICK_COMPARE_LIMITS.maxSessionTokens &&
-    spendToday < dailyBudgetInr()
-  ) {
+  const budgetAvailable = liveSarthiAiAllowed({
+    openaiCalls: usage.openaiCalls,
+    maxCalls: QUICK_COMPARE_LIMITS.maxUniversalOpenAiCalls,
+    spendToday,
+    dailyBudget: dailyBudgetInr(),
+  });
+  if (budgetAvailable) {
     try {
       const llm = await completeQuickCompareTurn({
         purpose: "dialogue",
         history,
         prompt: `Language: ${input.language}. Confirmed context: ${JSON.stringify({
           language: input.language,
-          employmentType: input.profile.employmentType,
-          city: input.profile.city,
-          product: input.profile.requestedLaunchProduct,
-          undecided: input.profile.productUndecided ?? false,
-          assistedReview: input.profile.assistedReview ?? false,
-          customerName: input.profile.fullName,
-          ageYears: input.profile.ageYears ?? null,
-          mobileCaptured: Boolean(input.profile.mobile),
-          mobileVerified: Boolean(input.profile.mobileVerified),
-          emailCaptured: Boolean(input.profile.email),
-          monthlyIncome: input.profile.monthlyIncome,
-          additionalFunding: input.profile.additionalFunding,
-          loans: input.profile.loans,
-          consentContact: input.profile.consentContact ?? null,
-        })}. Customer said: ${input.customerText}. Reply in the selected language as a professional loan specialist. Continue this same conversation with one useful next question or a direct answer. Address the customer only by the confirmed name. Do not invent rates, eligibility, lender names as offers, sanction amounts, processing times, or document requirements. Do not ask for information already confirmed. If asked which bank will fund the customer, use only Catalyst One published matching notes when present; otherwise explain that suitable lenders can be identified after the necessary eligibility information is understood.${governedNote} If contact permission was declined, continue general guidance without promising outreach. If a calculation is requested and figures are missing, ask for the missing figure. Never use internal or technical wording.`,
+          employmentType: profile.employmentType,
+          city: profile.city,
+          product: profile.requestedLaunchProduct,
+          undecided: profile.productUndecided ?? false,
+          assistedReview: profile.assistedReview ?? false,
+          customerName: profile.fullName,
+          ageYears: profile.ageYears ?? null,
+          mobileCaptured: Boolean(profile.mobile),
+          mobileVerified: Boolean(profile.mobileVerified),
+          emailCaptured: Boolean(profile.email),
+          monthlyIncome: profile.monthlyIncome,
+          annualTurnover: profile.annualTurnover ?? null,
+          additionalFunding: profile.additionalFunding,
+          loans: profile.loans,
+          businessNature: profile.businessNature ?? null,
+          conversationSummary: profile.conversationSummary ?? null,
+          consentContact: profile.consentContact ?? null,
+        })}. Customer said: ${input.customerText}. Reply in the selected language as a professional loan specialist. Continue this same conversation with one useful next question or a direct answer. Address the customer only by the confirmed name. Do not invent rates, eligibility, lender names as offers, sanction amounts, processing times, or document requirements. Do not ask for information already confirmed. If asked which bank will fund the customer, use only published matching notes when present; otherwise explain that suitable lenders can be identified after the necessary eligibility information is understood.${governedNote} If contact permission was declined, continue general guidance without promising outreach. If a calculation is requested and figures are missing, ask for the missing figure. Never use internal or technical wording. Keep turnover and income separate.`,
       });
       usage = {
         ...usage,
@@ -405,7 +579,7 @@ async function appendUniversalDialogueReply(input: {
           .filter((rate): rate is number => typeof rate === "number");
         const validated = validateCustomerSarathiFacingText(llm.text, authorised);
         if (!validated.ok) usage.lastOverrideReason = "response_validation";
-        const facing = rewriteRepeatedConfirmedAsk(validated.facingText, input.profile);
+        const facing = rewriteRepeatedConfirmedAsk(validated.facingText, profile);
         if (facing !== validated.facingText) usage.lastOverrideReason = "ask_once";
         await appendMessage(input.sessionId, "saarathi", facing);
         replied = true;
@@ -415,14 +589,16 @@ async function appendUniversalDialogueReply(input: {
     }
   }
   if (!replied) {
-    usage.lastOverrideReason = usage.lastOverrideReason ?? "live_openai_unavailable";
+    usage.lastOverrideReason = usage.lastOverrideReason ?? (budgetAvailable ? "live_openai_unavailable" : "budget_continuity");
     await appendMessage(
       input.sessionId,
       "saarathi",
-      universalFallbackReply({ language: input.language, profile: input.profile, customerText: input.customerText }),
+      budgetAvailable
+        ? universalFallbackReply({ language: input.language, profile, customerText: input.customerText })
+        : budgetContinuityCopy(input.language, profile),
     );
   }
-  return usage;
+  return { usage, profile };
 }
 
 async function turnUniversal(input: {
@@ -440,9 +616,10 @@ async function turnUniversal(input: {
   const rawCustomer = input.text.trim();
   const customerText = sanitizeQuickComparePrompt(rawCustomer);
   if (customerText) await appendMessage(input.session.id, "customer", customerText);
+  try {
   const messageCount = await prisma.quickCompareMessage.count({ where: { sessionId: input.session.id } });
   if (messageCount > QUICK_COMPARE_LIMITS.maxTurns * 2) {
-    throw new Error("TURN_LIMIT");
+    usage.lastOverrideReason = "legacy_turn_cap_continued";
   }
 
   const switched = detectSarthiLanguageSwitch(customerText) ?? mapLanguageChoice(customerText);
@@ -470,7 +647,7 @@ async function turnUniversal(input: {
       profile.nextStep = nextOnboardingStep(profile);
       await appendMessage(input.session.id, "saarathi", onboardingPrompt(profile));
     } else {
-      usage = await appendUniversalDialogueReply({
+      const replied = await appendUniversalDialogueReply({
         sessionId: input.session.id,
         organizationId: input.session.organizationId,
         profile,
@@ -478,6 +655,8 @@ async function turnUniversal(input: {
         customerText,
         language,
       });
+      usage = replied.usage;
+      profile = replied.profile;
     }
   } else if (profile.pendingAmount && isAmountConfirmation(customerText) === "no") {
     profile.pendingAmount = null;
@@ -500,7 +679,7 @@ async function turnUniversal(input: {
       profile.nextStep = nextOnboardingStep(profile);
       await appendMessage(input.session.id, "saarathi", onboardingPrompt(profile));
     } else {
-      usage = await appendUniversalDialogueReply({
+      const replied = await appendUniversalDialogueReply({
         sessionId: input.session.id,
         organizationId: input.session.organizationId,
         profile,
@@ -508,6 +687,8 @@ async function turnUniversal(input: {
         customerText,
         language,
       });
+      usage = replied.usage;
+      profile = replied.profile;
     }
   } else if (profile.pendingFact && isAmountConfirmation(customerText) === "no") {
     profile.pendingFact = null;
@@ -554,7 +735,15 @@ async function turnUniversal(input: {
     } else {
       const answered = applyOnboardingAnswer(profile, customerText);
       profile = await applyPublicationAssistance(input.session.organizationId, answered.profile);
-      usage.lastOverrideReason = "structured_onboarding";
+      const analyzed = await maybeAnalyzeCustomerFacts({
+        organizationId: input.session.organizationId,
+        profile,
+        usage,
+        customerText,
+      });
+      profile = analyzed.profile;
+      usage = analyzed.usage;
+      usage.lastOverrideReason = usage.lastOverrideReason ?? "structured_onboarding";
       if (answered.error) {
         await appendMessage(input.session.id, "saarathi", answered.error);
       } else {
@@ -585,7 +774,7 @@ async function turnUniversal(input: {
           if (profile.assistedReview) {
             await appendMessage(input.session.id, "saarathi", assistedReviewCopy(sarthiLanguage(profile.language)));
           }
-          usage = await appendUniversalDialogueReply({
+          const replied = await appendUniversalDialogueReply({
             sessionId: input.session.id,
             organizationId: input.session.organizationId,
             profile,
@@ -593,6 +782,8 @@ async function turnUniversal(input: {
             customerText,
             language,
           });
+          usage = replied.usage;
+          profile = replied.profile;
         } else {
           await appendMessage(input.session.id, "saarathi", onboardingPrompt(profile));
         }
@@ -613,10 +804,12 @@ async function turnUniversal(input: {
       const pending = findUnconfirmedAmount(customerText, turnContext);
       if (pending) {
         const previousIncome = profile.monthlyIncome;
+        const previousTurnover = profile.annualTurnover ?? null;
         const previousFunding = profile.additionalFunding;
         const previousLoans = profile.loans;
         profile = applySarthiDialogueFacts(profile, customerText);
         if (pending.field === "monthlyIncome") profile.monthlyIncome = previousIncome;
+        if (pending.field === "annualTurnover") profile.annualTurnover = previousTurnover;
         if (pending.field === "additionalFunding") profile.additionalFunding = previousFunding;
         if (pending.field === "monthlyEmi" || pending.field === "outstanding") profile.loans = previousLoans;
         profile.pendingAmount = pending;
@@ -625,7 +818,7 @@ async function turnUniversal(input: {
       } else {
         profile = applySarthiDialogueFacts(profile, customerText);
         profile = await applyPublicationAssistance(input.session.organizationId, profile);
-        usage = await appendUniversalDialogueReply({
+        const replied = await appendUniversalDialogueReply({
           sessionId: input.session.id,
           organizationId: input.session.organizationId,
           profile,
@@ -633,6 +826,8 @@ async function turnUniversal(input: {
           customerText,
           language,
         });
+        usage = replied.usage;
+        profile = replied.profile;
       }
     }
   }
@@ -658,6 +853,20 @@ async function turnUniversal(input: {
     },
   });
   return toDto(input.session.id, input.sessionToken);
+  } catch {
+    usage.lastOverrideReason = "recoverable_turn_error";
+    await appendMessage(input.session.id, "saarathi", continuityRecoveryCopy(language));
+    await prisma.quickCompareSession.update({
+      where: { id: input.session.id },
+      data: {
+        profileJson: profile as unknown as Prisma.InputJsonValue,
+        usageJson: usage as unknown as Prisma.InputJsonValue,
+        lastInteractionAt: new Date(),
+        conversationStatus: "active",
+      },
+    });
+    return toDto(input.session.id, input.sessionToken);
+  }
 }
 
 export const quickCompareService = {
@@ -810,7 +1019,7 @@ export const quickCompareService = {
     if (customerText) await appendMessage(session.id, "customer", customerText);
     const messageCount = await prisma.quickCompareMessage.count({ where: { sessionId: session.id } });
     if (messageCount > QUICK_COMPARE_LIMITS.maxTurns * 2) {
-      throw new Error("TURN_LIMIT");
+      usage.lastOverrideReason = "legacy_turn_cap_continued";
     }
 
     let skipStructuredFollowOn = false;

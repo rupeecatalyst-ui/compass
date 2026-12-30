@@ -67,6 +67,7 @@ export function emptyQuickCompareProfile(): QuickCompareProfile {
     mobile: null,
     email: null,
     monthlyIncome: null,
+    annualTurnover: null,
     monthlyExpenses: null,
     hasExistingLoans: null,
     loans: [],
@@ -89,6 +90,8 @@ export function emptyQuickCompareProfile(): QuickCompareProfile {
     consentContact: null,
     assistedReview: false,
     productUndecided: false,
+    conversationSummary: null,
+    businessNature: null,
   };
 }
 

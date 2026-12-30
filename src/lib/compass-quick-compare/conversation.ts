@@ -37,8 +37,9 @@ export function extractNaturalFacts(text: string): Partial<QuickCompareProfile> 
   const emiValue = financial.loans?.[0]?.monthlyEmi ?? null;
   const outstandingValue = financial.loans?.[0]?.outstanding ?? null;
   if (financial.monthlyIncome != null) next.monthlyIncome = financial.monthlyIncome;
+  if (financial.annualTurnover != null) next.annualTurnover = financial.annualTurnover;
   if (financial.additionalFunding != null) next.additionalFunding = financial.additionalFunding;
-  if (/self[-\s]?employed|business\s*owner|I (?:run|own|have) a business|स्व-रोज़गार|स्वयं रोजगार/i.test(text)) {
+  if (/self[-\s]?employed|business\s*owner|I (?:run|own|have) a business|my business is|business is|manufactur|स्व-रोज़गार|स्वयं रोजगार/i.test(text)) {
     next.employmentType = "self-employed";
   }
   if (/salaried|salary|नौकरीपेशा|नौकरी/i.test(text) && !next.employmentType) next.employmentType = "salaried";
