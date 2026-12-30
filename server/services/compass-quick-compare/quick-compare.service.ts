@@ -403,8 +403,6 @@ async function turnUniversal(input: {
           : "Please share the correct information.",
     );
   } else if (!onboardingComplete(profile) || nextOnboardingStep(profile) === "mobileOtp") {
-    profile = applyVolunteeredOnboardingFacts(profile, customerText);
-    profile = await applyPublicationAssistance(input.session.organizationId, profile);
     const lastAssistant = await prisma.quickCompareMessage.findFirst({
       where: { sessionId: input.session.id, role: "saarathi" },
       orderBy: { createdAt: "desc" },
@@ -412,6 +410,9 @@ async function turnUniversal(input: {
     });
     const pending = findUnconfirmedAmount(customerText, { lastAssistant: lastAssistant?.body ?? null, profile });
     if (pending && profile.additionalFunding == null && pending.field === "additionalFunding") {
+      profile = applyVolunteeredOnboardingFacts(profile, customerText);
+      profile = await applyPublicationAssistance(input.session.organizationId, profile);
+      profile.additionalFunding = null;
       profile.pendingAmount = pending;
       usage.lastOverrideReason = "amount_confirmation";
       await appendMessage(input.session.id, "saarathi", amountConfirmPrompt(pending, sarthiLanguage(profile.language)));

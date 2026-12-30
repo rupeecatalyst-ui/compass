@@ -399,6 +399,9 @@ export function applyOnboardingAnswer(
   } else if (step === "name") {
     const parsed = parseCompassDisplayName(value.replace(/^(my name is|i am|this is)\s+/i, ""));
     if (!parsed.ok) return { profile: next, error: parsed.message };
+    if (mapProductUtterance(parsed.value) || resolveCityAnswer(parsed.value)) {
+      return { profile: next, error: COPY.name[language] };
+    }
     next.fullName = parsed.value;
   } else if (step === "mobile") {
     const parsed = parseCompassMobile(value);

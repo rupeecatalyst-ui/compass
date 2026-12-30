@@ -105,6 +105,18 @@ assert.equal(volunteered.city, "Mumbai");
 assert.equal(volunteered.requestedLaunchProduct, "BUSINESS_LOAN_UNSECURED");
 assert.equal(extractNaturalFacts("Business.").employmentType, undefined);
 assert.equal(mapProductUtterance("Business.")?.enterpriseProductCode, "BUSINESS_LOAN_UNSECURED");
+const afterEmployment = applyOnboardingAnswer(
+  applyOnboardingAnswer(welcomeUniversalProfile(), "English").profile,
+  "Salaried",
+).profile;
+assert.equal(afterEmployment.employmentType, "salaried");
+assert.equal(nextOnboardingStep(afterEmployment), "city");
+const afterProduct = applyOnboardingAnswer(
+  applyOnboardingAnswer(applyOnboardingAnswer(afterEmployment, "Mumbai").profile, "Unsecured Business Loan").profile,
+  "Asha Staging Probe",
+).profile;
+assert.equal(afterProduct.requestedLaunchProduct, "BUSINESS_LOAN_UNSECURED");
+assert.equal(afterProduct.fullName, "Asha Staging Probe");
 assert.match(universalFallbackReply({ language: "en", profile: welcomeUniversalProfile(), customerText: "What is the interest rate?" }), /do not invent interest rates/i);
 assert.match(
   universalFallbackReply({
