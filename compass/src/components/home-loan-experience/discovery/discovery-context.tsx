@@ -326,6 +326,8 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
   const sessionStartInFlight = useRef(false);
   const [step, setStep] = useState("welcome");
   const [answers, setAnswers] = useState<DiscoveryAnswers>(defaultAnswers);
+  const stepRef = useRef(step);
+  stepRef.current = step;
   const answersRef = useRef(answers);
   answersRef.current = answers;
   const [journeyConfig, setJourneyConfig] = useState<CompassJourneyConfig | null>(null);
@@ -927,7 +929,17 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
     if (!mobileVerified) return;
     if ((answers.mobile || "").replace(/\D/g, "").length < 10) return;
     void startJourneySession()
-      .then(() => goNext())
+      .then(() => {
+        const current = stepRef.current;
+        if (
+          current === "welcome" ||
+          current === "mobile" ||
+          current === "otp" ||
+          shouldSkipAnsweredStage(current, answersRef.current, true)
+        ) {
+          goNext();
+        }
+      })
       .catch(() => undefined);
   }, [answers.mobile, goNext, isOpen, journeySessionToken, mobileVerified, startJourneySession]);
 
@@ -939,7 +951,7 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     const timer = window.setTimeout(() => {
-      if (shouldSkipAnsweredStage(step, answers, mobileVerified)) goNext();
+      if (shouldSkipAnsweredStage(stepRef.current, answersRef.current, mobileVerified)) goNext();
     }, 850);
     return () => window.clearTimeout(timer);
   }, [answers, goNext, isOpen, mobileVerified, step]);
