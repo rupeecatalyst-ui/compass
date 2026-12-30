@@ -8,7 +8,7 @@ import { resolveSaarathiAttribution, SAARATHI_BRAND, SAARATHI_OPENERS, type Saar
 
 function customerFacingSarthi(text?: string | null) {
   if (!text) return "";
-  return text.replace(/\b(?:SAARATHI|Saarathi|Sarthi)\b/g, SAARATHI_BRAND.name);
+  return text.replace(/\b(?:SAARATHI|Saarathi|Sarathi|SARTHI)\b/g, SAARATHI_BRAND.name);
 }
 
 type Session = {
@@ -552,7 +552,7 @@ export function QuickCompareExperience({ context = "home" }: { context?: Saarath
           <div className="flex items-center gap-2">
             <button
               type="button"
-              aria-label={askOpen ? "Close Saarthi Ask" : "Ask Saarthi"}
+              aria-label={askOpen ? "Close Sarthi Ask" : "Ask Sarthi"}
               aria-expanded={askOpen}
               onClick={() => {
                 setAskOpen((open) => {
@@ -585,8 +585,8 @@ export function QuickCompareExperience({ context = "home" }: { context?: Saarath
                   ref={askRef}
                   value={naturalDraft}
                   onChange={(event) => setNaturalDraft(event.target.value)}
-                  placeholder="Ask Saarthi anything about your loans..."
-                  aria-label="Ask Saarthi anything about your loans"
+                  placeholder="Ask Sarthi anything about your loans..."
+                  aria-label="Ask Sarthi anything about your loans"
                   tabIndex={askOpen ? 0 : -1}
                   rows={2}
                   className="w-full resize-none rounded-2xl border-2 border-[#d4af6a] bg-[#121a28] px-4 py-3 pr-14 text-base leading-6 text-[#f6edd8] outline-none placeholder:text-[#c4a46a] focus:border-[#e6c98a] focus:ring-2 focus:ring-[#d4af6a]/40"

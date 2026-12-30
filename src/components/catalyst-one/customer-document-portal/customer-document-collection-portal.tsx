@@ -508,7 +508,7 @@ export function CustomerDocumentCollectionPortal({
         <section className="rounded-2xl border border-teal-500/25 bg-zinc-900/75 p-4">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-teal-300" />
-            <h2 className="text-sm font-semibold">Saarthi</h2>
+            <h2 className="text-sm font-semibold">Sarthi</h2>
             <span className="text-[10px] uppercase tracking-wide text-zinc-500">
               Document assistant
             </span>
@@ -525,7 +525,7 @@ export function CustomerDocumentCollectionPortal({
                 )}
               >
                 <p className="mb-0.5 text-[9px] uppercase tracking-wide text-zinc-500">
-                  {m.role === "saarthi" ? "Saarthi" : "You"}
+                  {m.role === "saarthi" ? "Sarthi" : "You"}
                 </p>
                 {m.text}
               </div>
@@ -538,7 +538,7 @@ export function CustomerDocumentCollectionPortal({
               onKeyDown={(e) => {
                 if (e.key === "Enter") askSaarthi();
               }}
-              placeholder="Ask Saarthi — e.g. Which documents are pending?"
+              placeholder="Ask Sarthi — e.g. Which documents are pending?"
               className="h-10 min-w-0 flex-1 rounded-lg border border-white/10 bg-zinc-950/70 px-3 text-sm outline-none ring-teal-500/40 focus:ring-2"
             />
             <button

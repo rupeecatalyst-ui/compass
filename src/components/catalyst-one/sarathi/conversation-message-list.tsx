@@ -29,7 +29,7 @@ export function ConversationMessageList({
         </p>
         <p className="mt-6 max-w-md whitespace-pre-wrap text-[15px] leading-relaxed text-foreground/90">
           {welcomeVariant === "partner"
-            ? "Hello.\n\nI'm SARATHI.\n\nYour Financial Intelligence Partner.\n\nHow can I support you today?"
+            ? "Hello.\n\nI'm Sarthi.\n\nYour Financial Intelligence Partner.\n\nHow can I support you today?"
             : EAI_SARATHI_WELCOME.message}
         </p>
       </div>
@@ -55,7 +55,7 @@ export function ConversationMessageList({
             >
               {!isUser ? (
                 <p className="mb-1 text-[10px] font-semibold tracking-[0.16em] text-teal-700/75 dark:text-teal-300/75">
-                  SARATHI
+                  Sarthi
                 </p>
               ) : null}
               <p className="whitespace-pre-wrap">{m.text}</p>
@@ -67,7 +67,7 @@ export function ConversationMessageList({
         <div className="flex w-full justify-start">
           <div className="max-w-[min(36rem,88%)] rounded-2xl rounded-bl-md bg-background px-3.5 py-2.5 text-[15px] leading-relaxed text-foreground shadow-sm ring-1 ring-border/50">
             <p className="mb-1 text-[10px] font-semibold tracking-[0.16em] text-teal-700/75 dark:text-teal-300/75">
-              SARATHI
+              Sarthi
             </p>
             <p className="whitespace-pre-wrap">
               {streamingText}

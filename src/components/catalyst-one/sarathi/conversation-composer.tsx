@@ -199,7 +199,7 @@ export function ConversationComposer({
               submit();
             }
           }}
-          aria-label="Talk with SARATHI"
+          aria-label="Talk with Sarthi"
         />
         <div className="absolute inset-x-0 bottom-0 flex items-center gap-2 px-2 pb-2">
           <Select
@@ -251,7 +251,7 @@ export function ConversationComposer({
             disabled={!isBrowserSpeechSynthesisAvailable()}
             onClick={() => onTtsEnabledChange(!ttsEnabled)}
             aria-pressed={ttsEnabled}
-            aria-label={ttsEnabled ? "Mute SARATHI speech" : "Enable SARATHI speech"}
+            aria-label={ttsEnabled ? "Mute Sarthi speech" : "Enable Sarthi speech"}
             title={ttsEnabled ? "Mute replies" : "Speak replies"}
           >
             {ttsEnabled ? (

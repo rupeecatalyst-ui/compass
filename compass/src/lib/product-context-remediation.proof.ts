@@ -85,7 +85,7 @@ for (const [path, search, expected] of routes) {
 assert.equal(saarathiContextForLocation("/quick-compare", "?context=personal-loan"), "personal-loan");
 assert.equal(readSaarathiContext("toString"), "home");
 assert.match(SAARATHI_OPENERS["home-loan-balance-transfer"], /existing home loan/);
-assert.equal(SAARATHI_BRAND.name, "Saarthi");
+assert.equal(SAARATHI_BRAND.name, "Sarthi");
 for (const file of ["components/saarathi/saarathi-launcher.tsx", "components/layout/site-header.tsx"]) {
   assert.match(source(file), /<SaarathiLink/, file);
   assert.doesNotMatch(source(file), /saarathiHref\(/, file);

@@ -9,10 +9,10 @@ import {
 } from "@/lib/digital-attribution";
 
 export const SAARATHI_BRAND = {
-  name: "Saarthi",
+  name: "Sarthi",
   title: "Your Loan Specialist",
   line: "Guiding Every Loan Decision",
-  cta: "Talk to Saarthi",
+  cta: "Talk to Sarthi",
   asset: "/brand/saarathi-character.png",
 } as const;
 

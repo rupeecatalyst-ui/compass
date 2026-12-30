@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
  */
 export function TypingIndicator({
   className,
-  label = "SARATHI is thinking…",
+  label = "Sarthi is thinking…",
 }: {
   className?: string;
   /** Progressive or default thinking label */

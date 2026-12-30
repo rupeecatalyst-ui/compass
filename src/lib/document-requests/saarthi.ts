@@ -107,7 +107,7 @@ export function answerSaarthiQuestion(
   }
 
   if (q.includes("hello") || q.includes("hi") || q.includes("help")) {
-    return "I am Saarthi, your document collection assistant. Ask me about pending documents, whether a file was received, or what happens next.";
+    return "I am Sarthi, your document collection assistant. Ask me about pending documents, whether a file was received, or what happens next.";
   }
 
   return "I can help with pending documents, receipt confirmation, and next steps. Try asking: “Which documents are pending?”";
@@ -118,5 +118,5 @@ export function buildSaarthiGreeting(items: DocumentRequestItemState[]): string 
   if (pending === 0) {
     return "Welcome. All listed documents are uploaded. I can confirm receipt or explain what happens next.";
   }
-  return `Welcome. You have ${pending} document${pending === 1 ? "" : "s"} still pending. Ask me anything about your list — I am Saarthi.`;
+  return `Welcome. You have ${pending} document${pending === 1 ? "" : "s"} still pending. Ask me anything about your list — I am Sarthi.`;
 }

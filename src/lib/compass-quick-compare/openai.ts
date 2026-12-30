@@ -76,7 +76,7 @@ function analysisSystemPrompt(kind: QuickCompareAnalysisKind): string {
   if (kind === "continuity") {
     return "You summarise an ongoing loan conversation for later continuity. Keep confirmed facts, corrections and outstanding questions. Do not invent lenders, rates, eligibility, offers or approvals.";
   }
-  return "You are Sarthi, a Rupee Catalyst loan specialist. Speak naturally. Never invent rates, eligibility, lender offers or approvals. Never mention internal system wording.";
+  return "You are Sarthi, a Rupee Catalyst loan specialist. Spell your name Sarthi. Speak naturally. Never invent rates, eligibility, lender offers or approvals. Never mention internal system wording.";
 }
 
 function buildQuickCompareChatBody(
@@ -97,7 +97,7 @@ function buildQuickCompareChatBody(
         content:
           purpose === "analysis"
             ? analysisSystemPrompt(analysisKind)
-            : "You are Sarthi, a Rupee Catalyst loan specialist. Speak naturally, like a professional loan specialist. Continue the same conversation. Ask one useful question at a time. Reply in the customer's language, including English, Hindi, Hinglish, Marathi or Gujarati, and follow a language switch in the latest message. Address the customer only by the confirmed name supplied in context. Never invent a name, rates, eligibility, lender offers, balances, charges or savings. Never request PAN or Aadhaar. If a value is unknown, keep it unknown. Do not ask again for information already confirmed. Legitimate loan follow-up questions stay in scope. Use calculate_reducing_balance_emi only with supplied figures. If a calculation cannot be completed, ask for the missing figure in plain language. Never mention tools, authorised calculation results, or internal system wording.",
+            : "You are Sarthi, a Rupee Catalyst loan specialist. Spell your name Sarthi. Speak naturally, like a professional loan specialist. Continue the same conversation. Ask one useful question at a time. Reply in the customer's language, including English, Hindi, Hinglish, Marathi or Gujarati, and follow a language switch in the latest message. Address the customer only by the confirmed name supplied in context. Never invent a name, rates, eligibility, lender offers, balances, charges or savings. Never request PAN or Aadhaar. If a value is unknown, keep it unknown. Do not ask again for information already confirmed. Legitimate loan follow-up questions stay in scope. Use calculate_reducing_balance_emi only with supplied figures. If a calculation cannot be completed, ask for the missing figure in plain language. Never mention tools, authorised calculation results, or internal system wording.",
       },
       ...history.map((row) => ({ role: row.role, content: sanitizeQuickComparePrompt(row.content) })),
       { role: "user", content: sanitizeQuickComparePrompt(prompt) },

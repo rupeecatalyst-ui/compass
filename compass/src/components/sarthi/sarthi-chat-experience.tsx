@@ -489,10 +489,14 @@ export function SarthiChatExperience() {
           .filter((message) => message.role !== "system")
           .map((message) => {
             const typed = visibleCount[message.id];
+            const branded =
+              message.role === "customer"
+                ? message.body
+                : message.body.replace(/\b(?:SAARATHI|Saarathi|Sarathi|SARTHI)\b/g, "Sarthi");
             const shown =
               reducedMotion || message.role === "customer" || typed == null
-                ? message.body
-                : message.body.slice(0, typed);
+                ? branded
+                : branded.slice(0, typed);
             return (
               <div
                 key={message.id}

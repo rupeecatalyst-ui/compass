@@ -21,7 +21,9 @@ export function validateCustomerSarathiFacingText(
   text: string,
   authorisedRatePercents: readonly number[] = [],
 ): CustomerSarathiValidationResult {
-  const facing = (text ?? "").trim();
+  const facing = (text ?? "")
+    .trim()
+    .replace(/\b(?:SAARATHI|Saarathi|Sarathi|SARTHI)\b/g, "Sarthi");
   const reasons: string[] = [];
   if (!facing) {
     return { ok: false, facingText: SARATHI_CUSTOMER_HUMAN_ASSISTANCE, reasons: ["empty"] };

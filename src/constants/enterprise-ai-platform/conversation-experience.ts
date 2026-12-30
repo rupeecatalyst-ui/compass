@@ -6,11 +6,11 @@ export const EAI_CONVERSATION_EXPERIENCE_VERSION = "3.3.0-reasoning-001";
 
 /** Customer-facing welcome (premium consultation — no engineering terminology). */
 export const EAI_SARATHI_WELCOME = {
-  brand: "SARATHI",
+  brand: "Sarthi",
   tagline: "Your Financial Intelligence Partner",
   message: `Hello.
 
-I'm SARATHI.
+I'm Sarthi.
 
 Your Financial Intelligence Partner.
 

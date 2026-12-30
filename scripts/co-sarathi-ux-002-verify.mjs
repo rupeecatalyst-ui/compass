@@ -28,7 +28,7 @@ assert.match(workspace, /SARATHI is thinking/);
 assert.doesNotMatch(workspace, /SuggestedQuestionsBar|welcomeChips/);
 
 const typing = read("src/components/catalyst-one/sarathi/typing-indicator.tsx");
-assert.match(typing, /SARATHI is thinking/);
+assert.match(typing, /Sarthi is thinking/);
 
 const docs = [
   "docs/co-sarathi-ux-002/CO-SARATHI-UX-002-NATURAL-CONVERSATION.md",
