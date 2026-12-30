@@ -56,7 +56,7 @@ import { evaluateCustomerSarathiDomainGate } from "@/lib/compass-quick-compare/d
 import {
   otpRejectedCopy,
   applyOnboardingAnswer,
-  applyOnboardingCorrections,
+  applySarthiDialogueFacts,
   applyVolunteeredOnboardingFacts,
   assistedReviewCopy,
   mapLanguageChoice,
@@ -320,35 +320,6 @@ async function applyPublicationAssistance(
     return next;
   }
   next.assistedReview = false;
-  return next;
-}
-
-function applySarthiDialogueFacts(profile: QuickCompareProfile, text: string): QuickCompareProfile {
-  let next = applyVolunteeredOnboardingFacts(profile, text);
-  const facts = extractNaturalFacts(text);
-  if (facts.monthlyIncome != null && (profile.monthlyIncome == null || /income|salary|earn|सैलरी|आय|वेतन|પગાર/i.test(text))) {
-    next.monthlyIncome = facts.monthlyIncome;
-  }
-  if (
-    facts.additionalFunding != null &&
-    (profile.additionalFunding == null || /loan|need|requirement|funding|crore|lakh|लोन|कर्ज|लाख|करोड़|chahiye|चाहिए/i.test(text))
-  ) {
-    next.additionalFunding = facts.additionalFunding;
-  }
-  if (facts.requestedLaunchProduct) next.requestedLaunchProduct = facts.requestedLaunchProduct;
-  if (facts.loans?.length) {
-    next.loans = [
-      {
-        lender: facts.loans[0]?.lender ?? next.loans[0]?.lender ?? null,
-        monthlyEmi: facts.loans[0]?.monthlyEmi ?? next.loans[0]?.monthlyEmi ?? null,
-        roiPercent: facts.loans[0]?.roiPercent ?? next.loans[0]?.roiPercent ?? null,
-        outstanding: facts.loans[0]?.outstanding ?? next.loans[0]?.outstanding ?? null,
-        remainingTenureMonths: facts.loans[0]?.remainingTenureMonths ?? next.loans[0]?.remainingTenureMonths ?? null,
-      },
-    ];
-    next.hasExistingLoans = true;
-  }
-  next = applyOnboardingCorrections(next, text);
   return next;
 }
 

@@ -1,6 +1,7 @@
 import { CITY_MASTER_SEED, type CityMasterEntry } from "@/data/catalyst-one/city-master-seed";
 
 export type { CityMasterEntry };
+export { CITY_MASTER_SEED };
 
 export function searchCities(query: string): CityMasterEntry[] {
   const q = query.trim().toLowerCase();

@@ -31,6 +31,10 @@ import {
 } from "@/lib/digital-lead-workbench/lifecycle";
 import { buildContact360Href } from "@/lib/document-workspace/contact-href";
 import { projectDigitalLeadAssessmentProfile } from "@/lib/digital-lead-workbench/assessment-profile";
+import {
+  digitalLeadEventBelongsToLead,
+  leadActivityKeys,
+} from "@/lib/digital-lead-workbench/activity-ownership";
 import { resolveResumeJourneyHref } from "@/lib/loan-journey/adr-018-routing";
 import type {
   DigitalLeadCounts,
@@ -137,39 +141,6 @@ async function resolveActor(actor: Actor): Promise<Actor> {
   return { ...actor, name: name || null };
 }
 
-function leadActivityKeys(detail: {
-  leadKey: string;
-  opportunityId?: string | null;
-  quickCompareSessionId?: string | null;
-}): Set<string> {
-  return new Set(
-    [
-      detail.leadKey,
-      detail.opportunityId ? `opp:${detail.opportunityId}` : null,
-      detail.quickCompareSessionId ? `qc:${detail.quickCompareSessionId}` : null,
-    ].filter((value): value is string => Boolean(value)),
-  );
-}
-
-function eventBelongsToLead(
-  event: EnterpriseActivityEvent,
-  detail: {
-    leadKey: string;
-    contactId?: string | null;
-    opportunityId?: string | null;
-    quickCompareSessionId?: string | null;
-  },
-): boolean {
-  const keys = leadActivityKeys(detail);
-  const payloadKey = typeof event.payload?.leadKey === "string" ? event.payload.leadKey : null;
-  if (payloadKey) return keys.has(payloadKey);
-  const sourceEventId = event.sourceEventId ?? "";
-  for (const key of keys) {
-    if (sourceEventId.startsWith(`digital-lead:${key}:`)) return true;
-  }
-  return false;
-}
-
 async function listLeadActivity(
   organizationId: string,
   detail: {
@@ -197,7 +168,7 @@ async function listLeadActivity(
   ]);
   const byId = new Map<string, EnterpriseActivityEvent>();
   for (const event of batches.flat()) {
-    if (eventBelongsToLead(event, detail)) byId.set(event.id, event);
+    if (digitalLeadEventBelongsToLead(event, detail)) byId.set(event.id, event);
   }
   return [...byId.values()].sort(
     (a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime(),

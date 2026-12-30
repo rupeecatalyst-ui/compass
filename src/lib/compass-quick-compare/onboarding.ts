@@ -9,7 +9,7 @@ import {
   getCompassProductDefinition,
   type CompassProductCode,
 } from "@/constants/compass-customer-gateway/product-registry";
-import { searchCities } from "@/constants/city-master";
+import { CITY_MASTER_SEED, searchCities } from "@/constants/city-master";
 import { SARTHI_UNIVERSAL_LANGUAGES } from "@/constants/sarthi-universal";
 import { resolveCityMasterIdentity } from "@/lib/compass-customer-gateway/public-programme-match";
 import { parseCompassDisplayName, parseCompassMobile, parseCompassOptionalEmail } from "@/lib/compass-customer-gateway/customer-identity";
@@ -254,23 +254,120 @@ function englishCityFromScriptAlias(text: string): string | null {
   return null;
 }
 
-export function resolveCityAnswer(text: string): { city: string; cityId: string; cityState: string } | null {
-  const raw = text.replace(/^(i stay in|i live in|i am from|मैं|मी|હું)\s+/i, "").replace(/\.$/, "").trim();
+type ResolvedCity = { city: string; cityId: string; cityState: string };
+
+function cityIdentity(value: string | null | undefined): ResolvedCity | null {
+  const direct = resolveCityMasterIdentity(value);
+  return direct ? { city: direct.city, cityId: direct.id, cityState: direct.state } : null;
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function collectCityMasterHits(text: string): ResolvedCity[] {
+  const haystack = text.trim();
+  if (!haystack) return [];
+  const catalog: Array<{ token: string; english: string }> = [
+    ...CITY_SCRIPT_ALIASES.map(([alias, english]) => ({ token: alias, english })),
+    ...CITY_MASTER_SEED.map((entry) => ({ token: entry.city, english: entry.city })),
+  ].sort((left, right) => right.token.length - left.token.length);
+  const occupied: Array<{ start: number; end: number }> = [];
+  const hits: ResolvedCity[] = [];
+  const lower = haystack.toLowerCase();
+  for (const row of catalog) {
+    const token = row.token;
+    const latin = /^[A-Za-z][A-Za-z .'-]*$/.test(token);
+    const pattern = latin
+      ? new RegExp(`(^|[^A-Za-z])(${escapeRegExp(token)})(?=$|[^A-Za-z])`, "ig")
+      : new RegExp(escapeRegExp(token), "g");
+    const source = latin ? lower : haystack;
+    const needle = latin ? token.toLowerCase() : token;
+    for (const match of source.matchAll(pattern)) {
+      const rawIndex = match.index ?? 0;
+      const start = latin ? rawIndex + (match[1]?.length ?? 0) : rawIndex;
+      const end = start + needle.length;
+      if (occupied.some((span) => start < span.end && end > span.start)) continue;
+      const identity = cityIdentity(row.english);
+      if (!identity) continue;
+      occupied.push({ start, end });
+      if (!hits.some((hit) => hit.cityId === identity.cityId)) hits.push(identity);
+    }
+  }
+  return hits;
+}
+
+function firstCityIn(text: string): ResolvedCity | null {
+  const hits = collectCityMasterHits(text);
+  if (hits.length === 1) return hits[0] ?? null;
+  if (hits.length > 1) {
+    const ranked = [...CITY_SCRIPT_ALIASES.map(([alias, english]) => ({ token: alias, english })), ...CITY_MASTER_SEED.map((entry) => ({ token: entry.city, english: entry.city }))];
+    let best: { index: number; city: ResolvedCity } | null = null;
+    const lower = text.toLowerCase();
+    for (const row of ranked) {
+      const latin = /^[A-Za-z]/.test(row.token);
+      const index = latin ? lower.indexOf(row.token.toLowerCase()) : text.indexOf(row.token);
+      if (index < 0) continue;
+      const identity = cityIdentity(row.english);
+      if (!identity) continue;
+      if (!best || index < best.index) best = { index, city: identity };
+    }
+    return best?.city ?? null;
+  }
+  return cityIdentity(englishCityFromScriptAlias(text) ?? text.replace(/[.?!।]+$/g, "").trim());
+}
+
+function cityAfterCue(text: string, cue: RegExp): ResolvedCity | null {
+  const match = cue.exec(text);
+  if (!match || match.index == null) return null;
+  const rest = text.slice(match.index + match[0].length, match.index + match[0].length + 48);
+  return firstCityIn(rest);
+}
+
+export function resolveCityAnswer(text: string): ResolvedCity | null {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  const raw = trimmed
+    .replace(/^(i stay in|i live in|i am from|i am based in|मैं|मी|હું)\s+/i, "")
+    .replace(/[.?!।]+$/g, "")
+    .trim();
   const cityToken = raw.split(",")[0]?.trim() ?? raw;
-  const aliased = englishCityFromScriptAlias(raw) ?? englishCityFromScriptAlias(cityToken) ?? englishCityFromScriptAlias(text);
-  const direct =
-    resolveCityMasterIdentity(aliased) ??
-    resolveCityMasterIdentity(raw) ??
-    resolveCityMasterIdentity(cityToken) ??
-    resolveCityMasterIdentity(text.trim());
-  if (direct) return { city: direct.city, cityId: direct.id, cityState: direct.state };
-  const stay = text.match(/(?:stay in|live in|based in|from|शहर|शहरात|શહેર)\s+([A-Za-z\u0900-\u097F\u0A80-\u0AFF ]{2,40})/i);
-  const token = (stay?.[1] ?? raw).trim();
+  const exactAlias =
+    CITY_SCRIPT_ALIASES.find(([alias]) => alias === raw || alias === cityToken)?.[1] ?? null;
+  const exact =
+    cityIdentity(exactAlias) ??
+    cityIdentity(raw) ??
+    cityIdentity(cityToken);
+  if (exact) return exact;
+
+  const residence = cityAfterCue(
+    trimmed,
+    /(?:stay(?:ing)? in|live(?:s|ing)? in|based in|i am from|i'm from|residing in|शहर|शहरात|શહેર)\s+/i,
+  );
+  const property = cityAfterCue(
+    trimmed,
+    /(?:property(?:\s+(?:is|in|at))?|ghar|flat|house|मकान|प्रॉपर्टी)\s+(?:in|at|mein|में)?\s*/i,
+  );
+  const business = cityAfterCue(
+    trimmed,
+    /(?:business(?:\s+(?:is|in|at))?|office|दुकान|व्यापार)\s+(?:is\s+)?(?:in|at|mein|में)\s*/i,
+  );
+  const located = [residence, property, business].filter((row): row is ResolvedCity => Boolean(row));
+  const locatedIds = [...new Set(located.map((row) => row.cityId))];
+  if (locatedIds.length > 1) return null;
+  if (locatedIds.length === 1) return located[0] ?? null;
+
+  const hits = collectCityMasterHits(trimmed);
+  if (hits.length === 1) return hits[0] ?? null;
+  if (hits.length > 1) return null;
+
+  const stay = trimmed.match(/(?:stay in|live in|based in|from|शहर|शहरात|શહેર)\s+([A-Za-z\u0900-\u097F\u0A80-\u0AFF ]{2,40})/i);
+  const token = (stay?.[1] ?? raw).replace(/[.?!।]+$/g, "").trim();
   const matches = searchCities(token).filter((row) => row.city.toLowerCase() === token.toLowerCase());
   if (matches.length === 1) {
     return { city: matches[0].city, cityId: matches[0].id, cityState: matches[0].state };
   }
-  if (matches.length === 0) {
+  if (matches.length === 0 && token.length >= 3 && token.split(/\s+/).length === 1) {
     const partial = searchCities(token);
     if (partial.length === 1) {
       return { city: partial[0].city, cityId: partial[0].id, cityState: partial[0].state };
@@ -285,6 +382,19 @@ export function applyVolunteeredOnboardingFacts(profile: QuickCompareProfile, te
   if (!next.employmentType && facts.employmentType) next.employmentType = facts.employmentType;
   if (next.monthlyIncome == null && facts.monthlyIncome != null) next.monthlyIncome = facts.monthlyIncome;
   if (next.additionalFunding == null && facts.additionalFunding != null) next.additionalFunding = facts.additionalFunding;
+  if (facts.loans?.length) {
+    const current = next.loans[0];
+    next.loans = [
+      {
+        lender: current?.lender ?? facts.loans[0]?.lender ?? null,
+        monthlyEmi: current?.monthlyEmi ?? facts.loans[0]?.monthlyEmi ?? null,
+        roiPercent: current?.roiPercent ?? facts.loans[0]?.roiPercent ?? null,
+        outstanding: current?.outstanding ?? facts.loans[0]?.outstanding ?? null,
+        remainingTenureMonths: current?.remainingTenureMonths ?? facts.loans[0]?.remainingTenureMonths ?? null,
+      },
+    ];
+    next.hasExistingLoans = true;
+  }
   const product = mapProductUtterance(text);
   if (product && !next.requestedLaunchProduct && !next.productUndecided) {
     next.requestedLaunchProduct = product.enterpriseProductCode;
@@ -297,7 +407,10 @@ export function applyVolunteeredOnboardingFacts(profile: QuickCompareProfile, te
     next.requestedLaunchProduct = starter.requestedLaunchProduct;
   }
   const city = resolveCityAnswer(text);
-  const cityRestated = /(?:stay in|live in|based in|from|शहर|शहरात|શહેર)\s+/i.test(text);
+  const cityRestated =
+    /(?:stay in|live in|based in|from|शहर|शहरात|શહેર)\s+/i.test(text) ||
+    /\b(?:in|mein)\s+[A-Za-z]/i.test(text) ||
+    /में/.test(text);
   if (city && (!next.cityId || cityRestated)) {
     next.city = city.city;
     next.cityId = city.cityId;
@@ -518,6 +631,35 @@ export function applyOnboardingCorrections(profile: QuickCompareProfile, text: s
     const parsed = parseCompassOptionalEmail(email);
     if (parsed.ok && parsed.value) next.email = parsed.value;
   }
+  return next;
+}
+
+export function applySarthiDialogueFacts(profile: QuickCompareProfile, text: string): QuickCompareProfile {
+  let next = applyVolunteeredOnboardingFacts(profile, text);
+  const facts = extractNaturalFacts(text);
+  if (facts.monthlyIncome != null && (profile.monthlyIncome == null || /income|salary|earn|turnover|सैलरी|आय|वेतन|પગાર|कमाई|टर्नओवर/i.test(text))) {
+    next.monthlyIncome = facts.monthlyIncome;
+  }
+  const loanRestated =
+    /loan|need|requirement|funding|लोन|कर्ज|ऋण|chahiye|चाहिए/i.test(text) ||
+    /\b(actually|correction|correct that|change|changed|update|instead|switch|galat|wrong)\b/i.test(text);
+  if (facts.additionalFunding != null && (profile.additionalFunding == null || loanRestated)) {
+    next.additionalFunding = facts.additionalFunding;
+  }
+  if (facts.requestedLaunchProduct) next.requestedLaunchProduct = facts.requestedLaunchProduct;
+  if (facts.loans?.length) {
+    next.loans = [
+      {
+        lender: facts.loans[0]?.lender ?? next.loans[0]?.lender ?? null,
+        monthlyEmi: facts.loans[0]?.monthlyEmi ?? next.loans[0]?.monthlyEmi ?? null,
+        roiPercent: facts.loans[0]?.roiPercent ?? next.loans[0]?.roiPercent ?? null,
+        outstanding: facts.loans[0]?.outstanding ?? next.loans[0]?.outstanding ?? null,
+        remainingTenureMonths: facts.loans[0]?.remainingTenureMonths ?? next.loans[0]?.remainingTenureMonths ?? null,
+      },
+    ];
+    next.hasExistingLoans = true;
+  }
+  next = applyOnboardingCorrections(next, text);
   return next;
 }
 

@@ -2,7 +2,15 @@ import {
   QUICK_COMPARE_OBJECTIVES,
   emptyQuickCompareProfile,
 } from "@/constants/compass-quick-compare";
+import {
+  extractClassifiedFinancialFacts,
+  parseMoneyAmount,
+} from "@/lib/compass-quick-compare/financial-amount-facts";
 import type { QuickCompareControl, QuickCompareProfile } from "@/types/compass-quick-compare";
+
+export function parseMoney(value: string): number | null {
+  return parseMoneyAmount(value);
+}
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -22,62 +30,18 @@ export function displayStructuredAnswer(field: string, value: string): string {
   return value;
 }
 
-export function parseMoney(value: string): number | null {
-  const cleaned = value.replace(/[₹,\s]/g, "").toLowerCase();
-  if (!cleaned || cleaned === "unknown" || cleaned === "skip" || cleaned === "notsure") return null;
-  const crore = cleaned.match(/^(\d+(?:\.\d+)?)(crores?|cr|करोड़)$/);
-  if (crore) return Math.round(Number(crore[1]) * 10000000);
-  const lakh = cleaned.match(/^(\d+(?:\.\d+)?)(lakhs?|lacs?|l|लाख)$/);
-  if (lakh) return Math.round(Number(lakh[1]) * 100000);
-  const numeric = Number(cleaned);
-  return Number.isFinite(numeric) && numeric >= 0 ? numeric : null;
-}
-
-function parseSpokenAmountToken(text: string): number | null {
-  const spoken =
-    text.match(/(\d+(?:\.\d+)?)\s*(crores?|cr|करोड़|lakhs?|lacs?|लाख|l)\b/i) ??
-    text.match(/(\d+(?:\.\d+)?)\s*(करोड़|लाख)/);
-  if (spoken) return parseMoney(`${spoken[1]}${spoken[2]}`);
-  const numeric = text.match(/(\d[\d,]*(?:\.\d+)?)/);
-  return numeric ? parseMoney(numeric[1]) : null;
-}
-
-function incomeLooksAnnual(text: string): boolean {
-  return /(?:income|salary|earn(?:ing)?|सैलरी|वेतन|आय).{0,48}(?:a year|per year|annual(?:ly)?|annum|yearly|p\.?\s*a\.?|प्रति वर्ष|सालाना)|(?:a year|per year|annual(?:ly)?|annum|yearly|प्रति वर्ष|सालाना).{0,24}(?:income|salary|earn)/i.test(
-    text,
-  );
-}
-
 export function extractNaturalFacts(text: string): Partial<QuickCompareProfile> {
   const next: Partial<QuickCompareProfile> = {};
-  const income = text.match(/(?:income|salary|earn(?:ing)?|सैलरी|वेतन|आय)\D{0,28}([₹\d,.\s]+(?:crores?|cr|करोड़|lakhs?|lacs?|l|लाख)?)/i);
-  const emi = text.match(/(?:emi|किस्त)\D{0,16}([₹\d,.\s]+(?:crores?|cr|करोड़|lakhs?|lacs?|l|लाख)?)/i);
-  const funding = text.match(
-    /(?:loan(?:\s+amount)?|need|chahiye|चाहिए|requirement|funding|against\s+property)\D{0,28}([₹\d,.\s]+(?:crores?|cr|करोड़|lakhs?|lacs?|l|लाख)?)/i,
-  );
-  const fundingBeforeProduct = text.match(
-    /([₹\d,.\s]*\d+(?:\.\d+)?\s*(?:crores?|cr|करोड़|lakhs?|lacs?|लाख))\s*(?:ka|ki|ke|का|की|के)?\s*(?:home\s+|होम\s+|personal\s+|business\s+)?(?:loan|लोन|कर्ज)/i,
-  );
-  const outstanding = text.match(
-    /(?:outstanding(?:\s+principal)?|principal\s+outstanding|balance\s+outstanding|बाकी|बकाया)\D{0,20}([₹\d,.\s]+(?:crores?|cr|करोड़|lakhs?|lacs?|l|लाख)?)/i,
-  );
-  const topUp = text.match(/(?:top[-\s]?up|additional\s+(?:funding|amount))\D{0,20}([₹\d,.\s]+(?:crores?|cr|करोड़|lakhs?|lacs?|l|लाख)?)/i);
+  const financial = extractClassifiedFinancialFacts(text);
   const roi = text.match(/(\d+(?:\.\d+)?)\s*%/);
-  const incomeValue = income ? parseSpokenAmountToken(income[1]) : null;
-  const fundingValue =
-    (funding ? parseSpokenAmountToken(funding[1]) : null) ??
-    (fundingBeforeProduct ? parseSpokenAmountToken(fundingBeforeProduct[1]) : null);
-  const outstandingValue = outstanding ? parseSpokenAmountToken(outstanding[1]) : null;
-  const topUpValue = topUp ? parseSpokenAmountToken(topUp[1]) : null;
-  if (incomeValue != null) {
-    next.monthlyIncome = incomeLooksAnnual(text) ? Math.round(incomeValue / 12) : incomeValue;
-  }
-  if (fundingValue != null) next.additionalFunding = fundingValue;
-  else if (topUpValue != null && outstandingValue != null) next.additionalFunding = outstandingValue + topUpValue;
-  if (/self[-\s]?employed|business\s*owner|I (?:run|own|have) a business/i.test(text)) {
+  const emiValue = financial.loans?.[0]?.monthlyEmi ?? null;
+  const outstandingValue = financial.loans?.[0]?.outstanding ?? null;
+  if (financial.monthlyIncome != null) next.monthlyIncome = financial.monthlyIncome;
+  if (financial.additionalFunding != null) next.additionalFunding = financial.additionalFunding;
+  if (/self[-\s]?employed|business\s*owner|I (?:run|own|have) a business|स्व-रोज़गार|स्वयं रोजगार/i.test(text)) {
     next.employmentType = "self-employed";
   }
-  if (/salaried|salary/i.test(text) && !next.employmentType) next.employmentType = "salaried";
+  if (/salaried|salary|नौकरीपेशा|नौकरी/i.test(text) && !next.employmentType) next.employmentType = "salaried";
   if (/home\s*loan\s*balance\s*transfer|balance\s*transfer|होम लोन बैलेंस/i.test(text)) {
     next.requestedLaunchProduct = "HOME_LOAN_BT";
   } else if (/loan\s*against\s*property|\blap\b|लोन अगेंस्ट प्रॉपर्टी/i.test(text)) {
@@ -93,7 +57,6 @@ export function extractNaturalFacts(text: string): Partial<QuickCompareProfile> 
   } else if (/home\s*loan|होम लोन|गृहकर्ज|હોમ લોન|buy(?:ing)?\s+(?:a\s+)?(?:home|house|flat)/i.test(text)) {
     next.requestedLaunchProduct = "HOME_LOAN";
   }
-  const emiValue = emi ? parseSpokenAmountToken(emi[1]) : null;
   const roiValue = roi ? Number(roi[1]) : null;
   const remainingTenureMonths = extractRequestedTenureMonths(text, null, /balance\s*transfer|existing\s+loan|outstanding/i.test(text));
   const lenderMatch = text.match(
