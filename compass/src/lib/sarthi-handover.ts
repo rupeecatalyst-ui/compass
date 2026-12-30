@@ -53,8 +53,17 @@ export function mapSarthiFactsToDiscoveryAnswers(facts: SarthiConfirmedFacts): R
     next.employmentTypeCode = facts.employmentType;
     next.incomeType = facts.employmentType;
   }
-  if (typeof facts.monthlyIncome === "number" && facts.monthlyIncome > 0) next.monthlyIncome = facts.monthlyIncome;
-  if (typeof facts.additionalFunding === "number" && facts.additionalFunding > 0) next.loanAmount = Math.round(facts.additionalFunding);
+  if (typeof facts.monthlyIncome === "number" && facts.monthlyIncome > 0) {
+    next.monthlyIncome = facts.monthlyIncome;
+    next.monthlyIncomeLabel = String(facts.monthlyIncome);
+    next.netMonthlySalary = String(facts.monthlyIncome);
+  }
+  if (typeof facts.additionalFunding === "number" && facts.additionalFunding > 0) {
+    next.loanAmount = Math.round(facts.additionalFunding);
+    next.requestedAmountLabel = String(Math.round(facts.additionalFunding));
+    next.fundingRequirement = String(Math.round(facts.additionalFunding));
+    next.additionalFunding = String(Math.round(facts.additionalFunding));
+  }
   const monthlyEmi = facts.monthlyEmi ?? facts.loans?.[0]?.monthlyEmi;
   const outstanding = facts.outstanding ?? facts.loans?.[0]?.outstanding;
   if (typeof monthlyEmi === "number" && monthlyEmi >= 0) next.existingEmi = monthlyEmi;
@@ -69,6 +78,7 @@ export function mapSarthiFactsToDiscoveryAnswers(facts: SarthiConfirmedFacts): R
   if (facts.city?.trim()) next.city = facts.city.trim();
   if (facts.cityId?.trim()) next.cityId = facts.cityId.trim();
   if (facts.city?.trim()) next.residenceCity = facts.city.trim();
+  if (facts.city?.trim()) next.businessCity = facts.city.trim();
   return next;
 }
 

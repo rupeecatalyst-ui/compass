@@ -22,7 +22,7 @@ import {
   type LenderPreference,
 } from "@/lib/lender-preferences";
 import { persistDiscoveryAnswers, persistJourneyToken, restoreDiscoveryAnswers, restoreJourneyToken } from "@/lib/discovery-session";
-import { mapSarthiFactsToDiscoveryAnswers, recallSarthiToken } from "@/lib/sarthi-handover";
+import { mapSarthiFactsToDiscoveryAnswers, recallSarthiHandoff, recallSarthiToken } from "@/lib/sarthi-handover";
 import {
   fieldsForConfiguredStage,
   isConfiguredQuestionStage,
@@ -183,6 +183,7 @@ function shouldSkipAnsweredStage(candidate: string, merged: DiscoveryAnswers, mo
   ) {
     return true;
   }
+  if (candidate === "city" && merged.city.trim()) return true;
   return false;
 }
 
@@ -439,17 +440,23 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
           : null;
       setAnswers(mergeStoredAnswers(stored));
       const sarthiToken =
-        typeof window !== "undefined" ? recallSarthiToken(window.sessionStorage) : null;
+        typeof window !== "undefined"
+          ? recallSarthiToken(window.sessionStorage) || recallSarthiToken(window.localStorage)
+          : null;
       if (sarthiToken) {
         void fetch("/api/quick-compare/turn", {
           headers: { Authorization: `Bearer ${sarthiToken}` },
         })
           .then((response) => (response.ok ? response.json() : null))
-          .then((session: { profile?: Parameters<typeof mapSarthiFactsToDiscoveryAnswers>[0] } | null) => {
+          .then((session: { profile?: Parameters<typeof mapSarthiFactsToDiscoveryAnswers>[0] & { mobileVerified?: boolean } } | null) => {
             if (!session?.profile) return;
             const mapped = mapSarthiFactsToDiscoveryAnswers(session.profile);
+            if (session.profile.mobileVerified) setMobileVerified(true);
             setAnswers((prev) => ({
               ...prev,
+              ...(typeof mapped.mobile === "string" ? { mobile: mapped.mobile } : {}),
+              ...(typeof mapped.city === "string" ? { city: mapped.city } : {}),
+              ...(typeof mapped.email === "string" ? { personalEmail: mapped.email } : {}),
               ...(typeof mapped.loanAmount === "number" ? { loanAmount: mapped.loanAmount } : {}),
               ...(typeof mapped.monthlyIncome === "number" ? { monthlyIncome: mapped.monthlyIncome } : {}),
               ...(typeof mapped.existingEmi === "number" ? { existingEmi: mapped.existingEmi } : {}),
@@ -486,8 +493,13 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
                   ? { requestedAmountLabel: String(mapped.loanAmount), loanAmount: String(mapped.loanAmount) }
                   : {}),
                 ...(typeof mapped.monthlyIncome === "number"
-                  ? { monthlyIncomeLabel: String(mapped.monthlyIncome), monthlyIncome: String(mapped.monthlyIncome) }
+                  ? {
+                      monthlyIncomeLabel: String(mapped.monthlyIncome),
+                      monthlyIncome: String(mapped.monthlyIncome),
+                      netMonthlySalary: String(mapped.monthlyIncome),
+                    }
                   : {}),
+                ...(typeof mapped.email === "string" ? { email: mapped.email, personalEmail: mapped.email } : {}),
               },
             }));
           })
@@ -900,6 +912,17 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
       sessionStartInFlight.current = false;
     }
   }, [answers.city, answers.mobile, journeySessionToken, productCode, setAnswer]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (!isOpen || journeySessionToken || sessionStartInFlight.current) return;
+    if (!recallSarthiHandoff(window.sessionStorage)) return;
+    if (!mobileVerified) return;
+    if ((answers.mobile || "").replace(/\D/g, "").length < 10) return;
+    void startJourneySession()
+      .then(() => goNext())
+      .catch(() => undefined);
+  }, [answers.mobile, goNext, isOpen, journeySessionToken, mobileVerified, startJourneySession]);
 
   const intelligenceRequest = useRef<Promise<boolean> | null>(null);
 

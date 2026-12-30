@@ -407,6 +407,7 @@ export function SarthiChatExperience() {
   const productCode =
     session?.profile.requestedLaunchProduct &&
     session.profile.nextStep === "dialogue" &&
+    session.profile.additionalFunding != null &&
     !session.profile.pendingAmount &&
     !session.profile.pendingFact &&
     !session.profile.assistedReview

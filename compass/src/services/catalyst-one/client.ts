@@ -143,7 +143,10 @@ export async function startCompassJourney(input: {
     window.location.pathname,
   );
   const sarthiSessionToken =
-    window.sessionStorage.getItem("compass.sarthi.token") || window.sessionStorage.getItem("compass.quick-compare.token");
+    window.sessionStorage.getItem("compass.sarthi.token") ||
+    window.sessionStorage.getItem("compass.quick-compare.token") ||
+    window.localStorage.getItem("compass.sarthi.token") ||
+    window.localStorage.getItem("compass.quick-compare.token");
   const referralRef = window.sessionStorage.getItem("compass.sarthi.referralRef");
   const response = await fetch("/api/journey/start", {
     method: "POST",
