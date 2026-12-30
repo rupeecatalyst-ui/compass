@@ -924,6 +924,11 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
       .catch(() => undefined);
   }, [answers.mobile, goNext, isOpen, journeySessionToken, mobileVerified, startJourneySession]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    if (shouldSkipAnsweredStage(step, answers, mobileVerified)) goNext();
+  }, [answers, goNext, isOpen, mobileVerified, step]);
+
   const intelligenceRequest = useRef<Promise<boolean> | null>(null);
 
   const clearAnalysisWait = useCallback(() => {
