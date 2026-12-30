@@ -100,14 +100,25 @@ export function applySarthiFactsToDiscovery(
       ? { requestedTenureMonths: String(mapped.requestedTenureMonths) }
       : {}),
     ...(typeof mapped.loanAmount === "number"
-      ? { requestedAmountLabel: String(mapped.loanAmount), loanAmount: String(mapped.loanAmount) }
+      ? {
+          requestedAmountLabel: String(mapped.loanAmount),
+          loanAmount: String(mapped.loanAmount),
+          fundingRequirement: String(mapped.loanAmount),
+          additionalFunding: String(mapped.loanAmount),
+        }
       : {}),
     ...(typeof mapped.monthlyIncome === "number"
-      ? { monthlyIncomeLabel: String(mapped.monthlyIncome), monthlyIncome: String(mapped.monthlyIncome) }
+      ? {
+          monthlyIncomeLabel: String(mapped.monthlyIncome),
+          monthlyIncome: String(mapped.monthlyIncome),
+          netMonthlySalary: String(mapped.monthlyIncome),
+        }
       : {}),
     ...(typeof mapped.mobile === "string" ? { mobile: mapped.mobile } : {}),
     ...(typeof mapped.email === "string" ? { email: mapped.email } : {}),
-    ...(typeof mapped.city === "string" ? { city: mapped.city, residenceCity: mapped.city } : {}),
+    ...(typeof mapped.city === "string"
+      ? { city: mapped.city, residenceCity: mapped.city, businessCity: mapped.city }
+      : {}),
     ...(typeof mapped.cityId === "string" ? { cityId: mapped.cityId } : {}),
   };
   const merged = { ...existing, ...mapped, collectedFacts, fieldAnswers };

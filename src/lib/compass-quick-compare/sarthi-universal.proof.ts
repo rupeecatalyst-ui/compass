@@ -27,6 +27,10 @@ import {
   nextOnboardingStep,
 } from "@/lib/compass-quick-compare/onboarding";
 import { rewriteRepeatedConfirmedAsk } from "@/lib/compass-quick-compare/ask-once";
+import {
+  projectPublishedPersistenceAliases,
+  sanitizeCompassJourneyAnswers,
+} from "@/constants/compass-customer-gateway/snapshot-answers";
 
 assert.equal(parseMoney("15 lakh"), 1500000);
 assert.equal(parseMoney("2 crore"), 20000000);
@@ -170,6 +174,29 @@ assert.equal(
   }).includes("already confirmed"),
   true,
 );
+const projectedBusiness = sanitizeCompassJourneyAnswers(
+  "business-loan",
+  projectPublishedPersistenceAliases(
+    { city: "Mumbai", loanAmount: 50000000, displayName: "Asha" },
+    ["displayName", "fundingRequirement", "businessCity"],
+  ),
+  ["displayName", "fundingRequirement", "businessCity"],
+  "published",
+);
+assert.equal(projectedBusiness.fundingRequirement, 50000000);
+assert.equal(projectedBusiness.businessCity, "Mumbai");
+assert.equal(projectedBusiness.loanAmount, undefined);
+const projectedHome = sanitizeCompassJourneyAnswers(
+  "home-loan",
+  projectPublishedPersistenceAliases(
+    { city: "Mumbai", loanAmount: 4500000 },
+    ["requestedAmountLabel", "propertyCity", "monthlyIncomeLabel"],
+  ),
+  ["requestedAmountLabel", "propertyCity", "monthlyIncomeLabel"],
+  "published",
+);
+assert.equal(projectedHome.requestedAmountLabel, 4500000);
+assert.equal(projectedHome.propertyCity, undefined);
 assert.match(journeyStart, /sarthiSessionToken/);
 assert.doesNotMatch(compassUi, /OPENAI_API_KEY/);
 assert.match(compassUi, /campaign/);

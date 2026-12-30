@@ -126,6 +126,75 @@ export function compassPersistedAnswerKeys(productCode: CompassProductCode): Set
   return keys;
 }
 
+function firstCaptured(
+  answers: Record<string, string | number | boolean | null | undefined>,
+  keys: readonly string[],
+): string | number | boolean | null {
+  for (const key of keys) {
+    const value = answers[key];
+    if (value == null || typeof value === "boolean") continue;
+    if (typeof value === "string" && !value.trim()) continue;
+    return value;
+  }
+  return null;
+}
+
+function copyIfPublishedEmpty(
+  answers: Record<string, string | number | boolean | null | undefined>,
+  published: Set<string> | null,
+  target: string,
+  value: string | number | boolean | null,
+): void {
+  if (value == null) return;
+  if (published && !published.has(target)) return;
+  const current = answers[target];
+  if (current != null && !(typeof current === "string" && !current.trim())) return;
+  answers[target] = value;
+}
+
+/**
+ * Copy already-confirmed Sarthi / COMPASS aliases onto published field IDs.
+ * Does not invent missing facts, and does not treat residence city as property city.
+ */
+export function projectPublishedPersistenceAliases(
+  answers: Record<string, string | number | boolean | null | undefined>,
+  configuredFieldIds?: readonly string[],
+): Record<string, string | number | boolean | null | undefined> {
+  const next = { ...answers };
+  const published = configuredFieldIds ? new Set(configuredFieldIds) : null;
+  const amount = firstCaptured(next, [
+    "requestedAmountLabel",
+    "loanAmount",
+    "fundingRequirement",
+    "freshFunding",
+    "additionalFunding",
+  ]);
+  copyIfPublishedEmpty(next, published, "requestedAmountLabel", amount);
+  copyIfPublishedEmpty(next, published, "fundingRequirement", amount);
+  copyIfPublishedEmpty(next, published, "loanAmount", amount);
+  if (published?.has("additionalFunding") || !published) {
+    copyIfPublishedEmpty(next, published, "additionalFunding", amount);
+  } else {
+    copyIfPublishedEmpty(next, published, "freshFunding", amount);
+  }
+
+  const city = firstCaptured(next, ["city", "residenceCity", "businessCity"]);
+  copyIfPublishedEmpty(next, published, "residenceCity", city);
+  copyIfPublishedEmpty(next, published, "businessCity", city);
+  copyIfPublishedEmpty(next, published, "city", city);
+
+  const income = firstCaptured(next, ["monthlyIncomeLabel", "monthlyIncome", "netMonthlySalary"]);
+  copyIfPublishedEmpty(next, published, "monthlyIncomeLabel", income);
+  copyIfPublishedEmpty(next, published, "netMonthlySalary", income);
+  copyIfPublishedEmpty(next, published, "monthlyIncome", income);
+
+  const emi = firstCaptured(next, ["existingMonthlyObligations", "existingEmi", "existingMonthlyEmi"]);
+  copyIfPublishedEmpty(next, published, "existingMonthlyObligations", emi);
+  copyIfPublishedEmpty(next, published, "existingMonthlyEmi", emi);
+  copyIfPublishedEmpty(next, published, "existingEmi", emi);
+  return next;
+}
+
 export function sanitizeCompassJourneyAnswers(
   productCode: CompassProductCode,
   answers: Record<string, string | number | boolean | null | undefined>,

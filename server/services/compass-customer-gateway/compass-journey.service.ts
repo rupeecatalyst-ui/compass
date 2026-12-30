@@ -90,6 +90,7 @@ import {
   toIntegerRupees,
 } from "@/constants/enterprise-product-master";
 import {
+  projectPublishedPersistenceAliases,
   publishedJourneyAnswerAuthority,
   sanitizeCompassJourneyAnswers,
 } from "@/constants/compass-customer-gateway/snapshot-answers";
@@ -1026,6 +1027,30 @@ export const compassJourneyService = {
               ...currentSnapshot,
               compassMobileVerified: verificationKind !== "unverified",
               compassMobileVerification: verificationKind,
+              compassAnswers: {
+                ...((currentSnapshot.compassAnswers &&
+                typeof currentSnapshot.compassAnswers === "object" &&
+                !Array.isArray(currentSnapshot.compassAnswers)
+                  ? currentSnapshot.compassAnswers
+                  : {}) as Record<string, unknown>),
+                ...(typeof sarthiProfile.fullName === "string" ? { displayName: sarthiProfile.fullName } : {}),
+                ...(typeof sarthiProfile.mobile === "string" ? { mobile: sarthiProfile.mobile } : {}),
+                ...(typeof sarthiProfile.email === "string" ? { email: sarthiProfile.email, personalEmail: sarthiProfile.email } : {}),
+                ...(confirmedCity
+                  ? { city: confirmedCity, residenceCity: confirmedCity, businessCity: confirmedCity }
+                  : {}),
+                ...(confirmedAmount != null
+                  ? {
+                      loanAmount: confirmedAmount,
+                      requestedAmountLabel: String(confirmedAmount),
+                      fundingRequirement: String(confirmedAmount),
+                      additionalFunding: String(confirmedAmount),
+                    }
+                  : {}),
+                ...(sarthiProfile.employmentType === "salaried" || sarthiProfile.employmentType === "self-employed"
+                  ? { employmentTypeCode: sarthiProfile.employmentType }
+                  : {}),
+              },
               ...(typeof currentSnapshot.utmCampaign !== "string" && typeof attribution.utm_campaign === "string"
                 ? { utmCampaign: attribution.utm_campaign }
                 : {}),
@@ -1203,7 +1228,7 @@ export const compassJourneyService = {
         config.fields as PublicQuestionField[],
         sanitizeCompassJourneyAnswers(
           claims.productCode,
-          { ...storedAnswers, ...patch.answers },
+          projectPublishedPersistenceAliases({ ...storedAnswers, ...patch.answers }, configuredIds),
           configuredIds,
           publishedJourneyAnswerAuthority(config),
         ),
@@ -1441,7 +1466,7 @@ export const compassJourneyService = {
 
     await enterpriseOpportunityRepository.updateOpportunity(organizationId, row.id, {
       snapshot: JSON.parse(JSON.stringify(snapshot)),
-      requestedAmount: mapped.requestedAmount,
+      requestedAmount: mapped.requestedAmount ?? row.requestedAmount,
       ...(mapped.city ? { cityLabel: mapped.city } : {}),
       ...(capturedBorrowerAgeYears(mapped.borrowerFields.ageYears) != null
         ? { borrowerAgeYears: capturedBorrowerAgeYears(mapped.borrowerFields.ageYears) }
@@ -2076,7 +2101,10 @@ export const compassJourneyService = {
     const mapped = answersToSnapshotFields(
       sanitizeCompassJourneyAnswers(
         claims.productCode,
-        storedAnswers,
+        projectPublishedPersistenceAliases(
+          storedAnswers,
+          pinnedConfig?.fields.map((field) => field.fieldId),
+        ),
         pinnedConfig?.fields.map((field) => field.fieldId),
         publishedJourneyAnswerAuthority(pinnedConfig),
       ),
