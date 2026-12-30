@@ -159,7 +159,8 @@ function shouldSkipAnsweredStage(candidate: string, merged: DiscoveryAnswers, mo
   if (candidate === "annualTurnover" && !selfEmployed) return true;
   if (candidate === "delayedEmiCount" && merged.repaymentTrack !== "no") return true;
   if (mobileVerified && (candidate === "mobile" || candidate === "otp")) return true;
-  if (candidate === "displayName" && (merged.displayName ?? "").trim().length >= 2) return true;
+  const confirmedName = (merged.displayName || merged.fieldAnswers?.displayName || "").trim();
+  if ((candidate === "displayName" || candidate === "name") && confirmedName.length >= 2) return true;
   if (candidate === "incomeType" && String(merged.incomeType || "").trim()) return true;
   if (candidate === "loanAmount" && isAuthoritativeNumeric("loanAmount", merged.loanAmount, merged.collectedFacts)) return true;
   if (
@@ -184,6 +185,12 @@ function shouldSkipAnsweredStage(candidate: string, merged: DiscoveryAnswers, mo
     return true;
   }
   if (candidate === "city" && merged.city.trim()) return true;
+  if (
+    (candidate === "businessCity" || candidate === "residenceCity") &&
+    (merged.city || merged.fieldAnswers?.[candidate] || "").trim()
+  ) {
+    return true;
+  }
   return false;
 }
 
@@ -926,7 +933,15 @@ export function DiscoveryProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!isOpen) return;
-    if (shouldSkipAnsweredStage(step, answers, mobileVerified)) goNext();
+    if (!shouldSkipAnsweredStage(step, answers, mobileVerified)) return;
+    if (!goNextInFlight.current) {
+      goNext();
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      if (shouldSkipAnsweredStage(step, answers, mobileVerified)) goNext();
+    }, 850);
+    return () => window.clearTimeout(timer);
   }, [answers, goNext, isOpen, mobileVerified, step]);
 
   const intelligenceRequest = useRef<Promise<boolean> | null>(null);

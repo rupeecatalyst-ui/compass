@@ -200,6 +200,10 @@ assert.equal(projectedHome.propertyCity, undefined);
 assert.match(journeyStart, /sarthiSessionToken/);
 assert.doesNotMatch(compassUi, /OPENAI_API_KEY/);
 assert.match(compassUi, /campaign/);
+assert.match(
+  readFileSync("compass/src/components/home-loan-experience/discovery/discovery-context.tsx", "utf8"),
+  /candidate === "displayName" \|\| candidate === "name"/,
+);
 assert.match(readFileSync("compass/src/lib/sarthi-handover.ts", "utf8"), /withSarthiCampaignQuery/);
 assert.match(readFileSync("compass/src/services/catalyst-one/client.ts", "utf8"), /recallSarthiCampaignToken/);
 assert.match(journeyStart, /resolveCampaignForStart/);
