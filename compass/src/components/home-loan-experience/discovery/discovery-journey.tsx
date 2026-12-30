@@ -261,7 +261,9 @@ function CityStep() {
 }
 
 function OtpStep() {
-  const { answers, goBack, goNext, startJourneySession } = useDiscovery();
+  const { answers, goBack, goNext, startJourneySession, journeyConfig } = useDiscovery();
+  const digitLength = journeyConfig?.otpDigitLength === 4 ? 4 : 6;
+  const simulated = journeyConfig?.otpSimulated === true;
   const [otp, setOtp] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -299,19 +301,26 @@ function OtpStep() {
 
   return (
     <DiscoveryScreen stepKey="otp">
-      <QuestionHeader heading="Enter the code we sent" helper="We verify this code on our server. A guessed code will not continue the application." />
+      <QuestionHeader
+        heading={simulated ? "Enter the staging test code" : "Enter the code we sent"}
+        helper={
+          simulated
+            ? "This is simulated staging verification. No SMS has been sent. A guessed code will not continue the application."
+            : "We verify this code on our server. A guessed code will not continue the application."
+        }
+      />
       <div className="mx-auto w-full max-w-md space-y-4">
         <input
           value={otp}
           inputMode="numeric"
-          onChange={(event) => setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))}
-          placeholder="6-digit code"
+          onChange={(event) => setOtp(event.target.value.replace(/\D/g, "").slice(0, digitLength))}
+          placeholder={`${digitLength}-digit code`}
           className="h-12 w-full rounded-2xl border border-white/[0.08] bg-white/[0.03] px-4 text-sm outline-none focus:border-primary/35"
         />
         {error ? <p className="text-sm text-destructive">{error}</p> : null}
         <div className="flex justify-center gap-3">
           <Button variant="ghost" onClick={goBack}>Back</Button>
-          <Button size="lg" className="h-12 px-10" disabled={pending || otp.length < 6} onClick={() => void verify()}>
+          <Button size="lg" className="h-12 px-10" disabled={pending || otp.length < digitLength} onClick={() => void verify()}>
             Verify
           </Button>
         </div>

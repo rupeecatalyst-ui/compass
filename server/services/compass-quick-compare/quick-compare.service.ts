@@ -3,6 +3,8 @@ import { prisma } from "@server/lib/prisma";
 import { ecmContactRepository } from "@server/repositories/ecm/contact.repository";
 import { resolveCompassGatewayOrganizationId } from "@server/services/compass-customer-gateway/compass-organization.resolver";
 import { requestCompassCustomerOtp, verifyCompassCustomerOtp } from "@server/services/compass-customer-gateway/compass-otp.service";
+import { CompassJourneyError } from "@server/services/compass-customer-gateway/compass-journey-errors";
+import { compassOtpMode } from "@/lib/compass-otp/adapter";
 import {
   QUICK_COMPARE_DISCLOSURE,
   QUICK_COMPARE_LIMITS,
@@ -51,6 +53,7 @@ import {
 } from "@/lib/compass-customer-gateway/digital-attribution";
 import { evaluateCustomerSarathiDomainGate } from "@/lib/compass-quick-compare/domain-gate";
 import {
+  otpRejectedCopy,
   applyOnboardingAnswer,
   applyOnboardingCorrections,
   applyVolunteeredOnboardingFacts,
@@ -64,6 +67,7 @@ import {
   sarthiLanguage,
 } from "@/lib/compass-quick-compare/onboarding";
 import { validateCustomerSarathiFacingText } from "@/lib/compass-quick-compare/response-validation";
+import { rewriteRepeatedConfirmedAsk } from "@/lib/compass-quick-compare/ask-once";
 import { loadGovernedQuickCompareRecommendations } from "@server/services/compass-quick-compare/governed-recommendations";
 import { getCompassProductDefinition } from "@/constants/compass-customer-gateway/product-registry";
 import type { CompassProductCode } from "@/constants/compass-customer-gateway/product-registry";
@@ -269,6 +273,7 @@ async function reconcileContact(organizationId: string, profile: QuickComparePro
         name: profile.fullName,
         personalEmail: profile.email ?? undefined,
         employmentType: profile.employmentType ?? undefined,
+        ...(profile.city?.trim() && !existing.city?.trim() ? { city: profile.city.trim() } : {}),
         lastActiveAt: new Date(),
         modifiedBy: "compass-quick-compare",
       },
@@ -281,6 +286,7 @@ async function reconcileContact(organizationId: string, profile: QuickComparePro
     mobilePrimary: mobile,
     personalEmail: profile.email ?? undefined,
     employmentType: profile.employmentType ?? undefined,
+    city: profile.city?.trim() || undefined,
     status: "provisional",
     roles: ["customer"],
     primaryRole: "customer",
@@ -420,9 +426,14 @@ async function turnUniversal(input: {
       const verified = verifyCompassCustomerOtp({ mobile: profile.mobile ?? "", otp: customerText.replace(/\D/g, "") });
       if (!verified.verified) {
         usage.lastOverrideReason = "otp_validation";
-        await appendMessage(input.session.id, "saarathi", onboardingPrompt({ ...profile, nextStep: "mobileOtp" }));
+        await appendMessage(
+          input.session.id,
+          "saarathi",
+          `${otpRejectedCopy(sarthiLanguage(profile.language))} ${onboardingPrompt({ ...profile, nextStep: "mobileOtp" })}`,
+        );
       } else {
         profile.mobileVerified = true;
+        profile.mobileVerificationKind = verified.verificationKind ?? (compassOtpMode() === "staging_test" ? "simulated" : "provider");
         profile.nextStep = nextOnboardingStep(profile);
         usage.lastOverrideReason = "otp_verified";
         await appendMessage(input.session.id, "saarathi", onboardingPrompt(profile));
@@ -437,8 +448,12 @@ async function turnUniversal(input: {
         if (answered.requestOtp && profile.mobile) {
           try {
             requestCompassCustomerOtp(profile.mobile);
-          } catch {
-            await appendMessage(input.session.id, "system", outageCopy(sarthiLanguage(profile.language)));
+          } catch (error) {
+            const cooldown =
+              error instanceof CompassJourneyError && error.code === "OTP_RESEND_COOLDOWN";
+            if (!cooldown) {
+              await appendMessage(input.session.id, "system", outageCopy(sarthiLanguage(profile.language)));
+            }
           }
         }
         profile.nextStep = nextOnboardingStep(profile);
@@ -484,7 +499,7 @@ async function turnUniversal(input: {
               liveOpenAi: llm.usage.liveOpenAi,
             };
             if (llm.usage.liveOpenAi) {
-              await appendMessage(input.session.id, "saarathi", llm.text);
+              await appendMessage(input.session.id, "saarathi", rewriteRepeatedConfirmedAsk(llm.text, profile));
             } else {
               usage.lastOverrideReason = "live_openai_unavailable";
               await appendMessage(
@@ -590,7 +605,9 @@ async function turnUniversal(input: {
                 .filter((rate): rate is number => typeof rate === "number");
               const validated = validateCustomerSarathiFacingText(llm.text, authorised);
               if (!validated.ok) usage.lastOverrideReason = "response_validation";
-              await appendMessage(input.session.id, "saarathi", validated.facingText);
+              const facing = rewriteRepeatedConfirmedAsk(validated.facingText, profile);
+              if (facing !== validated.facingText) usage.lastOverrideReason = "ask_once";
+              await appendMessage(input.session.id, "saarathi", facing);
               replied = true;
             }
           } catch {
@@ -829,7 +846,7 @@ export const quickCompareService = {
                 .map((row) => row.minRoiPercent)
                 .filter((rate): rate is number => typeof rate === "number");
               const validated = validateCustomerSarathiFacingText(llm.text, authorised);
-              await appendMessage(session.id, "saarathi", validated.facingText);
+              await appendMessage(session.id, "saarathi", rewriteRepeatedConfirmedAsk(validated.facingText, profile));
             } catch {
               await appendMessage(
                 session.id,

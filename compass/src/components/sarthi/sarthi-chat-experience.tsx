@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Mic, Send, Square } from "lucide-react";
 import { SaarathiPortrait } from "@/components/saarathi/saarathi-portrait";
+import { SarthiNorthStar } from "@/components/sarthi/sarthi-north-star";
 import {
   SARTHI_LANGUAGE_KEY,
   SARTHI_PRODUCT_BY_ENTERPRISE,
@@ -62,6 +63,7 @@ type SpeechRecognitionLike = {
   lang: string;
   interimResults: boolean;
   continuous: boolean;
+  maxAlternatives: number;
   onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
   onerror: ((event: { error?: string }) => void) | null;
   onend: (() => void) | null;
@@ -136,7 +138,7 @@ export function SarthiChatExperience() {
   useEffect(() => {
     const storedLanguage = window.sessionStorage.getItem(SARTHI_LANGUAGE_KEY);
     if (isLanguage(storedLanguage)) setLanguage(storedLanguage);
-    const token = recallSarthiToken(window.sessionStorage);
+    const token = recallSarthiToken(window.sessionStorage) || recallSarthiToken(window.localStorage);
     const start = async () => {
       try {
         const params = new URLSearchParams(window.location.search);
@@ -149,6 +151,8 @@ export function SarthiChatExperience() {
           if (resumed.profile) {
             const referralRef = sanitizeReferralRef(params.get("ref"));
             if (referralRef) window.sessionStorage.setItem("compass.sarthi.referralRef", referralRef);
+            rememberSarthiToken(window.sessionStorage, token);
+            rememberSarthiToken(window.localStorage, token);
             setSession(resumed);
             if (resumed.profile.language) setLanguage(resumed.profile.language);
             return;
@@ -172,6 +176,7 @@ export function SarthiChatExperience() {
           }),
         }).then(readJson);
         rememberSarthiToken(window.sessionStorage, started.sessionToken);
+        rememberSarthiToken(window.localStorage, started.sessionToken);
         setSession(started);
       } catch (caught) {
         setError(caught instanceof Error ? caught.message : "Sarthi is unavailable right now.");
@@ -327,11 +332,18 @@ export function SarthiChatExperience() {
     const recognition = new Ctor();
     recognition.lang = SARTHI_UNIVERSAL_LANGUAGES.find((row) => row.id === language)?.speech ?? "en-IN";
     recognition.interimResults = true;
-    recognition.continuous = false;
+    recognition.continuous = true;
+    recognition.maxAlternatives = 3;
     recognition.onresult = (event) => {
       const transcript = Array.from(event.results)
-        .map((row) => row[0]?.transcript ?? "")
+        .map((row) => {
+          const alternatives = Array.from(row as ArrayLike<{ transcript: string }>);
+          return alternatives
+            .map((item) => item.transcript ?? "")
+            .sort((left, right) => right.length - left.length)[0] ?? "";
+        })
         .join(" ")
+        .replace(/\s+/g, " ")
         .trim();
       if (transcript) setDraft(transcript);
     };
@@ -380,6 +392,7 @@ export function SarthiChatExperience() {
         | null;
       if (!response.ok || !body?.href) throw new Error(body?.error || "Unable to continue this journey.");
       rememberSarthiToken(window.sessionStorage, session.sessionToken);
+      rememberSarthiToken(window.localStorage, session.sessionToken);
       rememberSarthiHandoff(window.sessionStorage, productCode);
       applySarthiFactsToDiscovery(window.sessionStorage, productCode, body.confirmed ?? session.profile);
       const campaignToken = recallSarthiCampaignToken(window.sessionStorage);
@@ -451,13 +464,9 @@ export function SarthiChatExperience() {
             );
           })}
         {awaitingReply ? (
-          <div className="flex items-center gap-2 text-[#d4af6a]" aria-live="polite">
+          <div className="flex items-center gap-2" aria-live="polite">
             <SaarathiPortrait className="h-7 w-7" />
-            <span className="inline-flex gap-1">
-              <span className={`h-2 w-2 rounded-full bg-[#d4af6a] ${reducedMotion ? "" : "animate-pulse"}`} />
-              <span className={`h-2 w-2 rounded-full bg-[#d4af6a] ${reducedMotion ? "" : "animate-pulse [animation-delay:120ms]"}`} />
-              <span className={`h-2 w-2 rounded-full bg-[#d4af6a] ${reducedMotion ? "" : "animate-pulse [animation-delay:240ms]"}`} />
-            </span>
+            <SarthiNorthStar language={language} reducedMotion={reducedMotion} />
           </div>
         ) : null}
         {!session && !error ? <p className="text-sm text-slate-400">Opening Sarthi…</p> : null}

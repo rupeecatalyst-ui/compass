@@ -4,7 +4,7 @@ import {
   compassGatewayError,
   compassGatewaySuccess,
 } from "@/lib/compass-customer-gateway/route-utils";
-import { isolatedOtpTestTransportEnabled } from "@/lib/compass-otp/adapter";
+import { compassOtpMode, isolatedOtpTestTransportEnabled } from "@/lib/compass-otp/adapter";
 import { readIsolatedOtpTestCode, requestCompassCustomerOtp, verifyCompassCustomerOtp } from "@server/services/compass-customer-gateway/compass-otp.service";
 import { toCompassGatewayFailure } from "@server/services/compass-customer-gateway/compass-journey-errors";
 import { assertCompassCustomerRateLimit } from "@server/services/compass-customer-gateway/compass-customer-rate-limit";
@@ -20,6 +20,7 @@ export async function POST(request: NextRequest) {
       return compassGatewaySuccess({
         verified: result.verified,
         otpVerificationToken: result.otpVerificationToken ?? null,
+        verificationKind: result.verificationKind ?? null,
         error: result.verified ? null : "That code was not accepted.",
       });
     }
@@ -34,7 +35,12 @@ export async function POST(request: NextRequest) {
       }
     }
     const requested = requestCompassCustomerOtp(body.mobile || "");
-    return compassGatewaySuccess({ sent: requested.sent });
+    const simulated = compassOtpMode() === "staging_test";
+    return compassGatewaySuccess({
+      sent: requested.sent,
+      simulated,
+      smsSent: !simulated,
+    });
   } catch (error) {
     const failure = toCompassGatewayFailure(
       error,

@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { compassOtpChallengeAvailable } from "@/lib/compass-otp/adapter";
+import { compassOtpChallengeAvailable, compassOtpMode } from "@/lib/compass-otp/adapter";
 import {
   omitSensitiveResumeAnswers,
   quarantineInapplicableAnswers,
@@ -321,6 +321,12 @@ async function resolveContactByMobile(input: {
 
   const existing = await ecmContactRepository.findIdentityByMobile(input.organizationId, mobile);
   if (existing && !existing.isDeleted && existing.status !== "archived") {
+    if (input.city?.trim() && !existing.city?.trim()) {
+      await ecmContactRepository.update(existing.id, {
+        city: input.city.trim(),
+        modifiedBy: "compass-customer-gateway",
+      });
+    }
     return {
       id: existing.id,
       name: existing.name,
@@ -919,6 +925,11 @@ export const compassJourneyService = {
               })
             : {}),
           compassMobileVerified: otpOn,
+          compassMobileVerification: !otpOn
+            ? "unverified"
+            : compassOtpMode() === "staging_test"
+              ? "simulated"
+              : "provider",
           compassProductCode: definition.enterpriseProductCode,
           ...(journeyConfig.dtoSource === "published_product_journey" && journeyConfig.journeyVersion
             ? { compassJourneyVersion: journeyConfig.journeyVersion }
@@ -982,23 +993,77 @@ export const compassJourneyService = {
             where: { id: sarthiSession.id },
             data: { linkedOpportunityId: row.id, contactId: contact.id },
           });
+          const sarthiProfile =
+            sarthiSession.profileJson &&
+            typeof sarthiSession.profileJson === "object" &&
+            !Array.isArray(sarthiSession.profileJson)
+              ? (sarthiSession.profileJson as Record<string, unknown>)
+              : {};
+          const confirmedAmount = validatedRequestedAmountRupees(sarthiProfile.additionalFunding);
+          const confirmedCity = typeof sarthiProfile.city === "string" ? sarthiProfile.city.trim() : "";
+          const verificationKind =
+            sarthiProfile.mobileVerificationKind === "simulated" || sarthiProfile.mobileVerificationKind === "provider"
+              ? sarthiProfile.mobileVerificationKind
+              : sarthiProfile.mobileVerified === true
+                ? compassOtpMode() === "staging_test"
+                  ? "simulated"
+                  : "provider"
+                : "unverified";
+          const currentSnapshot =
+            row.snapshot && typeof row.snapshot === "object" && !Array.isArray(row.snapshot)
+              ? (row.snapshot as Record<string, unknown>)
+              : {};
           const attribution =
             sarthiSession.attributionJson &&
             typeof sarthiSession.attributionJson === "object" &&
             !Array.isArray(sarthiSession.attributionJson)
               ? (sarthiSession.attributionJson as Record<string, unknown>)
               : {};
+          await enterpriseOpportunityRepository.updateOpportunity(organizationIdForJourney, row.id, {
+            ...(row.requestedAmount == null && confirmedAmount != null ? { requestedAmount: confirmedAmount } : {}),
+            ...(!row.cityLabel && confirmedCity ? { cityLabel: confirmedCity } : {}),
+            snapshot: {
+              ...currentSnapshot,
+              compassMobileVerified: verificationKind !== "unverified",
+              compassMobileVerification: verificationKind,
+              ...(typeof currentSnapshot.utmCampaign !== "string" && typeof attribution.utm_campaign === "string"
+                ? { utmCampaign: attribution.utm_campaign }
+                : {}),
+              ...(typeof currentSnapshot.utm_campaign !== "string" && typeof attribution.utm_campaign === "string"
+                ? { utm_campaign: attribution.utm_campaign }
+                : {}),
+            },
+            updatedBy: "compass-customer-gateway",
+          });
+          if (confirmedCity) {
+            const linked = await ecmContactRepository.findIdentityByMobile(
+              organizationIdForJourney,
+              contact.mobile,
+            );
+            if (linked && !linked.city?.trim()) {
+              await ecmContactRepository.update(linked.id, {
+                city: confirmedCity,
+                modifiedBy: "compass-customer-gateway",
+              });
+            }
+          }
           const referralRef =
             sanitizeGovernedReferralRef(attribution.referralRef) ??
             sanitizeGovernedReferralRef(input.referralRef);
           if (referralRef) {
-            const current =
-              row.snapshot && typeof row.snapshot === "object" && !Array.isArray(row.snapshot)
-                ? (row.snapshot as Record<string, unknown>)
-                : {};
+            const current: Record<string, unknown> = {
+              ...currentSnapshot,
+              compassMobileVerified: verificationKind !== "unverified",
+              compassMobileVerification: verificationKind,
+            };
             if (typeof current.referralRef !== "string") {
               const resolved = await resolveCompassReferralRef(organizationId, referralRef);
-              const snapshot = { ...current, ...compassReferralSnapshotFields(referralRef, resolved) };
+              const snapshot = {
+                ...current,
+                compassMobileVerified: verificationKind !== "unverified",
+                compassMobileVerification: verificationKind,
+                ...compassReferralSnapshotFields(referralRef, resolved),
+              };
               await enterpriseOpportunityRepository.updateOpportunity(organizationId, row.id, {
                 snapshot: snapshot as typeof row.snapshot,
                 ...(resolved?.kind === "wealth_partner" && !row.sourceWealthPartnerId
@@ -1365,10 +1430,11 @@ export const compassJourneyService = {
       throw new CompassJourneyError("INVALID_EMAIL", personalEmail.message, 400);
     }
     const persistName = displayName.ok && shouldPersistContactName(row.primaryContactName, displayName.value);
-    if (row.primaryContactId && (persistName || (personalEmail.ok && personalEmail.value))) {
+    if (row.primaryContactId && (persistName || (personalEmail.ok && personalEmail.value) || mapped.city)) {
       await ecmContactRepository.update(row.primaryContactId, {
         ...(persistName ? { name: displayName.value } : {}),
         ...(personalEmail.ok && personalEmail.value ? { personalEmail: personalEmail.value } : {}),
+        ...(mapped.city ? { city: mapped.city } : {}),
         modifiedBy: "compass-customer-gateway",
       });
     }

@@ -7,6 +7,8 @@
 
 import { randomBytes } from "node:crypto";
 import {
+  compassOtpDigitLength,
+  compassOtpMode,
   generateNumericOtp,
   hashOtp,
   isolatedOtpTestTransportEnabled,
@@ -124,8 +126,10 @@ export function requestCompassCustomerOtp(mobile: string): { sent: true } {
 export function verifyCompassCustomerOtp(input: { mobile: string; otp: string }): {
   verified: boolean;
   otpVerificationToken?: string;
+  verificationKind?: "simulated" | "provider";
 } {
-  if (!/^\d{6}$/.test(input.otp)) return { verified: false };
+  const expected = compassOtpDigitLength();
+  if (!new RegExp(`^\\d{${expected}}$`).test(input.otp)) return { verified: false };
   if (!isolatedOtpTestTransportEnabled()) return { verified: false };
   const normalized = digits(input.mobile);
   const challenge = otpRuntime().challenges.get(normalized);
@@ -141,5 +145,9 @@ export function verifyCompassCustomerOtp(input: { mobile: string; otp: string })
   }
   otpRuntime().isolatedCodes.delete(normalized);
   otpRuntime().challenges.delete(normalized);
-  return { verified: true, otpVerificationToken: issueOtpVerificationProof(normalized) };
+  return {
+    verified: true,
+    otpVerificationToken: issueOtpVerificationProof(normalized),
+    verificationKind: compassOtpMode() === "staging_test" ? "simulated" : "provider",
+  };
 }

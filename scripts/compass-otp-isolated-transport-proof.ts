@@ -12,7 +12,7 @@ process.env.NODE_ENV = "test";
 
 const otp = await import("../server/services/compass-customer-gateway/compass-otp.service.ts");
 assert.throws(() => otp.requestCompassCustomerOtp("9000000001"));
-assert.equal(otp.verifyCompassCustomerOtp({ mobile: "9000000001", otp: "000000" }).verified, false);
+assert.equal(otp.verifyCompassCustomerOtp({ mobile: "9000000001", otp: "0000" }).verified, false);
 assert.throws(() => otp.readIsolatedOtpTestCode("9000000001"));
 
 process.env.COMPASS_OTP_TEST_TRANSPORT = "isolated";
@@ -26,15 +26,18 @@ otp.setIsolatedOtpClock(() => now);
 const mobileA = "9000000001";
 const mobileB = "9000000002";
 
-assert.equal(otp.verifyCompassCustomerOtp({ mobile: mobileA, otp: "000000" }).verified, false);
+assert.equal(otp.verifyCompassCustomerOtp({ mobile: mobileA, otp: "0000" }).verified, false);
+assert.equal(otp.verifyCompassCustomerOtp({ mobile: mobileA, otp: "1234" }).verified, false);
 assert.equal(otp.verifyCompassCustomerOtp({ mobile: mobileA, otp: "123456" }).verified, false);
+assert.equal(adapter.compassOtpMode(), "staging_test");
+assert.equal(adapter.compassOtpDigitLength(), 4);
 
 otp.requestCompassCustomerOtp(mobileA);
 const codeA = otp.readIsolatedOtpTestCode(mobileA);
-assert.equal(/^\d{6}$/.test(codeA), true);
+assert.equal(/^\d{4}$/.test(codeA), true);
 assert.throws(() => otp.requestCompassCustomerOtp(mobileA));
 assert.equal(otp.verifyCompassCustomerOtp({ mobile: mobileB, otp: codeA }).verified, false);
-assert.equal(otp.verifyCompassCustomerOtp({ mobile: mobileA, otp: "000000" }).verified, false);
+assert.equal(otp.verifyCompassCustomerOtp({ mobile: mobileA, otp: "0000" }).verified, false);
 const accepted = otp.verifyCompassCustomerOtp({ mobile: mobileA, otp: codeA });
 assert.equal(accepted.verified, true);
 assert.equal(otp.hasOtpVerificationProof(mobileA, accepted.otpVerificationToken), true);
@@ -64,7 +67,7 @@ now += 61_000;
 otp.requestCompassCustomerOtp(mobileA);
 const locked = otp.readIsolatedOtpTestCode(mobileA);
 for (let attempt = 0; attempt < 5; attempt += 1) {
-  assert.equal(otp.verifyCompassCustomerOtp({ mobile: mobileA, otp: "111111" }).verified, false);
+  assert.equal(otp.verifyCompassCustomerOtp({ mobile: mobileA, otp: "1111" }).verified, false);
 }
 assert.equal(otp.verifyCompassCustomerOtp({ mobile: mobileA, otp: locked }).verified, false);
 

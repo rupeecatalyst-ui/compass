@@ -610,7 +610,8 @@ export const digitalLeadWorkbenchService = {
       : null;
     const snapshot = readJsonRecord(opportunity?.snapshot);
     const profile = readJsonRecord(session?.profileJson);
-    const amountRaw = opportunity?.requestedAmount ?? profile.loanAmount ?? profile.requiredAmount;
+    const amountRaw =
+      opportunity?.requestedAmount ?? profile.additionalFunding ?? profile.loanAmount ?? profile.requiredAmount;
     const loanAmount =
       amountRaw == null || amountRaw === ""
         ? null

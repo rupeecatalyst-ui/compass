@@ -39,7 +39,11 @@ import { resolveJourneyFieldsSafe } from "@server/services/product-journey/produ
 import { journeyFieldMatchesIdcKey, resolveProductJourneyFieldLabel } from "@/lib/product-journey";
 import type { ProductJourneyFieldRow } from "@/types/product-journey-definition";
 import { buildPartnerOpportunityJourneyConfig } from "@server/services/partner-gateway/partner-opportunity-journey-config.service";
-import { compassOtpChallengeAvailable } from "@/lib/compass-otp/adapter";
+import {
+  compassOtpChallengeAvailable,
+  compassOtpDigitLength,
+  compassOtpMode,
+} from "@/lib/compass-otp/adapter";
 import {
   classifyPublicField,
   journeyRoleSource,
@@ -69,6 +73,15 @@ const IDENTITY_KEYS = new Set(["mobile", "mobilePrimary", "displayName"]);
 
 function compassOtpEnabled(): boolean {
   return compassOtpChallengeAvailable();
+}
+
+function compassOtpPublicFields() {
+  const mode = compassOtpMode();
+  return {
+    otpMode: mode,
+    otpDigitLength: compassOtpDigitLength(),
+    otpSimulated: mode === "staging_test",
+  };
 }
 
 export function projectPublicEqualsGate(
@@ -283,6 +296,7 @@ export async function buildCompassJourneyConfig(
     isSecured: definition.isSecured,
     borrowerKind: definition.borrowerKind,
     otpEnabled: false,
+    ...compassOtpPublicFields(),
     mobileCapture: "required" as const,
     otpVerification: "off" as const,
     requestedAmountMax: getApprovedMaxRequestedAmountRupees(definition.enterpriseProductCode),
@@ -407,6 +421,7 @@ export async function buildCompassJourneyConfig(
     mobileCapture,
     otpVerification,
     otpEnabled: otpVerification === "on" && compassOtpEnabled(),
+    ...compassOtpPublicFields(),
     stages: orderedStages.map((stage) => stage.stageId),
     journeyVersion: published.journeyVersion,
     journeyStages: orderedStages.map((stage) => ({
@@ -556,6 +571,8 @@ export async function buildPublishedProductJourneyConfig(
     ),
     mobileCapture,
     otpVerification,
+    otpEnabled: otpVerification === "on" && compassOtpEnabled(),
+    ...compassOtpPublicFields(),
     stages: orderedStages.map((stage) => stage.stageId),
     journeyVersion: published.journeyVersion,
     journeyStages: orderedStages.map((stage) => ({
@@ -567,7 +584,6 @@ export async function buildPublishedProductJourneyConfig(
     advantageEnabled: published.advantageEnabled,
     consentVersion: published.consentVersion,
     confirmation: published.confirmation,
-    otpEnabled: otpVerification === "on" && compassOtpEnabled(),
     requestedAmountMax: null,
     requestedAmountMaxLabel: null,
     dtoSource: "published_product_journey",
@@ -783,6 +799,7 @@ export function buildCompassJourneyConfigFromRows(
     fields,
     stages: [],
     otpEnabled: compassOtpEnabled(),
+    ...compassOtpPublicFields(),
     requestedAmountMax: getApprovedMaxRequestedAmountRupees(definition.enterpriseProductCode),
     requestedAmountMaxLabel: getApprovedRequestedAmountMaxLabel(definition.enterpriseProductCode),
     dtoSource: "enterprise_initial_data_collection",

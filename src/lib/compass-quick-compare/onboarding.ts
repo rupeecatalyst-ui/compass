@@ -13,7 +13,7 @@ import { searchCities } from "@/constants/city-master";
 import { SARTHI_UNIVERSAL_LANGUAGES } from "@/constants/sarthi-universal";
 import { resolveCityMasterIdentity } from "@/lib/compass-customer-gateway/public-programme-match";
 import { parseCompassDisplayName, parseCompassMobile, parseCompassOptionalEmail } from "@/lib/compass-customer-gateway/customer-identity";
-import { compassOtpChallengeAvailable } from "@/lib/compass-otp/adapter";
+import { compassOtpChallengeAvailable, compassOtpMode } from "@/lib/compass-otp/adapter";
 import { extractNaturalFacts } from "@/lib/compass-quick-compare/conversation";
 import { mapSarthiStarter } from "@/lib/compass-quick-compare/universal";
 import type {
@@ -80,6 +80,20 @@ const COPY = {
     mr: "कृपया तुमच्या मोबाइलवर पाठवलेला ओटीपी टाका.",
     gu: "કૃપા કરીને તમારા મોબાઇલ પર મોકલેલો OTP દાખલ કરો.",
     hinglish: "Please mobile par aaya OTP enter karein.",
+  },
+  mobileOtpStaging: {
+    en: "Please enter the 4-digit staging test code for this enquiry. No SMS has been sent.",
+    hi: "कृपया इस पूछताछ के लिए 4 अंकों का स्टेजिंग टेस्ट कोड दर्ज करें। कोई एसएमएस नहीं भेजा गया है।",
+    mr: "कृपया या चौकशीसाठी 4 अंकी स्टेजिंग टेस्ट कोड टाका. कोणताही एसएमएस पाठवलेला नाही.",
+    gu: "કૃપા કરીને આ પૂછપરછ માટે 4 અંકનો સ્ટેજિંગ ટેસ્ટ કોડ દાખલ કરો. કોઈ SMS મોકલ્યો નથી.",
+    hinglish: "Please is enquiry ke liye 4-digit staging test code enter karein. Koi SMS nahi bheja gaya hai.",
+  },
+  mobileOtpRejected: {
+    en: "That code was not accepted. Please try the correct code again.",
+    hi: "यह कोड स्वीकार नहीं हुआ। कृपया सही कोड फिर से दर्ज करें।",
+    mr: "हा कोड स्वीकारला गेला नाही. कृपया योग्य कोड पुन्हा टाका.",
+    gu: "આ કોડ સ્વીકાર્યો નથી. કૃપા કરીને સાચો કોડ ફરી દાખલ કરો.",
+    hinglish: "Yeh code accept nahi hua. Please sahi code dobara enter karein.",
   },
   email: {
     en: "What is your email address? I use it only for this loan enquiry.",
@@ -289,10 +303,16 @@ export function onboardingPrompt(profile: QuickCompareProfile): string {
   if (step === "product") return COPY.product[language];
   if (step === "name") return COPY.name[language];
   if (step === "mobile") return COPY.mobile[language];
-  if (step === "mobileOtp") return COPY.mobileOtp[language];
+  if (step === "mobileOtp") {
+    return compassOtpMode() === "staging_test" ? COPY.mobileOtpStaging[language] : COPY.mobileOtp[language];
+  }
   if (step === "email") return COPY.email[language];
   if (step === "consentContact") return COPY.consent[language];
   return COPY.product[language];
+}
+
+export function otpRejectedCopy(language: QuickCompareLanguage): string {
+  return COPY.mobileOtpRejected[language];
 }
 
 export function cityUnknownCopy(language: QuickCompareLanguage): string {
@@ -347,7 +367,10 @@ export function onboardingControl(profile: QuickCompareProfile): QuickCompareCon
   }
   if (step === "name") return { kind: "text", field: "fullName", label: COPY.name[language], input: "text" };
   if (step === "mobile") return { kind: "text", field: "mobile", label: COPY.mobile[language], input: "tel" };
-  if (step === "mobileOtp") return { kind: "text", field: "mobileOtp", label: COPY.mobileOtp[language], input: "number" };
+  if (step === "mobileOtp") {
+    const label = compassOtpMode() === "staging_test" ? COPY.mobileOtpStaging[language] : COPY.mobileOtp[language];
+    return { kind: "text", field: "mobileOtp", label, input: "number" };
+  }
   if (step === "email") return { kind: "text", field: "email", label: COPY.email[language], input: "email" };
   if (step === "consentContact") {
     return { kind: "consent", field: "consentContact", label: COPY.consent[language] };

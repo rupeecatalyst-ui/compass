@@ -26,6 +26,7 @@ import {
   mapProductUtterance,
   nextOnboardingStep,
 } from "@/lib/compass-quick-compare/onboarding";
+import { rewriteRepeatedConfirmedAsk } from "@/lib/compass-quick-compare/ask-once";
 
 assert.equal(parseMoney("15 lakh"), 1500000);
 assert.equal(parseMoney("2 crore"), 20000000);
@@ -143,6 +144,32 @@ const starters = readFileSync("compass/src/config/sarthi-universal.ts", "utf8");
 assert.match(starters, /Get me a loan/);
 assert.match(compassUi, /Which language would you prefer|SARTHI_UNIVERSAL_LANGUAGES/);
 assert.match(compassUi, /SpeechRecognition|webkitSpeechRecognition/);
+assert.match(compassUi, /SarthiNorthStar/);
+assert.match(readFileSync("compass/src/components/sarthi/sarthi-north-star.tsx", "utf8"), /Finding the right direction/);
+assert.equal(
+  rewriteRepeatedConfirmedAsk("Which city do you live in?", {
+    ...welcomeUniversalProfile(),
+    city: "Mumbai",
+    monthlyIncome: null,
+  }).includes("monthly income"),
+  true,
+);
+assert.equal(
+  rewriteRepeatedConfirmedAsk("What is your monthly income?", {
+    ...welcomeUniversalProfile(),
+    employmentType: "salaried",
+    monthlyIncome: null,
+  }),
+  "What is your monthly income?",
+);
+assert.equal(
+  rewriteRepeatedConfirmedAsk("What is your monthly income?", {
+    ...welcomeUniversalProfile(),
+    monthlyIncome: 120000,
+    additionalFunding: 5000000,
+  }).includes("already confirmed"),
+  true,
+);
 assert.match(journeyStart, /sarthiSessionToken/);
 assert.doesNotMatch(compassUi, /OPENAI_API_KEY/);
 assert.match(compassUi, /campaign/);

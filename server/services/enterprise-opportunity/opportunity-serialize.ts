@@ -19,6 +19,18 @@ function iso(value: Date | null | undefined): string | null {
   return value.toISOString();
 }
 
+function projectedCampaignLabel(row: EnterpriseOpportunity): string | null {
+  const label = row.sourceCampaignLabel?.trim() || null;
+  if (label && label !== "COMPASS Website" && label !== "quick-compare") return label;
+  const snapshot =
+    row.snapshot && typeof row.snapshot === "object" && !Array.isArray(row.snapshot)
+      ? (row.snapshot as Record<string, unknown>)
+      : {};
+  const utm = snapshot.utmCampaign ?? snapshot.utm_campaign;
+  if (typeof utm === "string" && utm.trim()) return utm.trim();
+  return label;
+}
+
 export function serializeOpportunity(row: EnterpriseOpportunity) {
   const requestedAmount = decimalToNumber(row.requestedAmount);
   return buildSerializedOpportunity(row, requestedAmount);
@@ -106,7 +118,7 @@ function buildSerializedOpportunity(
     sourceWealthPartnerId: row.sourceWealthPartnerId,
     participationRole: row.participationRole,
     commercialRevenueSharePercent: row.commercialRevenueSharePercent,
-    sourceCampaignLabel: row.sourceCampaignLabel,
+    sourceCampaignLabel: projectedCampaignLabel(row),
     ...serializeAdvantageCommittedApi(row),
     compassSelectedLender: readCompassSelectedLender(row.snapshot),
     snapshot: row.snapshot,

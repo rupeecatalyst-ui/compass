@@ -62,6 +62,7 @@ export type QuickCompareProfile = {
   cityId?: string | null;
   cityState?: string | null;
   mobileVerified?: boolean;
+  mobileVerificationKind?: "unverified" | "simulated" | "provider";
   consentContact?: boolean | null;
   assistedReview?: boolean;
   productUndecided?: boolean;

@@ -94,6 +94,9 @@ export type CompassJourneyConfigDto = {
   otpVerification?: "on" | "off";
   /** True only when the published journey requires OTP and a provider can send it. */
   otpEnabled: boolean;
+  otpMode?: "off" | "staging_test" | "live";
+  otpDigitLength?: 4 | 6;
+  otpSimulated?: boolean;
   campaignHandoff?: {
     valid: boolean;
     emailOnFile: boolean;

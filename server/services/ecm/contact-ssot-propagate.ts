@@ -81,7 +81,7 @@ export async function hydrateTransactionContactIdentity(input: {
     primaryContactName: contact.name,
     primaryContactMobile: contact.mobilePrimary,
     primaryContactEmail: resolveContactEmail(contact),
-    cityLabel: contact.city?.trim() || null,
+    cityLabel: contact.city?.trim() || input.denorm.cityLabel?.trim() || null,
     stateLabel: contact.state?.trim() || null,
   };
 }
@@ -100,8 +100,8 @@ export async function propagateContactIdentityToTransactions(
     primaryContactName: input.contact.name,
     primaryContactMobile: input.contact.mobilePrimary,
     primaryContactEmail: email,
-    cityLabel: input.contact.city?.trim() || null,
-    stateLabel: input.contact.state?.trim() || null,
+    ...(input.contact.city?.trim() ? { cityLabel: input.contact.city.trim() } : {}),
+    ...(input.contact.state?.trim() ? { stateLabel: input.contact.state.trim() } : {}),
     updatedBy: input.modifiedBy,
   };
   const opportunityWhere = {

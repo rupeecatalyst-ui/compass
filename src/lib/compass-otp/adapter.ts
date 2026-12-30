@@ -40,7 +40,29 @@ export function hashOtp(otp: string, salt: string): string {
   return createHash("sha256").update(`${salt}:${otp}`).digest("hex");
 }
 
+export type CompassOtpMode = "off" | "staging_test" | "live";
+
+/**
+ * Central COMPASS / Sarthi OTP mode.
+ * Live delivery wins when the authorised provider is fully configured.
+ * Isolated staging transport is simulated verification only.
+ */
+export function compassOtpMode(): CompassOtpMode {
+  if (readCompassOtpConfig().deliveryEnabled) return "live";
+  if (isolatedOtpTestTransportEnabled()) return "staging_test";
+  return "off";
+}
+
+export function compassOtpDigitLength(): 4 | 6 {
+  return compassOtpMode() === "staging_test" ? 4 : 6;
+}
+
 export function generateNumericOtp(): string {
+  if (compassOtpMode() === "staging_test") {
+    const configured = process.env.COMPASS_OTP_STAGING_TEST_CODE?.trim() ?? "";
+    if (/^\d{4}$/.test(configured)) return configured;
+    return String(randomInt(0, 10_000)).padStart(4, "0");
+  }
   return String(randomInt(0, 1_000_000)).padStart(6, "0");
 }
 
@@ -64,7 +86,7 @@ export function compassOtpUiEnabled(): boolean {
  * turns production delivery on.
  */
 export function compassOtpChallengeAvailable(): boolean {
-  return readCompassOtpConfig().deliveryEnabled || isolatedOtpTestTransportEnabled();
+  return compassOtpMode() !== "off";
 }
 
 function hostnameFromUrl(value: string | undefined): string {
