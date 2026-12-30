@@ -9,6 +9,7 @@ import { evaluateCustomerSarathiDomainGate, type CustomerSarathiGateDecision } f
 import { evaluateEaiDomainBoundary } from "@/lib/enterprise-ai-platform/domain-governance/domain-boundary";
 import {
   extractAgeYears,
+  extractNaturalFacts,
   extractRequestedTenureMonths,
   extractVolunteeredName,
   parseMoney,
@@ -81,18 +82,24 @@ function lastAssistantAskedAmountField(
 function inferUnconfirmedAmountField(
   text: string,
   context?: UniversalSarathiTurnContext,
+  nearby?: string,
 ): QuickComparePendingAmount["field"] {
-  const lower = text.toLowerCase();
+  const lower = (nearby ?? text).toLowerCase();
   const fromUtterance: QuickComparePendingAmount["field"] | null = /emi|किस्त/.test(lower)
     ? "monthlyEmi"
-    : /outstanding|balance|बाकी/.test(lower)
+    : /outstanding|principal|बाकी|बकाया/.test(lower)
       ? "outstanding"
-      : /income|salary|सैलरी|आय/.test(lower)
+      : /income|salary|सैलरी|आय|earn/.test(lower)
         ? "monthlyIncome"
         : /loan|fund|amount|chahiye|चाहिए|need|requirement/.test(lower)
           ? "additionalFunding"
           : null;
   if (fromUtterance) return fromUtterance;
+  if (!nearby) {
+    const whole = text.toLowerCase();
+    if (/income|salary|सैलरी|आय/.test(whole) && !/loan|need|requirement|funding/.test(whole)) return "monthlyIncome";
+    if (/loan|need|requirement|funding/.test(whole) && !/income|salary/.test(whole)) return "additionalFunding";
+  }
   const asked = lastAssistantAskedAmountField(context?.lastAssistant);
   if (asked) return asked;
   const profile = context?.profile;
@@ -110,6 +117,34 @@ function inferUnconfirmedAmountField(
   if (profile?.loans?.[0]?.outstanding == null && profile?.hasExistingLoans) return "outstanding";
   if (profile?.additionalFunding == null) return "additionalFunding";
   return "monthlyIncome";
+}
+
+function spokenAmountMatches(text: string): { spoken: string; value: number; index: number }[] {
+  const matches: { spoken: string; value: number; index: number }[] = [];
+  const pattern = /(\d+(?:\.\d+)?)\s*(crores?|cr|करोड़|lakhs?|lacs?|लाख|l)\b|(\d+(?:\.\d+)?)\s*(करोड़|लाख)/gi;
+  for (const match of text.matchAll(pattern)) {
+    const spoken = match[0];
+    const token = match[1] && match[2] ? `${match[1]}${match[2]}` : `${match[3]}${match[4]}`;
+    const value = parseMoney(token);
+    if (value == null) continue;
+    matches.push({ spoken, value, index: match.index ?? 0 });
+  }
+  return matches;
+}
+
+function nearbyLabel(text: string, index: number, spoken: string): string {
+  return text.slice(Math.max(0, index - 42), Math.min(text.length, index + spoken.length + 24));
+}
+
+function amountLooksApproximate(nearby: string): boolean {
+  return /roughly|about|around|approximately|approx|लगभग|करीब|सुमारे|આશરે/i.test(nearby);
+}
+
+function incomePeriod(nearby: string, text: string): "monthly" | "annual" {
+  if (/(?:a year|per year|annual(?:ly)?|annum|yearly|p\.?\s*a\.?|प्रति वर्ष|सालाना)/i.test(nearby + " " + text)) {
+    return "annual";
+  }
+  return "monthly";
 }
 
 function isGovernedShortReply(text: string, context?: UniversalSarathiTurnContext): boolean {
@@ -169,14 +204,48 @@ export function findUnconfirmedAmount(
   text: string,
   context?: UniversalSarathiTurnContext,
 ): QuickComparePendingAmount | null {
-  const spoken = text.match(
-    /(\d+(?:\.\d+)?)\s*(crores?|cr|करोड़|lakhs?|lacs?|लाख|l)\b/i,
-  ) ?? text.match(/(\d+(?:\.\d+)?)\s*(करोड़|लाख)/);
-  if (!spoken) return null;
-  const value = parseMoney(`${spoken[1]}${spoken[2]}`);
-  if (value == null) return null;
-  const field = inferUnconfirmedAmountField(text, context);
-  return { field, value, spoken: spoken[0] };
+  const amounts = spokenAmountMatches(text);
+  if (amounts.length === 0) return null;
+  const labelled = amounts.map((amount) => {
+    const nearby = nearbyLabel(text, amount.index, amount.spoken);
+    return {
+      ...amount,
+      nearby,
+      field: inferUnconfirmedAmountField(text, context, nearby),
+      approximate: amountLooksApproximate(nearby),
+    };
+  });
+  const distinctFields = new Set(labelled.map((row) => row.field));
+  const facts = extractNaturalFacts(text);
+  if (labelled.length > 1 && distinctFields.size > 1 && labelled.every((row) => !row.approximate)) {
+    return null;
+  }
+  const target =
+    labelled.find((row) => row.approximate) ??
+    (labelled.length === 1 ? labelled[0] : labelled.find((row) => row.field === "monthlyIncome") ?? labelled[0]);
+  if (!target) return null;
+  const asked = lastAssistantAskedAmountField(context?.lastAssistant);
+  const replyIsBareAmount = /^\s*(?:₹|rs\.?)?\s*\d+(?:\.\d+)?\s*(?:crores?|cr|करोड़|lakhs?|lacs?|लाख|l)?\s*\.?\s*$/i.test(
+    text,
+  );
+  const clearlyLabelled =
+    labelled.length === 1 &&
+    /income|salary|loan|emi|outstanding|need|requirement|सैलरी|आय|वेतन|तनख्वाह|लोन|कर्ज|किस्त|बाकी/i.test(target.nearby);
+  if (!target.approximate && clearlyLabelled && !replyIsBareAmount) return null;
+  if (!target.approximate && facts.monthlyIncome != null && facts.additionalFunding != null && labelled.length > 1) {
+    return null;
+  }
+  if (!target.approximate && !replyIsBareAmount && !asked && clearlyLabelled) return null;
+  const period = target.field === "monthlyIncome" ? incomePeriod(target.nearby, text) : undefined;
+  const storedValue =
+    target.field === "monthlyIncome" && period === "annual" ? Math.round(target.value / 12) : target.value;
+  return {
+    field: target.field,
+    value: storedValue,
+    spoken: target.spoken,
+    period,
+    displayValue: target.value,
+  };
 }
 
 export function factConfirmPrompt(
@@ -213,8 +282,11 @@ export function applyConfirmedFact(
 
 export function isAmountConfirmation(text: string): "yes" | "no" | null {
   const value = text.trim().toLowerCase();
-  if (/^(yes|haan|ha|हाँ|हां|होय|હા|ji|theek|correct|sahi)\.?$/.test(value)) return "yes";
-  if (/^(no|nahi|नहीं|नाही|ના|galat|wrong)\.?$/.test(value)) return "no";
+  if (/^(yes|haan|ha|हाँ|हां|होय|હા|ji|theek|correct|sahi)\b/.test(value)) return "yes";
+  if (/^(no|nahi|नहीं|नाही|ના|galat|wrong)\b/.test(value) && !/\byes\b/.test(value)) return "no";
+  if (/\b(yes|haan|correct|that's right|that is right|sahi hai)\b/i.test(value) && !/\b(no|nahi|wrong)\b/i.test(value)) {
+    return "yes";
+  }
   return null;
 }
 
@@ -222,13 +294,30 @@ export function formatInr(amount: number): string {
   return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(amount);
 }
 
+function amountPurposeLabel(pending: QuickComparePendingAmount, language: QuickCompareLanguage): string {
+  if (pending.field === "monthlyIncome") {
+    if (pending.period === "annual") {
+      if (language === "hi") return "वार्षिक आय";
+      if (language === "hinglish") return "annual income";
+      return "annual income";
+    }
+    if (language === "hi") return "मासिक आय";
+    if (language === "hinglish") return "monthly income";
+    return "monthly income";
+  }
+  if (pending.field === "monthlyEmi") return language === "hi" ? "मासिक ईएमआई" : "monthly EMI";
+  if (pending.field === "outstanding") return language === "hi" ? "बकाया मूलधन" : "outstanding principal";
+  return language === "hi" ? "लोन राशि" : "requested loan amount";
+}
+
 export function amountConfirmPrompt(pending: QuickComparePendingAmount, language: QuickCompareLanguage): string {
-  const amount = formatInr(pending.value);
-  if (language === "hi") return `क्या आपका मतलब ${amount} (${pending.spoken}) है? कृपया हाँ या नहीं कहें।`;
-  if (language === "mr") return `तुमचा अर्थ ${amount} (${pending.spoken}) आहे का? कृपया होय किंवा नाही सांगा.`;
-  if (language === "gu") return `શું તમારો અર્થ ${amount} (${pending.spoken}) છે? કૃપા કરીને હા અથવા ના કહો.`;
-  if (language === "hinglish") return `Kya aapka matlab ${amount} (${pending.spoken}) hai? Please haan ya nahi confirm karein.`;
-  return `Did you mean ${amount} (${pending.spoken})? Please confirm yes or no.`;
+  const amount = formatInr(pending.displayValue ?? pending.value);
+  const purpose = amountPurposeLabel(pending, language);
+  if (language === "hi") return `क्या आपका मतलब ${purpose} ${amount} (${pending.spoken}) है? कृपया हाँ या नहीं कहें।`;
+  if (language === "mr") return `तुमचा अर्थ ${purpose} ${amount} (${pending.spoken}) आहे का? कृपया होय किंवा नाही सांगा.`;
+  if (language === "gu") return `શું તમારો અર્થ ${purpose} ${amount} (${pending.spoken}) છે? કૃપા કરીને હા અથવા ના કહો.`;
+  if (language === "hinglish") return `Kya aapka matlab ${purpose} ${amount} (${pending.spoken}) hai? Please haan ya nahi confirm karein.`;
+  return `Did you mean ${purpose} of ${amount} (${pending.spoken})? Please confirm yes or no.`;
 }
 
 export function universalOpening(language: QuickCompareLanguage = "en"): string {

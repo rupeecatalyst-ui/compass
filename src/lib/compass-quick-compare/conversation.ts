@@ -42,16 +42,33 @@ function parseSpokenAmountToken(text: string): number | null {
   return numeric ? parseMoney(numeric[1]) : null;
 }
 
+function incomeLooksAnnual(text: string): boolean {
+  return /(?:income|salary|earn(?:ing)?|सैलरी|वेतन|आय).{0,48}(?:a year|per year|annual(?:ly)?|annum|yearly|p\.?\s*a\.?|प्रति वर्ष|सालाना)|(?:a year|per year|annual(?:ly)?|annum|yearly|प्रति वर्ष|सालाना).{0,24}(?:income|salary|earn)/i.test(
+    text,
+  );
+}
+
 export function extractNaturalFacts(text: string): Partial<QuickCompareProfile> {
   const next: Partial<QuickCompareProfile> = {};
-  const income = text.match(/(?:income|salary|earn(?:ing)?|सैलरी|वेतन|आय)\D{0,16}([₹\d,.\s]+(?:crores?|cr|करोड़|lakhs?|lacs?|l|लाख)?)/i);
+  const income = text.match(/(?:income|salary|earn(?:ing)?|सैलरी|वेतन|आय)\D{0,28}([₹\d,.\s]+(?:crores?|cr|करोड़|lakhs?|lacs?|l|लाख)?)/i);
   const emi = text.match(/(?:emi|किस्त)\D{0,16}([₹\d,.\s]+(?:crores?|cr|करोड़|lakhs?|lacs?|l|लाख)?)/i);
-  const funding = text.match(/(?:loan(?:\s+amount)?|need|chahiye|requirement|funding)\D{0,16}([₹\d,.\s]+(?:crores?|cr|करोड़|lakhs?|lacs?|l|लाख)?)/i);
+  const funding = text.match(
+    /(?:loan(?:\s+amount)?|need|chahiye|requirement|funding|against\s+property)\D{0,28}([₹\d,.\s]+(?:crores?|cr|करोड़|lakhs?|lacs?|l|लाख)?)/i,
+  );
+  const outstanding = text.match(
+    /(?:outstanding(?:\s+principal)?|principal\s+outstanding|balance\s+outstanding|बाकी|बकाया)\D{0,20}([₹\d,.\s]+(?:crores?|cr|करोड़|lakhs?|lacs?|l|लाख)?)/i,
+  );
+  const topUp = text.match(/(?:top[-\s]?up|additional\s+(?:funding|amount))\D{0,20}([₹\d,.\s]+(?:crores?|cr|करोड़|lakhs?|lacs?|l|लाख)?)/i);
   const roi = text.match(/(\d+(?:\.\d+)?)\s*%/);
   const incomeValue = income ? parseSpokenAmountToken(income[1]) : null;
   const fundingValue = funding ? parseSpokenAmountToken(funding[1]) : null;
-  if (incomeValue != null) next.monthlyIncome = incomeValue;
+  const outstandingValue = outstanding ? parseSpokenAmountToken(outstanding[1]) : null;
+  const topUpValue = topUp ? parseSpokenAmountToken(topUp[1]) : null;
+  if (incomeValue != null) {
+    next.monthlyIncome = incomeLooksAnnual(text) ? Math.round(incomeValue / 12) : incomeValue;
+  }
   if (fundingValue != null) next.additionalFunding = fundingValue;
+  else if (topUpValue != null && outstandingValue != null) next.additionalFunding = outstandingValue + topUpValue;
   if (/self[-\s]?employed|business\s*owner|I (?:run|own|have) a business/i.test(text)) {
     next.employmentType = "self-employed";
   }
@@ -73,14 +90,24 @@ export function extractNaturalFacts(text: string): Partial<QuickCompareProfile> 
   }
   const emiValue = emi ? parseSpokenAmountToken(emi[1]) : null;
   const roiValue = roi ? Number(roi[1]) : null;
-  if (emiValue != null || (roiValue != null && Number.isFinite(roiValue))) {
+  const remainingTenureMonths = extractRequestedTenureMonths(text, null, /balance\s*transfer|existing\s+loan|outstanding/i.test(text));
+  const lenderMatch = text.match(
+    /(?:existing|current)\s+lender(?:\s+is)?\s+([A-Za-z][A-Za-z0-9 .&-]{1,40})/i,
+  );
+  if (
+    emiValue != null ||
+    outstandingValue != null ||
+    remainingTenureMonths != null ||
+    Boolean(lenderMatch?.[1]) ||
+    (roiValue != null && Number.isFinite(roiValue) && /emi|outstanding|balance\s*transfer|existing\s+loan|interest\s+rate/i.test(text))
+  ) {
     next.loans = [
       {
-        lender: null,
+        lender: lenderMatch?.[1]?.trim() ?? null,
         monthlyEmi: emiValue,
         roiPercent: roiValue != null && Number.isFinite(roiValue) ? roiValue : null,
-        outstanding: null,
-        remainingTenureMonths: null,
+        outstanding: outstandingValue,
+        remainingTenureMonths,
       },
     ];
     next.hasExistingLoans = true;
@@ -93,18 +120,22 @@ const NAME_STOP =
 
 export function extractVolunteeredName(text: string, lastAssistant?: string | null): string | null {
   const introduced = text.match(
-    /(?:my name is|i am|this is|mera naam|मेरा नाम)\s+([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s.]{1,58})/i,
+    /(?:my name is|this is|mera naam|मेरा नाम)\s+([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s.]{1,58})/i,
   );
   let raw = introduced?.[1]?.trim() ?? "";
+  const askedName = Boolean(lastAssistant && /name|नाम|naam/i.test(lastAssistant));
+  if (!raw && askedName) {
+    const introducedAs = text.match(/^(?:i am|i'm)\s+([A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s.]{1,58})$/i);
+    raw = introducedAs?.[1]?.trim() ?? "";
+  }
   if (
     !raw &&
-    lastAssistant &&
-    /name|नाम|naam/i.test(lastAssistant) &&
+    askedName &&
     /^[A-Za-z\u0900-\u097F][A-Za-z\u0900-\u097F\s.]{1,58}$/.test(text.trim())
   ) {
     raw = text.trim();
   }
-  if (!raw || raw.length < 2 || NAME_STOP.test(raw) || /\d/.test(raw)) return null;
+  if (!raw || raw.length < 2 || NAME_STOP.test(raw) || /\d/.test(raw) || /^ask\b/i.test(raw)) return null;
   return raw.replace(/\s+/g, " ").slice(0, 60);
 }
 

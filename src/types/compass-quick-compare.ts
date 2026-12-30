@@ -29,6 +29,8 @@ export type QuickComparePendingAmount = {
   field: "monthlyIncome" | "monthlyEmi" | "additionalFunding" | "outstanding";
   value: number;
   spoken: string;
+  period?: "monthly" | "annual";
+  displayValue?: number;
 };
 
 export type QuickComparePendingFact =

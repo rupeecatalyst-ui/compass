@@ -34,11 +34,7 @@ function nextMissingQuestion(profile: QuickCompareProfile, language: QuickCompar
     if (language === "hinglish") return "Aapko kitni loan amount chahiye?";
     return "How much loan amount do you need?";
   }
-  if (language === "hi") return "मैं इसी जानकारी के साथ आपकी लोन आवश्यकता जारी रखता हूँ।";
-  if (language === "mr") return "मी याच माहितीसह तुमची कर्ज गरज पुढे नेतो.";
-  if (language === "gu") return "હું આ જ માહિતી સાથે તમારી લોન જરૂરિયાત આગળ વધારું છું.";
-  if (language === "hinglish") return "Main isi confirmed information ke saath aapki loan requirement continue karta hoon.";
-  return "I will continue with the information already confirmed for this loan requirement.";
+  return "";
 }
 
 export function rewriteRepeatedConfirmedAsk(reply: string, profile: QuickCompareProfile): string {
@@ -65,5 +61,6 @@ export function rewriteRepeatedConfirmedAsk(reply: string, profile: QuickCompare
       asks(text, [/how much (loan|funding|amount)/i, /loan amount/i, /कितनी (लोन )?राशि/i]));
 
   if (!repeated) return reply;
-  return nextMissingQuestion(profile, language);
+  const next = nextMissingQuestion(profile, language);
+  return next || reply;
 }

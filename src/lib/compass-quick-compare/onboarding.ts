@@ -14,7 +14,7 @@ import { SARTHI_UNIVERSAL_LANGUAGES } from "@/constants/sarthi-universal";
 import { resolveCityMasterIdentity } from "@/lib/compass-customer-gateway/public-programme-match";
 import { parseCompassDisplayName, parseCompassMobile, parseCompassOptionalEmail } from "@/lib/compass-customer-gateway/customer-identity";
 import { compassOtpChallengeAvailable, compassOtpMode } from "@/lib/compass-otp/adapter";
-import { extractNaturalFacts } from "@/lib/compass-quick-compare/conversation";
+import { extractAgeYears, extractNaturalFacts } from "@/lib/compass-quick-compare/conversation";
 import { mapSarthiStarter } from "@/lib/compass-quick-compare/universal";
 import type {
   QuickCompareControl,
@@ -254,14 +254,15 @@ export function applyVolunteeredOnboardingFacts(profile: QuickCompareProfile, te
   if (starter?.requestedLaunchProduct && !next.requestedLaunchProduct) {
     next.requestedLaunchProduct = starter.requestedLaunchProduct;
   }
-  if (!next.cityId) {
-    const city = resolveCityAnswer(text);
-    if (city) {
-      next.city = city.city;
-      next.cityId = city.cityId;
-      next.cityState = city.cityState;
-    }
+  const city = resolveCityAnswer(text);
+  const cityRestated = /(?:stay in|live in|based in|from|शहर|शहरात|શહેર)\s+/i.test(text);
+  if (city && (!next.cityId || cityRestated)) {
+    next.city = city.city;
+    next.cityId = city.cityId;
+    next.cityState = city.cityState;
   }
+  const ageYears = extractAgeYears(text);
+  if (ageYears != null && next.ageYears == null) next.ageYears = ageYears;
   const email = text.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0];
   if (email && !next.email) {
     const parsed = parseCompassOptionalEmail(email);
@@ -284,7 +285,7 @@ export function nextOnboardingStep(profile: QuickCompareProfile): string {
   if (!profile.mobile) return "mobile";
   if (compassOtpChallengeAvailable() && !profile.mobileVerified) return "mobileOtp";
   if (!profile.email) return "email";
-  if (profile.consentContact !== true) return "consentContact";
+  if (profile.consentContact == null) return "consentContact";
   return "dialogue";
 }
 
@@ -422,7 +423,7 @@ export function applyOnboardingAnswer(
   } else if (step === "name") {
     const parsed = parseCompassDisplayName(value.replace(/^(my name is|i am|this is)\s+/i, ""));
     if (!parsed.ok) return { profile: next, error: parsed.message };
-    if (mapProductUtterance(parsed.value) || resolveCityAnswer(parsed.value)) {
+    if (/^ask\b/i.test(parsed.value) || mapProductUtterance(parsed.value) || resolveCityAnswer(parsed.value)) {
       return { profile: next, error: COPY.name[language] };
     }
     next.fullName = parsed.value;
@@ -441,19 +442,6 @@ export function applyOnboardingAnswer(
     if (/^(yes|haan|ha|हाँ|हां|होय|હા|agree|ok)\.?$/i.test(value) || value === "yes") next.consentContact = true;
     else if (/^(no|nahi|नहीं|नाही|ના)\.?$/i.test(value) || value === "no") {
       next.consentContact = false;
-      return {
-        profile: next,
-        error:
-          language === "hi"
-            ? "इस लोन पूछताछ के लिए संपर्क की अनुमति आवश्यक है। विपणन सहमति अलग है। कृपया हाँ कहें यदि रूपी कैटालिस्ट इस पूछताछ के बारे में संपर्क कर सकता है।"
-            : language === "mr"
-              ? "या कर्ज चौकशीसाठी संपर्क परवानगी आवश्यक आहे. विपणन संमती वेगळी आहे. या चौकशीबाबत संपर्क करण्यास होय म्हणा."
-              : language === "gu"
-                ? "આ લોન પૂછપરછ માટે સંપર્કની પરવાનગી જરૂરી છે. માર્કેટિંગ સંમતિ અલગ છે. આ પૂછપરછ વિશે સંપર્ક કરવા હા કહો."
-                : language === "hinglish"
-                  ? "Is loan enquiry ke liye contact permission zaroori hai. Marketing consent alag hai. Is enquiry ke baare mein contact ke liye haan kahiye."
-                  : "Permission to contact you about this loan enquiry is required to continue. Marketing consent is separate. Please reply yes if Rupee Catalyst may contact you about this enquiry.",
-      };
     } else return { profile: next, error: COPY.consent[language] };
   }
 
@@ -463,12 +451,30 @@ export function applyOnboardingAnswer(
 
 export function applyOnboardingCorrections(profile: QuickCompareProfile, text: string): QuickCompareProfile {
   const next = { ...profile, loans: [...profile.loans], cards: [...profile.cards] };
-  const correction = /\b(actually|correction|correct that|change|update|instead|galat|wrong)\b/i.test(text);
-  if (!correction) return next;
+  const correction = /\b(actually|correction|correct that|change|changed|update|instead|switch|galat|wrong)\b/i.test(text);
+  const product = mapProductUtterance(text);
+  const productChanged = Boolean(
+    product?.enterpriseProductCode &&
+      next.requestedLaunchProduct &&
+      product.enterpriseProductCode !== next.requestedLaunchProduct,
+  );
+  if (!correction && !productChanged) return next;
   const facts = extractNaturalFacts(text);
   if (facts.employmentType) next.employmentType = facts.employmentType;
   if (facts.monthlyIncome != null) next.monthlyIncome = facts.monthlyIncome;
-  const product = mapProductUtterance(text);
+  if (facts.additionalFunding != null) next.additionalFunding = facts.additionalFunding;
+  if (facts.loans?.length) {
+    next.loans = [
+      {
+        lender: facts.loans[0]?.lender ?? next.loans[0]?.lender ?? null,
+        monthlyEmi: facts.loans[0]?.monthlyEmi ?? next.loans[0]?.monthlyEmi ?? null,
+        roiPercent: facts.loans[0]?.roiPercent ?? next.loans[0]?.roiPercent ?? null,
+        outstanding: facts.loans[0]?.outstanding ?? next.loans[0]?.outstanding ?? null,
+        remainingTenureMonths: facts.loans[0]?.remainingTenureMonths ?? next.loans[0]?.remainingTenureMonths ?? null,
+      },
+    ];
+    next.hasExistingLoans = true;
+  }
   if (product) {
     next.requestedLaunchProduct = product.enterpriseProductCode;
     next.productUndecided = product.undecided;

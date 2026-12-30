@@ -15,7 +15,7 @@ export const SARATHI_CUSTOMER_AMBIGUOUS_CLARIFICATION =
   "Please tell me which financing need you have: Home Loan, Home Loan Balance Transfer, Personal Loan, Unsecured Business Loan, or Loan Against Property.";
 
 export const SARATHI_CUSTOMER_HUMAN_ASSISTANCE =
-  "Authorised published information is not available for that point. I can continue with the details you provide, or you can ask for a Rupee Catalyst banker.";
+  "I can continue with the details you share. If a published lender figure is not available for this point, a Rupee Catalyst banker can review it with you. Which detail should we cover next?";
 
 export const SARATHI_CUSTOMER_LAUNCH_PRODUCT_CODES = [
   "HOME_LOAN",

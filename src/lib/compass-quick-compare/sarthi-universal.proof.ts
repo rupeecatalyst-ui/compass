@@ -22,6 +22,7 @@ import { completeQuickCompareTurn } from "@/lib/compass-quick-compare/openai";
 import { validateCustomerSarathiFacingText } from "@/lib/compass-quick-compare/response-validation";
 import {
   applyOnboardingAnswer,
+  applyOnboardingCorrections,
   applyVolunteeredOnboardingFacts,
   mapProductUtterance,
   nextOnboardingStep,
@@ -40,10 +41,25 @@ assert.equal(extractNaturalFacts("I need a home loan of 50 lakh").additionalFund
 assert.equal(extractNaturalFacts("I need a home loan of 50 lakh").requestedLaunchProduct, "HOME_LOAN");
 assert.equal(extractNaturalFacts("I need a home loan").additionalFunding, undefined);
 
-const pending = findUnconfirmedAmount("My salary is 1.2 lakh");
+assert.equal(extractNaturalFacts("My salary is 1.2 lakh").monthlyIncome, 120000);
+assert.equal(findUnconfirmedAmount("My salary is 1.2 lakh"), null);
+const pending = findUnconfirmedAmount("My salary is roughly 1.2 lakh");
 assert.equal(pending?.value, 120000);
-assert.equal(findUnconfirmedAmount("मेरी सैलरी 1.2 लाख है")?.value, 120000);
-assert.match(amountConfirmPrompt(pending!, "en"), /1,20,000|120,000|₹/);
+assert.equal(pending?.field, "monthlyIncome");
+assert.match(amountConfirmPrompt(pending!, "en"), /monthly income/i);
+assert.equal(findUnconfirmedAmount("मेरी सैलरी 1.2 लाख है"), null);
+assert.equal(
+  extractNaturalFacts(
+    "I stay in Delhi, my age is 75 years, I have an income of roughly ₹5 crore a year, and I need a home loan of ₹20 crore.",
+  ).monthlyIncome,
+  Math.round(50000000 / 12),
+);
+assert.equal(
+  extractNaturalFacts(
+    "I stay in Delhi, my age is 75 years, I have an income of roughly ₹5 crore a year, and I need a home loan of ₹20 crore.",
+  ).additionalFunding,
+  200000000,
+);
 
 assert.equal(mapSarthiStarter("Get me a loan.")?.objective, "additional-funding");
 assert.equal(mapSarthiStarter("Reduce my existing loan EMI.")?.objective, "reduce-emi");
@@ -171,9 +187,28 @@ assert.equal(
     ...welcomeUniversalProfile(),
     monthlyIncome: 120000,
     additionalFunding: 5000000,
-  }).includes("already confirmed"),
-  true,
+  }),
+  "What is your monthly income?",
 );
+assert.equal(
+  applyOnboardingCorrections(
+    { ...welcomeUniversalProfile(), requestedLaunchProduct: "HOME_LOAN", additionalFunding: 7500000 },
+    "I have changed my mind. I want a loan against property of ₹2 crore.",
+  ).requestedLaunchProduct,
+  "LAP",
+);
+assert.equal(
+  applyVolunteeredOnboardingFacts(
+    { ...welcomeUniversalProfile(), requestedLaunchProduct: "HOME_LOAN", city: "Pune", cityId: "pune" },
+    "I stay in Delhi, my age is 75 years, I have an income of roughly ₹5 crore a year, and I need a home loan of ₹20 crore.",
+  ).ageYears,
+  75,
+);
+assert.equal(nextOnboardingStep({ ...welcomeUniversalProfile(), languageChosen: true, employmentType: "salaried", cityId: "pune", requestedLaunchProduct: "HOME_LOAN", fullName: "Asha", mobile: "9876504130", mobileVerified: true, email: "asha@example.com", consentContact: false }), "dialogue");
+assert.doesNotMatch(readFileSync("compass/src/components/sarthi/sarthi-chat-experience.tsx", "utf8"), /Continue the existing COMPASS journey/);
+assert.match(readFileSync("compass/src/components/sarthi/sarthi-chat-experience.tsx", "utf8"), /Explore My Home Loan Options/);
+assert.match(readFileSync("server/services/compass-quick-compare/quick-compare.service.ts", "utf8"), /appendUniversalDialogueReply/);
+assert.doesNotMatch(readFileSync("src/lib/compass-quick-compare/openai.ts", "utf8"), /Authorised calculation result/);
 const projectedBusiness = sanitizeCompassJourneyAnswers(
   "business-loan",
   projectPublishedPersistenceAliases(

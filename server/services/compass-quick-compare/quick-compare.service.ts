@@ -321,6 +321,134 @@ async function applyPublicationAssistance(
   return next;
 }
 
+function applySarthiDialogueFacts(profile: QuickCompareProfile, text: string): QuickCompareProfile {
+  let next = applyVolunteeredOnboardingFacts(profile, text);
+  const facts = extractNaturalFacts(text);
+  if (facts.monthlyIncome != null && (profile.monthlyIncome == null || /income|salary|earn/i.test(text))) {
+    next.monthlyIncome = facts.monthlyIncome;
+  }
+  if (facts.additionalFunding != null && (profile.additionalFunding == null || /loan|need|requirement|funding|crore|lakh/i.test(text))) {
+    next.additionalFunding = facts.additionalFunding;
+  }
+  if (facts.requestedLaunchProduct) next.requestedLaunchProduct = facts.requestedLaunchProduct;
+  if (facts.loans?.length) {
+    next.loans = [
+      {
+        lender: facts.loans[0]?.lender ?? next.loans[0]?.lender ?? null,
+        monthlyEmi: facts.loans[0]?.monthlyEmi ?? next.loans[0]?.monthlyEmi ?? null,
+        roiPercent: facts.loans[0]?.roiPercent ?? next.loans[0]?.roiPercent ?? null,
+        outstanding: facts.loans[0]?.outstanding ?? next.loans[0]?.outstanding ?? null,
+        remainingTenureMonths: facts.loans[0]?.remainingTenureMonths ?? next.loans[0]?.remainingTenureMonths ?? null,
+      },
+    ];
+    next.hasExistingLoans = true;
+  }
+  next = applyOnboardingCorrections(next, text);
+  return next;
+}
+
+async function appendUniversalDialogueReply(input: {
+  sessionId: string;
+  organizationId: string;
+  profile: QuickCompareProfile;
+  usage: QuickCompareUsage & { lastOverrideReason: string | null };
+  customerText: string;
+  language: ReturnType<typeof sarthiLanguage>;
+}): Promise<QuickCompareUsage & { lastOverrideReason: string | null }> {
+  let usage = { ...input.usage, lastOverrideReason: input.usage.lastOverrideReason ?? null };
+  const historyRows = await prisma.quickCompareMessage.findMany({
+    where: { sessionId: input.sessionId, role: { in: ["customer", "saarathi"] } },
+    orderBy: { createdAt: "asc" },
+    select: { role: true, body: true },
+  });
+  const history = historyRows.slice(0, -1).slice(-12).map((row) => ({
+    role: row.role === "customer" ? ("user" as const) : ("assistant" as const),
+    content: row.body,
+  }));
+  let governedNote = "";
+  if (/which bank|which lender|fund me|financial institution|पात्र|eligib/i.test(input.customerText)) {
+    try {
+      const publishedJourneys = await loadPublishedJourneyProductCodes(input.organizationId);
+      const governed = await loadGovernedQuickCompareRecommendations({
+        organizationId: input.organizationId,
+        profile: input.profile,
+        publishedJourneyProductCodes: publishedJourneys,
+      });
+      governedNote = governed.cards.length
+        ? ` Catalyst One published preliminary matches: ${JSON.stringify(governed.cards)}. These are not approvals.`
+        : ` Catalyst One matching note: ${governed.clarification ?? "Published lender matching needs more confirmed details."}`;
+    } catch {
+      governedNote = " Catalyst One published lender matching is unavailable. Offer assisted review without inventing lenders.";
+    }
+  }
+  const spendToday = await organizationSpendToday(input.organizationId);
+  let replied = false;
+  if (
+    usage.openaiCalls < QUICK_COMPARE_LIMITS.maxUniversalOpenAiCalls &&
+    usage.promptTokens + usage.completionTokens < QUICK_COMPARE_LIMITS.maxSessionTokens &&
+    spendToday < dailyBudgetInr()
+  ) {
+    try {
+      const llm = await completeQuickCompareTurn({
+        purpose: "dialogue",
+        history,
+        prompt: `Language: ${input.language}. Confirmed context: ${JSON.stringify({
+          language: input.language,
+          employmentType: input.profile.employmentType,
+          city: input.profile.city,
+          product: input.profile.requestedLaunchProduct,
+          undecided: input.profile.productUndecided ?? false,
+          assistedReview: input.profile.assistedReview ?? false,
+          customerName: input.profile.fullName,
+          ageYears: input.profile.ageYears ?? null,
+          mobileCaptured: Boolean(input.profile.mobile),
+          mobileVerified: Boolean(input.profile.mobileVerified),
+          emailCaptured: Boolean(input.profile.email),
+          monthlyIncome: input.profile.monthlyIncome,
+          additionalFunding: input.profile.additionalFunding,
+          loans: input.profile.loans,
+          consentContact: input.profile.consentContact ?? null,
+        })}. Customer said: ${input.customerText}. Reply in the selected language as a professional loan specialist. Continue this same conversation with one useful next question or a direct answer. Address the customer only by the confirmed name. Do not invent rates, eligibility, lender names as offers, sanction amounts, processing times, or document requirements. Do not ask for information already confirmed. If asked which bank will fund the customer, use only Catalyst One published matching notes when present; otherwise explain that suitable lenders can be identified after the necessary eligibility information is understood.${governedNote} If contact permission was declined, continue general guidance without promising outreach. If a calculation is requested and figures are missing, ask for the missing figure. Never use internal or technical wording.`,
+      });
+      usage = {
+        ...usage,
+        provider: llm.usage.provider,
+        promptTokens: usage.promptTokens + llm.usage.promptTokens,
+        completionTokens: usage.completionTokens + llm.usage.completionTokens,
+        reasoningTokens: (usage.reasoningTokens ?? 0) + (llm.usage.reasoningTokens ?? 0),
+        dialoguePromptTokens: (usage.dialoguePromptTokens ?? 0) + llm.usage.promptTokens,
+        dialogueCompletionTokens: (usage.dialogueCompletionTokens ?? 0) + llm.usage.completionTokens,
+        estimatedCostInr: usage.estimatedCostInr + llm.usage.estimatedCostInr,
+        openaiCalls: usage.openaiCalls + (llm.usage.liveOpenAi ? 1 : 0),
+        liveOpenAi: llm.usage.liveOpenAi,
+      };
+      if (llm.usage.liveOpenAi) {
+        const publishedRates = await loadPublishedRates(input.organizationId);
+        const authorised = publishedRates
+          .map((row) => row.minRoiPercent)
+          .filter((rate): rate is number => typeof rate === "number");
+        const validated = validateCustomerSarathiFacingText(llm.text, authorised);
+        if (!validated.ok) usage.lastOverrideReason = "response_validation";
+        const facing = rewriteRepeatedConfirmedAsk(validated.facingText, input.profile);
+        if (facing !== validated.facingText) usage.lastOverrideReason = "ask_once";
+        await appendMessage(input.sessionId, "saarathi", facing);
+        replied = true;
+      }
+    } catch {
+      await appendMessage(input.sessionId, "system", outageCopy(input.language));
+    }
+  }
+  if (!replied) {
+    usage.lastOverrideReason = usage.lastOverrideReason ?? "live_openai_unavailable";
+    await appendMessage(
+      input.sessionId,
+      "saarathi",
+      universalFallbackReply({ language: input.language, profile: input.profile, customerText: input.customerText }),
+    );
+  }
+  return usage;
+}
+
 async function turnUniversal(input: {
   session: { id: string; organizationId: string; contactId: string | null; linkedOpportunityId: string | null };
   sessionToken: string;
@@ -354,19 +482,21 @@ async function turnUniversal(input: {
     }
   } else if (profile.pendingAmount && isAmountConfirmation(customerText) === "yes") {
     profile = applyConfirmedAmount(profile, profile.pendingAmount);
+    profile = applySarthiDialogueFacts(profile, customerText);
+    profile = await applyPublicationAssistance(input.session.organizationId, profile);
     usage.lastOverrideReason = "amount_confirmation";
-    await appendMessage(
-      input.session.id,
-      "saarathi",
-      language === "hi"
-        ? "राशि की पुष्टि हो गई है।"
-        : language === "hinglish"
-          ? "Amount confirm ho gaya hai."
-          : "The amount is confirmed.",
-    );
     if (!onboardingComplete(profile)) {
       profile.nextStep = nextOnboardingStep(profile);
       await appendMessage(input.session.id, "saarathi", onboardingPrompt(profile));
+    } else {
+      usage = await appendUniversalDialogueReply({
+        sessionId: input.session.id,
+        organizationId: input.session.organizationId,
+        profile,
+        usage,
+        customerText,
+        language,
+      });
     }
   } else if (profile.pendingAmount && isAmountConfirmation(customerText) === "no") {
     profile.pendingAmount = null;
@@ -382,19 +512,21 @@ async function turnUniversal(input: {
     );
   } else if (profile.pendingFact && isAmountConfirmation(customerText) === "yes") {
     profile = applyConfirmedFact(profile, profile.pendingFact);
+    profile = applySarthiDialogueFacts(profile, customerText);
+    profile = await applyPublicationAssistance(input.session.organizationId, profile);
     usage.lastOverrideReason = "fact_confirmation";
-    await appendMessage(
-      input.session.id,
-      "saarathi",
-      language === "hi"
-        ? "जानकारी की पुष्टि हो गई है।"
-        : language === "hinglish"
-          ? "Information confirm ho gayi hai."
-          : "That information is confirmed.",
-    );
     if (!onboardingComplete(profile)) {
       profile.nextStep = nextOnboardingStep(profile);
       await appendMessage(input.session.id, "saarathi", onboardingPrompt(profile));
+    } else {
+      usage = await appendUniversalDialogueReply({
+        sessionId: input.session.id,
+        organizationId: input.session.organizationId,
+        profile,
+        usage,
+        customerText,
+        language,
+      });
     }
   } else if (profile.pendingFact && isAmountConfirmation(customerText) === "no") {
     profile.pendingFact = null;
@@ -458,63 +590,28 @@ async function turnUniversal(input: {
         }
         profile.nextStep = nextOnboardingStep(profile);
         if (onboardingComplete(profile)) {
+          if (profile.consentContact === false) {
+            await appendMessage(
+              input.session.id,
+              "saarathi",
+              language === "hi"
+                ? "ठीक है। संपर्क अनुमति नहीं दी गई है। मैं सामान्य लोन मार्गदर्शन जारी रख सकता हूँ। आवेदन के लिए अलग अनुमति आवश्यक हो सकती है। विपणन सहमति अलग है।"
+                : language === "hinglish"
+                  ? "Theek hai. Contact permission nahi di gayi hai. Main general loan guidance continue kar sakta hoon. Application ke liye alag permission zaroori ho sakti hai. Marketing consent alag hai."
+                  : "Understood. Contact permission is declined, so I will not arrange outreach. I can still continue with general loan guidance. An application may ask for its own permission. Marketing consent remains separate.",
+            );
+          }
           if (profile.assistedReview) {
             await appendMessage(input.session.id, "saarathi", assistedReviewCopy(sarthiLanguage(profile.language)));
           }
-          const historyRows = await prisma.quickCompareMessage.findMany({
-            where: { sessionId: input.session.id, role: { in: ["customer", "saarathi"] } },
-            orderBy: { createdAt: "asc" },
-            select: { role: true, body: true },
+          usage = await appendUniversalDialogueReply({
+            sessionId: input.session.id,
+            organizationId: input.session.organizationId,
+            profile,
+            usage,
+            customerText,
+            language,
           });
-          const history = historyRows.slice(0, -1).slice(-12).map((row) => ({
-            role: row.role === "customer" ? ("user" as const) : ("assistant" as const),
-            content: row.body,
-          }));
-          try {
-            const llm = await completeQuickCompareTurn({
-              purpose: "dialogue",
-              history,
-              prompt: `Language: ${sarthiLanguage(profile.language)}. Confirmed context: ${JSON.stringify({
-                language: sarthiLanguage(profile.language),
-                employmentType: profile.employmentType,
-                city: profile.city,
-                product: profile.requestedLaunchProduct,
-                undecided: profile.productUndecided ?? false,
-                assistedReview: profile.assistedReview ?? false,
-                customerName: profile.fullName,
-                mobileCaptured: Boolean(profile.mobile),
-                mobileVerified: Boolean(profile.mobileVerified),
-                emailCaptured: Boolean(profile.email),
-                monthlyIncome: profile.monthlyIncome,
-                additionalFunding: profile.additionalFunding,
-              })}. Onboarding is complete. Thank the customer by name if known and continue the same loan conversation with one useful next question. Do not ask again for confirmed onboarding details. Do not invent rates, eligibility or lender offers.`,
-            });
-            usage = {
-              ...usage,
-              provider: llm.usage.provider,
-              promptTokens: usage.promptTokens + llm.usage.promptTokens,
-              completionTokens: usage.completionTokens + llm.usage.completionTokens,
-              estimatedCostInr: usage.estimatedCostInr + llm.usage.estimatedCostInr,
-              openaiCalls: usage.openaiCalls + (llm.usage.liveOpenAi ? 1 : 0),
-              liveOpenAi: llm.usage.liveOpenAi,
-            };
-            if (llm.usage.liveOpenAi) {
-              await appendMessage(input.session.id, "saarathi", rewriteRepeatedConfirmedAsk(llm.text, profile));
-            } else {
-              usage.lastOverrideReason = "live_openai_unavailable";
-              await appendMessage(
-                input.session.id,
-                "saarathi",
-                universalFallbackReply({
-                  language: sarthiLanguage(profile.language),
-                  profile,
-                  customerText,
-                }),
-              );
-            }
-          } catch {
-            await appendMessage(input.session.id, "system", outageCopy(sarthiLanguage(profile.language)));
-          }
         } else {
           await appendMessage(input.session.id, "saarathi", onboardingPrompt(profile));
         }
@@ -537,8 +634,7 @@ async function turnUniversal(input: {
         const previousIncome = profile.monthlyIncome;
         const previousFunding = profile.additionalFunding;
         const previousLoans = profile.loans;
-        profile = applyExtractedFacts(profile, extractNaturalFacts(customerText));
-        profile = applyVolunteeredOnboardingFacts(profile, customerText);
+        profile = applySarthiDialogueFacts(profile, customerText);
         if (pending.field === "monthlyIncome") profile.monthlyIncome = previousIncome;
         if (pending.field === "additionalFunding") profile.additionalFunding = previousFunding;
         if (pending.field === "monthlyEmi" || pending.field === "outstanding") profile.loans = previousLoans;
@@ -546,82 +642,16 @@ async function turnUniversal(input: {
         usage.lastOverrideReason = "amount_confirmation";
         await appendMessage(input.session.id, "saarathi", amountConfirmPrompt(pending, language));
       } else {
-        profile = applyVolunteeredOnboardingFacts(profile, customerText);
-        profile = applyExtractedFacts(profile, extractNaturalFacts(customerText));
-        profile = applyOnboardingCorrections(profile, customerText);
+        profile = applySarthiDialogueFacts(profile, customerText);
         profile = await applyPublicationAssistance(input.session.organizationId, profile);
-        const historyRows = await prisma.quickCompareMessage.findMany({
-          where: { sessionId: input.session.id, role: { in: ["customer", "saarathi"] } },
-          orderBy: { createdAt: "asc" },
-          select: { role: true, body: true },
+        usage = await appendUniversalDialogueReply({
+          sessionId: input.session.id,
+          organizationId: input.session.organizationId,
+          profile,
+          usage,
+          customerText,
+          language,
         });
-        const history = historyRows.slice(0, -1).slice(-12).map((row) => ({
-          role: row.role === "customer" ? ("user" as const) : ("assistant" as const),
-          content: row.body,
-        }));
-        const spendToday = await organizationSpendToday(input.session.organizationId);
-        let replied = false;
-        if (
-          usage.openaiCalls < QUICK_COMPARE_LIMITS.maxUniversalOpenAiCalls &&
-          usage.promptTokens + usage.completionTokens < QUICK_COMPARE_LIMITS.maxSessionTokens &&
-          spendToday < dailyBudgetInr()
-        ) {
-          try {
-            const llm = await completeQuickCompareTurn({
-              purpose: "dialogue",
-              history,
-              prompt: `Language: ${language}. Confirmed context: ${JSON.stringify({
-                language,
-                employmentType: profile.employmentType,
-                city: profile.city,
-                product: profile.requestedLaunchProduct,
-                undecided: profile.productUndecided ?? false,
-                assistedReview: profile.assistedReview ?? false,
-                customerName: profile.fullName,
-                mobileCaptured: Boolean(profile.mobile),
-                mobileVerified: Boolean(profile.mobileVerified),
-                emailCaptured: Boolean(profile.email),
-                monthlyIncome: profile.monthlyIncome,
-                additionalFunding: profile.additionalFunding,
-                loans: profile.loans,
-              })}. Customer said: ${customerText}. Reply in the selected language. Continue this same loan conversation. Do not invent rates, eligibility, lender names as offers, sanction amounts, processing times, or document requirements. Do not ask for information already confirmed. If asked which bank will fund the customer, explain that suitable lenders can be identified after the necessary eligibility information is understood.`,
-            });
-            usage = {
-              ...usage,
-              provider: llm.usage.provider,
-              promptTokens: usage.promptTokens + llm.usage.promptTokens,
-              completionTokens: usage.completionTokens + llm.usage.completionTokens,
-              reasoningTokens: (usage.reasoningTokens ?? 0) + (llm.usage.reasoningTokens ?? 0),
-              dialoguePromptTokens: (usage.dialoguePromptTokens ?? 0) + llm.usage.promptTokens,
-              dialogueCompletionTokens: (usage.dialogueCompletionTokens ?? 0) + llm.usage.completionTokens,
-              estimatedCostInr: usage.estimatedCostInr + llm.usage.estimatedCostInr,
-              openaiCalls: usage.openaiCalls + (llm.usage.liveOpenAi ? 1 : 0),
-              liveOpenAi: llm.usage.liveOpenAi,
-            };
-            if (llm.usage.liveOpenAi) {
-              const publishedRates = await loadPublishedRates(input.session.organizationId);
-              const authorised = publishedRates
-                .map((row) => row.minRoiPercent)
-                .filter((rate): rate is number => typeof rate === "number");
-              const validated = validateCustomerSarathiFacingText(llm.text, authorised);
-              if (!validated.ok) usage.lastOverrideReason = "response_validation";
-              const facing = rewriteRepeatedConfirmedAsk(validated.facingText, profile);
-              if (facing !== validated.facingText) usage.lastOverrideReason = "ask_once";
-              await appendMessage(input.session.id, "saarathi", facing);
-              replied = true;
-            }
-          } catch {
-            await appendMessage(input.session.id, "system", outageCopy(language));
-          }
-        }
-        if (!replied) {
-          usage.lastOverrideReason = usage.lastOverrideReason ?? "live_openai_unavailable";
-          await appendMessage(
-            input.session.id,
-            "saarathi",
-            universalFallbackReply({ language, profile, customerText }),
-          );
-        }
       }
     }
   }

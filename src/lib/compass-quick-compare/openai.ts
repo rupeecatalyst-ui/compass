@@ -81,7 +81,7 @@ function buildQuickCompareChatBody(
       {
         role: "system",
         content:
-          "You are Sarthi, a Rupee Catalyst loan specialist. Continue the same conversation. Ask one question at a time. Never invent rates, eligibility, lender offers, balances, charges or savings. Never request PAN or Aadhaar. If a value is unknown, keep it unknown. Do not ask again for information already confirmed. Legitimate loan follow-up questions stay in scope. Use calculate_reducing_balance_emi only with supplied figures.",
+          "You are Sarthi, a Rupee Catalyst loan specialist. Speak naturally, like a professional loan specialist. Continue the same conversation. Ask one useful question at a time. Address the customer only by the confirmed name supplied in context. Never invent a name, rates, eligibility, lender offers, balances, charges or savings. Never request PAN or Aadhaar. If a value is unknown, keep it unknown. Do not ask again for information already confirmed. Legitimate loan follow-up questions stay in scope. Use calculate_reducing_balance_emi only with supplied figures. If a calculation cannot be completed, ask for the missing figure in plain language. Never mention tools, authorised calculation results, or internal system wording.",
       },
       ...history.map((row) => ({ role: row.role, content: sanitizeQuickComparePrompt(row.content) })),
       { role: "user", content: sanitizeQuickComparePrompt(prompt) },
@@ -101,13 +101,28 @@ function buildQuickCompareChatBody(
 }
 
 function runAuthorisedTool(name: string, args: Record<string, unknown>): string {
-  if (name !== "calculate_reducing_balance_emi") return "Tool rejected.";
+  if (name !== "calculate_reducing_balance_emi") return "The requested calculation is not available.";
+  const principal = Number(args.principalRupees);
+  const roi = args.annualRoiPercent == null ? null : Number(args.annualRoiPercent);
+  const tenure = args.tenureMonths == null ? null : Number(args.tenureMonths);
+  if (!Number.isFinite(principal) || principal <= 0 || roi == null || !Number.isFinite(roi) || tenure == null || !Number.isFinite(tenure)) {
+    return "EMI needs the loan amount, interest rate and tenure. Ask for any missing figure before calculating.";
+  }
   const emi = calculateReducingBalanceEmi({
-    principalRupees: Number(args.principalRupees),
-    annualRoiPercent: args.annualRoiPercent == null ? null : Number(args.annualRoiPercent),
-    tenureMonths: args.tenureMonths == null ? null : Number(args.tenureMonths),
+    principalRupees: principal,
+    annualRoiPercent: roi,
+    tenureMonths: tenure,
   });
-  return emi == null ? "EMI cannot be calculated from the supplied figures." : String(emi);
+  return emi == null
+    ? "EMI needs the loan amount, interest rate and tenure. Ask for any missing figure before calculating."
+    : String(emi);
+}
+
+function naturalToolFallback(toolResult: string): string {
+  if (/^\d+(?:\.\d+)?$/.test(toolResult.trim())) {
+    return `Using the figures already shared, the authorised reducing-balance EMI is ₹${Number(toolResult).toLocaleString("en-IN")}. This is an indicative calculation, not a lender offer.`;
+  }
+  return "I can calculate an indicative EMI once the loan amount, interest rate and tenure are known. Which of those can you share?";
 }
 
 async function completeQuickCompareTurnOnce(input: {
@@ -148,6 +163,9 @@ async function completeQuickCompareTurnOnce(input: {
     const reasoningTokens = payload.usage?.completion_tokens_details?.reasoning_tokens ?? 0;
     const toolCall = payload.choices?.[0]?.message?.tool_calls?.[0];
     let text = payload.choices?.[0]?.message?.content?.trim() || "";
+    let followPromptTokens = 0;
+    let followCompletionTokens = 0;
+    let followReasoningTokens = 0;
     if (toolCall?.function?.name) {
       let args: Record<string, unknown> = {};
       try {
@@ -156,16 +174,75 @@ async function completeQuickCompareTurnOnce(input: {
         args = {};
       }
       const toolResult = runAuthorisedTool(toolCall.function.name, args);
-      text = text || `Authorised calculation result: ${toolResult}`;
+      const followBody = buildQuickCompareChatBody(input.purpose, "", input.history ?? []);
+      const followMessages = [
+        ...((followBody.messages as { role: string; content: string }[]) ?? []),
+        {
+          role: "assistant",
+          content: text || null,
+          tool_calls: [
+            {
+              id: toolCall.id,
+              type: "function",
+              function: { name: toolCall.function.name, arguments: toolCall.function.arguments || "{}" },
+            },
+          ],
+        },
+        { role: "tool", tool_call_id: toolCall.id, content: toolResult },
+        {
+          role: "user",
+          content:
+            "Explain the calculation outcome to the customer in natural language. If inputs are missing, ask for the missing figure. Do not mention tools or internal wording.",
+        },
+      ];
+      followBody.messages = followMessages;
+      delete followBody.tools;
+      const followController = new AbortController();
+      const followTimer = setTimeout(() => followController.abort(), QUICK_COMPARE_LIMITS.timeoutMs);
+      try {
+        const follow = await fetch("https://api.openai.com/v1/chat/completions", {
+          method: "POST",
+          signal: followController.signal,
+          headers: {
+            Authorization: `Bearer ${liveKey()}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(followBody),
+        });
+        if (follow.ok) {
+          const followPayload = (await follow.json()) as {
+            choices?: { message?: { content?: string } }[];
+            usage?: {
+              prompt_tokens?: number;
+              completion_tokens?: number;
+              completion_tokens_details?: { reasoning_tokens?: number };
+            };
+          };
+          text = followPayload.choices?.[0]?.message?.content?.trim() || naturalToolFallback(toolResult);
+          followPromptTokens = followPayload.usage?.prompt_tokens ?? 0;
+          followCompletionTokens = followPayload.usage?.completion_tokens ?? 0;
+          followReasoningTokens = followPayload.usage?.completion_tokens_details?.reasoning_tokens ?? 0;
+        } else {
+          text = text || naturalToolFallback(toolResult);
+        }
+      } catch {
+        text = text || naturalToolFallback(toolResult);
+      } finally {
+        clearTimeout(followTimer);
+      }
     }
     return {
-      text: text || "Please continue with the next structured question.",
+      text: text || "Please continue with the next loan detail.",
       usage: {
         provider: "openai",
-        promptTokens,
-        completionTokens,
-        reasoningTokens,
-        estimatedCostInr: estimateCost(promptTokens, completionTokens, input.purpose === "analysis"),
+        promptTokens: promptTokens + followPromptTokens,
+        completionTokens: completionTokens + followCompletionTokens,
+        reasoningTokens: reasoningTokens + followReasoningTokens,
+        estimatedCostInr: estimateCost(
+          promptTokens + followPromptTokens,
+          completionTokens + followCompletionTokens,
+          input.purpose === "analysis",
+        ),
         liveOpenAi: true,
       },
     };

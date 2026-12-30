@@ -71,6 +71,16 @@ type SpeechRecognitionLike = {
   stop: () => void;
 };
 
+const HANDOVER_CTA: Record<string, string> = {
+  "home-loan": "Explore My Home Loan Options",
+  "home-loan-balance-transfer": "Explore My Balance Transfer Options",
+  "personal-loan": "Explore My Personal Loan Options",
+  "loan-against-property": "Explore My Loan Against Property Options",
+  "business-loan": "Explore My Business Loan Options",
+  "education-loan": "Continue with Assisted Education Loan Review",
+  "working-capital": "Continue with Assisted Working Capital Review",
+};
+
 const LISTENING: Record<SarthiUiLanguage, string> = {
   en: "Listening...",
   hi: "सुन रहा हूँ...",
@@ -120,6 +130,8 @@ export function SarthiChatExperience() {
   const [cities, setCities] = useState<{ id: string; label: string }[]>([]);
   const [visibleCount, setVisibleCount] = useState<Record<string, number>>({});
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const dictationGenRef = useRef(0);
+  const sendingRef = useRef(false);
   const mediaRef = useRef<MediaStream | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const rafRef = useRef<number | null>(null);
@@ -184,6 +196,7 @@ export function SarthiChatExperience() {
     };
     void start();
     return () => {
+      dictationGenRef.current += 1;
       recognitionRef.current?.stop();
       mediaRef.current?.getTracks().forEach((track) => track.stop());
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
@@ -221,13 +234,34 @@ export function SarthiChatExperience() {
     return () => window.clearTimeout(handle);
   }, [cityQuery, session?.control]);
 
+  const haltDictation = (clearDraft: boolean) => {
+    dictationGenRef.current += 1;
+    const recognition = recognitionRef.current;
+    if (recognition) {
+      recognition.onresult = null;
+      recognition.onerror = null;
+      recognition.onend = null;
+      try {
+        recognition.stop();
+      } catch {
+        /* already stopped */
+      }
+    }
+    recognitionRef.current = null;
+    setListening(false);
+    setTranscribing(false);
+    stopWaveform();
+    if (clearDraft) setDraft("");
+  };
+
   const sendText = async (text: string) => {
     const value = text.trim();
-    if (!value || !session || busy) return;
+    if (!value || !session || busy || sendingRef.current) return;
+    sendingRef.current = true;
+    haltDictation(true);
     setBusy(true);
     setAwaitingReply(true);
     setError(null);
-    setDraft("");
     const startedAt = Date.now();
     try {
       const next = await fetch("/api/quick-compare/turn", {
@@ -242,10 +276,12 @@ export function SarthiChatExperience() {
       if (elapsed < 3000) await new Promise((resolve) => window.setTimeout(resolve, 3000 - elapsed));
       setSession(next);
       if (next.profile.language) setLanguage(next.profile.language);
+      setDraft("");
     } catch (caught) {
       setDraft(value);
       setError(caught instanceof Error ? caught.message : "Unable to continue.");
     } finally {
+      sendingRef.current = false;
       setBusy(false);
       setAwaitingReply(false);
     }
@@ -306,14 +342,18 @@ export function SarthiChatExperience() {
   };
 
   const stopDictation = () => {
+    const generation = dictationGenRef.current;
     recognitionRef.current?.stop();
     setListening(false);
     setTranscribing(true);
     stopWaveform();
-    window.setTimeout(() => setTranscribing(false), 400);
+    window.setTimeout(() => {
+      if (dictationGenRef.current === generation) setTranscribing(false);
+    }, 400);
   };
 
   const toggleMic = async () => {
+    if (busy || awaitingReply) return;
     const Ctor = speechRecognitionCtor();
     if (!Ctor) {
       setError("Microphone dictation is not available in this browser. You can continue by typing.");
@@ -329,12 +369,14 @@ export function SarthiChatExperience() {
       setError("Microphone permission was denied. You can continue by typing.");
       return;
     }
+    const generation = ++dictationGenRef.current;
     const recognition = new Ctor();
     recognition.lang = SARTHI_UNIVERSAL_LANGUAGES.find((row) => row.id === language)?.speech ?? "en-IN";
     recognition.interimResults = true;
     recognition.continuous = true;
     recognition.maxAlternatives = 3;
     recognition.onresult = (event) => {
+      if (dictationGenRef.current !== generation) return;
       const transcript = Array.from(event.results)
         .map((row) => {
           const alternatives = Array.from(row as ArrayLike<{ transcript: string }>);
@@ -348,6 +390,7 @@ export function SarthiChatExperience() {
       if (transcript) setDraft(transcript);
     };
     recognition.onerror = (event) => {
+      if (dictationGenRef.current !== generation) return;
       setListening(false);
       setTranscribing(false);
       stopWaveform();
@@ -358,6 +401,7 @@ export function SarthiChatExperience() {
       }
     };
     recognition.onend = () => {
+      if (dictationGenRef.current !== generation) return;
       setListening(false);
       setTranscribing(false);
       stopWaveform();
@@ -535,7 +579,7 @@ export function SarthiChatExperience() {
             onClick={() => void continueJourney()}
             className="w-full rounded-2xl border border-[#d4af6a]/50 px-4 py-3 text-sm text-white"
           >
-            Continue the existing COMPASS journey
+            {HANDOVER_CTA[productCode] ?? "Explore My Loan Options"}
           </button>
         ) : null}
         {listening ? (
@@ -558,7 +602,7 @@ export function SarthiChatExperience() {
           <input
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            placeholder="Ask"
+            placeholder="Type your loan question"
             disabled={busy}
             className="h-12 min-w-0 flex-1 rounded-2xl border border-white/10 bg-white/5 px-3 text-sm text-white outline-none"
           />
