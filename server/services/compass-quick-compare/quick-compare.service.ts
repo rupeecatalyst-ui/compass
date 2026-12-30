@@ -324,10 +324,13 @@ async function applyPublicationAssistance(
 function applySarthiDialogueFacts(profile: QuickCompareProfile, text: string): QuickCompareProfile {
   let next = applyVolunteeredOnboardingFacts(profile, text);
   const facts = extractNaturalFacts(text);
-  if (facts.monthlyIncome != null && (profile.monthlyIncome == null || /income|salary|earn/i.test(text))) {
+  if (facts.monthlyIncome != null && (profile.monthlyIncome == null || /income|salary|earn|सैलरी|आय|वेतन|પગાર/i.test(text))) {
     next.monthlyIncome = facts.monthlyIncome;
   }
-  if (facts.additionalFunding != null && (profile.additionalFunding == null || /loan|need|requirement|funding|crore|lakh/i.test(text))) {
+  if (
+    facts.additionalFunding != null &&
+    (profile.additionalFunding == null || /loan|need|requirement|funding|crore|lakh|लोन|कर्ज|लाख|करोड़|chahiye|चाहिए/i.test(text))
+  ) {
     next.additionalFunding = facts.additionalFunding;
   }
   if (facts.requestedLaunchProduct) next.requestedLaunchProduct = facts.requestedLaunchProduct;

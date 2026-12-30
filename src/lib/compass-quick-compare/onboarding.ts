@@ -214,10 +214,52 @@ export function mapProductUtterance(text: string): {
   return null;
 }
 
+const CITY_SCRIPT_ALIASES: ReadonlyArray<readonly [string, string]> = [
+  ["नई दिल्ली", "New Delhi"],
+  ["नव दिल्ली", "New Delhi"],
+  ["नयी दिल्ली", "New Delhi"],
+  ["दिल्ली", "Delhi"],
+  ["मुंबई", "Mumbai"],
+  ["मुम्बई", "Mumbai"],
+  ["पुणे", "Pune"],
+  ["पुना", "Pune"],
+  ["नागपुर", "Nagpur"],
+  ["नाशिक", "Nashik"],
+  ["अहमदाबाद", "Ahmedabad"],
+  ["सूरत", "Surat"],
+  ["वडोदरा", "Vadodara"],
+  ["बेंगलुरु", "Bangalore"],
+  ["बंगलौर", "Bangalore"],
+  ["हैदराबाद", "Hyderabad"],
+  ["चेन्नई", "Chennai"],
+  ["कोलकाता", "Kolkata"],
+  ["जयपुर", "Jaipur"],
+  ["लखनऊ", "Lucknow"],
+  ["नोएडा", "Noida"],
+  ["गुड़गांव", "Gurgaon"],
+  ["गुरुग्राम", "Gurgaon"],
+  ["અમદાવાદ", "Ahmedabad"],
+  ["સુરત", "Surat"],
+  ["મુંબઈ", "Mumbai"],
+  ["પુણે", "Pune"],
+];
+
+function englishCityFromScriptAlias(text: string): string | null {
+  const haystack = text.trim();
+  if (!haystack) return null;
+  const ranked = [...CITY_SCRIPT_ALIASES].sort((left, right) => right[0].length - left[0].length);
+  for (const [alias, english] of ranked) {
+    if (haystack === alias || haystack.includes(alias)) return english;
+  }
+  return null;
+}
+
 export function resolveCityAnswer(text: string): { city: string; cityId: string; cityState: string } | null {
   const raw = text.replace(/^(i stay in|i live in|i am from|मैं|मी|હું)\s+/i, "").replace(/\.$/, "").trim();
   const cityToken = raw.split(",")[0]?.trim() ?? raw;
+  const aliased = englishCityFromScriptAlias(raw) ?? englishCityFromScriptAlias(cityToken) ?? englishCityFromScriptAlias(text);
   const direct =
+    resolveCityMasterIdentity(aliased) ??
     resolveCityMasterIdentity(raw) ??
     resolveCityMasterIdentity(cityToken) ??
     resolveCityMasterIdentity(text.trim());

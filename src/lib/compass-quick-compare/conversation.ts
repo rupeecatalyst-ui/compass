@@ -53,7 +53,10 @@ export function extractNaturalFacts(text: string): Partial<QuickCompareProfile> 
   const income = text.match(/(?:income|salary|earn(?:ing)?|सैलरी|वेतन|आय)\D{0,28}([₹\d,.\s]+(?:crores?|cr|करोड़|lakhs?|lacs?|l|लाख)?)/i);
   const emi = text.match(/(?:emi|किस्त)\D{0,16}([₹\d,.\s]+(?:crores?|cr|करोड़|lakhs?|lacs?|l|लाख)?)/i);
   const funding = text.match(
-    /(?:loan(?:\s+amount)?|need|chahiye|requirement|funding|against\s+property)\D{0,28}([₹\d,.\s]+(?:crores?|cr|करोड़|lakhs?|lacs?|l|लाख)?)/i,
+    /(?:loan(?:\s+amount)?|need|chahiye|चाहिए|requirement|funding|against\s+property)\D{0,28}([₹\d,.\s]+(?:crores?|cr|करोड़|lakhs?|lacs?|l|लाख)?)/i,
+  );
+  const fundingBeforeProduct = text.match(
+    /([₹\d,.\s]*\d+(?:\.\d+)?\s*(?:crores?|cr|करोड़|lakhs?|lacs?|लाख))\s*(?:ka|ki|ke|का|की|के)?\s*(?:home\s+|होम\s+|personal\s+|business\s+)?(?:loan|लोन|कर्ज)/i,
   );
   const outstanding = text.match(
     /(?:outstanding(?:\s+principal)?|principal\s+outstanding|balance\s+outstanding|बाकी|बकाया)\D{0,20}([₹\d,.\s]+(?:crores?|cr|करोड़|lakhs?|lacs?|l|लाख)?)/i,
@@ -61,7 +64,9 @@ export function extractNaturalFacts(text: string): Partial<QuickCompareProfile> 
   const topUp = text.match(/(?:top[-\s]?up|additional\s+(?:funding|amount))\D{0,20}([₹\d,.\s]+(?:crores?|cr|करोड़|lakhs?|lacs?|l|लाख)?)/i);
   const roi = text.match(/(\d+(?:\.\d+)?)\s*%/);
   const incomeValue = income ? parseSpokenAmountToken(income[1]) : null;
-  const fundingValue = funding ? parseSpokenAmountToken(funding[1]) : null;
+  const fundingValue =
+    (funding ? parseSpokenAmountToken(funding[1]) : null) ??
+    (fundingBeforeProduct ? parseSpokenAmountToken(fundingBeforeProduct[1]) : null);
   const outstandingValue = outstanding ? parseSpokenAmountToken(outstanding[1]) : null;
   const topUpValue = topUp ? parseSpokenAmountToken(topUp[1]) : null;
   if (incomeValue != null) {

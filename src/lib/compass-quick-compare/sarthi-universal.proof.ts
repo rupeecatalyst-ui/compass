@@ -26,6 +26,7 @@ import {
   applyVolunteeredOnboardingFacts,
   mapProductUtterance,
   nextOnboardingStep,
+  resolveCityAnswer,
 } from "@/lib/compass-quick-compare/onboarding";
 import { rewriteRepeatedConfirmedAsk } from "@/lib/compass-quick-compare/ask-once";
 import {
@@ -38,6 +39,8 @@ assert.equal(parseMoney("2 crore"), 20000000);
 assert.equal(parseMoney("2cr"), 20000000);
 assert.equal(extractNaturalFacts("salary 15 lakh").monthlyIncome, 1500000);
 assert.equal(extractNaturalFacts("I need a home loan of 50 lakh").additionalFunding, 5000000);
+assert.equal(extractNaturalFacts("Mujhe 1.2 crore ka home loan chahiye").additionalFunding, 12000000);
+assert.equal(extractNaturalFacts("मुझे 75 लाख का होम लोन चाहिए।").additionalFunding, 7500000);
 assert.equal(extractNaturalFacts("I need a home loan of 50 lakh").requestedLaunchProduct, "HOME_LOAN");
 assert.equal(extractNaturalFacts("I need a home loan").additionalFunding, undefined);
 
@@ -123,6 +126,9 @@ const volunteered = applyVolunteeredOnboardingFacts(
   "I stay in Mumbai. I need an unsecured loan of 5 crores.",
 );
 assert.equal(volunteered.city, "Mumbai");
+assert.equal(resolveCityAnswer("दिल्ली")?.cityId, "delhi-dl");
+assert.equal(resolveCityAnswer("नई दिल्ली")?.cityId, "new-delhi-dl");
+assert.equal(resolveCityAnswer("मुंबई")?.cityId, "mumbai-mh");
 assert.equal(volunteered.requestedLaunchProduct, "BUSINESS_LOAN_UNSECURED");
 assert.equal(extractNaturalFacts("Business.").employmentType, undefined);
 assert.equal(mapProductUtterance("Business.")?.enterpriseProductCode, "BUSINESS_LOAN_UNSECURED");
