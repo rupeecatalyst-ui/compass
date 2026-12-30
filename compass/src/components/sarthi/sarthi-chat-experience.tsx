@@ -122,6 +122,8 @@ export function SarthiChatExperience() {
   const audioCtxRef = useRef<AudioContext | null>(null);
   const rafRef = useRef<number | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const lastMessageId = session?.messages[session.messages.length - 1]?.id ?? null;
+  const lastMessageRole = session?.messages[session.messages.length - 1]?.role ?? null;
   const reducedMotion = useMemo(
     () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     [],
@@ -185,19 +187,18 @@ export function SarthiChatExperience() {
   }, []);
 
   useEffect(() => {
-    if (!session) return;
-    const last = session.messages[session.messages.length - 1];
-    if (!last || last.role === "customer" || reducedMotion) return;
-    if (visibleCount[last.id] != null) return;
-    setVisibleCount((current) => ({ ...current, [last.id]: 0 }));
+    if (!lastMessageId || lastMessageRole === "customer" || reducedMotion) return;
+    const last = session?.messages.find((message) => message.id === lastMessageId);
+    if (!last) return;
     let index = 0;
+    setVisibleCount((current) => ({ ...current, [last.id]: 0 }));
     const timer = window.setInterval(() => {
       index += 3;
-      setVisibleCount((current) => ({ ...current, [last.id]: index }));
+      setVisibleCount((current) => ({ ...current, [last.id]: Math.min(index, last.body.length) }));
       if (index >= last.body.length) window.clearInterval(timer);
     }, 18);
     return () => window.clearInterval(timer);
-  }, [session, reducedMotion, visibleCount]);
+  }, [lastMessageId, lastMessageRole, reducedMotion, session]);
 
   useEffect(() => {
     if (session?.control?.kind !== "city" || cityQuery.trim().length < 2) {
