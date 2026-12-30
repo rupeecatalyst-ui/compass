@@ -8,7 +8,8 @@ export const SARTHI_UNIVERSAL_BRAND = {
   title: "Your Loan Specialist",
   line: "Guiding Every Loan Decision",
   poweredBy: "Powered by Rupee Catalyst",
-  opening: "How can I help you today?",
+  opening:
+    "Hello! Welcome to Rupee Catalyst. I'm Sarthi, your loan specialist.\n\nWhich language would you prefer to chat with me in?",
 } as const;
 
 export const SARTHI_UNIVERSAL_STARTERS = [
@@ -21,6 +22,8 @@ export const SARTHI_UNIVERSAL_STARTERS = [
 export const SARTHI_UNIVERSAL_LANGUAGES = [
   { id: "en", label: "English" },
   { id: "hi", label: "हिन्दी" },
+  { id: "mr", label: "मराठी" },
+  { id: "gu", label: "ગુજરાતી" },
   { id: "hinglish", label: "Hinglish" },
 ] as const;
 

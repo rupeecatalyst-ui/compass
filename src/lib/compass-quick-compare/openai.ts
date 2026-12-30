@@ -70,6 +70,7 @@ function gpt6ChatToolsUnsupported(model: string): boolean {
 function buildQuickCompareChatBody(
   purpose: "dialogue" | "analysis",
   prompt: string,
+  history: { role: "user" | "assistant"; content: string }[] = [],
 ): Record<string, unknown> {
   const model = selectedQuickCompareModel(purpose);
   const gpt6 = /^gpt-6/i.test(model);
@@ -80,8 +81,9 @@ function buildQuickCompareChatBody(
       {
         role: "system",
         content:
-          "You are Sarthi, a Rupee Catalyst loan specialist. Ask one question at a time. Never invent rates, eligibility, balances, charges or savings. Never request PAN or Aadhaar. If a value is unknown, keep it unknown. Use calculate_reducing_balance_emi only with supplied figures.",
+          "You are Sarthi, a Rupee Catalyst loan specialist. Continue the same conversation. Ask one question at a time. Never invent rates, eligibility, lender offers, balances, charges or savings. Never request PAN or Aadhaar. If a value is unknown, keep it unknown. Do not ask again for information already confirmed. Legitimate loan follow-up questions stay in scope. Use calculate_reducing_balance_emi only with supplied figures.",
       },
+      ...history.map((row) => ({ role: row.role, content: sanitizeQuickComparePrompt(row.content) })),
       { role: "user", content: sanitizeQuickComparePrompt(prompt) },
     ],
   };
@@ -111,6 +113,7 @@ function runAuthorisedTool(name: string, args: Record<string, unknown>): string 
 async function completeQuickCompareTurnOnce(input: {
   purpose: "dialogue" | "analysis";
   prompt: string;
+  history?: { role: "user" | "assistant"; content: string }[];
 }): Promise<QuickCompareLlmResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), QUICK_COMPARE_LIMITS.timeoutMs);
@@ -122,7 +125,7 @@ async function completeQuickCompareTurnOnce(input: {
         Authorization: `Bearer ${liveKey()}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(buildQuickCompareChatBody(input.purpose, input.prompt)),
+      body: JSON.stringify(buildQuickCompareChatBody(input.purpose, input.prompt, input.history ?? [])),
     });
     if (!response.ok) {
       throw new Error("OPENAI_UNAVAILABLE");
@@ -174,6 +177,7 @@ async function completeQuickCompareTurnOnce(input: {
 export async function completeQuickCompareTurn(input: {
   purpose: "dialogue" | "analysis";
   prompt: string;
+  history?: { role: "user" | "assistant"; content: string }[];
 }): Promise<QuickCompareLlmResult> {
   if (process.env.QUICK_COMPARE_OPENAI_MODE === "outage") {
     throw new Error("OPENAI_UNAVAILABLE");

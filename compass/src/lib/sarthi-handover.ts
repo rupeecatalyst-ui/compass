@@ -14,6 +14,10 @@ export type SarthiConfirmedFacts = {
   outstanding?: number | null;
   ageYears?: number | null;
   requestedTenureMonths?: number | null;
+  mobile?: string | null;
+  email?: string | null;
+  city?: string | null;
+  cityId?: string | null;
   loans?: { monthlyEmi?: number | null; outstanding?: number | null }[];
 };
 
@@ -60,6 +64,11 @@ export function mapSarthiFactsToDiscoveryAnswers(facts: SarthiConfirmedFacts): R
   if (typeof facts.requestedTenureMonths === "number" && facts.requestedTenureMonths > 0) {
     next.requestedTenureMonths = facts.requestedTenureMonths;
   }
+  if (facts.mobile?.trim()) next.mobile = facts.mobile.trim();
+  if (facts.email?.trim()) next.email = facts.email.trim();
+  if (facts.city?.trim()) next.city = facts.city.trim();
+  if (facts.cityId?.trim()) next.cityId = facts.cityId.trim();
+  if (facts.city?.trim()) next.residenceCity = facts.city.trim();
   return next;
 }
 
@@ -96,6 +105,10 @@ export function applySarthiFactsToDiscovery(
     ...(typeof mapped.monthlyIncome === "number"
       ? { monthlyIncomeLabel: String(mapped.monthlyIncome), monthlyIncome: String(mapped.monthlyIncome) }
       : {}),
+    ...(typeof mapped.mobile === "string" ? { mobile: mapped.mobile } : {}),
+    ...(typeof mapped.email === "string" ? { email: mapped.email } : {}),
+    ...(typeof mapped.city === "string" ? { city: mapped.city, residenceCity: mapped.city } : {}),
+    ...(typeof mapped.cityId === "string" ? { cityId: mapped.cityId } : {}),
   };
   const merged = { ...existing, ...mapped, collectedFacts, fieldAnswers };
   persistDiscoveryAnswers(storage, productCode, merged);

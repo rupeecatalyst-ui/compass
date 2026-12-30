@@ -23,7 +23,7 @@ export type QuickCompareCardObligation = {
   monthlyEmi: number | null;
 };
 
-export type QuickCompareLanguage = "en" | "hi" | "hinglish";
+export type QuickCompareLanguage = "en" | "hi" | "mr" | "gu" | "hinglish";
 
 export type QuickComparePendingAmount = {
   field: "monthlyIncome" | "monthlyEmi" | "additionalFunding" | "outstanding";
@@ -57,6 +57,14 @@ export type QuickCompareProfile = {
   ageYears?: number | null;
   requestedTenureMonths?: number | null;
   pendingFact?: QuickComparePendingFact | null;
+  languageChosen?: boolean;
+  city?: string | null;
+  cityId?: string | null;
+  cityState?: string | null;
+  mobileVerified?: boolean;
+  consentContact?: boolean | null;
+  assistedReview?: boolean;
+  productUndecided?: boolean;
 };
 
 export type QuickCompareMessageDto = {
@@ -69,6 +77,7 @@ export type QuickCompareMessageDto = {
 export type QuickCompareControl =
   | { kind: "buttons"; field: string; options: { id: string; label: string }[] }
   | { kind: "text"; field: string; label: string; input: "text" | "tel" | "email" | "number" }
+  | { kind: "city"; field: "city"; label: string }
   | { kind: "consent"; field: "consentContact" | "consentPromo"; label: string }
   | { kind: "none" };
 
@@ -105,6 +114,8 @@ export type QuickCompareUsage = {
   estimatedCostInr: number;
   openaiCalls: number;
   liveOpenAi: boolean;
+  lastTurnLatencyMs?: number | null;
+  lastOverrideReason?: string | null;
 };
 
 export type QuickCompareSessionDto = {

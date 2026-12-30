@@ -20,6 +20,12 @@ import {
 } from "@/lib/compass-quick-compare/universal";
 import { completeQuickCompareTurn } from "@/lib/compass-quick-compare/openai";
 import { validateCustomerSarathiFacingText } from "@/lib/compass-quick-compare/response-validation";
+import {
+  applyOnboardingAnswer,
+  applyVolunteeredOnboardingFacts,
+  mapProductUtterance,
+  nextOnboardingStep,
+} from "@/lib/compass-quick-compare/onboarding";
 
 assert.equal(parseMoney("15 lakh"), 1500000);
 assert.equal(parseMoney("2 crore"), 20000000);
@@ -67,8 +73,38 @@ assert.match(readFileSync("compass/src/lib/sarthi-handover.ts", "utf8"), /ageYea
 assert.match(readFileSync("compass/src/lib/sarthi-handover.ts", "utf8"), /requestedTenureMonths/);
 assert.match(readFileSync("compass/src/lib/sarthi-handover.ts", "utf8"), /ageYears: String\(mapped\.ageYears\)/);
 assert.equal(detectSarthiLanguageSwitch("switch to hindi"), "hi");
-assert.equal(universalOpening("en"), "How can I help you today?");
-assert.equal(welcomeUniversalProfile().nextStep, "open");
+assert.match(universalOpening("en"), /Welcome to Rupee Catalyst/);
+assert.equal(
+  evaluateUniversalSarathiGate("How can I get?", {
+    lastAssistant: "The amount is confirmed.",
+    profile: { ...welcomeUniversalProfile(), additionalFunding: 50000000, languageChosen: true },
+  }).action,
+  "allow",
+);
+assert.equal(
+  evaluateUniversalSarathiGate("Which bank will fund me?", {
+    lastAssistant: "The amount is confirmed.",
+    profile: { ...welcomeUniversalProfile(), additionalFunding: 50000000, languageChosen: true },
+  }).action,
+  "allow",
+);
+assert.equal(extractNaturalFacts("मुझे होम लोन चाहिए").requestedLaunchProduct, "HOME_LOAN");
+assert.equal(welcomeUniversalProfile().nextStep, "language");
+assert.equal(mapProductUtterance("होम लोन")?.enterpriseProductCode, "HOME_LOAN");
+assert.equal(mapProductUtterance("Home Loan")?.enterpriseProductCode, "HOME_LOAN");
+assert.equal(mapProductUtterance("Get me a loan.")?.undecided, true);
+assert.equal(nextOnboardingStep(welcomeUniversalProfile()), "language");
+const languageChosen = applyOnboardingAnswer(welcomeUniversalProfile(), "English").profile;
+assert.equal(languageChosen.languageChosen, true);
+assert.equal(nextOnboardingStep(languageChosen), "employment");
+const volunteered = applyVolunteeredOnboardingFacts(
+  { ...languageChosen, languageChosen: true },
+  "I stay in Mumbai. I need an unsecured loan of 5 crores.",
+);
+assert.equal(volunteered.city, "Mumbai");
+assert.equal(volunteered.requestedLaunchProduct, "BUSINESS_LOAN_UNSECURED");
+assert.equal(extractNaturalFacts("Business.").employmentType, undefined);
+assert.equal(mapProductUtterance("Business.")?.enterpriseProductCode, "BUSINESS_LOAN_UNSECURED");
 assert.match(universalFallbackReply({ language: "en", profile: welcomeUniversalProfile(), customerText: "What is the interest rate?" }), /do not invent interest rates/i);
 assert.match(
   universalFallbackReply({
@@ -93,7 +129,7 @@ assert.match(service, /How can I help you today|universalOpening/);
 assert.match(compassPage, /SarthiChatExperience/);
 const starters = readFileSync("compass/src/config/sarthi-universal.ts", "utf8");
 assert.match(starters, /Get me a loan/);
-assert.match(compassUi, /SARTHI_UNIVERSAL_STARTERS/);
+assert.match(compassUi, /Which language would you prefer|SARTHI_UNIVERSAL_LANGUAGES/);
 assert.match(compassUi, /SpeechRecognition|webkitSpeechRecognition/);
 assert.match(journeyStart, /sarthiSessionToken/);
 assert.doesNotMatch(compassUi, /OPENAI_API_KEY/);

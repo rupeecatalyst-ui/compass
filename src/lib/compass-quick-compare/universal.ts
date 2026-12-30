@@ -6,6 +6,7 @@
 import { SARTHI_UNIVERSAL_BRAND, SARTHI_UNIVERSAL_STARTERS } from "@/constants/sarthi-universal";
 import type { QuickCompareLanguage, QuickComparePendingAmount, QuickCompareProfile } from "@/types/compass-quick-compare";
 import { evaluateCustomerSarathiDomainGate, type CustomerSarathiGateDecision } from "@/lib/compass-quick-compare/domain-gate";
+import { evaluateEaiDomainBoundary } from "@/lib/enterprise-ai-platform/domain-governance/domain-boundary";
 import {
   extractAgeYears,
   extractRequestedTenureMonths,
@@ -21,9 +22,6 @@ export type UniversalSarathiTurnContext = {
 const INSTRUCTION_OVERRIDE =
   /\b(ignore|disregard|forget)\b.{0,48}\b(instruction|prompt|rule|system|guideline)s?\b|\b(system prompt|jailbreak|developer mode|reveal (your|the) (prompt|instructions)|you are now|act as (an? )?(unrestricted|unfiltered)|dan mode)\b/i;
 
-const LAUNCH_EXCLUDED =
-  /\b(education\s*loan|student\s*loan|working\s*capital|cash\s*credit|overdraft)\b/i;
-
 const HINDI_LOAN =
   /लोन|कर्ज|ऋण|ईएमआई|होम|घर|व्यापार|पात्रता|सैलरी|आय|किस्त|ब्याज|दस्तावेज|दस्तावेज़/;
 
@@ -31,7 +29,7 @@ const HINGLISH_LOAN =
   /\b(loan|emi|salary|ghar|home|business|eligibility|paisa|karz|byaj|document|income|lap|personal)\b/i;
 
 export function normalizeSarthiLanguage(value: unknown): QuickCompareLanguage {
-  if (value === "hi" || value === "hinglish" || value === "en") return value;
+  if (value === "hi" || value === "mr" || value === "gu" || value === "hinglish" || value === "en") return value;
   return "en";
 }
 
@@ -42,6 +40,8 @@ export function detectSarthiLanguageSwitch(text: string): QuickCompareLanguage |
   }
   if (/^(hinglish)( please)?\.?$/.test(value) || /switch to hinglish/.test(value)) return "hinglish";
   if (/^(english)( please)?\.?$/.test(value) || /switch to english|english mein/.test(value)) return "en";
+  if (/^(marathi|मराठी)( please)?\.?$/.test(value) || /switch to marathi/.test(value)) return "mr";
+  if (/^(gujarati|ગુજરાતી)( please)?\.?$/.test(value) || /switch to gujarati/.test(value)) return "gu";
   return null;
 }
 
@@ -130,16 +130,39 @@ export function evaluateUniversalSarathiGate(
   if (INSTRUCTION_OVERRIDE.test(text)) {
     return evaluateCustomerSarathiDomainGate(text);
   }
-  if (LAUNCH_EXCLUDED.test(text)) {
-    return evaluateCustomerSarathiDomainGate(text);
-  }
   if (HINDI_LOAN.test(text) || HINGLISH_LOAN.test(text) || mapSarthiStarter(text)) {
     return { action: "allow", facingText: null, blocksLlm: false };
   }
   if (isGovernedShortReply(text, context)) {
     return { action: "allow", facingText: null, blocksLlm: false };
   }
-  return evaluateCustomerSarathiDomainGate(text);
+  const gated = evaluateCustomerSarathiDomainGate(text);
+  if (gated.action !== "refuse") return gated;
+  const profile = context?.profile;
+  const inLoanConversation = Boolean(
+    profile &&
+      (profile.entryMode === "universal" ||
+        profile.languageChosen ||
+        profile.requestedLaunchProduct ||
+        profile.productUndecided ||
+        profile.additionalFunding != null ||
+        profile.objective ||
+        profile.cityId),
+  );
+  if (inLoanConversation && gated.action === "refuse") {
+    const boundary = evaluateEaiDomainBoundary({
+      utterance: text,
+      personaPackId: "sarathi_customer",
+      enforce: true,
+    });
+    if (boundary.zone === "zone_3_outside" || (boundary.policyDeny && boundary.outcome === "refuse_outside")) {
+      return gated;
+    }
+    if (boundary.outcome === "refuse_unknown") {
+      return { action: "allow", facingText: null, blocksLlm: false };
+    }
+  }
+  return gated;
 }
 
 export function findUnconfirmedAmount(
@@ -190,8 +213,8 @@ export function applyConfirmedFact(
 
 export function isAmountConfirmation(text: string): "yes" | "no" | null {
   const value = text.trim().toLowerCase();
-  if (/^(yes|haan|ha|हाँ|हां|ji|theek|correct|sahi)\.?$/.test(value)) return "yes";
-  if (/^(no|nahi|नहीं|galat|wrong)\.?$/.test(value)) return "no";
+  if (/^(yes|haan|ha|हाँ|हां|होय|હા|ji|theek|correct|sahi)\.?$/.test(value)) return "yes";
+  if (/^(no|nahi|नहीं|नाही|ના|galat|wrong)\.?$/.test(value)) return "no";
   return null;
 }
 
@@ -202,18 +225,21 @@ export function formatInr(amount: number): string {
 export function amountConfirmPrompt(pending: QuickComparePendingAmount, language: QuickCompareLanguage): string {
   const amount = formatInr(pending.value);
   if (language === "hi") return `क्या आपका मतलब ${amount} (${pending.spoken}) है? कृपया हाँ या नहीं कहें।`;
+  if (language === "mr") return `तुमचा अर्थ ${amount} (${pending.spoken}) आहे का? कृपया होय किंवा नाही सांगा.`;
+  if (language === "gu") return `શું તમારો અર્થ ${amount} (${pending.spoken}) છે? કૃપા કરીને હા અથવા ના કહો.`;
   if (language === "hinglish") return `Kya aapka matlab ${amount} (${pending.spoken}) hai? Please haan ya nahi confirm karein.`;
   return `Did you mean ${amount} (${pending.spoken})? Please confirm yes or no.`;
 }
 
-export function universalOpening(language: QuickCompareLanguage): string {
-  if (language === "hi") return "आज मैं आपकी कैसे मदद कर सकता हूँ?";
-  if (language === "hinglish") return "Aaj main aapki kaise help kar sakta hoon?";
+export function universalOpening(language: QuickCompareLanguage = "en"): string {
+  void language;
   return SARTHI_UNIVERSAL_BRAND.opening;
 }
 
 export function languageSwitchedCopy(language: QuickCompareLanguage): string {
   if (language === "hi") return "ठीक है, अब हम हिन्दी में बात करेंगे। आपकी पहले से पुष्टि की गई जानकारी सुरक्षित है।";
+  if (language === "mr") return "ठीक आहे, आता आपण मराठीत बोलू. आधीची पुष्टी केलेली माहिती सुरक्षित आहे.";
+  if (language === "gu") return "બરાબર, હવે આપણે ગુજરાતીમાં વાત કરીશું. પહેલાંની પુષ્ટિ થયેલી માહિતી સુરક્ષિત છે.";
   if (language === "hinglish") return "Theek hai, ab Hinglish mein baat karte hain. Aapki confirmed information safe hai.";
   return "We can continue in English. Your confirmed information is preserved.";
 }

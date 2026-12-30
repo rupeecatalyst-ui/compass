@@ -29,6 +29,18 @@ export const QUICK_COMPARE_PRODUCT_HREFS: Record<QuickCompareProductCode, string
   "business-loan": "/apply/business-loan",
 };
 
+export const SARTHI_HANDOFF_HREFS: Record<string, string> = {
+  ...QUICK_COMPARE_PRODUCT_HREFS,
+  "education-loan": "/apply/education-loan",
+  "working-capital": "/apply/working-capital",
+};
+
+export const SARTHI_HANDOFF_LABELS: Record<string, string> = {
+  ...QUICK_COMPARE_PRODUCT_LABELS,
+  "education-loan": "Education Loan",
+  "working-capital": "Working Capital",
+};
+
 /** Saarathi dialogue default. GPT-4.1 Mini shuts down on 14 January 2027. */
 export const QUICK_COMPARE_DEFAULT_DIALOGUE_MODEL = "gpt-6-luna";
 
@@ -37,6 +49,7 @@ export const QUICK_COMPARE_DEFAULT_ANALYSIS_MODEL = "gpt-6.1-terra";
 
 export const QUICK_COMPARE_LIMITS = {
   maxTurns: 40,
+  maxUniversalOpenAiCalls: 24,
   maxSessionTokens: 8000,
   maxOutputTokens: 400,
   timeoutMs: 12000,
@@ -68,6 +81,14 @@ export function emptyQuickCompareProfile(): QuickCompareProfile {
     ageYears: null,
     requestedTenureMonths: null,
     pendingFact: null,
+    languageChosen: false,
+    city: null,
+    cityId: null,
+    cityState: null,
+    mobileVerified: false,
+    consentContact: null,
+    assistedReview: false,
+    productUndecided: false,
   };
 }
 
@@ -88,5 +109,7 @@ export function emptyQuickCompareUsage(): QuickCompareUsage {
     estimatedCostInr: 0,
     openaiCalls: 0,
     liveOpenAi: false,
+    lastTurnLatencyMs: null,
+    lastOverrideReason: null,
   };
 }

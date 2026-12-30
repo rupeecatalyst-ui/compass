@@ -3,7 +3,8 @@ export const SARTHI_UNIVERSAL_BRAND = {
   title: "Your Loan Specialist",
   line: "Guiding Every Loan Decision",
   poweredBy: "Powered by Rupee Catalyst",
-  opening: "How can I help you today?",
+  opening:
+    "Hello! Welcome to Rupee Catalyst. I'm Sarthi, your loan specialist.\n\nWhich language would you prefer to chat with me in?",
   asset: "/brand/saarathi-character.png",
 } as const;
 
@@ -17,8 +18,12 @@ export const SARTHI_UNIVERSAL_STARTERS = [
 export const SARTHI_UNIVERSAL_LANGUAGES = [
   { id: "en", label: "English", speech: "en-IN" },
   { id: "hi", label: "हिन्दी", speech: "hi-IN" },
+  { id: "mr", label: "मराठी", speech: "mr-IN" },
+  { id: "gu", label: "ગુજરાતી", speech: "gu-IN" },
   { id: "hinglish", label: "Hinglish", speech: "en-IN" },
 ] as const;
+
+export type SarthiUiLanguage = (typeof SARTHI_UNIVERSAL_LANGUAGES)[number]["id"];
 
 export const SARTHI_TOKEN_KEY = "compass.sarthi.token";
 export const SARTHI_HANDOFF_KEY = "compass.sarthi.handoff";
@@ -31,4 +36,6 @@ export const SARTHI_PRODUCT_BY_ENTERPRISE: Record<string, string> = {
   PERSONAL_LOAN: "personal-loan",
   LAP: "loan-against-property",
   BUSINESS_LOAN_UNSECURED: "business-loan",
+  EDUCATION_LOAN: "education-loan",
+  WORKING_CAPITAL_SECURED: "working-capital",
 };

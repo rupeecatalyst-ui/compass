@@ -52,17 +52,23 @@ export function extractNaturalFacts(text: string): Partial<QuickCompareProfile> 
   const fundingValue = funding ? parseSpokenAmountToken(funding[1]) : null;
   if (incomeValue != null) next.monthlyIncome = incomeValue;
   if (fundingValue != null) next.additionalFunding = fundingValue;
-  if (/self[-\s]?employed|business/i.test(text)) next.employmentType = "self-employed";
+  if (/self[-\s]?employed|business\s*owner|I (?:run|own|have) a business/i.test(text)) {
+    next.employmentType = "self-employed";
+  }
   if (/salaried|salary/i.test(text) && !next.employmentType) next.employmentType = "salaried";
-  if (/home\s*loan\s*balance\s*transfer|balance\s*transfer/i.test(text)) {
+  if (/home\s*loan\s*balance\s*transfer|balance\s*transfer|होम लोन बैलेंस/i.test(text)) {
     next.requestedLaunchProduct = "HOME_LOAN_BT";
-  } else if (/loan\s*against\s*property|\blap\b/i.test(text)) {
+  } else if (/loan\s*against\s*property|\blap\b|लोन अगेंस्ट प्रॉपर्टी/i.test(text)) {
     next.requestedLaunchProduct = "LAP";
-  } else if (/personal\s*loan/i.test(text)) {
+  } else if (/personal\s*loan|पर्सनल लोन|वैयक्तिक कर्ज|પર્સનલ લોન/i.test(text)) {
     next.requestedLaunchProduct = "PERSONAL_LOAN";
-  } else if (/business\s*loan/i.test(text)) {
+  } else if (/business\s*loan|unsecured(?:\s+business)?\s*loan|बिजनेस लोन|व्यवसाय कर्ज|બિઝનેસ લોન/i.test(text)) {
     next.requestedLaunchProduct = "BUSINESS_LOAN_UNSECURED";
-  } else if (/home\s*loan|buy(?:ing)?\s+(?:a\s+)?(?:home|house|flat)/i.test(text)) {
+  } else if (/education\s*loan|student\s*loan|शिक्षा ऋण/i.test(text)) {
+    next.requestedLaunchProduct = "EDUCATION_LOAN";
+  } else if (/working\s*capital/i.test(text)) {
+    next.requestedLaunchProduct = "WORKING_CAPITAL_SECURED";
+  } else if (/home\s*loan|होम लोन|गृहकर्ज|હોમ લોન|buy(?:ing)?\s+(?:a\s+)?(?:home|house|flat)/i.test(text)) {
     next.requestedLaunchProduct = "HOME_LOAN";
   }
   const emiValue = emi ? parseSpokenAmountToken(emi[1]) : null;
@@ -161,6 +167,9 @@ export function applyExtractedFacts(
 
 export function normalizeQuickCompareProfile(profile: QuickCompareProfile): QuickCompareProfile {
   const next = { ...profile, loans: [...profile.loans], cards: [...profile.cards] };
+  if (next.entryMode === "universal") {
+    return next;
+  }
   if (next.nextStep === "consentPromo") {
     next.nextStep = next.mobile ? "cardBank" : next.fullName ? "income" : "name";
   }
@@ -503,6 +512,7 @@ export function welcomeUniversalProfile(language: QuickCompareProfile["language"
     ...emptyQuickCompareProfile(),
     entryMode: "universal",
     language,
-    nextStep: "open",
+    languageChosen: false,
+    nextStep: "language",
   };
 }

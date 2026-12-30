@@ -1,21 +1,20 @@
 "use client";
 
-import { FormEvent, useEffect, useRef, useState } from "react";
-import { Mic, Send } from "lucide-react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { Mic, Send, Square } from "lucide-react";
 import { SaarathiPortrait } from "@/components/saarathi/saarathi-portrait";
 import {
   SARTHI_LANGUAGE_KEY,
   SARTHI_PRODUCT_BY_ENTERPRISE,
   SARTHI_UNIVERSAL_BRAND,
   SARTHI_UNIVERSAL_LANGUAGES,
-  SARTHI_UNIVERSAL_STARTERS,
+  type SarthiUiLanguage,
 } from "@/config/sarthi-universal";
 import { rememberCampaignToken } from "@/lib/campaign-entry";
 import { resolveStartAttribution } from "@/lib/digital-attribution";
 import {
   applySarthiFactsToDiscovery,
   recallSarthiCampaignToken,
-  recallSarthiHandoff,
   recallSarthiToken,
   rememberSarthiCampaignToken,
   rememberSarthiHandoff,
@@ -26,10 +25,18 @@ import {
   type SarthiConfirmedFacts,
 } from "@/lib/sarthi-handover";
 
+type Control =
+  | { kind: "buttons"; field: string; options: { id: string; label: string }[] }
+  | { kind: "text"; field: string; label: string; input: string }
+  | { kind: "city"; field: "city"; label: string }
+  | { kind: "consent"; field: string; label: string }
+  | { kind: "none" };
+
 type Session = {
   sessionToken: string;
   profile: {
-    language?: "en" | "hi" | "hinglish";
+    language?: SarthiUiLanguage;
+    languageChosen?: boolean;
     requestedLaunchProduct?: string | null;
     pendingAmount?: { field: string; value: number; spoken: string } | null;
     pendingFact?: { kind: string; value: string | number } | null;
@@ -37,9 +44,17 @@ type Session = {
     employmentType?: "salaried" | "self-employed" | null;
     monthlyIncome?: number | null;
     additionalFunding?: number | null;
+    city?: string | null;
+    cityId?: string | null;
+    mobile?: string | null;
+    email?: string | null;
+    assistedReview?: boolean;
+    productUndecided?: boolean;
+    nextStep?: string;
     loans?: { monthlyEmi?: number | null; outstanding?: number | null }[];
   };
   messages: { id: string; role: string; body: string }[];
+  control?: Control;
   disclosure: string;
 };
 
@@ -52,6 +67,22 @@ type SpeechRecognitionLike = {
   onend: (() => void) | null;
   start: () => void;
   stop: () => void;
+};
+
+const LISTENING: Record<SarthiUiLanguage, string> = {
+  en: "Listening...",
+  hi: "सुन रहा हूँ...",
+  mr: "ऐकत आहे...",
+  gu: "સાંભળી રહ્યા છીએ...",
+  hinglish: "Listening...",
+};
+
+const TRANSCRIBING: Record<SarthiUiLanguage, string> = {
+  en: "Transcribing...",
+  hi: "लिखा जा रहा है...",
+  mr: "लिहिले जात आहे...",
+  gu: "લખાઈ રહ્યું છે...",
+  hinglish: "Transcribing...",
 };
 
 function speechRecognitionCtor(): (new () => SpeechRecognitionLike) | null {
@@ -69,25 +100,40 @@ async function readJson(response: Response) {
   return body as Session;
 }
 
+function isLanguage(value: string | null): value is SarthiUiLanguage {
+  return value === "en" || value === "hi" || value === "mr" || value === "gu" || value === "hinglish";
+}
+
 export function SarthiChatExperience() {
   const [session, setSession] = useState<Session | null>(null);
   const [draft, setDraft] = useState("");
-  const [language, setLanguage] = useState<"en" | "hi" | "hinglish">("en");
+  const [language, setLanguage] = useState<SarthiUiLanguage>("en");
   const [busy, setBusy] = useState(false);
+  const [awaitingReply, setAwaitingReply] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const [levels, setLevels] = useState<number[]>(Array.from({ length: 24 }, () => 8));
+  const [cityQuery, setCityQuery] = useState("");
+  const [cities, setCities] = useState<{ id: string; label: string }[]>([]);
+  const [visibleCount, setVisibleCount] = useState<Record<string, number>>({});
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const mediaRef = useRef<MediaStream | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const rafRef = useRef<number | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const reducedMotion = useMemo(
+    () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    [],
+  );
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ block: "end" });
-  }, [session?.messages.length]);
+    bottomRef.current?.scrollIntoView({ block: "end", behavior: reducedMotion ? "auto" : "smooth" });
+  }, [session?.messages.length, awaitingReply, reducedMotion]);
 
   useEffect(() => {
     const storedLanguage = window.sessionStorage.getItem(SARTHI_LANGUAGE_KEY);
-    if (storedLanguage === "hi" || storedLanguage === "hinglish" || storedLanguage === "en") {
-      setLanguage(storedLanguage);
-    }
+    if (isLanguage(storedLanguage)) setLanguage(storedLanguage);
     const token = recallSarthiToken(window.sessionStorage);
     const start = async () => {
       try {
@@ -118,7 +164,7 @@ export function SarthiChatExperience() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             entry: "universal",
-            language: storedLanguage === "hi" || storedLanguage === "hinglish" ? storedLanguage : "en",
+            language: "en",
             referralRef,
             attribution: { ...attribution, source: "compass-sarthi", ...(referralRef ? { referralRef } : {}) },
           }),
@@ -132,15 +178,51 @@ export function SarthiChatExperience() {
     void start();
     return () => {
       recognitionRef.current?.stop();
+      mediaRef.current?.getTracks().forEach((track) => track.stop());
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      void audioCtxRef.current?.close();
     };
   }, []);
+
+  useEffect(() => {
+    if (!session) return;
+    const last = session.messages[session.messages.length - 1];
+    if (!last || last.role === "customer" || reducedMotion) return;
+    if (visibleCount[last.id] != null) return;
+    setVisibleCount((current) => ({ ...current, [last.id]: 0 }));
+    let index = 0;
+    const timer = window.setInterval(() => {
+      index += 3;
+      setVisibleCount((current) => ({ ...current, [last.id]: index }));
+      if (index >= last.body.length) window.clearInterval(timer);
+    }, 18);
+    return () => window.clearInterval(timer);
+  }, [session, reducedMotion, visibleCount]);
+
+  useEffect(() => {
+    if (session?.control?.kind !== "city" || cityQuery.trim().length < 2) {
+      setCities([]);
+      return;
+    }
+    const handle = window.setTimeout(() => {
+      void fetch(`/api/journey/cities?q=${encodeURIComponent(cityQuery.trim())}`)
+        .then((response) => response.json())
+        .then((body: { cities?: { id: string; label: string }[]; data?: { cities?: { id: string; label: string }[] } }) =>
+          setCities(body.cities ?? body.data?.cities ?? []),
+        )
+        .catch(() => setCities([]));
+    }, 200);
+    return () => window.clearTimeout(handle);
+  }, [cityQuery, session?.control]);
 
   const sendText = async (text: string) => {
     const value = text.trim();
     if (!value || !session || busy) return;
     setBusy(true);
+    setAwaitingReply(true);
     setError(null);
     setDraft("");
+    const startedAt = Date.now();
     try {
       const next = await fetch("/api/quick-compare/turn", {
         method: "POST",
@@ -150,6 +232,8 @@ export function SarthiChatExperience() {
         },
         body: JSON.stringify({ text: value, language }),
       }).then(readJson);
+      const elapsed = Date.now() - startedAt;
+      if (elapsed < 3000) await new Promise((resolve) => window.setTimeout(resolve, 3000 - elapsed));
       setSession(next);
       if (next.profile.language) setLanguage(next.profile.language);
     } catch (caught) {
@@ -157,6 +241,7 @@ export function SarthiChatExperience() {
       setError(caught instanceof Error ? caught.message : "Unable to continue.");
     } finally {
       setBusy(false);
+      setAwaitingReply(false);
     }
   };
 
@@ -165,23 +250,77 @@ export function SarthiChatExperience() {
     void sendText(draft);
   };
 
-  const changeLanguage = async (next: "en" | "hi" | "hinglish") => {
+  const changeLanguage = async (next: SarthiUiLanguage) => {
     setLanguage(next);
     window.sessionStorage.setItem(SARTHI_LANGUAGE_KEY, next);
     if (!session) return;
-    const phrase = next === "hi" ? "switch to hindi" : next === "hinglish" ? "switch to hinglish" : "switch to english";
+    if (!session.profile.languageChosen) {
+      await sendText(next);
+      return;
+    }
+    const phrase =
+      next === "hi"
+        ? "switch to hindi"
+        : next === "mr"
+          ? "switch to marathi"
+          : next === "gu"
+            ? "switch to gujarati"
+            : next === "hinglish"
+              ? "switch to hinglish"
+              : "switch to english";
     await sendText(phrase);
   };
 
-  const toggleMic = () => {
+  const stopWaveform = () => {
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    rafRef.current = null;
+    mediaRef.current?.getTracks().forEach((track) => track.stop());
+    mediaRef.current = null;
+    void audioCtxRef.current?.close();
+    audioCtxRef.current = null;
+    setLevels(Array.from({ length: 24 }, () => 8));
+  };
+
+  const startWaveform = async () => {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    mediaRef.current = stream;
+    const context = new AudioContext();
+    audioCtxRef.current = context;
+    const source = context.createMediaStreamSource(stream);
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 64;
+    source.connect(analyser);
+    const data = new Uint8Array(analyser.frequencyBinCount);
+    const tick = () => {
+      analyser.getByteFrequencyData(data);
+      setLevels(Array.from({ length: 24 }, (_, index) => 6 + Math.round((data[index] ?? 0) / 8)));
+      rafRef.current = requestAnimationFrame(tick);
+    };
+    tick();
+  };
+
+  const stopDictation = () => {
+    recognitionRef.current?.stop();
+    setListening(false);
+    setTranscribing(true);
+    stopWaveform();
+    window.setTimeout(() => setTranscribing(false), 400);
+  };
+
+  const toggleMic = async () => {
     const Ctor = speechRecognitionCtor();
     if (!Ctor) {
       setError("Microphone dictation is not available in this browser. You can continue by typing.");
       return;
     }
     if (listening) {
-      recognitionRef.current?.stop();
-      setListening(false);
+      stopDictation();
+      return;
+    }
+    try {
+      await startWaveform();
+    } catch {
+      setError("Microphone permission was denied. You can continue by typing.");
       return;
     }
     const recognition = new Ctor();
@@ -197,19 +336,26 @@ export function SarthiChatExperience() {
     };
     recognition.onerror = (event) => {
       setListening(false);
+      setTranscribing(false);
+      stopWaveform();
       if (event.error === "not-allowed" || event.error === "service-not-allowed") {
         setError("Microphone permission was denied. You can continue by typing.");
       } else {
         setError("Dictation could not be completed. You can edit the message or type instead.");
       }
     };
-    recognition.onend = () => setListening(false);
+    recognition.onend = () => {
+      setListening(false);
+      setTranscribing(false);
+      stopWaveform();
+    };
     recognitionRef.current = recognition;
     try {
       recognition.start();
       setListening(true);
       setError(null);
     } catch {
+      stopWaveform();
       setError("Microphone dictation could not start. You can continue by typing.");
     }
   };
@@ -245,11 +391,13 @@ export function SarthiChatExperience() {
   };
 
   const productCode =
-    session?.profile.requestedLaunchProduct && !session.profile.pendingAmount && !session.profile.pendingFact
+    session?.profile.requestedLaunchProduct &&
+    session.profile.nextStep === "dialogue" &&
+    !session.profile.pendingAmount &&
+    !session.profile.pendingFact &&
+    !session.profile.assistedReview
       ? SARTHI_PRODUCT_BY_ENTERPRISE[session.profile.requestedLaunchProduct]
-      : !session?.profile.pendingAmount && !session?.profile.pendingFact
-        ? recallSarthiHandoff(typeof window === "undefined" ? { getItem: () => null } : window.sessionStorage)?.productCode
-        : undefined;
+      : undefined;
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-[#07111f] text-white">
@@ -264,45 +412,110 @@ export function SarthiChatExperience() {
         </div>
       </header>
 
-      <div className="flex flex-wrap gap-2 px-4 py-2">
-        {SARTHI_UNIVERSAL_LANGUAGES.map((row) => (
-          <button
-            key={row.id}
-            type="button"
-            onClick={() => void changeLanguage(row.id)}
-            className={`rounded-full px-3 py-1 text-xs ${
-              language === row.id ? "bg-[#d4af6a] text-[#07111f]" : "border border-white/15 text-slate-200"
-            }`}
-          >
-            {row.label}
-          </button>
-        ))}
-      </div>
+      {session?.profile.languageChosen ? (
+        <div className="flex flex-wrap gap-2 px-4 py-2">
+          {SARTHI_UNIVERSAL_LANGUAGES.map((row) => (
+            <button
+              key={row.id}
+              type="button"
+              onClick={() => void changeLanguage(row.id)}
+              className={`rounded-full px-3 py-1 text-xs ${
+                language === row.id ? "bg-[#d4af6a] text-[#07111f]" : "border border-white/15 text-slate-200"
+              }`}
+            >
+              {row.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
-        {(session?.messages ?? []).filter((message) => message.role !== "system").map((message) => (
-          <div
-            key={message.id}
-            className={`max-w-[92%] rounded-2xl px-3 py-2 text-sm leading-6 ${
-              message.role === "customer" ? "ml-auto bg-[#12324d]" : "bg-white/5"
-            }`}
-          >
-            {message.body}
-          </div>
-        ))}
-        {!session && !error ? <p className="text-sm text-slate-400">Opening Sarthi…</p> : null}
-        {session && session.messages.length <= 1 ? (
-          <div className="flex flex-wrap gap-2">
-            {SARTHI_UNIVERSAL_STARTERS.map((starter) => (
-              <button
-                key={starter.id}
-                type="button"
-                onClick={() => void sendText(starter.text)}
-                className="rounded-full border border-[#2dd4bf]/40 px-3 py-2 text-left text-xs text-white hover:bg-white/5"
+        {(session?.messages ?? [])
+          .filter((message) => message.role !== "system")
+          .map((message) => {
+            const typed = visibleCount[message.id];
+            const shown =
+              reducedMotion || message.role === "customer" || typed == null
+                ? message.body
+                : message.body.slice(0, typed);
+            return (
+              <div
+                key={message.id}
+                className={`max-w-[92%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm leading-6 ${
+                  message.role === "customer" ? "ml-auto bg-[#12324d]" : "bg-white/5"
+                }`}
               >
-                {starter.label}
+                {shown}
+              </div>
+            );
+          })}
+        {awaitingReply ? (
+          <div className="flex items-center gap-2 text-[#d4af6a]" aria-live="polite">
+            <SaarathiPortrait className="h-7 w-7" />
+            <span className="inline-flex gap-1">
+              <span className={`h-2 w-2 rounded-full bg-[#d4af6a] ${reducedMotion ? "" : "animate-pulse"}`} />
+              <span className={`h-2 w-2 rounded-full bg-[#d4af6a] ${reducedMotion ? "" : "animate-pulse [animation-delay:120ms]"}`} />
+              <span className={`h-2 w-2 rounded-full bg-[#d4af6a] ${reducedMotion ? "" : "animate-pulse [animation-delay:240ms]"}`} />
+            </span>
+          </div>
+        ) : null}
+        {!session && !error ? <p className="text-sm text-slate-400">Opening Sarthi…</p> : null}
+        {session?.control?.kind === "buttons" ? (
+          <div className="flex flex-wrap gap-2">
+            {session.control.options.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                disabled={busy}
+                onClick={() => void sendText(option.label)}
+                className="rounded-full border border-[#d4af6a]/40 px-3 py-2 text-left text-xs text-white hover:bg-white/5 disabled:opacity-40"
+              >
+                {option.label}
               </button>
             ))}
+          </div>
+        ) : null}
+        {session?.control?.kind === "city" ? (
+          <div className="space-y-2">
+            <input
+              value={cityQuery}
+              onChange={(event) => setCityQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && cityQuery.trim()) {
+                  event.preventDefault();
+                  const typedCity = cityQuery.trim();
+                  setCityQuery("");
+                  void sendText(typedCity);
+                }
+              }}
+              placeholder={session.control.label}
+              className="h-11 w-full rounded-2xl border border-white/10 bg-white/5 px-3 text-sm text-white outline-none"
+            />
+            <div className="flex flex-wrap gap-2">
+              {cities.map((city) => (
+                <button
+                  key={city.id}
+                  type="button"
+                  onClick={() => {
+                    setCityQuery("");
+                    void sendText(city.label);
+                  }}
+                  className="rounded-full border border-white/15 px-3 py-1 text-xs"
+                >
+                  {city.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+        {session?.control?.kind === "consent" ? (
+          <div className="flex gap-2">
+            <button type="button" disabled={busy} onClick={() => void sendText("yes")} className="rounded-full bg-[#d4af6a] px-4 py-2 text-xs text-[#07111f]">
+              Yes
+            </button>
+            <button type="button" disabled={busy} onClick={() => void sendText("no")} className="rounded-full border border-white/15 px-4 py-2 text-xs">
+              No
+            </button>
           </div>
         ) : null}
         {productCode ? (
@@ -314,6 +527,17 @@ export function SarthiChatExperience() {
             Continue the existing COMPASS journey
           </button>
         ) : null}
+        {listening ? (
+          <div className="rounded-2xl border border-[#d4af6a]/40 px-3 py-2">
+            <p className="text-xs text-[#d4af6a]">{LISTENING[language]}</p>
+            <div className="mt-2 flex h-10 items-end gap-[3px]" aria-hidden="true">
+              {levels.map((level, index) => (
+                <span key={index} className="w-1 rounded-full bg-[#d4af6a]" style={{ height: `${Math.max(6, level)}px` }} />
+              ))}
+            </div>
+          </div>
+        ) : null}
+        {transcribing ? <p className="text-xs text-[#d4af6a]">{TRANSCRIBING[language]}</p> : null}
         {error ? <p className="text-sm text-amber-200">{error}</p> : null}
         <div ref={bottomRef} />
       </div>
@@ -324,15 +548,16 @@ export function SarthiChatExperience() {
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             placeholder="Ask"
+            disabled={busy}
             className="h-12 min-w-0 flex-1 rounded-2xl border border-white/10 bg-white/5 px-3 text-sm text-white outline-none"
           />
           <button
             type="button"
-            onClick={toggleMic}
-            aria-label={listening ? "Stop dictation" : "Start dictation"}
+            onClick={() => void toggleMic()}
+            aria-label={listening ? "Stop recording" : "Start dictation"}
             className={`rounded-full p-3 ${listening ? "bg-[#d4af6a] text-[#07111f]" : "bg-white/10 text-white"}`}
           >
-            <Mic className="h-4 w-4" />
+            {listening ? <Square className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
           </button>
           <button
             type="submit"
