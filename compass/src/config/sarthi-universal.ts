@@ -4,7 +4,7 @@ export const SARTHI_UNIVERSAL_BRAND = {
   line: "Guiding Every Loan Decision",
   poweredBy: "Powered by Rupee Catalyst",
   opening:
-    "Hello! Welcome to Rupee Catalyst. I'm Sarthi, your loan specialist.\n\nWhich language would you prefer to chat with me in?",
+    "Hello! Welcome to Rupee Catalyst. I'm Sarthi, your loan specialist.\n\nHow can I help with your loan today?",
   asset: "/brand/saarathi-character.png",
 } as const;
 

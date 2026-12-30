@@ -172,13 +172,6 @@ export function mapProductUtterance(text: string): {
 } | null {
   const value = text.trim().toLowerCase();
   if (!value) return null;
-  if (
-    /not sure|help me choose|undecided|पता नहीं|माहित नाही|ખબર નથી|help me with a loan|get me a loan|need a loan|loan chahiye/.test(
-      value,
-    )
-  ) {
-    return { enterpriseProductCode: null, undecided: true, assisted: true };
-  }
   const products = sarthiOnboardingProducts().filter((row) => row.enterpriseProductCode);
   const byLabel = products.find(
     (row) => value === row.label.toLowerCase() || value === row.compassCode || value === row.enterpriseProductCode?.toLowerCase(),
@@ -210,6 +203,13 @@ export function mapProductUtterance(text: string): {
   }
   if (/home\s*loan|होम लोन|गृहकर्ज|હોમ લોન|घर कर्ज/.test(value)) {
     return { enterpriseProductCode: "HOME_LOAN", undecided: false, assisted: false };
+  }
+  if (
+    /not sure|help me choose|undecided|पता नहीं|माहित नाही|ખબર નથી|help me with a loan|get me a loan|need a loan|loan chahiye/.test(
+      value,
+    )
+  ) {
+    return { enterpriseProductCode: null, undecided: true, assisted: true };
   }
   return null;
 }
@@ -319,7 +319,6 @@ export function applyVolunteeredOnboardingFacts(profile: QuickCompareProfile, te
 }
 
 export function nextOnboardingStep(profile: QuickCompareProfile): string {
-  if (!profile.languageChosen) return "language";
   if (!profile.employmentType) return "employment";
   if (!profile.cityId) return "city";
   if (!profile.requestedLaunchProduct && !profile.productUndecided) return "product";
@@ -338,9 +337,6 @@ export function onboardingComplete(profile: QuickCompareProfile): boolean {
 export function onboardingPrompt(profile: QuickCompareProfile): string {
   const language = sarthiLanguage(profile.language);
   const step = nextOnboardingStep(profile);
-  if (step === "language") {
-    return "Hello! Welcome to Rupee Catalyst. I'm Sarthi, your loan specialist.\n\nWhich language would you prefer to chat with me in?";
-  }
   if (step === "employment") return COPY.employment[language];
   if (step === "city") return COPY.city[language];
   if (step === "product") return COPY.product[language];
@@ -369,13 +365,6 @@ export function assistedReviewCopy(language: QuickCompareLanguage): string {
 export function onboardingControl(profile: QuickCompareProfile): QuickCompareControl {
   const language = sarthiLanguage(profile.language);
   const step = nextOnboardingStep(profile);
-  if (step === "language") {
-    return {
-      kind: "buttons",
-      field: "language",
-      options: SARTHI_UNIVERSAL_LANGUAGES.map((row) => ({ id: row.id, label: row.label })),
-    };
-  }
   if (step === "employment") {
     return {
       kind: "buttons",
@@ -429,15 +418,6 @@ export function applyOnboardingAnswer(
   const next = applyVolunteeredOnboardingFacts(profile, text);
   const step = nextOnboardingStep(profile);
   const value = text.trim();
-
-  if (step === "language") {
-    const chosen = mapLanguageChoice(value);
-    if (!chosen) return { profile, error: onboardingPrompt(profile) };
-    next.language = chosen;
-    next.languageChosen = true;
-    next.nextStep = nextOnboardingStep(next);
-    return { profile: next };
-  }
 
   if (step === "employment") {
     if (/self[-\s]?employed|स्वयं|સ્વ|business owner|स्व-रोज़गार/i.test(value) || value === "self-employed") {

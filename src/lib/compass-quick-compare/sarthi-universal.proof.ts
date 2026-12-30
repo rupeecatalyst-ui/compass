@@ -14,6 +14,7 @@ import {
   detectSarthiLanguageSwitch,
   evaluateUniversalSarathiGate,
   findUnconfirmedAmount,
+  inferSarthiConversationLanguage,
   mapSarthiStarter,
   universalFallbackReply,
   universalOpening,
@@ -113,14 +114,36 @@ assert.equal(
   "allow",
 );
 assert.equal(extractNaturalFacts("मुझे होम लोन चाहिए").requestedLaunchProduct, "HOME_LOAN");
-assert.equal(welcomeUniversalProfile().nextStep, "language");
+assert.equal(welcomeUniversalProfile().nextStep, "employment");
 assert.equal(mapProductUtterance("होम लोन")?.enterpriseProductCode, "HOME_LOAN");
 assert.equal(mapProductUtterance("Home Loan")?.enterpriseProductCode, "HOME_LOAN");
 assert.equal(mapProductUtterance("Get me a loan.")?.undecided, true);
-assert.equal(nextOnboardingStep(welcomeUniversalProfile()), "language");
-const languageChosen = applyOnboardingAnswer(welcomeUniversalProfile(), "English").profile;
-assert.equal(languageChosen.languageChosen, true);
-assert.equal(nextOnboardingStep(languageChosen), "employment");
+assert.equal(mapProductUtterance("Mujhe 1.2 crore ka home loan chahiye")?.enterpriseProductCode, "HOME_LOAN");
+assert.equal(mapProductUtterance("Mujhe 1.2 crore ka home loan chahiye")?.undecided, false);
+assert.equal(nextOnboardingStep(welcomeUniversalProfile()), "employment");
+assert.equal(inferSarthiConversationLanguage("I need a home loan of 50 lakh"), "en");
+assert.equal(inferSarthiConversationLanguage("मुझे होम लोन चाहिए"), "hi");
+assert.equal(inferSarthiConversationLanguage("Mujhe 1.2 crore ka home loan chahiye"), "hinglish");
+assert.equal(inferSarthiConversationLanguage("मला गृह कर्ज पाहिजे"), "mr");
+assert.equal(inferSarthiConversationLanguage("મને હોમ લોન જોઈએ"), "gu");
+assert.match(universalOpening("en"), /How can I help with your loan today/);
+const firstFinancial = applyOnboardingAnswer(
+  welcomeUniversalProfile(),
+  "I stay in Mumbai. I am salaried. I need a home loan of 50 lakh.",
+).profile;
+assert.equal(firstFinancial.city, "Mumbai");
+assert.equal(firstFinancial.employmentType, "salaried");
+assert.equal(firstFinancial.requestedLaunchProduct, "HOME_LOAN");
+assert.equal(firstFinancial.additionalFunding, 5000000);
+assert.equal(nextOnboardingStep(firstFinancial), "name");
+const hindiFirst = applyOnboardingAnswer(welcomeUniversalProfile(), "मुझे दिल्ली में 75 लाख का होम लोन चाहिए").profile;
+assert.equal(hindiFirst.city, "Delhi");
+assert.equal(hindiFirst.requestedLaunchProduct, "HOME_LOAN");
+assert.equal(hindiFirst.additionalFunding, 7500000);
+const hinglishFirst = applyOnboardingAnswer(welcomeUniversalProfile(), "Mujhe 1.2 crore ka home loan chahiye").profile;
+assert.equal(hinglishFirst.requestedLaunchProduct, "HOME_LOAN");
+assert.equal(hinglishFirst.additionalFunding, 12000000);
+const languageChosen = welcomeUniversalProfile();
 const volunteered = applyVolunteeredOnboardingFacts(
   { ...languageChosen, languageChosen: true },
   "I stay in Mumbai. I need an unsecured loan of 5 crores.",
@@ -132,10 +155,7 @@ assert.equal(resolveCityAnswer("मुंबई")?.cityId, "mumbai-mh");
 assert.equal(volunteered.requestedLaunchProduct, "BUSINESS_LOAN_UNSECURED");
 assert.equal(extractNaturalFacts("Business.").employmentType, undefined);
 assert.equal(mapProductUtterance("Business.")?.enterpriseProductCode, "BUSINESS_LOAN_UNSECURED");
-const afterEmployment = applyOnboardingAnswer(
-  applyOnboardingAnswer(welcomeUniversalProfile(), "English").profile,
-  "Salaried",
-).profile;
+const afterEmployment = applyOnboardingAnswer(welcomeUniversalProfile(), "Salaried").profile;
 assert.equal(afterEmployment.employmentType, "salaried");
 assert.equal(nextOnboardingStep(afterEmployment), "city");
 const afterProduct = applyOnboardingAnswer(
@@ -168,7 +188,10 @@ assert.match(service, /How can I help you today|universalOpening/);
 assert.match(compassPage, /SarthiChatExperience/);
 const starters = readFileSync("compass/src/config/sarthi-universal.ts", "utf8");
 assert.match(starters, /Get me a loan/);
-assert.match(compassUi, /Which language would you prefer|SARTHI_UNIVERSAL_LANGUAGES/);
+assert.match(compassUi, /How can I help with your loan today|SARTHI_UNIVERSAL_LANGUAGES/);
+assert.doesNotMatch(compassUi, /Which language would you prefer/);
+assert.doesNotMatch(readFileSync("compass/src/config/sarthi-universal.ts", "utf8"), /Which language would you prefer/);
+assert.match(service, /inferSarthiConversationLanguage/);
 assert.match(compassUi, /SpeechRecognition|webkitSpeechRecognition/);
 assert.match(compassUi, /SarthiNorthStar/);
 assert.match(readFileSync("compass/src/components/sarthi/sarthi-north-star.tsx", "utf8"), /Finding the right direction/);
@@ -210,7 +233,7 @@ assert.equal(
   ).ageYears,
   75,
 );
-assert.equal(nextOnboardingStep({ ...welcomeUniversalProfile(), languageChosen: true, employmentType: "salaried", cityId: "pune", requestedLaunchProduct: "HOME_LOAN", fullName: "Asha", mobile: "9876504130", mobileVerified: true, email: "asha@example.com", consentContact: false }), "dialogue");
+assert.equal(nextOnboardingStep({ ...welcomeUniversalProfile(), employmentType: "salaried", cityId: "pune", requestedLaunchProduct: "HOME_LOAN", fullName: "Asha", mobile: "9876504130", mobileVerified: true, email: "asha@example.com", consentContact: false }), "dialogue");
 assert.doesNotMatch(readFileSync("compass/src/components/sarthi/sarthi-chat-experience.tsx", "utf8"), /Continue the existing COMPASS journey/);
 assert.match(readFileSync("compass/src/components/sarthi/sarthi-chat-experience.tsx", "utf8"), /Explore My Home Loan Options/);
 assert.match(readFileSync("server/services/compass-quick-compare/quick-compare.service.ts", "utf8"), /appendUniversalDialogueReply/);

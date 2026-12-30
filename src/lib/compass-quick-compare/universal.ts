@@ -46,6 +46,22 @@ export function detectSarthiLanguageSwitch(text: string): QuickCompareLanguage |
   return null;
 }
 
+const MARATHI_MARKERS = /आहे|आहात|तुम्ही|मला|पाहिजे|कर्ज|शहरात|नमस्कार|होय/;
+const HINGLISH_MARKERS =
+  /\b(chahiye|chahie|mujhe|mera|meri|aap|aapki|kya|nahi|nahin|haan|hai|hoon|hun|karo|karein|kitna|kitni|mein|main|batao|bataye|samajh|theek)\b/i;
+
+/** Infer conversation language from the customer's utterance. Short replies keep the prior language. */
+export function inferSarthiConversationLanguage(text: string): QuickCompareLanguage | null {
+  const value = text.trim();
+  if (!value || value.length < 4) return null;
+  if (/^[\d\s.,₹rsinr/-]+$/i.test(value)) return null;
+  if (/[\u0A80-\u0AFF]/.test(value)) return "gu";
+  if (/[\u0900-\u097F]/.test(value)) return MARATHI_MARKERS.test(value) ? "mr" : "hi";
+  if (HINGLISH_MARKERS.test(value) && /[A-Za-z]/.test(value)) return "hinglish";
+  if (/[A-Za-z]/.test(value) && value.length >= 8) return "en";
+  return null;
+}
+
 export function mapSarthiStarter(text: string): {
   objective: string | null;
   requestedLaunchProduct: string | null;

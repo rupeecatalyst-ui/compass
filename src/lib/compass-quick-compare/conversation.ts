@@ -549,6 +549,6 @@ export function welcomeUniversalProfile(language: QuickCompareProfile["language"
     entryMode: "universal",
     language,
     languageChosen: false,
-    nextStep: "language",
+    nextStep: "employment",
   };
 }

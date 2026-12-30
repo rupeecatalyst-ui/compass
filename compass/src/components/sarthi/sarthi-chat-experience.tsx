@@ -296,10 +296,6 @@ export function SarthiChatExperience() {
     setLanguage(next);
     window.sessionStorage.setItem(SARTHI_LANGUAGE_KEY, next);
     if (!session) return;
-    if (!session.profile.languageChosen) {
-      await sendText(next);
-      return;
-    }
     const phrase =
       next === "hi"
         ? "switch to hindi"
@@ -471,7 +467,7 @@ export function SarthiChatExperience() {
         </div>
       </header>
 
-      {session?.profile.languageChosen ? (
+      {session ? (
         <div className="flex flex-wrap gap-2 px-4 py-2">
           {SARTHI_UNIVERSAL_LANGUAGES.map((row) => (
             <button

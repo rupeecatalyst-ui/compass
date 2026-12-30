@@ -32,6 +32,7 @@ import {
   detectSarthiLanguageSwitch,
   evaluateUniversalSarathiGate,
   findUnconfirmedAmount,
+  inferSarthiConversationLanguage,
   isAmountConfirmation,
   languageSwitchedCopy,
   normalizeSarthiLanguage,
@@ -58,6 +59,7 @@ import {
   applyOnboardingCorrections,
   applyVolunteeredOnboardingFacts,
   assistedReviewCopy,
+  mapLanguageChoice,
   nextOnboardingStep,
   onboardingComplete,
   onboardingControl,
@@ -463,8 +465,7 @@ async function turnUniversal(input: {
   let profile = { ...input.profile, loans: [...input.profile.loans], cards: [...input.profile.cards] };
   let usage = { ...input.usage, lastOverrideReason: null as string | null };
   const turnStarted = Date.now();
-  if (input.language && profile.languageChosen) profile.language = normalizeSarthiLanguage(input.language);
-  const language = normalizeSarthiLanguage(profile.language);
+  let language = normalizeSarthiLanguage(profile.language);
   const rawCustomer = input.text.trim();
   const customerText = sanitizeQuickComparePrompt(rawCustomer);
   if (customerText) await appendMessage(input.session.id, "customer", customerText);
@@ -473,10 +474,16 @@ async function turnUniversal(input: {
     throw new Error("TURN_LIMIT");
   }
 
-  const switched = detectSarthiLanguageSwitch(customerText);
+  const switched = detectSarthiLanguageSwitch(customerText) ?? mapLanguageChoice(customerText);
+  const inferred = switched ? null : inferSarthiConversationLanguage(customerText);
+  if (inferred) {
+    profile.language = inferred;
+    language = inferred;
+  }
   if (switched) {
     profile.language = switched;
     profile.languageChosen = true;
+    language = switched;
     usage.lastOverrideReason = "language_switch";
     await appendMessage(input.session.id, "saarathi", languageSwitchedCopy(switched));
     if (!onboardingComplete(profile)) {
