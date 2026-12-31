@@ -25,11 +25,11 @@ import type { EnterpriseActivityEvent } from "@/types/enterprise-activity-regist
 import { cn } from "@/lib/utils";
 import { SaarathiAssessmentReport } from "@/components/catalyst-one/digital-lead-workbench/saarathi-assessment-report";
 
-const TABS = ["Overview", "Conversation", "Saarathi Assessment", "Journey Details", "Activity"] as const;
+const TABS = ["Overview", "Conversation", "Sarthi Assessment", "Journey Details", "Activity"] as const;
 type TabId = (typeof TABS)[number];
 
 function resolveRequestedTab(value: string | null): TabId {
-  if (value === "Fitness Check") return "Saarathi Assessment";
+  if (value === "Fitness Check") return "Sarthi Assessment";
   if (value && (TABS as readonly string[]).includes(value)) return value as TabId;
   return "Overview";
 }
@@ -482,7 +482,7 @@ export function DigitalLeadWorkbench() {
       <div className="flex shrink-0 gap-1 overflow-x-auto lg:flex-wrap lg:overflow-visible">
         {[
           ["all", "All Digital Leads", counts?.all],
-          ["saarathi", "Saarathi", counts?.saarathi],
+          ["saarathi", "Sarthi", counts?.saarathi],
           ["compass", "COMPASS Direct", counts?.compassDirect],
           ["campaign", "Campaign Leads", counts?.campaign],
           ["other", "Other Digital Enquiries", counts?.other],
@@ -690,11 +690,11 @@ export function DigitalLeadWorkbench() {
               ) : null}
               {tab === "Conversation" ? (
                 detail.hasSaarathiConversation ? (
-                  <div className="space-y-2 pr-1" role="log" aria-label="Saarathi conversation">
+                  <div className="space-y-2 pr-1" role="log" aria-label="Sarthi conversation">
                     {detail.conversation.map((row) => {
                       const saarathi = isSaarathiRole(row.role);
                       const customer = isCustomerRole(row.role);
-                      const sender = saarathi ? "Saarathi" : customer ? customerFacingName(detail.customerName) : row.role;
+                      const sender = saarathi ? "Sarthi" : customer ? customerFacingName(detail.customerName) : row.role;
                       return (
                         <div
                           key={row.id}
@@ -728,10 +728,10 @@ export function DigitalLeadWorkbench() {
                     })}
                   </div>
                 ) : (
-                  <p className="text-sm text-muted-foreground">This customer did not converse with Saarathi. No Saarathi conversation is shown.</p>
+                  <p className="text-sm text-muted-foreground">This customer did not converse with Sarthi. No Sarthi conversation is shown.</p>
                 )
               ) : null}
-              {tab === "Saarathi Assessment" ? (
+              {tab === "Sarthi Assessment" ? (
                 <SaarathiAssessmentReport
                   report={detail.fitnessReport}
                   profile={detail.assessmentProfile}

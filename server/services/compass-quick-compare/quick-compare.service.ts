@@ -34,6 +34,7 @@ import {
   findUnconfirmedAmount,
   inferSarthiConversationLanguage,
   isAmountConfirmation,
+  isSarthiFinancialQuestion,
   languageSwitchedCopy,
   budgetContinuityCopy,
   continuityRecoveryCopy,
@@ -554,11 +555,13 @@ async function appendUniversalDialogueReply(input: {
           monthlyIncome: profile.monthlyIncome,
           annualTurnover: profile.annualTurnover ?? null,
           additionalFunding: profile.additionalFunding,
+          hasExistingLoans: profile.hasExistingLoans ?? null,
           loans: profile.loans,
+          onboardingStep: nextOnboardingStep(profile),
           businessNature: profile.businessNature ?? null,
           conversationSummary: profile.conversationSummary ?? null,
           consentContact: profile.consentContact ?? null,
-        })}. Customer said: ${input.customerText}. Reply in the selected language as a professional loan specialist. Continue this same conversation with one useful next question or a direct answer. Address the customer only by the confirmed name. Do not invent rates, eligibility, lender names as offers, sanction amounts, processing times, or document requirements. Do not ask for information already confirmed. If asked which bank will fund the customer, use only published matching notes when present; otherwise explain that suitable lenders can be identified after the necessary eligibility information is understood.${governedNote} If contact permission was declined, continue general guidance without promising outreach. If a calculation is requested and figures are missing, ask for the missing figure. Never use internal or technical wording. Keep turnover and income separate.`,
+        })}. Customer said: ${input.customerText}. Reply in the selected language as a professional loan specialist. Continue this same conversation with one useful next question or a direct answer. Address the customer only by the confirmed name. Do not invent rates, eligibility, lender names as offers, sanction amounts, processing times, or document requirements. Do not ask for information already confirmed. Do not reconfirm a fact that is already confirmed unless the customer corrected it. If asked a financial question, answer it directly before asking the next outstanding requirement. If asked which bank will fund the customer, use only published matching notes when present; otherwise explain that suitable lenders can be identified after the necessary eligibility information is understood.${governedNote} If contact permission was declined, continue general guidance without promising outreach. If a calculation is requested and figures are missing, ask for the missing figure. Never use internal or technical wording. Keep turnover and income separate. Annual turnover stays annual unless the customer says it is monthly.`,
       });
       usage = {
         ...usage,
@@ -652,7 +655,7 @@ async function turnUniversal(input: {
         organizationId: input.session.organizationId,
         profile,
         usage,
-        customerText,
+        customerText: "The customer confirmed the pending amount. Continue with the next outstanding requirement. Do not confirm the same fact again.",
         language,
       });
       usage = replied.usage;
@@ -684,7 +687,7 @@ async function turnUniversal(input: {
         organizationId: input.session.organizationId,
         profile,
         usage,
-        customerText,
+        customerText: "The customer confirmed the pending fact. Continue with the next outstanding requirement. Do not confirm the same fact again.",
         language,
       });
       usage = replied.usage;
@@ -730,6 +733,33 @@ async function turnUniversal(input: {
         profile.mobileVerificationKind = verified.verificationKind ?? (compassOtpMode() === "staging_test" ? "simulated" : "provider");
         profile.nextStep = nextOnboardingStep(profile);
         usage.lastOverrideReason = "otp_verified";
+        await appendMessage(input.session.id, "saarathi", onboardingPrompt(profile));
+      }
+    } else if (isSarthiFinancialQuestion(customerText) && nextOnboardingStep(profile) !== "mobileOtp") {
+      profile = applyVolunteeredOnboardingFacts(profile, customerText);
+      profile = applySarthiDialogueFacts(profile, customerText, lastAssistant?.body ?? null);
+      profile = await applyPublicationAssistance(input.session.organizationId, profile);
+      const analyzed = await maybeAnalyzeCustomerFacts({
+        organizationId: input.session.organizationId,
+        profile,
+        usage,
+        customerText,
+      });
+      profile = analyzed.profile;
+      usage = analyzed.usage;
+      usage.lastOverrideReason = "onboarding_question_answered";
+      const replied = await appendUniversalDialogueReply({
+        sessionId: input.session.id,
+        organizationId: input.session.organizationId,
+        profile,
+        usage,
+        customerText,
+        language,
+      });
+      usage = replied.usage;
+      profile = replied.profile;
+      profile.nextStep = nextOnboardingStep(profile);
+      if (!onboardingComplete(profile)) {
         await appendMessage(input.session.id, "saarathi", onboardingPrompt(profile));
       }
     } else {
@@ -807,7 +837,7 @@ async function turnUniversal(input: {
         const previousTurnover = profile.annualTurnover ?? null;
         const previousFunding = profile.additionalFunding;
         const previousLoans = profile.loans;
-        profile = applySarthiDialogueFacts(profile, customerText);
+        profile = applySarthiDialogueFacts(profile, customerText, turnContext.lastAssistant);
         if (pending.field === "monthlyIncome") profile.monthlyIncome = previousIncome;
         if (pending.field === "annualTurnover") profile.annualTurnover = previousTurnover;
         if (pending.field === "additionalFunding") profile.additionalFunding = previousFunding;
@@ -816,7 +846,7 @@ async function turnUniversal(input: {
         usage.lastOverrideReason = "amount_confirmation";
         await appendMessage(input.session.id, "saarathi", amountConfirmPrompt(pending, language));
       } else {
-        profile = applySarthiDialogueFacts(profile, customerText);
+        profile = applySarthiDialogueFacts(profile, customerText, turnContext.lastAssistant);
         profile = await applyPublicationAssistance(input.session.organizationId, profile);
         const replied = await appendUniversalDialogueReply({
           sessionId: input.session.id,

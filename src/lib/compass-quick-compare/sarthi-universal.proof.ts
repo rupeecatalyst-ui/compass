@@ -217,7 +217,7 @@ assert.equal(
     monthlyIncome: 120000,
     additionalFunding: 5000000,
   }),
-  "What is your monthly income?",
+  "Do you have any existing EMIs?",
 );
 assert.equal(
   applyOnboardingCorrections(

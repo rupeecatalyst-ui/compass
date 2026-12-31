@@ -14,8 +14,12 @@ import { SARTHI_UNIVERSAL_LANGUAGES } from "@/constants/sarthi-universal";
 import { resolveCityMasterIdentity } from "@/lib/compass-customer-gateway/public-programme-match";
 import { parseCompassDisplayName, parseCompassMobile, parseCompassOptionalEmail } from "@/lib/compass-customer-gateway/customer-identity";
 import { compassOtpChallengeAvailable, compassOtpMode } from "@/lib/compass-otp/adapter";
-import { extractAgeYears, extractNaturalFacts } from "@/lib/compass-quick-compare/conversation";
-import { mapSarthiStarter } from "@/lib/compass-quick-compare/universal";
+import { extractAgeYears, extractNaturalFacts, parseMoney } from "@/lib/compass-quick-compare/conversation";
+import {
+  isSarthiFinancialQuestion,
+  lastAssistantAskedAmountField,
+  mapSarthiStarter,
+} from "@/lib/compass-quick-compare/universal";
 import type {
   QuickCompareControl,
   QuickCompareLanguage,
@@ -557,6 +561,7 @@ export function applyOnboardingAnswer(
       next.objective = "additional-funding";
     }
   } else if (step === "name") {
+    if (isSarthiFinancialQuestion(value)) return { profile: next, error: COPY.name[language] };
     const parsed = parseCompassDisplayName(value.replace(/^(my name is|i am|this is)\s+/i, ""));
     if (!parsed.ok) return { profile: next, error: parsed.message };
     if (/^ask\b/i.test(parsed.value) || mapProductUtterance(parsed.value) || resolveCityAnswer(parsed.value)) {
@@ -636,7 +641,11 @@ export function applyOnboardingCorrections(profile: QuickCompareProfile, text: s
   return next;
 }
 
-export function applySarthiDialogueFacts(profile: QuickCompareProfile, text: string): QuickCompareProfile {
+export function applySarthiDialogueFacts(
+  profile: QuickCompareProfile,
+  text: string,
+  lastAssistant?: string | null,
+): QuickCompareProfile {
   let next = applyVolunteeredOnboardingFacts(profile, text);
   const facts = extractNaturalFacts(text);
   if (facts.monthlyIncome != null && (profile.monthlyIncome == null || /income|salary|earn|सैलरी|आय|वेतन|પગાર|कमाई/i.test(text))) {
@@ -645,11 +654,48 @@ export function applySarthiDialogueFacts(profile: QuickCompareProfile, text: str
   if (facts.annualTurnover != null && (profile.annualTurnover == null || /turnover|टर्नओवर|karobar|कारोबार/i.test(text))) {
     next.annualTurnover = facts.annualTurnover;
   }
+  const asked = lastAssistantAskedAmountField(lastAssistant);
+  const bareAmount = text.match(/^\s*(?:₹|rs\.?)?\s*(\d+(?:\.\d+)?)\s*(crores?|cr|करोड़|lakhs?|lacs?|लाख|l)?\s*\.?\s*$/i);
+  const bareValue = bareAmount
+    ? parseMoney(bareAmount[2] ? `${bareAmount[1]}${bareAmount[2]}` : bareAmount[1] ?? "")
+    : null;
+  if (bareValue != null && asked === "annualTurnover" && (next.annualTurnover == null || asked === "annualTurnover")) {
+    next.annualTurnover = /(?:per month|monthly|a month|mahine|महीने)/i.test(text) ? Math.round(bareValue * 12) : bareValue;
+  }
+  if (bareValue != null && asked === "monthlyIncome" && next.monthlyIncome == null) {
+    next.monthlyIncome = /(?:a year|annual|yearly|saalana|सालाना)/i.test(text) ? Math.round(bareValue / 12) : bareValue;
+  }
+  if (bareValue != null && asked === "monthlyEmi") {
+    next.hasExistingLoans = true;
+    next.loans = [
+      {
+        lender: next.loans[0]?.lender ?? null,
+        monthlyEmi: bareValue,
+        roiPercent: next.loans[0]?.roiPercent ?? null,
+        outstanding: next.loans[0]?.outstanding ?? null,
+        remainingTenureMonths: next.loans[0]?.remainingTenureMonths ?? null,
+      },
+    ];
+  }
+  if (bareValue != null && asked === "additionalFunding" && next.additionalFunding == null) {
+    next.additionalFunding = bareValue;
+  }
   const loanRestated =
     /loan|need|requirement|funding|लोन|कर्ज|ऋण|chahiye|चाहिए/i.test(text) ||
     /\b(actually|correction|correct that|change|changed|update|instead|switch|galat|wrong)\b/i.test(text);
   if (facts.additionalFunding != null && (profile.additionalFunding == null || loanRestated)) {
     next.additionalFunding = facts.additionalFunding;
+  }
+  if (
+    /\b(no additional funding|no extra (?:loan|funding)|do not need (?:any )?(?:more |additional )?(?:loan|funding)|nahi chahiye|कोई अतिरिक्त)\b/i.test(
+      text,
+    )
+  ) {
+    next.additionalFunding = next.additionalFunding ?? 0;
+  }
+  if (lastAssistant && /existing (?:loan|emi)|any emi|current emi|मौजूदा|pehle se emi/i.test(lastAssistant)) {
+    if (/^(yes|haan|ha|हाँ|हां|होय|હા)\b/i.test(text.trim())) next.hasExistingLoans = true;
+    if (/^(no|nahi|नहीं|नाही|ના)\b/i.test(text.trim())) next.hasExistingLoans = false;
   }
   if (facts.requestedLaunchProduct) next.requestedLaunchProduct = facts.requestedLaunchProduct;
   if (facts.loans?.length) {

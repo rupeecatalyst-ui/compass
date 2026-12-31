@@ -300,21 +300,21 @@ export async function loadEnterpriseProposalSources(input: {
         const bt = readAssessmentSection(draft, "balanceTransfer");
         const se = readAssessmentSection(draft, "selfEmployedEvidence");
         const co = readAssessmentSection(draft, "coApplicant");
-        pushFact(facts, "assess.residency", "Residency", assessmentKnown(borrower.residency), "customer_declared", "Saarathi assessment");
-        pushFact(facts, "assess.age", "Borrower age (years)", assessmentKnown(borrower.ageYears), "customer_declared", "Saarathi assessment");
-        pushFact(facts, "assess.income", "Monthly income", assessmentKnown(income.monthlyIncome), "customer_declared", "Saarathi assessment");
-        pushFact(facts, "assess.obligations", "Existing monthly obligations", assessmentKnown(income.existingMonthlyObligations), "customer_declared", "Saarathi assessment");
-        pushFact(facts, "assess.tenure", "Requested tenure (months)", assessmentKnown(income.requestedTenureMonths), "customer_declared", "Saarathi assessment");
-        pushFact(facts, "assess.propertyValue", "Property value", assessmentKnown(property.propertyValue), "customer_declared", "Saarathi assessment");
-        pushFact(facts, "assess.propertyCategory", "Property category", assessmentKnown(property.propertyCategory), "customer_declared", "Saarathi assessment");
-        pushFact(facts, "assess.propertyCity", "Property city", assessmentKnown(property.propertyCity), "customer_declared", "Saarathi assessment");
-        pushFact(facts, "assess.cibil", "CIBIL", assessmentKnown(cibil.exactScore) || assessmentKnown(cibil.expectedBand), "customer_declared", "Saarathi assessment");
-        pushFact(facts, "assess.btLender", "Current lending institution", assessmentKnown(bt.existingLenderInstitution), "customer_declared", "Saarathi assessment");
-        pushFact(facts, "assess.btEmi", "Current home loan EMI", assessmentKnown(bt.currentHomeLoanEmi), "customer_declared", "Saarathi assessment");
-        pushFact(facts, "assess.turnover", "Turnover", assessmentKnown(se.turnover), "customer_declared", "Saarathi assessment");
-        pushFact(facts, "assess.profit", "Profit", assessmentKnown(se.profit), "customer_declared", "Saarathi assessment");
-        pushFact(facts, "assess.coName", "Co-applicant", assessmentKnown(co.participantRef), "customer_declared", "Saarathi assessment");
-        pushFact(facts, "assess.coIncome", "Co-applicant income", assessmentKnown(co.contributedIncome), "customer_declared", "Saarathi assessment");
+        pushFact(facts, "assess.residency", "Residency", assessmentKnown(borrower.residency), "customer_declared", "Sarthi assessment");
+        pushFact(facts, "assess.age", "Borrower age (years)", assessmentKnown(borrower.ageYears), "customer_declared", "Sarthi assessment");
+        pushFact(facts, "assess.income", "Monthly income", assessmentKnown(income.monthlyIncome), "customer_declared", "Sarthi assessment");
+        pushFact(facts, "assess.obligations", "Existing monthly obligations", assessmentKnown(income.existingMonthlyObligations), "customer_declared", "Sarthi assessment");
+        pushFact(facts, "assess.tenure", "Requested tenure (months)", assessmentKnown(income.requestedTenureMonths), "customer_declared", "Sarthi assessment");
+        pushFact(facts, "assess.propertyValue", "Property value", assessmentKnown(property.propertyValue), "customer_declared", "Sarthi assessment");
+        pushFact(facts, "assess.propertyCategory", "Property category", assessmentKnown(property.propertyCategory), "customer_declared", "Sarthi assessment");
+        pushFact(facts, "assess.propertyCity", "Property city", assessmentKnown(property.propertyCity), "customer_declared", "Sarthi assessment");
+        pushFact(facts, "assess.cibil", "CIBIL", assessmentKnown(cibil.exactScore) || assessmentKnown(cibil.expectedBand), "customer_declared", "Sarthi assessment");
+        pushFact(facts, "assess.btLender", "Current lending institution", assessmentKnown(bt.existingLenderInstitution), "customer_declared", "Sarthi assessment");
+        pushFact(facts, "assess.btEmi", "Current home loan EMI", assessmentKnown(bt.currentHomeLoanEmi), "customer_declared", "Sarthi assessment");
+        pushFact(facts, "assess.turnover", "Turnover", assessmentKnown(se.turnover), "customer_declared", "Sarthi assessment");
+        pushFact(facts, "assess.profit", "Profit", assessmentKnown(se.profit), "customer_declared", "Sarthi assessment");
+        pushFact(facts, "assess.coName", "Co-applicant", assessmentKnown(co.participantRef), "customer_declared", "Sarthi assessment");
+        pushFact(facts, "assess.coIncome", "Co-applicant income", assessmentKnown(co.contributedIncome), "customer_declared", "Sarthi assessment");
       }
     } catch {
       /* assessment table may be absent in older isolated snapshots */
@@ -331,13 +331,13 @@ export async function loadEnterpriseProposalSources(input: {
           !Array.isArray(compass.normalisedAnswersJson)
             ? (compass.normalisedAnswersJson as Record<string, unknown>)
             : {};
-        pushFact(facts, "compass.income", "Monthly income", compassAnswer(answers, ["monthlyIncome", "monthlyIncomeLabel"]), "customer_declared", "Saarathi assessment");
-        pushFact(facts, "compass.obligations", "Existing monthly obligations", compassAnswer(answers, ["existingMonthlyObligations", "existingEmi"]), "customer_declared", "Saarathi assessment");
-        pushFact(facts, "compass.propertyValue", "Property value", compassAnswer(answers, ["propertyValue", "propertyValueLabel"]), "customer_declared", "Saarathi assessment");
-        pushFact(facts, "compass.propertyCity", "Property city", compassAnswer(answers, ["propertyCity", "city"]), "customer_declared", "Saarathi assessment");
-        pushFact(facts, "compass.purpose", "Purpose", compassAnswer(answers, ["loanPurpose"]), "customer_declared", "Saarathi assessment");
-        pushFact(facts, "compass.coIncome", "Co-applicant income", compassAnswer(answers, ["coApplicantIncome"]), "customer_declared", "Saarathi assessment");
-        pushFact(facts, "compass.coRelation", "Co-applicant relationship", compassAnswer(answers, ["coApplicantRelationship"]), "customer_declared", "Saarathi assessment");
+        pushFact(facts, "compass.income", "Monthly income", compassAnswer(answers, ["monthlyIncome", "monthlyIncomeLabel"]), "customer_declared", "Sarthi assessment");
+        pushFact(facts, "compass.obligations", "Existing monthly obligations", compassAnswer(answers, ["existingMonthlyObligations", "existingEmi"]), "customer_declared", "Sarthi assessment");
+        pushFact(facts, "compass.propertyValue", "Property value", compassAnswer(answers, ["propertyValue", "propertyValueLabel"]), "customer_declared", "Sarthi assessment");
+        pushFact(facts, "compass.propertyCity", "Property city", compassAnswer(answers, ["propertyCity", "city"]), "customer_declared", "Sarthi assessment");
+        pushFact(facts, "compass.purpose", "Purpose", compassAnswer(answers, ["loanPurpose"]), "customer_declared", "Sarthi assessment");
+        pushFact(facts, "compass.coIncome", "Co-applicant income", compassAnswer(answers, ["coApplicantIncome"]), "customer_declared", "Sarthi assessment");
+        pushFact(facts, "compass.coRelation", "Co-applicant relationship", compassAnswer(answers, ["coApplicantRelationship"]), "customer_declared", "Sarthi assessment");
       }
     } catch {
       /* COMPASS assessment is optional */
@@ -469,7 +469,7 @@ export function detectEnterpriseSourceConflicts(input: {
   const incomeSources = [
     { label: "Opportunity Registry", value: fact("opp.income") },
     { label: "Credit Workbench", value: fact("cw.statedIncomeMonthly") },
-    { label: "Saarathi assessment", value: fact("assess.income") || fact("compass.income") },
+    { label: "Sarthi assessment", value: fact("assess.income") || fact("compass.income") },
     {
       label: "Salary evidence",
       value: doc(["gross_salary", "monthly_salary_credit", "net_salary"])?.value ?? null,
@@ -489,7 +489,7 @@ export function detectEnterpriseSourceConflicts(input: {
   const obligationSources = [
     { label: "Opportunity Registry", value: fact("opp.obligations") },
     { label: "Credit Workbench", value: fact("cw.statedObligations") },
-    { label: "Saarathi assessment", value: fact("assess.obligations") || fact("compass.obligations") },
+    { label: "Sarthi assessment", value: fact("assess.obligations") || fact("compass.obligations") },
     { label: "Document evidence", value: doc(["existing_emi"])?.value ?? null },
   ].filter((row) => row.value != null && row.value !== "");
   for (let i = 0; i < obligationSources.length; i += 1) {
@@ -507,7 +507,7 @@ export function detectEnterpriseSourceConflicts(input: {
     { label: "Company Registry", value: fact("company.turnover") },
     { label: "Contact Registry", value: fact("contact.turnover") },
     { label: "Credit Workbench", value: fact("cw.statedTurnover") },
-    { label: "Saarathi assessment", value: fact("assess.turnover") },
+    { label: "Sarthi assessment", value: fact("assess.turnover") },
   ].filter((row) => present(row.value));
   const documentedTurnover = [
     { label: "GST evidence", value: doc(["gst_taxable_turnover"])?.value ?? null },
@@ -537,7 +537,7 @@ export function detectEnterpriseSourceConflicts(input: {
   const propertySources = [
     { label: "Opportunity Registry", value: fact("opp.propertyValue") },
     { label: "Credit Workbench", value: fact("cw.statedPropertyValue") },
-    { label: "Saarathi assessment", value: fact("assess.propertyValue") || fact("compass.propertyValue") },
+    { label: "Sarthi assessment", value: fact("assess.propertyValue") || fact("compass.propertyValue") },
   ].filter((row) => present(row.value));
   for (let i = 0; i < propertySources.length; i += 1) {
     for (let j = i + 1; j < propertySources.length; j += 1) {

@@ -49,7 +49,7 @@ export function SaarathiAssessmentReport({
   });
 
   if (!view) {
-    return <p className="text-sm text-muted-foreground">No Saarathi assessment is available for this lead.</p>;
+    return <p className="text-sm text-muted-foreground">No Sarthi assessment is available for this lead.</p>;
   }
 
   return (
@@ -65,7 +65,7 @@ export function SaarathiAssessmentReport({
         >
           {view.statusLabel}
         </span>
-        <p className="text-xs text-muted-foreground">Employee-readable Saarathi assessment. Indicative guidance only.</p>
+        <p className="text-xs text-muted-foreground">Employee-readable Sarthi assessment. Indicative guidance only.</p>
       </div>
 
       <Section title="Customer objective">
@@ -131,7 +131,7 @@ export function SaarathiAssessmentReport({
       ) : null}
 
       <Section title="Potential product pathways">
-        <p className="text-xs text-muted-foreground">Preliminary pathways from the stored Saarathi assessment. These are not governed lender decisions.</p>
+        <p className="text-xs text-muted-foreground">Preliminary pathways from the stored Sarthi assessment. These are not governed lender decisions.</p>
         {view.pathways.length ? (
           <ul className="space-y-1.5">
             {view.pathways.map((item) => (

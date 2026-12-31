@@ -121,7 +121,7 @@ export function QuickCompareLeadsWorkspace() {
                 Accept conversation
               </button>
               <button type="button" className="rounded-md border px-3 py-2 text-sm" onClick={() => void act("release")}>
-                Return to Saarathi
+                Return to Sarthi
               </button>
               <button type="button" className="rounded-md border px-3 py-2 text-sm" onClick={() => void act("redact")}>
                 Redact conversation

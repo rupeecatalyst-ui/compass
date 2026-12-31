@@ -37,7 +37,7 @@ export const DIGITAL_LEAD_ENTRY_POINTS = [
 export type DigitalLeadEntryPoint = (typeof DIGITAL_LEAD_ENTRY_POINTS)[number];
 
 export const DIGITAL_LEAD_ENTRY_POINT_LABELS: Record<DigitalLeadEntryPoint, string> = {
-  saarathi_loan_fitness_check: "Saarathi — Loan Fitness Check",
+  saarathi_loan_fitness_check: "Sarthi — Loan Fitness Check",
   compass_direct_product_journey: "COMPASS Direct Product Journey",
   digital_enquiry_form: "Digital Enquiry Form",
   other_governed_digital: "Other governed digital entry point",

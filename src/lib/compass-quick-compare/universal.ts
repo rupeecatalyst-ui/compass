@@ -82,7 +82,7 @@ export function mapSarthiStarter(text: string): {
   return null;
 }
 
-function lastAssistantAskedAmountField(
+export function lastAssistantAskedAmountField(
   lastAssistant: string | null | undefined,
 ): QuickComparePendingAmount["field"] | null {
   const text = lastAssistant ?? "";
@@ -163,11 +163,41 @@ function amountLooksApproximate(nearby: string): boolean {
   return /roughly|about|around|approximately|approx|लगभग|करीब|सुमारे|આશરે/i.test(nearby);
 }
 
-function incomePeriod(nearby: string, text: string): "monthly" | "annual" {
-  if (/(?:a year|per year|annual(?:ly)?|annum|yearly|saalana|salana|p\.?\s*a\.?|प्रति वर्ष|सालाना)/i.test(nearby + " " + text)) {
+const ANNUAL_PERIOD =
+  /(?:a year|per year|annual(?:ly)?|annum|yearly|saalana|salana|p\.?\s*a\.?|प्रति वर्ष|सालाना|वार्षिक)/i;
+const MONTHLY_PERIOD = /(?:per month|a month|monthly|mahine|महीने|मासिक)/i;
+
+function incomePeriod(
+  nearby: string,
+  text: string,
+  field?: QuickComparePendingAmount["field"],
+  lastAssistant?: string | null,
+): "monthly" | "annual" {
+  const spoken = `${nearby} ${text}`;
+  if (MONTHLY_PERIOD.test(spoken) && !ANNUAL_PERIOD.test(spoken)) return "monthly";
+  if (ANNUAL_PERIOD.test(spoken)) return "annual";
+  const asked = lastAssistantAskedAmountField(lastAssistant);
+  if (field === "annualTurnover" || asked === "annualTurnover") return "annual";
+  if (lastAssistant && /annual\s+turnover|yearly\s+turnover|वार्षिक\s+टर्नओवर|saalana\s+turnover/i.test(lastAssistant)) {
     return "annual";
   }
+  if (field === "monthlyIncome" || asked === "monthlyIncome") return "monthly";
   return "monthly";
+}
+
+const QUESTION_CUE =
+  /\?|？|^(how|what|why|when|where|which|can|could|would|should|is|are|do|does|explain|tell|summarise|summarize)\b|\b(how does|how do|what is|what are|kaise|kya|summarise|summarize|explain)\b|कैसे|क्या|कितना|बताओ|समझाओ/i;
+const FINANCIAL_CUE =
+  /\b(loan|emi|lap|property|turnover|income|salary|eligibility|interest|rate|lender|funding|document|home|business|personal)\b|लोन|कर्ज|ईएमआई|आय|ब्याज|पात्रता|टर्नओवर/i;
+
+export function isSarthiFinancialQuestion(text: string): boolean {
+  const value = text.trim();
+  if (!value) return false;
+  if (isAmountConfirmation(value)) return false;
+  if (/^(salaried|self[-\s]?employed)\.?$/i.test(value)) return false;
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return false;
+  if (/^(?:\+91[\s-]?)?[6-9]\d{9}$/.test(value.replace(/\s/g, ""))) return false;
+  return QUESTION_CUE.test(value) && FINANCIAL_CUE.test(value);
 }
 
 function isGovernedShortReply(text: string, context?: UniversalSarathiTurnContext): boolean {
@@ -260,7 +290,9 @@ export function findUnconfirmedAmount(
   }
   if (!target.approximate && !replyIsBareAmount && !asked && clearlyLabelled) return null;
   const period =
-    target.field === "monthlyIncome" || target.field === "annualTurnover" ? incomePeriod(target.nearby, text) : undefined;
+    target.field === "monthlyIncome" || target.field === "annualTurnover"
+      ? incomePeriod(target.nearby, text, target.field, context?.lastAssistant)
+      : undefined;
   const storedValue =
     target.field === "monthlyIncome" && period === "annual"
       ? Math.round(target.value / 12)
